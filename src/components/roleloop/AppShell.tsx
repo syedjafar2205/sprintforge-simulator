@@ -335,6 +335,15 @@ export function AppShell({
   }
 
   useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileOpen]);
+
+  useEffect(() => {
     try {
       setSidebarHidden(localStorage.getItem("roleloop_sidebar_hidden") === "1");
       const savedMore = window.sessionStorage.getItem("roleloop_more_tools_open");
@@ -992,12 +1001,12 @@ export function AppShell({
 
       {/* Mobile & Tablet Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div className="fixed inset-0 z-[70] flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/45"
+            className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 w-[min(300px,86vw)] h-dvh border-r border-white/10 bg-[var(--sidebar-bg)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+          <aside className="rl-drawer-enter relative z-10 w-[min(308px,86vw)] h-dvh border-r border-white/10 bg-[var(--sidebar-bg)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] shadow-2xl">
             {sidebarContent}
           </aside>
         </div>
@@ -1008,9 +1017,9 @@ export function AppShell({
         {navigating && (
           <div className="fixed top-0 left-0 right-0 z-50 h-1 bg-[var(--accent)] animate-pulse" />
         )}
-        {/* Sticky Responsive Header (56px single row across Mobile, Tablet & Desktop) */}
+        {/* Sticky Responsive Header (56px content + safe-area-inset-top across Mobile, Tablet & Desktop) */}
         <header
-          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b border-[var(--line-mid)] bg-[var(--surface)] px-2 sm:px-6 h-[56px] pt-[env(safe-area-inset-top)]"
+          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-md px-2.5 sm:px-6 min-h-[calc(56px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)]"
         >
           <div className="flex items-center gap-1 sm:gap-2.5 min-w-0 flex-1">
             <button
@@ -1149,12 +1158,94 @@ export function AppShell({
           key={pathname}
           className={`rl-page-enter flex-1 max-w-[1480px] w-full mx-auto min-w-0 overflow-x-clip ${
             pathname.startsWith("/workflows")
-              ? "flex flex-col p-2 sm:p-2.5 lg:py-2 lg:px-3 pb-4 lg:pb-2"
-              : "p-3 pb-24 sm:p-4 sm:pb-24 lg:p-5 lg:pb-24"
+              ? "flex flex-col p-2 sm:p-2.5 lg:py-2 lg:px-3 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-2"
+              : "p-3 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:p-4 sm:pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:p-5 lg:pb-24"
           }`}
         >
           {children}
         </main>
+
+        {/* Native Android / iOS Portrait Bottom Tab Bar */}
+        <nav
+          aria-label="Mobile app navigation"
+          className="rl-mobile-tabbar fixed bottom-0 left-0 right-0 z-[50] lg:hidden print:hidden border-t border-[var(--line-mid)] shadow-[0_-4px_20px_rgba(22,24,46,0.08)]"
+        >
+          <div className="grid grid-cols-5 h-[62px] max-w-lg mx-auto px-1">
+            {[
+              {
+                href: !isProLocked || starterVisualAllowed ? "/learn" : "/pricing?upgrade=pro",
+                label: "Learn",
+                isoIcon: "visual_hub" as IsoIconName,
+                active: pathname.startsWith("/learn") || pathname.startsWith("/ai-academy"),
+              },
+              {
+                href: "/workspace",
+                label: "Work",
+                isoIcon: "my_work" as IsoIconName,
+                active: pathname.startsWith("/workspace") || pathname.startsWith("/tools") || pathname.startsWith("/flow"),
+              },
+              {
+                href: "/playground",
+                label: "Code",
+                isoIcon: "playground" as IsoIconName,
+                active: pathname.startsWith("/playground") || pathname.startsWith("/challenges"),
+              },
+              {
+                href: "/qualifier",
+                label: "Tests",
+                isoIcon: "qualifier" as IsoIconName,
+                active: pathname.startsWith("/qualifier") || pathname.startsWith("/interviews"),
+              },
+            ].map((tab) => (
+              <Link
+                key={tab.label}
+                href={tab.href}
+                onClick={() => {
+                  const targetPath = tab.href.split("?")[0];
+                  if (targetPath !== pathname) {
+                    setNavigating(true);
+                    triggerScreenLoad();
+                    setTimeout(() => setNavigating(false), 600);
+                  }
+                }}
+                aria-current={tab.active ? "page" : undefined}
+                className={`rl-mobile-tab-item flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 px-1 no-underline ${
+                  tab.active
+                    ? "text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold"
+                    : "text-[var(--ink-3)] font-semibold"
+                }`}
+              >
+                <span
+                  className={`flex items-center justify-center rounded-full px-3 py-0.5 transition-colors ${
+                    tab.active ? "bg-[#4F46E5]/12 dark:bg-[#6366F1]/22" : "bg-transparent"
+                  }`}
+                >
+                  <RoleLoopIsoIcon name={tab.isoIcon} size={20} />
+                </span>
+                <span className="text-[10.5px] leading-none tracking-tight">{tab.label}</span>
+              </Link>
+            ))}
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="More app sections"
+              className={`rl-mobile-tab-item flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 px-1 cursor-pointer ${
+                mobileOpen
+                  ? "text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold"
+                  : "text-[var(--ink-3)] font-semibold"
+              }`}
+            >
+              <span
+                className={`flex items-center justify-center rounded-full px-3 py-0.5 transition-colors ${
+                  mobileOpen ? "bg-[#4F46E5]/12 dark:bg-[#6366F1]/22" : "bg-transparent"
+                }`}
+              >
+                <Menu className="h-[19px] w-[19px]" />
+              </span>
+              <span className="text-[10.5px] leading-none tracking-tight">Menu</span>
+            </button>
+          </div>
+        </nav>
       </div>
 
       {upgradeModalOpen && (
@@ -1169,7 +1260,7 @@ export function AppShell({
             if (e.target === e.currentTarget) setUpgradeModalOpen(false);
           }}
         >
-          <div className="w-full max-w-4xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5 sm:p-5 shadow-[var(--sh-xl)] space-y-3 my-auto">
+          <div className="rl-sheet-enter w-full max-w-4xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5 sm:p-5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] shadow-[var(--sh-xl)] space-y-3 my-auto overscroll-contain">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
               <Mark color="yellow">Switch to RoleLoop Pro · Razorpay Checkout</Mark>
               <button
@@ -1219,7 +1310,7 @@ export function AppShell({
             if (e.target === e.currentTarget) setHelpModalOpen(false);
           }}
         >
-          <div className="relative w-full max-w-2xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] shadow-2xl overflow-hidden my-auto">
+          <div className="rl-sheet-enter relative w-full max-w-2xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] shadow-2xl overflow-hidden my-auto overscroll-contain">
             <div className="flex items-start justify-between gap-4 border-b border-[var(--line)] bg-[var(--paper-2)] px-4 sm:px-6 py-4">
               <div className="space-y-1">
                 <span className="inline-flex items-center gap-2 font-mono text-[11px] font-black uppercase tracking-wider text-emerald-700">

@@ -77,7 +77,7 @@ export function ResumeSkillMatcher() {
               Get Recommendations
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
-            <label className="btn press !h-8 text-xs cursor-pointer inline-flex items-center gap-1.5">
+            <label className="btn press min-h-[40px] sm:min-h-0 sm:!h-8 text-xs cursor-pointer inline-flex items-center gap-1.5">
               <Upload className="h-3.5 w-3.5" />
               Upload .txt/.md
               <input
@@ -93,7 +93,7 @@ export function ResumeSkillMatcher() {
                 setResumeText(SAMPLE_FRESHER_RESUME);
                 handleAnalyze(SAMPLE_FRESHER_RESUME);
               }}
-              className="text-xs font-bold text-[var(--accent)] hover:underline cursor-pointer px-1"
+              className="inline-flex items-center min-h-[40px] sm:h-8 text-xs font-bold text-[var(--accent)] hover:underline cursor-pointer px-1"
             >
               Try Sample Resume
             </button>

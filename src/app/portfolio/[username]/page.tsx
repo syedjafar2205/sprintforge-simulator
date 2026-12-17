@@ -188,7 +188,7 @@ export default async function PortfolioPage({
             </div>
 
             {/* Circular SVG ATS Readiness Score Ring */}
-            <div className="flex items-center sm:flex-col sm:items-center gap-3 sm:gap-1.5 shrink-0 self-start sm:self-center rounded-2xl bg-white/[0.06] border border-white/10 px-4 py-3">
+            <div className="flex items-center justify-between sm:justify-center sm:flex-col sm:items-center gap-3 sm:gap-1.5 w-full sm:w-auto shrink-0 self-start sm:self-center rounded-2xl bg-white/[0.06] border border-white/10 px-4 py-3">
               <div className="relative h-[96px] w-[96px] flex items-center justify-center shrink-0">
                 <svg
                   width="96"

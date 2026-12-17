@@ -781,14 +781,14 @@ export function CodingArena({
             <div
               role="tablist"
               aria-label="Coding Arena view mode"
-              className="inline-flex flex-wrap items-center gap-1 rounded-[10px] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1"
+              className="inline-flex flex-nowrap w-full sm:w-auto overflow-x-auto no-scrollbar items-center gap-1 rounded-[10px] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1"
             >
               <button
                 type="button"
                 role="tab"
                 aria-selected={arenaMode === "problems"}
                 onClick={() => setArenaMode("problems")}
-                className={`h-8 px-3 rounded-[7px] text-xs font-extrabold transition-colors cursor-pointer ${
+                className={`min-h-[40px] sm:min-h-0 sm:h-8 px-3 rounded-[7px] text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   arenaMode === "problems"
                     ? "bg-[var(--accent)] text-white"
                     : "text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -801,7 +801,7 @@ export function CodingArena({
                 role="tab"
                 aria-selected={arenaMode === "assessments"}
                 onClick={() => setArenaMode("assessments")}
-                className={`h-8 px-3 rounded-[7px] text-xs font-extrabold transition-colors cursor-pointer ${
+                className={`min-h-[40px] sm:min-h-0 sm:h-8 px-3 rounded-[7px] text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   arenaMode === "assessments"
                     ? "bg-[var(--accent)] text-white"
                     : "text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -814,7 +814,7 @@ export function CodingArena({
                 role="tab"
                 aria-selected={arenaMode === "notebook"}
                 onClick={() => setArenaMode("notebook")}
-                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[7px] text-xs font-extrabold transition-colors cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-8 px-3 rounded-[7px] text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   arenaMode === "notebook"
                     ? "bg-[var(--accent)] text-white"
                     : "text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -831,7 +831,7 @@ export function CodingArena({
             <button
               type="button"
               onClick={startFriendDuel}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[9px] border border-[#4F46E5]/40 bg-[#4F46E5]/10 hover:bg-[#4F46E5]/20 text-xs font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-8 px-3 rounded-[9px] border border-[#4F46E5]/40 bg-[#4F46E5]/10 hover:bg-[#4F46E5]/20 text-xs font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] cursor-pointer transition-colors"
               title="Generate a shared 15-min 2-question duel link to challenge a friend"
             >
               <Share2 className="h-3.5 w-3.5 shrink-0" />
@@ -882,7 +882,7 @@ export function CodingArena({
       {/* Sticky Interactive Controls: Language Icons + Search + Pattern Dropdown + Difficulty Progression */}
       <Card
         data-tour="ch-sticky-controls"
-        className="sticky top-[56px] z-30 p-3 sm:p-4 space-y-2.5 bg-[var(--surface)]/95 backdrop-blur-sm shadow-[var(--sh-sm)]"
+        className="md:sticky md:top-[56px] z-30 p-3 sm:p-4 space-y-2.5 bg-[var(--surface)]/95 backdrop-blur-sm shadow-[var(--sh-sm)]"
       >
         <div
           data-tour="ch-filters"
@@ -915,6 +915,8 @@ export function CodingArena({
             <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="search"
+              enterKeyHint="search"
+              autoComplete="off"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -922,7 +924,7 @@ export function CodingArena({
               }}
               aria-label="Search challenges"
               placeholder={`Search ${lang.toUpperCase()} problems or topic...`}
-              className="rl-input h-9 !pl-8 !py-1.5 text-xs w-full"
+              className="rl-input min-h-[44px] sm:min-h-0 sm:h-9 !pl-8 !py-1.5 text-base sm:text-xs w-full"
             />
           </div>
         </div>
@@ -948,7 +950,7 @@ export function CodingArena({
                     setDifficultyFilter(diff);
                     setCurrentPage(1);
                   }}
-                  className={`h-8 px-1.5 rounded-[var(--r-sm)] text-[10.5px] font-extrabold cursor-pointer text-center whitespace-nowrap truncate transition-colors ${
+                  className={`min-h-[40px] px-1.5 rounded-[var(--r-sm)] text-[10.5px] font-extrabold cursor-pointer text-center whitespace-nowrap truncate transition-colors ${
                     selected
                       ? "bg-[var(--accent)] text-white"
                       : "text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
@@ -965,6 +967,36 @@ export function CodingArena({
               );
             }
           )}
+        </div>
+
+        {/* Mobile Popular Patterns quick filter chips */}
+        <div
+          aria-label="Popular patterns"
+          className="flex lg:hidden items-center overflow-x-auto no-scrollbar gap-1.5"
+        >
+          {(lang === "sql"
+            ? ["JOIN", "GROUP BY", "Window", "CTE", "Index", "Subquery", "Aggregate", "RANK"]
+            : ["Hash Map", "Stack", "Binary Search", "Two Pointer", "Sliding Window", "Tree", "Graph", "DP"]
+          ).map((topic) => {
+            const active = searchQuery.toLowerCase() === topic.toLowerCase();
+            return (
+              <button
+                key={topic}
+                type="button"
+                onClick={() => {
+                  setSearchQuery(active ? "" : topic);
+                  setCurrentPage(1);
+                }}
+                className={`shrink-0 whitespace-nowrap min-h-[36px] rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? "border-[#4F46E5] bg-[#4F46E5] text-white"
+                    : "border-[var(--line-soft)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[#4F46E5]/40 hover:text-[var(--ink)]"
+                }`}
+              >
+                {topic}
+              </button>
+            );
+          })}
         </div>
       </Card>
 
@@ -1255,7 +1287,7 @@ export function CodingArena({
                     size="sm"
                     disabled={pagination.currentPage <= 1}
                     onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                    className="!h-8 !px-2.5 text-xs"
+                    className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs"
                   >
                     Prev
                   </Button>
@@ -1273,7 +1305,7 @@ export function CodingArena({
                         type="button"
                         aria-current={pageItem === pagination.currentPage ? "page" : undefined}
                         onClick={() => setCurrentPage(pageItem)}
-                        className={`h-8 min-w-[32px] px-2 rounded-[var(--r-sm)] border font-mono text-xs font-extrabold transition-colors cursor-pointer ${
+                        className={`min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-[32px] sm:h-8 px-2 rounded-[var(--r-sm)] border font-mono text-xs font-extrabold transition-colors cursor-pointer ${
                           pageItem === pagination.currentPage
                             ? "border-[var(--ink)] bg-[var(--accent)] text-white"
                             : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[var(--ink)]"
@@ -1290,7 +1322,7 @@ export function CodingArena({
                     onClick={() =>
                       setCurrentPage((p) => Math.min(pagination.totalPages, p + 1))
                     }
-                    className="!h-8 !px-2.5 text-xs"
+                    className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs"
                   >
                     Next
                   </Button>
@@ -1360,7 +1392,7 @@ export function CodingArena({
                     key={dq.id}
                     type="button"
                     onClick={() => openChallenge(dq)}
-                    className={`rounded-lg border px-2 py-0.5 text-[11px] font-extrabold cursor-pointer ${
+                    className={`min-h-[36px] sm:min-h-0 rounded-lg border px-2.5 py-0.5 text-[11px] font-extrabold cursor-pointer ${
                       activeQuestion.id === dq.id
                         ? "border-[#4F46E5] bg-[#4F46E5] text-white"
                         : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)]"
@@ -1382,7 +1414,7 @@ export function CodingArena({
                 setCopiedDuelLink(true);
                 window.setTimeout(() => setCopiedDuelLink(false), 2200);
               }}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 h-7 text-[11px] font-extrabold text-[var(--ink)] cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 min-h-[40px] sm:min-h-0 sm:h-8 text-[11px] font-extrabold text-[var(--ink)] cursor-pointer"
             >
               {copiedDuelLink ? <Check className="h-3 w-3 text-emerald-600" /> : <Share2 className="h-3 w-3" />}
               {copiedDuelLink ? "Link Copied!" : "Copy Invite Link"}
@@ -1393,7 +1425,7 @@ export function CodingArena({
                 setDuelSession(null);
                 setActiveId(null);
               }}
-              className="rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 h-7 text-[11px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
+              className="rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 min-h-[40px] sm:min-h-0 sm:h-8 text-[11px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
             >
               Exit Duel
             </button>
@@ -1448,19 +1480,19 @@ export function CodingArena({
                 {formatOaCountdown(oaSecondsLeft)}
               </span>
               {oaSecondsLeft === 0 ? (
-                <Button type="button" size="sm" variant="primary" onClick={finishCompanyOa} className="!h-8 text-[11px]">
+                <Button type="button" size="sm" variant="primary" onClick={finishCompanyOa} className="min-h-[40px] sm:min-h-0 sm:!h-8 text-[11px]">
                   View Scorecard →
                 </Button>
               ) : oaIdx < oaExam.questions.length - 1 ? (
-                <Button type="button" size="sm" variant="primary" onClick={nextOaQuestion} className="!h-8 text-[11px]">
+                <Button type="button" size="sm" variant="primary" onClick={nextOaQuestion} className="min-h-[40px] sm:min-h-0 sm:!h-8 text-[11px]">
                   Next Question →
                 </Button>
               ) : (
-                <Button type="button" size="sm" variant="primary" onClick={finishCompanyOa} className="!h-8 text-[11px]">
+                <Button type="button" size="sm" variant="primary" onClick={finishCompanyOa} className="min-h-[40px] sm:min-h-0 sm:!h-8 text-[11px]">
                   Finish OA →
                 </Button>
               )}
-              <Button type="button" size="sm" onClick={finishCompanyOa} className="!h-8 text-[11px]">
+              <Button type="button" size="sm" onClick={finishCompanyOa} className="min-h-[40px] sm:min-h-0 sm:!h-8 text-[11px]">
                 Exit OA
               </Button>
             </div>
@@ -1477,7 +1509,7 @@ export function CodingArena({
                     key={oq.id}
                     type="button"
                     onClick={() => jumpToOaQuestion(i)}
-                    className={`h-7 px-2 rounded border font-mono text-[10.5px] font-black cursor-pointer ${
+                    className={`min-h-[36px] sm:min-h-0 sm:h-7 px-2.5 rounded border font-mono text-[10.5px] font-black cursor-pointer ${
                       isCurr
                         ? "border-[var(--accent)] bg-[var(--accent)] text-white"
                         : oqSolved
@@ -1498,7 +1530,7 @@ export function CodingArena({
       ) : (
       <Card
         data-tour="ch-editor"
-        className="sticky top-[56px] z-30 bg-[var(--surface)]/95 backdrop-blur-sm p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 shadow-[var(--sh-sm)]"
+        className="md:sticky md:top-[56px] z-30 bg-[var(--surface)]/95 backdrop-blur-sm p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 shadow-[var(--sh-sm)]"
       >
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <Button
@@ -1603,7 +1635,7 @@ export function CodingArena({
                 key={mPane.id}
                 type="button"
                 onClick={() => setMobileSolvePane(mPane.id)}
-                className={`h-8 rounded text-[11px] font-extrabold cursor-pointer ${
+                className={`min-h-[40px] sm:min-h-0 sm:h-8 rounded text-[11px] font-extrabold cursor-pointer ${
                   mobileSolvePane === mPane.id
                     ? "bg-[var(--ink)] text-[var(--surface)]"
                     : "text-[var(--ink-2)]"
@@ -1714,7 +1746,7 @@ export function CodingArena({
 
                 {/* Progressive Hints (clean & unobtrusive) */}
                 <div className="space-y-2 pt-1 border-t border-[var(--line-soft)]">
-                  <div className="flex flex-wrap gap-2 pr-20 sm:pr-0">
+                  <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
                       size="sm"
@@ -1979,7 +2011,7 @@ export function CodingArena({
                               setCopiedSolve(true);
                               setTimeout(() => setCopiedSolve(false), 2000);
                             }}
-                            className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--surface)] px-2 py-0.5 text-[10.5px] font-extrabold cursor-pointer"
+                            className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 rounded border border-[var(--ink)] bg-[var(--surface)] px-2.5 py-1 text-[10.5px] font-extrabold cursor-pointer"
                           >
                             {copiedSolve ? <Check className="h-3 w-3" /> : <Share2 className="h-3 w-3" />}
                             {copiedSolve ? "Copied!" : "Share Solve"}
@@ -1988,7 +2020,7 @@ export function CodingArena({
                             href={buildQualifierWhatsAppUrl(solveMsg)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded border border-[#12804a] bg-[#12804a] text-white px-2 py-0.5 text-[10.5px] font-extrabold no-underline"
+                            className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 rounded border border-[#12804a] bg-[#12804a] text-white px-2.5 py-1 text-[10.5px] font-extrabold no-underline"
                           >
                             WhatsApp
                           </a>
@@ -1996,7 +2028,7 @@ export function CodingArena({
                             href={buildAchievementLinkedInUrl(solveMsg)}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded border border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] px-2 py-0.5 text-[10.5px] font-extrabold no-underline"
+                            className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 rounded border border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] px-2.5 py-1 text-[10.5px] font-extrabold no-underline"
                           >
                             LinkedIn
                           </a>
@@ -2093,7 +2125,7 @@ export function CodingArena({
                         <thead className="bg-[var(--paper-2)] border-b border-[var(--ink)]">
                           <tr>
                             {resultState.sqlCols.map((col) => (
-                              <th key={col} className="px-2.5 py-1.5 font-extrabold">
+                              <th key={col} className="px-2.5 py-1.5 font-extrabold whitespace-nowrap">
                                 {col}
                               </th>
                             ))}
@@ -2106,7 +2138,7 @@ export function CodingArena({
                               className="border-b border-[var(--line-soft)] last:border-b-0"
                             >
                               {resultState.sqlCols!.map((col) => (
-                                <td key={col} className="px-2.5 py-1.5">
+                                <td key={col} className="px-2.5 py-1.5 whitespace-nowrap">
                                   {String(row[col] ?? "")}
                                 </td>
                               ))}
@@ -2118,7 +2150,7 @@ export function CodingArena({
                   )}
 
                 {resultState.stdout && (
-                  <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[#141413] text-[#E5E7EB] p-2.5 font-mono text-[11px] whitespace-pre-wrap">
+                  <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[#141413] text-[#E5E7EB] p-2.5 font-mono text-[11px] whitespace-pre-wrap overflow-x-auto break-words">
                     <div className="flex items-center gap-1.5 text-[10px] uppercase text-[#C8F558] mb-1">
                       <Terminal className="h-3 w-3" />
                       Console Output

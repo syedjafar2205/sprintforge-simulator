@@ -160,7 +160,7 @@ export function VerifiedCertificateModal({
                   <button
                     type="button"
                     onClick={() => setShowCustomize((s) => !s)}
-                    className="btn press !h-8 !px-2.5 text-xs"
+                    className="btn press min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs"
                   >
                     <SlidersHorizontal className="h-3.5 w-3.5" />
                     {showCustomize ? "Hide Controls" : "Customize Elements"}
@@ -169,7 +169,7 @@ export function VerifiedCertificateModal({
                     href={linkedInCertUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn press !h-8 !px-2.5 text-xs bg-[var(--yellow)] text-[#111] no-underline"
+                    className="btn press min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs bg-[var(--yellow)] text-[#111] no-underline"
                   >
                     <Share2 className="h-3.5 w-3.5" />
                     Post to LinkedIn
@@ -180,7 +180,7 @@ export function VerifiedCertificateModal({
                 type="button"
                 disabled={!isEarned}
                 onClick={handlePrintCertificate}
-                className="btn btn-primary press !h-8 !px-3 text-xs disabled:opacity-45 disabled:cursor-not-allowed"
+                className="btn btn-primary press min-h-[40px] sm:min-h-0 sm:!h-8 !px-3 text-xs disabled:opacity-45 disabled:cursor-not-allowed"
               >
                 <Printer className="h-3.5 w-3.5" />
                 {isEarned ? "Print / Save PDF" : "Locked (Demo Mode)"}
@@ -189,7 +189,7 @@ export function VerifiedCertificateModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close Digital Certificate"
-                className="btn press !h-8 !px-2.5 text-xs"
+                className="btn press min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs"
               >
                 <X className="h-3.5 w-3.5" />
                 Close
@@ -315,8 +315,8 @@ export function VerifiedCertificateModal({
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center"
               >
-                <div className="-rotate-12 rounded-xl border-4 border-[#dc2626]/40 bg-[#fffdf8]/75 px-6 py-3 text-center shadow-sm">
-                  <p className="font-mono text-xl sm:text-3xl font-black tracking-widest text-[#dc2626]/70 uppercase">
+                <div className="-rotate-12 rounded-xl border-4 border-[#dc2626]/40 bg-[#fffdf8]/75 px-3 py-2 sm:px-6 sm:py-3 text-center shadow-sm">
+                  <p className="font-mono text-sm sm:text-3xl font-black tracking-widest text-[#dc2626]/70 uppercase">
                     DEMO SAMPLE · PREVIEW
                   </p>
                   <p className="font-mono text-[10px] sm:text-xs font-extrabold text-[#dc2626]/80">

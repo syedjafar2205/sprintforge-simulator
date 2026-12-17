@@ -586,17 +586,17 @@ export function LaunchExperience({
               variant="primary"
               size="md"
               onClick={() => onOpenAuth({ portal: "student", studentTab: "login" })}
-              className="!h-9 sm:!h-11 !px-3 sm:!px-5 text-xs sm:text-sm !rounded-full whitespace-nowrap"
+              className="!h-10 sm:!h-11 !px-3 sm:!px-5 text-xs sm:text-sm !rounded-full whitespace-nowrap"
             >
               Sign In
               <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </Button>
-            <ThemeToggle className="!h-9 sm:!h-11 !px-2 sm:!px-3.5 text-xs sm:text-sm !rounded-full" />
+            <ThemeToggle className="!h-10 sm:!h-11 !px-2 sm:!px-3.5 text-xs sm:text-sm !rounded-full" />
             <button
               type="button"
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-label="Toggle navigation menu"
-              className="btn press md:hidden !h-9 !w-9 sm:!h-10 sm:!w-10 !p-0 !rounded-full shrink-0"
+              className="btn press md:hidden !h-10 !w-10 !p-0 !rounded-full shrink-0"
             >
               {mobileMenuOpen ? <X className="h-4.5 w-4.5 sm:h-5 sm:w-5" /> : <Menu className="h-4.5 w-4.5 sm:h-5 sm:w-5" />}
             </button>
@@ -706,7 +706,7 @@ export function LaunchExperience({
                     variant="primary"
                     size="lg"
                     onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
-                    className="!h-11 sm:!h-12 px-5 sm:px-6 text-sm sm:text-base shadow-md shadow-[#4F46E5]/20"
+                    className="w-full sm:w-auto justify-center !h-11 sm:!h-12 px-5 sm:px-6 text-sm sm:text-base shadow-md shadow-[#4F46E5]/20"
                   >
                     Get Started
                     <ArrowRight className="h-4 w-4" />
@@ -716,7 +716,7 @@ export function LaunchExperience({
                     type="button"
                     size="lg"
                     onClick={() => onOpenAuth({ portal: "institute", instituteTab: "login" })}
-                    className="!h-11 sm:!h-12 px-4 sm:px-5 text-sm"
+                    className="w-full sm:w-auto justify-center !h-11 sm:!h-12 px-4 sm:px-5 text-sm"
                   >
                     <Building2 className="h-4 w-4 text-[#4F46E5] dark:text-[#818CF8]" />
                     Institute Portal
@@ -784,7 +784,7 @@ export function LaunchExperience({
                       aria-label="Inside RoleLoop Live Walkthrough"
                       onPlay={() => setHeroVideoPlaying(true)}
                       onPause={() => setHeroVideoPlaying(false)}
-                      className="rl-hero-inline-video w-full aspect-video max-h-[62dvh] sm:max-h-[68dvh] object-contain block bg-[#0F1020]"
+                      className="rl-hero-inline-video w-full aspect-video max-h-[56svh] sm:max-h-[68svh] object-contain block bg-[#0F1020]"
                     />
                     {heroControlsVisible && (
                       <div
@@ -797,7 +797,7 @@ export function LaunchExperience({
                           type="button"
                           onClick={handleToggleHeroPlay}
                           aria-label={heroVideoPlaying ? "Pause walkthrough video" : "Play walkthrough video"}
-                          className="inline-flex items-center gap-1 rounded-full bg-[var(--accent)] px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer hover:opacity-95"
+                          className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 rounded-full bg-[var(--accent)] px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer hover:opacity-95"
                         >
                           {heroVideoPlaying ? (
                             <Pause className="h-3 w-3 shrink-0" />
@@ -811,7 +811,7 @@ export function LaunchExperience({
                           onClick={handleRestartHeroVideo}
                           aria-label="Restart walkthrough video"
                           title="Restart video"
-                          className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[#EEF2FF] hover:text-[#4F46E5] dark:hover:bg-[#312E81]/60 dark:hover:text-[#C7D2FE] cursor-pointer transition-colors"
+                          className="inline-flex h-9 w-9 sm:h-6 sm:w-6 items-center justify-center rounded-full border border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[#EEF2FF] hover:text-[#4F46E5] dark:hover:bg-[#312E81]/60 dark:hover:text-[#C7D2FE] cursor-pointer transition-colors"
                         >
                           <RotateCcw className="h-3 w-3 shrink-0" />
                         </button>
@@ -821,7 +821,7 @@ export function LaunchExperience({
 
                   <div className="border-t border-[var(--line-mid)] bg-[var(--paper-2)] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[var(--ink-2)]">
                     <span className="leading-snug">
-                      Visual Hub · 171 AI Lessons · AI Workflows · Agent Guide · Coding Arena · Work Tools · ATS Portfolio
+                      Visual Hub · 176 AI Lessons · AI Workflows · System Design Sim · 125 Projects · Qualifier · ATS Portfolio
                     </span>
                     <button
                       type="button"
@@ -963,7 +963,7 @@ export function LaunchExperience({
                       VERIFIED
                     </span>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div className="rounded-[var(--r-sm)] border border-white/12 bg-white/[0.06] p-3 space-y-1">
                       <p className="font-mono text-[10px] text-indigo-200/80">DAY 1–2 · SPEC &amp; SCHEMA</p>
                       <p className="font-semibold text-white">UNIQUE constraint + 409 conflict spec</p>
@@ -1210,7 +1210,7 @@ export function LaunchExperience({
                     <p className="text-base sm:text-lg font-bold tracking-wide text-[#1B1B4B]">
                       PRIYA SHARMA
                     </p>
-                    <p className="text-[10px] sm:text-[11px] text-[#333]">
+                    <p className="text-[10px] sm:text-[11px] text-[#333] break-words">
                       +91 00000 00000 | priya@vitstudent.ac.in | portfolio/priya_strict
                     </p>
                   </div>
@@ -1239,7 +1239,7 @@ export function LaunchExperience({
                     <ul className="list-disc pl-4 space-y-0.5 text-[#222]">
                       <li>Engineered atomic flash-sale locks &amp; cut SQL P95 latency by 64% (94% test coverage).</li>
                     </ul>
-                    <ul className="grid grid-cols-2 gap-x-4 list-disc pl-4 pt-1 text-[10px] text-[#222]">
+                    <ul className="grid grid-cols-1 min-[400px]:grid-cols-2 gap-x-4 list-disc pl-4 pt-1 text-[10px] text-[#222]">
                       <li>Java, Python, TypeScript</li>
                       <li>PostgreSQL &amp; Indexing</li>
                       <li>React, Next.js &amp; APIs</li>
@@ -1706,7 +1706,7 @@ export function LaunchExperience({
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-t border-[var(--line-mid)] bg-[var(--paper-2)] px-3 sm:px-4 py-2.5 shrink-0">
               <p className="text-[11px] sm:text-xs font-semibold text-[var(--ink-2)]">
-                Recorded live in RoleLoop — 4K 60fps walkthrough. Track 1 (57 SQL lessons) &amp; Project 1 Days 1–5 are free.
+                Recorded live in RoleLoop — 57s 4K 60fps walkthrough. Track 1 (57 SQL lessons) &amp; Project 1 Days 1–5 are free.
               </p>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <a

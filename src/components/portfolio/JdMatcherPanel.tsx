@@ -63,7 +63,7 @@ export function JdMatcherPanel({
             <button
               type="button"
               onClick={() => setJdText(SAMPLE_MNC_JD)}
-              className="inline-flex items-center h-7 px-2.5 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[#4F46E5]/40 text-[11px] font-semibold text-[var(--ink)] cursor-pointer transition-colors"
+              className="inline-flex items-center h-9 sm:h-7 px-2.5 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[#4F46E5]/40 text-[11px] font-semibold text-[var(--ink)] cursor-pointer transition-colors"
             >
               Load Sample SDE JD
             </button>
@@ -125,7 +125,7 @@ export function JdMatcherPanel({
                     {item.status === "gap" && (
                       <Link
                         href={item.recommendedHref}
-                        className="inline-flex items-center h-7 px-2.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[10.5px] font-semibold shrink-0 no-underline transition-colors"
+                        className="inline-flex items-center h-9 sm:h-7 px-2.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-[10.5px] font-semibold shrink-0 no-underline transition-colors"
                       >
                         Close Gap →
                       </Link>

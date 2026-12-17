@@ -145,7 +145,7 @@ export default function SprintDeliveryFlowPage() {
   if (!data || !activeStep || !studentStep) {
     return (
       <AppShell groupName="Team Workflow" phaseNumber={1} sprintNumber={1}>
-        <div className="min-h-[60vh]" aria-hidden="true" />
+        <div className="min-h-[60dvh]" aria-hidden="true" />
       </AppShell>
     );
   }
@@ -239,7 +239,7 @@ export default function SprintDeliveryFlowPage() {
                     role="tab"
                     aria-selected={selected}
                     onClick={() => setViewMode(tab.id)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-2.5 py-1.5 rounded-md whitespace-nowrap transition-colors cursor-pointer ${
                       selected
                         ? "bg-[var(--accent)] text-white shadow-xs"
                         : "text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -276,14 +276,14 @@ export default function SprintDeliveryFlowPage() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+              <div className="flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-2.5 pb-2 sm:grid sm:grid-cols-2 lg:grid-cols-5 sm:overflow-visible">
                 {SPRINT_FLOW_STAGES.map((stage) => {
                   const stageSteps = steps.filter((s) => s.stageNumber === stage.stageNumber);
                   const isStageActive = stageFilter === stage.stageNumber;
                   return (
                     <div
                       key={stage.stageNumber}
-                      className={`rounded-[10px] border p-2.5 space-y-2 transition-colors ${
+                      className={`w-[260px] shrink-0 snap-start sm:w-auto rounded-[10px] border p-2.5 space-y-2 transition-colors ${
                         isStageActive
                           ? "border-[var(--accent)] bg-[var(--accent-soft)]/50"
                           : "border-[var(--line-mid)] bg-[var(--paper-2)]/70"
@@ -362,7 +362,7 @@ export default function SprintDeliveryFlowPage() {
                   variant="primary"
                   disabled={savingRole}
                   onClick={() => void handleCommitRoleToWorkspace(activeStep.roleId)}
-                  className="!h-8 !px-3 text-xs font-extrabold"
+                  className="w-full sm:w-auto min-h-[40px] sm:!h-8 !px-3 text-xs font-extrabold"
                 >
                   Work as {activeStep.roleDef.name} &rarr;
                 </Button>
@@ -574,7 +574,7 @@ export default function SprintDeliveryFlowPage() {
                     key={p.step}
                     type="button"
                     onClick={() => setLifecyclePhaseIdx(idx)}
-                    className={`rounded-[var(--r-sm)] border px-2.5 py-2 text-left text-xs font-extrabold transition-colors cursor-pointer ${
+                    className={`last:col-span-2 sm:last:col-span-1 rounded-[var(--r-sm)] border px-2.5 py-2 text-left text-xs font-extrabold transition-colors cursor-pointer ${
                       lifecyclePhaseIdx === idx
                         ? "border-[var(--accent)] bg-[var(--accent)] text-white shadow-sm"
                         : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"

@@ -219,18 +219,18 @@ export function CodeEditorBox({
         <div
           ref={gutterRef}
           aria-hidden="true"
-          className="select-none shrink-0 bg-[#161722] text-[#565F89] border-r border-[#2E3044] py-3 px-2 text-right text-[11px] leading-6 overflow-hidden tabular-nums"
+          className="select-none shrink-0 bg-[#161722] text-[#565F89] border-r border-[#2E3044] py-3 px-2 text-right text-xs leading-6 sm:text-[11px] sm:leading-6 overflow-hidden tabular-nums"
           style={{ minWidth: "2.45rem" }}
         >
           {Array.from({ length: lineCount }, (_, idx) => (
-            <div key={idx}>{idx + 1}</div>
+            <div key={idx} className="h-6 leading-6">{idx + 1}</div>
           ))}
         </div>
         <div className="relative flex-1 min-w-0 bg-[#1A1B26]">
           <pre
             ref={highlightRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 m-0 py-3 px-2.5 sm:px-3 text-xs leading-6 font-mono whitespace-pre overflow-hidden"
+            className="pointer-events-none absolute inset-0 m-0 py-3 px-2.5 sm:px-3 text-base leading-6 sm:text-xs sm:leading-6 font-mono whitespace-pre overflow-hidden"
           >
             {highlightedLines.map((tokens, idx) => (
               <div key={idx} className="min-h-6">
@@ -275,7 +275,7 @@ export function CodeEditorBox({
             autoCapitalize="none"
             autoCorrect="off"
             wrap="off"
-            className="rl-code-textarea rl-code-scroll relative z-10 block w-full min-w-0 bg-transparent text-transparent caret-[#FDE047] selection:bg-[#3554F5]/40 placeholder:text-[#565F89] py-3 px-2.5 sm:px-3 text-xs leading-6 font-mono whitespace-pre overflow-x-auto overflow-y-auto focus:outline-none resize-y"
+            className="rl-code-textarea rl-code-scroll relative z-10 block w-full min-w-0 bg-transparent text-transparent caret-[#FDE047] selection:bg-[#3554F5]/40 placeholder:text-[#565F89] py-3 px-2.5 sm:px-3 text-base leading-6 sm:text-xs sm:leading-6 font-mono whitespace-pre overflow-x-auto overflow-y-auto focus:outline-none resize-y"
           />
         </div>
       </div>
@@ -284,7 +284,7 @@ export function CodeEditorBox({
       <div
         role="toolbar"
         aria-label="Mobile quick code symbols"
-        className="flex md:hidden items-center gap-1.5 px-2.5 pr-24 py-2 bg-[#161722] border-t border-[#2E3044] overflow-x-auto no-scrollbar"
+        className="flex md:hidden items-center gap-1.5 px-2.5 py-2 bg-[#161722] border-t border-[#2E3044] overflow-x-auto no-scrollbar"
       >
         {MOBILE_QUICK_KEYS.map((item) => (
           <button
@@ -293,7 +293,7 @@ export function CodeEditorBox({
             aria-label={item.aria}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => handleInsertQuickKey(item.snippet, item.offset)}
-            className="shrink-0 rounded-[6px] border border-[#3B3E58] bg-[#25273A] active:bg-[#3554F5] active:text-white px-2.5 py-1.5 text-xs font-bold text-[#E2E8F0] cursor-pointer"
+            className="inline-flex items-center justify-center shrink-0 min-h-[40px] min-w-[38px] rounded-[6px] border border-[#3B3E58] bg-[#25273A] active:bg-[#3554F5] active:text-white px-2.5 py-1.5 text-xs font-bold text-[#E2E8F0] cursor-pointer"
           >
             {item.label}
           </button>

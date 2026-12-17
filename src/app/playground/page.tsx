@@ -809,7 +809,7 @@ export default function ZeroInstallPlaygroundPage() {
           <div
             role="tablist"
             aria-label="Playground lab mode"
-            className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-1 shadow-[var(--sh-sm)]"
+            className="flex flex-nowrap overflow-x-auto no-scrollbar max-w-full items-center gap-1 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-1 shadow-[var(--sh-sm)]"
           >
             {(
               [
@@ -824,7 +824,7 @@ export default function ZeroInstallPlaygroundPage() {
                 role="tab"
                 aria-selected={playgroundLabMode === m.id}
                 onClick={() => setPlaygroundLabMode(m.id)}
-                className={`h-8 px-3 rounded-lg text-xs font-extrabold transition-colors cursor-pointer ${
+                className={`min-h-[38px] sm:min-h-0 sm:h-8 px-3 rounded-lg text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   playgroundLabMode === m.id
                     ? "bg-[var(--accent)] text-white"
                     : "text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -953,11 +953,12 @@ export default function ZeroInstallPlaygroundPage() {
                 <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
+                  enterKeyHint="search"
                   value={catalogSearch}
                   onChange={(e) => setCatalogSearch(e.target.value)}
                   aria-label="Search 40 coding exams"
                   placeholder="Search 40 exams by title, language (JS, Python, Java, SQL) or #..."
-                  className="rl-input !pl-8 !py-1.5 text-xs"
+                  className="rl-input !pl-8 !py-1.5 text-base sm:text-xs"
                 />
               </div>
               {(() => {
@@ -1139,7 +1140,7 @@ export default function ZeroInstallPlaygroundPage() {
                   {pastedChars > 0 ? ` · Pasted: ${pastedChars} chars` : ""}
                 </p>
               </div>
-              <div className="flex flex-nowrap overflow-x-auto sm:flex-wrap gap-1.5 w-full sm:w-auto pb-0.5">
+              <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5 w-full sm:w-auto pb-0.5">
                 {!oaMode &&
                   STARTERS[lang].templates.map((tpl) => (
                   <Button
@@ -1194,45 +1195,49 @@ export default function ZeroInstallPlaygroundPage() {
                   value={stdinInput}
                   onChange={(e) => setStdinInput(e.target.value)}
                   placeholder="Optional: line 1 for first input(), line 2 for second..."
-                  className="w-full rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2 font-mono text-xs"
+                  className="w-full rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2 font-mono text-base sm:text-xs"
                 />
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="primary"
-                disabled={running}
-                onClick={() => void handleRun()}
-                className="flex-1 sm:flex-none !min-h-[42px]"
-              >
-                <Play className="h-4 w-4" />
-                {running
-                  ? "Running..."
-                  : oaMode
-                    ? "Submit Exam Solution"
-                    : "Run Code"}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={aiReviewLoading}
-                onClick={() => void handleFreeAiCodeCheck()}
-                className="!min-h-[42px] shrink-0"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
-                {aiReviewLoading ? "Checking..." : "Free AI Bug & Speed Check"}
-              </Button>
-              <input
-                value={snippetTitle}
-                onChange={(e) => setSnippetTitle(e.target.value)}
-                placeholder="Name snippet to bookmark..."
-                className="rl-input !w-full sm:!w-auto sm:flex-1 min-w-0 !py-1.5 text-xs"
-              />
-              <Button type="button" size="sm" onClick={handleSaveSnippet} className="shrink-0">
-                <BookmarkPlus className="h-3.5 w-3.5" />
-                Save
-              </Button>
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="primary"
+                  disabled={running}
+                  onClick={() => void handleRun()}
+                  className="flex-1 sm:flex-none !min-h-[42px]"
+                >
+                  <Play className="h-4 w-4" />
+                  {running
+                    ? "Running..."
+                    : oaMode
+                      ? "Submit Exam Solution"
+                      : "Run Code"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={aiReviewLoading}
+                  onClick={() => void handleFreeAiCodeCheck()}
+                  className="!min-h-[42px] shrink-0"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  {aiReviewLoading ? "Checking..." : "Free AI Bug & Speed Check"}
+                </Button>
+              </div>
+              <div className="flex items-center gap-2 w-full sm:flex-1 min-w-0">
+                <input
+                  value={snippetTitle}
+                  onChange={(e) => setSnippetTitle(e.target.value)}
+                  placeholder="Name snippet to bookmark..."
+                  className="rl-input flex-1 min-w-0 !py-1.5 min-h-[38px] sm:min-h-0 text-base sm:text-xs"
+                />
+                <Button type="button" size="sm" onClick={handleSaveSnippet} className="shrink-0 min-h-[38px] sm:min-h-0">
+                  <BookmarkPlus className="h-3.5 w-3.5" />
+                  Save
+                </Button>
+              </div>
             </div>
           </Card>
 
@@ -1252,14 +1257,15 @@ export default function ZeroInstallPlaygroundPage() {
                     setAutoPlaying(false);
                     setRightPanelTab("console");
                   }}
-                  className={`min-h-[36px] px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                  className={`min-h-[40px] sm:min-h-0 sm:h-9 px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                     rightPanelTab === "console"
                       ? "bg-[var(--ink)] text-white"
                       : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                   }`}
                 >
                   <Terminal className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">Console</span>
+                  <span className="sm:hidden truncate">Console</span>
+                  <span className="hidden sm:inline truncate">Console</span>
                 </button>
                 <button
                   type="button"
@@ -1269,28 +1275,30 @@ export default function ZeroInstallPlaygroundPage() {
                     setAutoPlaying(false);
                     setRightPanelTab("explain");
                   }}
-                  className={`min-h-[36px] px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                  className={`min-h-[40px] sm:min-h-0 sm:h-9 px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                     rightPanelTab === "explain"
                       ? "bg-[var(--ink)] text-white"
                       : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                   }`}
                 >
                   <ListTree className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">Explain Lines</span>
+                  <span className="sm:hidden truncate">Explain</span>
+                  <span className="hidden sm:inline truncate">Explain Lines</span>
                 </button>
                 <button
                   type="button"
                   role="tab"
                   aria-selected={rightPanelTab === "debug"}
                   onClick={() => setRightPanelTab("debug")}
-                  className={`min-h-[36px] px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                  className={`min-h-[40px] sm:min-h-0 sm:h-9 px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                     rightPanelTab === "debug"
                       ? "bg-[var(--ink)] text-white"
                       : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                   }`}
                 >
                   <Bug className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">Step Debugger</span>
+                  <span className="sm:hidden truncate">Debug</span>
+                  <span className="hidden sm:inline truncate">Step Debugger</span>
                 </button>
               </div>
             )}
@@ -1594,7 +1602,7 @@ export default function ZeroInstallPlaygroundPage() {
                           setCopiedOutput(true);
                           setTimeout(() => setCopiedOutput(false), 1500);
                         }}
-                        className="!h-7 !px-2 text-[10px]"
+                        className="min-h-[36px] sm:min-h-0 sm:!h-7 !px-2.5 sm:!px-2 text-[10px]"
                       >
                         <Copy className="h-3 w-3" />
                         {copiedOutput ? "Copied!" : "Copy"}
@@ -1603,7 +1611,7 @@ export default function ZeroInstallPlaygroundPage() {
                         type="button"
                         size="sm"
                         onClick={() => setOutput(null)}
-                        className="!h-7 !px-2 text-[10px]"
+                        className="min-h-[36px] sm:min-h-0 sm:!h-7 !px-2.5 sm:!px-2 text-[10px]"
                       >
                         Clear
                       </Button>
@@ -1703,7 +1711,7 @@ export default function ZeroInstallPlaygroundPage() {
                         type="button"
                         aria-label={`Delete ${s.title}`}
                         onClick={() => handleDeleteSnippet(s.id)}
-                        className="p-1 text-[var(--danger)] hover:opacity-80"
+                        className="inline-flex items-center justify-center h-9 w-9 sm:h-auto sm:w-auto sm:p-1 text-[var(--danger)] hover:opacity-80 shrink-0"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

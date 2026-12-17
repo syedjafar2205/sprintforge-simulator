@@ -295,7 +295,7 @@ export function StudentAuthCard({
                 setOtp("");
                 setError(null);
               }}
-              className={`px-2.5 py-1 text-xs font-extrabold rounded-[calc(var(--r-sm)-3px)] transition-colors ${
+              className={`px-2.5 py-2 sm:py-1 text-xs font-extrabold rounded-[calc(var(--r-sm)-3px)] transition-colors ${
                 mode === "register"
                   ? "bg-[var(--ink)] text-[var(--surface)]"
                   : "text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -312,7 +312,7 @@ export function StudentAuthCard({
                 setOtp("");
                 setError(null);
               }}
-              className={`px-2.5 py-1 text-xs font-extrabold rounded-[calc(var(--r-sm)-3px)] transition-colors ${
+              className={`px-2.5 py-2 sm:py-1 text-xs font-extrabold rounded-[calc(var(--r-sm)-3px)] transition-colors ${
                 mode === "login"
                   ? "bg-[var(--ink)] text-[var(--surface)]"
                   : "text-[var(--ink-2)] hover:text-[var(--ink)]"

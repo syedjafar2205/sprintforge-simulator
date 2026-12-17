@@ -802,13 +802,13 @@ export function JiraTool({
       {/* Filter Toolbar */}
       <div className="bg-white border-b border-[#DFE1E6] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <div className="relative min-w-0 w-48 sm:w-56">
+          <div className="relative min-w-0 w-full sm:w-48">
             <Search className="h-3.5 w-3.5 text-[#5E6C84] absolute left-2 top-1/2 -translate-y-1/2" />
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search key, label, assignee..."
-              className="rounded border border-[#DFE1E6] bg-[#FAFBFC] pl-7 pr-2.5 py-1 text-xs w-full min-w-0"
+              className="rounded border border-[#DFE1E6] bg-[#FAFBFC] pl-7 pr-2.5 py-1 text-base sm:text-xs w-full min-w-0"
             />
           </div>
           <select
@@ -864,7 +864,7 @@ export function JiraTool({
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
             placeholder="Describe new sprint ticket..."
-            className="flex-1 min-w-[200px] rounded border border-[#DFE1E6] bg-white px-2.5 py-1"
+            className="flex-1 min-w-0 w-full sm:min-w-[200px] rounded border border-[#DFE1E6] bg-white px-2.5 py-1"
             required
           />
           <select
@@ -1063,7 +1063,7 @@ export function JiraTool({
       ) : (
         <div className="flex flex-col lg:grid lg:grid-cols-12 lg:flex-1 lg:min-h-0 p-3 sm:p-4 gap-4 lg:overflow-y-auto">
           {/* 4 Drag-and-Drop Kanban Columns */}
-          <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5 items-start">
+          <div className="lg:col-span-7 flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-3 pb-2 md:grid md:grid-cols-2 xl:grid-cols-4 md:overflow-visible items-start">
             {COLUMN_META.map((colMeta) => {
               const col = colMeta.id;
               const companionsInCol = filteredCompanions.filter((t) => t.col === col);
@@ -1079,7 +1079,7 @@ export function JiraTool({
                       setDraggingKey(null);
                     }
                   }}
-                  className={`rounded p-2 space-y-2 min-h-[300px] border transition-colors ${
+                  className={`w-[280px] shrink-0 snap-start md:w-auto rounded p-2 space-y-2 min-h-[300px] border transition-colors ${
                     overWip
                       ? "bg-[#FFEBE6] border-[#BF2600]"
                       : "bg-[#EBECF0] border-transparent"
@@ -1128,7 +1128,7 @@ export function JiraTool({
                               key={target}
                               type="button"
                               onClick={() => moveTicketToColumn(ticketKey, target)}
-                              className="rounded bg-[#DEEBFF] text-[#0052CC] px-1.5 py-0.5 text-[10px] font-bold cursor-pointer"
+                              className="rounded bg-[#DEEBFF] text-[#0052CC] min-h-[32px] px-2 py-1 text-[10px] font-bold cursor-pointer"
                             >
                               → {target.replace("_", " ")}
                             </button>
@@ -1172,7 +1172,7 @@ export function JiraTool({
                               e.stopPropagation();
                               moveTicketToColumn(c.key, nextCol);
                             }}
-                            className="rounded bg-[#F4F5F7] hover:bg-[#DEEBFF] text-[#0052CC] px-1.5 py-0.5 font-bold text-[9px] cursor-pointer"
+                            className="rounded bg-[#F4F5F7] hover:bg-[#DEEBFF] text-[#0052CC] min-h-[32px] px-2 py-1 font-bold text-[9px] cursor-pointer"
                           >
                             → {nextCol.replace("_", " ")}
                           </button>

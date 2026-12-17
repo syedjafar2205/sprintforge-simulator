@@ -118,11 +118,13 @@ export function AtsResumeStudioModal({
     if (!open) return;
     const el = sheetInnerRef.current;
     if (!el) return;
+    const isNarrowViewport =
+      typeof window !== "undefined" && window.innerWidth < 1024;
     const prevZoom = el.style.zoom;
     el.style.zoom = "1";
     const measuredHeight = el.scrollHeight;
     const computed = computeResumeA4Fit(measuredHeight);
-    el.style.zoom = String(computed.fitScale);
+    el.style.zoom = isNarrowViewport ? "1" : String(computed.fitScale);
     setA4Fit((prev) =>
       prev.fitScale === computed.fitScale &&
       prev.densityMode === computed.densityMode &&
@@ -366,9 +368,17 @@ export function AtsResumeStudioModal({
 
   function handlePrintAtsResume() {
     if (typeof window === "undefined") return;
+    const el = sheetInnerRef.current;
+    const prevZoom = el ? el.style.zoom : "";
+    if (el) {
+      el.style.zoom = String(a4Fit.fitScale);
+    }
     document.body.setAttribute("data-print-resume", "1");
     const cleanup = () => {
       document.body.removeAttribute("data-print-resume");
+      if (el) {
+        el.style.zoom = window.innerWidth < 1024 ? "1" : prevZoom || String(a4Fit.fitScale);
+      }
       window.removeEventListener("afterprint", cleanup);
     };
     window.addEventListener("afterprint", cleanup);
@@ -629,7 +639,7 @@ export function AtsResumeStudioModal({
               <button
                 type="button"
                 onClick={handleResetToProof}
-                className="btn press !h-8 !px-2.5 text-xs"
+                className="btn press min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2.5 text-xs"
                 title="Load Full A4 Template + Sync RoleLoop Proof"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -638,7 +648,7 @@ export function AtsResumeStudioModal({
               <button
                 type="button"
                 onClick={handlePrintAtsResume}
-                className="btn btn-primary press !h-8 !px-3 text-xs"
+                className="btn btn-primary press min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-3 text-xs"
               >
                 <Printer className="h-3.5 w-3.5" />
                 Print / Save A4 PDF
@@ -647,7 +657,7 @@ export function AtsResumeStudioModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close ATS Resume Preview"
-                className="btn press !h-8 !px-2.5 text-xs"
+                className="btn press min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2.5 text-xs"
               >
                 <X className="h-3.5 w-3.5" />
                 Close
@@ -926,7 +936,7 @@ export function AtsResumeStudioModal({
                         disabled={idx === 0}
                         onClick={() => moveSection(idx, -1)}
                         aria-label={`Move ${ATS_SECTION_LABELS[key]} up`}
-                        className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] p-1 disabled:opacity-35 cursor-pointer"
+                        className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 rounded border border-[var(--line-mid)] bg-[var(--paper-2)] p-1 disabled:opacity-35 cursor-pointer"
                       >
                         <ArrowUp className="h-3 w-3" />
                       </button>
@@ -935,7 +945,7 @@ export function AtsResumeStudioModal({
                         disabled={idx === data.sectionOrder.length - 1}
                         onClick={() => moveSection(idx, 1)}
                         aria-label={`Move ${ATS_SECTION_LABELS[key]} down`}
-                        className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] p-1 disabled:opacity-35 cursor-pointer"
+                        className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 rounded border border-[var(--line-mid)] bg-[var(--paper-2)] p-1 disabled:opacity-35 cursor-pointer"
                       >
                         <ArrowDown className="h-3 w-3" />
                       </button>
@@ -1106,7 +1116,7 @@ export function AtsResumeStudioModal({
                             disabled={itemIdx === 0}
                             onClick={() => moveItem(listKey, itemIdx, -1)}
                             aria-label={`Move ${item.title} up`}
-                            className="rounded border border-[var(--line-mid)] bg-[var(--surface)] p-1 disabled:opacity-35 cursor-pointer"
+                            className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 rounded border border-[var(--line-mid)] bg-[var(--surface)] p-1 disabled:opacity-35 cursor-pointer"
                           >
                             <ArrowUp className="h-3 w-3" />
                           </button>
@@ -1115,7 +1125,7 @@ export function AtsResumeStudioModal({
                             disabled={itemIdx === items.length - 1}
                             onClick={() => moveItem(listKey, itemIdx, 1)}
                             aria-label={`Move ${item.title} down`}
-                            className="rounded border border-[var(--line-mid)] bg-[var(--surface)] p-1 disabled:opacity-35 cursor-pointer"
+                            className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 rounded border border-[var(--line-mid)] bg-[var(--surface)] p-1 disabled:opacity-35 cursor-pointer"
                           >
                             <ArrowDown className="h-3 w-3" />
                           </button>
@@ -1123,7 +1133,7 @@ export function AtsResumeStudioModal({
                             type="button"
                             onClick={() => duplicateItem(listKey, item)}
                             aria-label={`Duplicate ${item.title}`}
-                            className="rounded border border-[var(--line-mid)] bg-[var(--surface)] p-1 cursor-pointer"
+                            className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 rounded border border-[var(--line-mid)] bg-[var(--surface)] p-1 cursor-pointer"
                           >
                             <Copy className="h-3 w-3" />
                           </button>
@@ -1131,7 +1141,7 @@ export function AtsResumeStudioModal({
                             type="button"
                             onClick={() => removeItem(listKey, item.id)}
                             aria-label={`Remove ${item.title}`}
-                            className="rounded border border-[#d4291b]/50 bg-[var(--surface)] p-1 text-[#d4291b] cursor-pointer"
+                            className="inline-flex items-center justify-center min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 rounded border border-[#d4291b]/50 bg-[var(--surface)] p-1 text-[#d4291b] cursor-pointer"
                           >
                             <Trash2 className="h-3 w-3" />
                           </button>
@@ -1334,13 +1344,18 @@ export function AtsResumeStudioModal({
             }`}
           >
             <div
-              className="rl-ats-resume-sheet w-full max-w-[740px] min-h-[1046px] print:min-h-0 mx-auto rounded-[var(--r-lg)] border-2 border-[#181816] bg-white text-[#111111] px-6 py-5 sm:px-8 sm:py-6 shadow-2xl overflow-hidden print:overflow-visible"
+              className="rl-ats-resume-sheet w-full max-w-[740px] lg:min-h-[1046px] print:min-h-0 mx-auto rounded-[var(--r-lg)] border-2 border-[#181816] bg-white text-[#111111] px-4 py-5 sm:px-8 sm:py-6 shadow-2xl overflow-hidden print:overflow-visible"
               style={{ fontFamily: sheetFontFamily }}
             >
               <div
                 ref={sheetInnerRef}
                 className="rl-ats-resume-inner w-full"
-                style={{ zoom: a4Fit.fitScale }}
+                style={{
+                  zoom:
+                    typeof window !== "undefined" && window.innerWidth < 1024
+                      ? 1
+                      : a4Fit.fitScale,
+                }}
               >
               {/* Centered Header + Tagline + Selectable Contact Icons */}
               <header className="text-center space-y-1 pb-1.5">

@@ -227,26 +227,31 @@ export default function OnboardingPage() {
   }
 
   if (!loaded) {
-    return <div className="min-h-screen bg-[var(--paper)]" aria-hidden="true" />;
+    return <div className="min-h-dvh bg-[var(--paper)]" aria-hidden="true" />;
   }
 
   return (
-    <div className="min-h-screen bg-[var(--paper)] flex flex-col">
-      <header className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+    <div className="min-h-dvh bg-[var(--paper)] flex flex-col">
+      <header className="w-full max-w-4xl mx-auto px-4 sm:px-6 pb-4 pt-[max(1rem,env(safe-area-inset-top,0px))] flex items-center justify-between gap-3">
         <Link href="/" className="inline-flex items-center">
           <RoleLoopBrand size={26} />
         </Link>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <Button size="sm" variant="default" onClick={() => void handleSignOut()}>
+          <Button
+            size="sm"
+            variant="default"
+            onClick={() => void handleSignOut()}
+            className="min-h-[40px] sm:min-h-0"
+          >
             <LogOut className="h-3.5 w-3.5" />
             Sign out
           </Button>
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-4 pb-12 pt-2">
-        <Card className="w-full max-w-xl p-6 sm:p-8 bg-[var(--surface)] space-y-5">
+      <main className="flex-1 flex items-center justify-center px-4 pb-[max(3rem,env(safe-area-inset-bottom,0px))] pt-2">
+        <Card className="w-full max-w-xl p-4 sm:p-8 bg-[var(--surface)] space-y-5">
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1.5 min-w-0 flex-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -256,7 +261,7 @@ export default function OnboardingPage() {
                     : "Step 1 of 2 · 10-Second Setup"}
                 </Mark>
                 {userEmail && (
-                  <span className="text-[11px] font-bold text-[var(--ink-3)] truncate">
+                  <span className="text-[11px] font-bold text-[var(--ink-3)] truncate max-w-full">
                     {userEmail}
                   </span>
                 )}
@@ -399,7 +404,7 @@ export default function OnboardingPage() {
                     key={dept}
                     type="button"
                     onClick={() => setSelectedDeptPill(dept)}
-                    className={`px-3 py-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-xs font-extrabold transition-colors cursor-pointer ${
+                    className={`min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-xs font-extrabold transition-colors cursor-pointer ${
                       selectedDeptPill === dept
                         ? "bg-[var(--ink)] text-[var(--surface)]"
                         : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
@@ -483,7 +488,7 @@ export default function OnboardingPage() {
                     key={yr}
                     type="button"
                     onClick={() => setGraduationYear(yr)}
-                    className={`px-3 py-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-xs font-extrabold transition-colors cursor-pointer ${
+                    className={`min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-xs font-extrabold transition-colors cursor-pointer ${
                       graduationYear === yr
                         ? "bg-[var(--ink)] text-[var(--surface)]"
                         : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
@@ -545,7 +550,7 @@ export default function OnboardingPage() {
               accentColor="blue"
               size="lg"
               disabled={busy}
-              className="w-full justify-center"
+              className="w-full justify-center whitespace-normal text-center"
             >
               {busy ? (
                 <>

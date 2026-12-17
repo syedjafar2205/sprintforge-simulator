@@ -71,6 +71,12 @@ function CompanyToolsContent() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<ToolTab | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(true);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setIsFullscreen(false);
+    }
+  }, []);
   const [showSteps, setShowSteps] = useState(false);
   const [toolsTourOpen, setToolsTourOpen, closeToolsTour] = useFirstTimeScreenTour(
     "tools",
@@ -493,7 +499,7 @@ function CompanyToolsContent() {
         <div
           className={
             isFullscreen
-              ? "fixed inset-0 z-50 flex flex-col bg-[var(--paper)] overflow-hidden"
+              ? "fixed inset-0 z-50 h-dvh pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] flex flex-col bg-[var(--paper)] overflow-hidden"
               : "space-y-4"
           }
         >
@@ -535,7 +541,7 @@ function CompanyToolsContent() {
                           setActiveTool(t);
                           setDemoNotice(null);
                         }}
-                        className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 min-h-[38px] sm:h-8 px-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
                           isActive
                             ? "bg-[var(--accent)] text-white shadow-sm"
                             : "text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] border border-transparent hover:border-[var(--line-mid)]"
@@ -556,7 +562,7 @@ function CompanyToolsContent() {
                     variant="primary"
                     onClick={handleRunToolDemo}
                     title={guide.demoLabel}
-                    className="!h-8 !px-2.5 text-xs whitespace-nowrap"
+                    className="min-h-[38px] sm:!h-8 !px-2.5 text-xs whitespace-nowrap"
                   >
                     <Play className="h-3 w-3 shrink-0" />
                     <span>Try Example</span>
@@ -566,7 +572,7 @@ function CompanyToolsContent() {
                     size="sm"
                     onClick={() => setShowSteps((s) => !s)}
                     aria-expanded={showSteps}
-                    className={`!h-8 !px-2.5 text-xs whitespace-nowrap ${
+                    className={`min-h-[38px] sm:!h-8 !px-2.5 text-xs whitespace-nowrap ${
                       showSteps ? "!border-[var(--accent)] !text-[var(--accent)]" : ""
                     }`}
                   >
@@ -578,7 +584,7 @@ function CompanyToolsContent() {
                     size="sm"
                     onClick={() => setIsFullscreen((f) => !f)}
                     aria-label={isFullscreen ? "Exit full screen" : "Enter full screen"}
-                    className="!h-8 !px-2.5 text-xs shrink-0"
+                    className="min-h-[38px] sm:!h-8 !px-2.5 text-xs shrink-0"
                   >
                     {isFullscreen ? (
                       <>
@@ -595,7 +601,7 @@ function CompanyToolsContent() {
                   {isFullscreen && (
                     <Link
                       href="/workspace"
-                      className="btn press !h-8 !px-2.5 text-xs whitespace-nowrap shrink-0"
+                      className="btn press min-h-[38px] sm:!h-8 !px-2.5 text-xs whitespace-nowrap shrink-0"
                     >
                       Workspace &rarr;
                     </Link>
@@ -764,7 +770,7 @@ function CompanyToolsContent() {
               </div>
             </div>
 
-            <Card variant="flat" className="p-3.5 pr-24 sm:p-4 sm:pr-40 flex flex-wrap items-center justify-between gap-2">
+            <Card variant="flat" className="p-3.5 sm:p-4 sm:pr-40 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Mark color={ws.roleDef.color}>{ws.roleDef.shortLabel}</Mark>
                 <span className="text-xs font-bold truncate">

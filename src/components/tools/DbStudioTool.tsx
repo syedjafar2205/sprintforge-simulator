@@ -231,7 +231,7 @@ export function DbStudioTool({
             PostgreSQL Engine (Read/Write Sandbox)
           </span>
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5 max-w-full">
           {[
             {
               label: "Zero-Stock Rows",
@@ -257,7 +257,7 @@ export function DbStudioTool({
                 updateActiveSql(preset.sql);
                 runWithTracking(preset.sql);
               }}
-              className="rounded border border-[#30363D] bg-[#21262D] hover:bg-[#30363D] px-2 py-1 text-[10px] font-bold cursor-pointer"
+              className="rounded border border-[#30363D] bg-[#21262D] hover:bg-[#30363D] min-h-[34px] sm:min-h-0 px-2 py-1 text-[10px] font-bold whitespace-nowrap shrink-0 cursor-pointer"
             >
               {preset.label}
             </button>
@@ -274,7 +274,7 @@ export function DbStudioTool({
                 key={t}
                 type="button"
                 onClick={() => setSidebarTab(t)}
-                className={`rounded py-1 text-[10px] font-bold uppercase cursor-pointer ${
+                className={`rounded min-h-[34px] sm:min-h-0 py-1 text-[10px] font-bold uppercase cursor-pointer ${
                   sidebarTab === t ? "bg-[#238636] text-white" : "bg-[#21262D] text-[#8B949E]"
                 }`}
               >
@@ -318,7 +318,7 @@ export function DbStudioTool({
                           runWithTracking(q);
                         }}
                         title="Insert Sample Row"
-                        className="text-[9px] rounded bg-[#238636]/30 text-[#3FB950] px-1.5 py-0.5 font-bold cursor-pointer"
+                        className="text-[9px] rounded bg-[#238636]/30 text-[#3FB950] min-h-[34px] sm:min-h-0 px-1.5 py-0.5 font-bold cursor-pointer"
                       >
                         + Row
                       </button>
@@ -329,7 +329,7 @@ export function DbStudioTool({
                           updateActiveSql(q);
                           runWithTracking(q);
                         }}
-                        className="text-[9px] rounded bg-[#21262D] px-1.5 py-0.5 text-[#D29922] cursor-pointer"
+                        className="text-[9px] rounded bg-[#21262D] min-h-[34px] sm:min-h-0 px-1.5 py-0.5 text-[#D29922] cursor-pointer"
                       >
                         EXPLAIN
                       </button>
@@ -453,7 +453,7 @@ export function DbStudioTool({
                   setActiveTabId(id);
                   setSqlQuery(next.sql);
                 }}
-                className="inline-flex items-center gap-1 rounded bg-[#21262D] hover:bg-[#30363D] px-2 py-1 text-[10.5px] font-bold text-[#CCC] cursor-pointer"
+                className="inline-flex items-center gap-1 rounded bg-[#21262D] hover:bg-[#30363D] min-h-[34px] sm:min-h-0 px-2 py-1 text-[10.5px] font-bold text-[#CCC] cursor-pointer"
               >
                 <Plus className="h-3 w-3" /> Tab
               </button>
@@ -519,7 +519,7 @@ export function DbStudioTool({
                       <button
                         type="button"
                         onClick={handleCopyJson}
-                        className="inline-flex items-center gap-1 rounded border border-[#30363D] bg-[#21262D] hover:bg-[#30363D] px-2 py-0.5 text-[10px] font-sans font-bold text-[#E6EDF3] cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded border border-[#30363D] bg-[#21262D] hover:bg-[#30363D] min-h-[34px] sm:min-h-0 px-2 py-0.5 text-[10px] font-sans font-bold text-[#E6EDF3] cursor-pointer"
                       >
                         {copiedJson ? <Check className="h-3 w-3 text-[#3FB950]" /> : <Copy className="h-3 w-3" />}
                         {copiedJson ? "Copied!" : "Copy JSON"}
@@ -527,7 +527,7 @@ export function DbStudioTool({
                       <button
                         type="button"
                         onClick={handleExportCsv}
-                        className="inline-flex items-center gap-1 rounded border border-[#30363D] bg-[#21262D] hover:bg-[#30363D] px-2 py-0.5 text-[10px] font-sans font-bold text-[#58A6FF] cursor-pointer"
+                        className="inline-flex items-center gap-1 rounded border border-[#30363D] bg-[#21262D] hover:bg-[#30363D] min-h-[34px] sm:min-h-0 px-2 py-0.5 text-[10px] font-sans font-bold text-[#58A6FF] cursor-pointer"
                       >
                         <Download className="h-3 w-3" />
                         Export CSV

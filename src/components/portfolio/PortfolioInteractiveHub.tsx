@@ -151,7 +151,7 @@ export function PortfolioQrSeal({
   const cells = useMemo(() => buildMatrixCells(`${seed}:${username}`), [seed, username]);
 
   return (
-    <div className="shrink-0 flex items-center gap-3 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] px-3.5 py-2.5 shadow-[var(--sh-sm)]">
+    <div className="shrink-0 max-w-full min-w-0 flex items-center gap-3 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] px-3.5 py-2.5 shadow-[var(--sh-sm)]">
       <svg
         width="56"
         height="56"
@@ -175,10 +175,10 @@ export function PortfolioQrSeal({
           )
         )}
       </svg>
-      <div className="text-[11px] font-mono leading-tight">
+      <div className="text-[11px] font-mono leading-tight min-w-0 max-w-full">
         <p className="font-bold text-[#4F46E5] dark:text-[#A5B4FC]">VERIFY LIVE</p>
-        <p className="text-[var(--ink)] font-semibold">/portfolio/{username}</p>
-        <p className="text-[10px] text-[var(--ink-3)] mt-0.5">{seed}</p>
+        <p className="text-[var(--ink)] font-semibold break-all">/portfolio/{username}</p>
+        <p className="text-[10px] text-[var(--ink-3)] mt-0.5 break-all">{seed}</p>
       </div>
     </div>
   );
@@ -418,7 +418,7 @@ export function PortfolioInteractiveHub({
               role="tab"
               aria-selected={active}
               onClick={() => setActiveTab(tab.id)}
-              className={`h-9 px-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer truncate ${
+              className={`h-10 sm:h-9 px-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer truncate ${
                 idx === 4 ? "col-span-2 sm:col-span-1" : ""
               } ${
                 active
@@ -523,7 +523,7 @@ export function PortfolioInteractiveHub({
                       <button
                         type="button"
                         onClick={() => copyText(`b-${idx}`, bullet)}
-                        className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[#4F46E5]/40 text-[var(--ink-2)] shrink-0 cursor-pointer transition-colors"
+                        className="inline-flex items-center justify-center h-9 w-9 sm:h-7 sm:w-7 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[#4F46E5]/40 text-[var(--ink-2)] shrink-0 cursor-pointer transition-colors"
                         title="Copy resume bullet"
                         aria-label="Copy resume bullet"
                       >
@@ -657,14 +657,14 @@ export function PortfolioInteractiveHub({
                 Filter submitted tickets, PR links, and interview STAR stories by keyword or role.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
+            <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+              <div className="relative flex-1 sm:flex-none w-full sm:w-auto">
                 <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search deliverables..."
-                  className="h-9 pl-8 pr-3 rounded-xl border border-[var(--line-mid)] bg-[var(--field)] text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none focus:border-[#4F46E5] w-44 sm:w-52"
+                  className="h-9 pl-8 pr-3 rounded-xl border border-[var(--line-mid)] bg-[var(--field)] text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none focus:border-[#4F46E5] w-full sm:w-52"
                   aria-label="Search verified deliverables"
                 />
               </div>
@@ -739,7 +739,7 @@ export function PortfolioInteractiveHub({
                       <button
                         type="button"
                         onClick={() => copyText(`dd-${dd.id}`, dd.starSummary!)}
-                        className="inline-flex items-center justify-center h-7 w-7 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[#4F46E5]/40 text-[var(--ink-2)] shrink-0 cursor-pointer transition-colors"
+                        className="inline-flex items-center justify-center h-9 w-9 sm:h-7 sm:w-7 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[#4F46E5]/40 text-[var(--ink-2)] shrink-0 cursor-pointer transition-colors"
                         aria-label="Copy STAR summary"
                       >
                         {copiedId === `dd-${dd.id}` ? (

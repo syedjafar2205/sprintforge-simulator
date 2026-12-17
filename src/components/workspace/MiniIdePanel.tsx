@@ -234,6 +234,7 @@ export function MiniIdePanel({
     dragResizeRef.current = { startY: clientY, startH: outputHeight };
     const onMove = (e: MouseEvent | TouchEvent) => {
       if (!dragResizeRef.current) return;
+      if ("touches" in e && e.cancelable) e.preventDefault();
       const curY = "touches" in e ? (e.touches[0]?.clientY ?? clientY) : e.clientY;
       const delta = dragResizeRef.current.startY - curY;
       const nextH = Math.max(96, Math.min(420, dragResizeRef.current.startH + delta));
@@ -248,7 +249,7 @@ export function MiniIdePanel({
     };
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
-    window.addEventListener("touchmove", onMove, { passive: true });
+    window.addEventListener("touchmove", onMove, { passive: false });
     window.addEventListener("touchend", onUp);
   }
   const [offlineStatus, setOfflineStatus] = useState<string>("Auto-save Ready");
@@ -867,7 +868,7 @@ export function MiniIdePanel({
           <button
             type="button"
             onClick={() => setShowExplorerDrawer((v) => !v)}
-            className={`shrink-0 rounded-[6px] border px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+            className={`shrink-0 min-h-[36px] rounded-[6px] border px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
               showExplorerDrawer
                 ? "border-[#67E8F9] bg-[#25273A] text-[#67E8F9]"
                 : "border-[#3B3E58] bg-[#1F202E] text-[#CBD5E1] hover:bg-[#25273A]"
@@ -880,7 +881,7 @@ export function MiniIdePanel({
             type="button"
             disabled={runningCode}
             onClick={() => void handleRunActiveCode()}
-            className="shrink-0 rounded-[6px] bg-[#22C55E] hover:bg-[#16A34A] disabled:opacity-50 text-[#052E16] px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
+            className="shrink-0 min-h-[36px] rounded-[6px] bg-[#22C55E] hover:bg-[#16A34A] disabled:opacity-50 text-[#052E16] px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
           >
             <Play className="h-3 w-3 fill-current" />
             {runningCode ? "Running..." : "Run Code"}
@@ -889,7 +890,7 @@ export function MiniIdePanel({
             type="button"
             disabled={runningCode}
             onClick={() => void handleRunTests()}
-            className="shrink-0 rounded-[6px] bg-[#3554F5] hover:bg-[#2A44D4] disabled:opacity-50 text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+            className="shrink-0 min-h-[36px] rounded-[6px] bg-[#3554F5] hover:bg-[#2A44D4] disabled:opacity-50 text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
           >
             <Play className="h-3 w-3" />
             Run Unit Tests
@@ -898,7 +899,7 @@ export function MiniIdePanel({
             <button
               type="button"
               onClick={() => setShowPreview((v) => !v)}
-              className="shrink-0 rounded-[6px] bg-[#6E40C9] hover:bg-[#8957E5] text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+              className="shrink-0 min-h-[34px] rounded-[6px] bg-[#6E40C9] hover:bg-[#8957E5] text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
             >
               <Eye className="h-3 w-3" />
               {showPreview ? "Hide Preview" : "Live Preview"}
@@ -908,7 +909,7 @@ export function MiniIdePanel({
             type="button"
             onClick={() => setUseMonaco((v) => !v)}
             title="Switch between Syntax Editor and Monaco Smart Editor"
-            className={`shrink-0 rounded-[6px] border px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
+            className={`shrink-0 min-h-[34px] rounded-[6px] border px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
               useMonaco
                 ? "border-[#67E8F9] bg-[#1E3A5F] text-white"
                 : "border-[#3B3E58] bg-[#1F202E] text-[#CBD5E1] hover:bg-[#25273A]"
@@ -922,7 +923,7 @@ export function MiniIdePanel({
               <button
                 type="button"
                 onClick={() => void downloadWorkspaceAsZip(`roleloop-${projectSlug}.zip`, files)}
-                className="shrink-0 rounded-[6px] border border-[#3B3E58] bg-[#1F202E] hover:bg-[#25273A] text-[#CBD5E1] px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                className="shrink-0 min-h-[34px] rounded-[6px] border border-[#3B3E58] bg-[#1F202E] hover:bg-[#25273A] text-[#CBD5E1] px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                 title="Download full multi-file project + .devcontainer.json as ZIP"
               >
                 <Download className="h-3 w-3" />
@@ -932,7 +933,7 @@ export function MiniIdePanel({
                 href={buildGitHubCodespacesUrl(projectSlug)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden sm:inline-flex shrink-0 items-center gap-1 rounded-[6px] border border-[#3B3E58] bg-[#1F202E] hover:bg-[#25273A] text-[#CBD5E1] px-2 py-1 text-[11px] font-bold no-underline"
+                className="hidden sm:inline-flex shrink-0 min-h-[34px] items-center gap-1 rounded-[6px] border border-[#3B3E58] bg-[#1F202E] hover:bg-[#25273A] text-[#CBD5E1] px-2 py-1 text-[11px] font-bold no-underline"
                 title="Open project in RoleLoop Cloud Workspace"
               >
                 <ExternalLink className="h-3 w-3" />
@@ -944,7 +945,7 @@ export function MiniIdePanel({
             type="button"
             onClick={handleResetStarter}
             title="Reset code to clean starter"
-            className="shrink-0 rounded-[6px] border border-[#3B3E58] bg-[#1F202E] hover:bg-[#25273A] text-[#CBD5E1] px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+            className="shrink-0 min-h-[34px] rounded-[6px] border border-[#3B3E58] bg-[#1F202E] hover:bg-[#25273A] text-[#CBD5E1] px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
           >
             <RotateCcw className="h-3 w-3" />
             Reset
@@ -953,7 +954,7 @@ export function MiniIdePanel({
             type="button"
             onClick={handleLoadGuidedStarter}
             title="Load a beginner-friendly fill-in-the-blank starter with 1-2 ____ blanks"
-            className="shrink-0 rounded-[6px] border border-[#6366F1] bg-[#312E81] hover:bg-[#3730A3] text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+            className="shrink-0 min-h-[34px] rounded-[6px] border border-[#6366F1] bg-[#312E81] hover:bg-[#3730A3] text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
           >
             <Wand2 className="h-3 w-3" />
             Guided Starter (Fill Blanks)
@@ -967,7 +968,7 @@ export function MiniIdePanel({
                   committed ? `https://github.com/roleloop/${projectSlug}/pull/143` : undefined
                 )
               }
-              className="shrink-0 rounded-[6px] bg-[#238636] hover:bg-[#2EA043] text-white px-2.5 py-1 text-[11px] font-bold cursor-pointer"
+              className="shrink-0 min-h-[34px] rounded-[6px] bg-[#238636] hover:bg-[#2EA043] text-white px-2.5 py-1 text-[11px] font-bold cursor-pointer"
             >
               Use Code in Submission ↓
             </button>
@@ -1054,8 +1055,11 @@ export function MiniIdePanel({
                     setActiveFileIdx(idx);
                     setRunOutput(null);
                     onActiveCodeChangeRef.current?.(f.content);
+                    if (typeof window !== "undefined" && window.innerWidth < 768) {
+                      setShowExplorerDrawer(false);
+                    }
                   }}
-                  className={`w-full text-left px-2 py-1 rounded-[5px] text-[11px] font-mono truncate flex items-center justify-between gap-1 cursor-pointer ${
+                  className={`w-full min-h-[36px] text-left px-2 py-1.5 rounded-[5px] text-[11px] font-mono truncate flex items-center justify-between gap-1 cursor-pointer ${
                     idx === activeFileIdx
                       ? "bg-[#25273A] text-white font-bold"
                       : "text-[#94A3B8] hover:bg-[#1F202E] hover:text-[#E2E8F0]"
@@ -1086,7 +1090,7 @@ export function MiniIdePanel({
                           [folderName]: !isOpen,
                         }))
                       }
-                      className="w-full flex items-center gap-1 px-1 py-1 text-[10px] font-mono uppercase tracking-wider text-[#CBD5E1] hover:bg-[#1F202E] rounded cursor-pointer"
+                      className="w-full min-h-[36px] flex items-center gap-1 px-1 py-1.5 text-[10px] font-mono uppercase tracking-wider text-[#CBD5E1] hover:bg-[#1F202E] rounded cursor-pointer"
                     >
                       {isOpen ? (
                         <ChevronDown className="h-3 w-3 shrink-0 text-[#94A3B8]" />
@@ -1113,8 +1117,11 @@ export function MiniIdePanel({
                               setActiveFileIdx(idx);
                               setRunOutput(null);
                               onActiveCodeChangeRef.current?.(f.content);
+                              if (typeof window !== "undefined" && window.innerWidth < 768) {
+                                setShowExplorerDrawer(false);
+                              }
                             }}
-                            className={`w-full text-left pl-5 pr-2 py-1 rounded-[5px] text-[11px] font-mono truncate flex items-center justify-between gap-1 cursor-pointer ${
+                            className={`w-full min-h-[36px] text-left pl-5 pr-2 py-1.5 rounded-[5px] text-[11px] font-mono truncate flex items-center justify-between gap-1 cursor-pointer ${
                               idx === activeFileIdx
                                 ? "bg-[#25273A] text-white font-bold"
                                 : "text-[#CBD5E1] hover:bg-[#1F202E]"
@@ -1336,7 +1343,7 @@ export function MiniIdePanel({
                     <button
                       type="button"
                       onClick={() => setPreviewWidth("mobile")}
-                      className={`rounded px-1.5 py-0.5 font-bold ${
+                      className={`min-h-[32px] rounded px-2.5 py-1 font-bold cursor-pointer ${
                         previewWidth === "mobile"
                           ? "bg-[#3554F5] text-white"
                           : "bg-[#333] text-[#CCC]"
@@ -1347,7 +1354,7 @@ export function MiniIdePanel({
                     <button
                       type="button"
                       onClick={() => setPreviewWidth("desktop")}
-                      className={`rounded px-1.5 py-0.5 font-bold ${
+                      className={`min-h-[32px] rounded px-2.5 py-1 font-bold cursor-pointer ${
                         previewWidth === "desktop"
                           ? "bg-[#3554F5] text-white"
                           : "bg-[#333] text-[#CCC]"
@@ -1411,18 +1418,18 @@ export function MiniIdePanel({
                 const y = e.touches[0]?.clientY;
                 if (typeof y === "number") handleOutputDragStart(y);
               }}
-              className="h-3.5 bg-[#1B1D2C] hover:bg-[#252840] border-t border-b border-[#2E3044] flex items-center justify-center cursor-row-resize select-none transition-colors group"
+              className="h-5 sm:h-3.5 touch-none bg-[#1B1D2C] hover:bg-[#252840] border-t border-b border-[#2E3044] flex items-center justify-center cursor-row-resize select-none transition-colors group"
               title="Drag up or down to resize Output panel"
             >
               <GripHorizontal className="h-3.5 w-3.5 text-[#64748B] group-hover:text-[#A5B4FC]" />
             </div>
 
             <div className="bg-[#161722] border-b border-[#2E3044] px-3 py-1.5 flex items-center justify-between gap-2 text-[10px] font-mono uppercase">
-              <div className="flex flex-nowrap overflow-x-auto items-center gap-3 min-w-0">
+              <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => setBottomTab("output")}
-                  className={`shrink-0 font-bold pb-0.5 border-b-2 cursor-pointer ${
+                  className={`shrink-0 font-bold py-1.5 min-h-[34px] sm:py-0 sm:min-h-0 sm:pb-0.5 border-b-2 cursor-pointer ${
                     bottomTab === "output"
                       ? "border-[#67E8F9] text-white"
                       : "border-transparent text-[#64748B] hover:text-[#CBD5E1]"
@@ -1433,7 +1440,7 @@ export function MiniIdePanel({
                 <button
                   type="button"
                   onClick={() => setBottomTab("problems")}
-                  className={`shrink-0 font-bold pb-0.5 border-b-2 cursor-pointer ${
+                  className={`shrink-0 font-bold py-1.5 min-h-[34px] sm:py-0 sm:min-h-0 sm:pb-0.5 border-b-2 cursor-pointer ${
                     bottomTab === "problems"
                       ? "border-[#67E8F9] text-white"
                       : "border-transparent text-[#64748B] hover:text-[#CBD5E1]"
@@ -1444,7 +1451,7 @@ export function MiniIdePanel({
                 <button
                   type="button"
                   onClick={() => setBottomTab("terminal")}
-                  className={`shrink-0 font-bold pb-0.5 border-b-2 cursor-pointer ${
+                  className={`shrink-0 font-bold py-1.5 min-h-[34px] sm:py-0 sm:min-h-0 sm:pb-0.5 border-b-2 cursor-pointer ${
                     bottomTab === "terminal"
                       ? "border-[#67E8F9] text-white"
                       : "border-transparent text-[#64748B] hover:text-[#CBD5E1]"
@@ -1455,7 +1462,7 @@ export function MiniIdePanel({
                 <button
                   type="button"
                   onClick={() => setBottomTab("quality")}
-                  className={`shrink-0 font-bold pb-0.5 border-b-2 cursor-pointer ${
+                  className={`shrink-0 font-bold py-1.5 min-h-[34px] sm:py-0 sm:min-h-0 sm:pb-0.5 border-b-2 cursor-pointer ${
                     bottomTab === "quality"
                       ? "border-[#86EFAC] text-[#86EFAC]"
                       : "border-transparent text-[#64748B] hover:text-[#CBD5E1]"
@@ -1473,7 +1480,7 @@ export function MiniIdePanel({
                   onClick={() => setOutputHeight((h) => Math.min(420, h + 90))}
                   aria-label="Expand output panel"
                   title="Expand Output panel upward"
-                  className="inline-flex items-center justify-center h-5 w-5 rounded border border-[#3B3E58] bg-[#25273A] hover:bg-[#353852] text-[#CBD5E1] hover:text-white cursor-pointer"
+                  className="inline-flex items-center justify-center h-8 w-8 sm:h-5 sm:w-5 rounded border border-[#3B3E58] bg-[#25273A] hover:bg-[#353852] text-[#CBD5E1] hover:text-white cursor-pointer"
                 >
                   <ChevronUp className="h-3.5 w-3.5" />
                 </button>
@@ -1482,7 +1489,7 @@ export function MiniIdePanel({
                   onClick={() => setOutputHeight((h) => Math.max(96, h - 90))}
                   aria-label="Collapse output panel"
                   title="Collapse Output panel downward"
-                  className="inline-flex items-center justify-center h-5 w-5 rounded border border-[#3B3E58] bg-[#25273A] hover:bg-[#353852] text-[#CBD5E1] hover:text-white cursor-pointer"
+                  className="inline-flex items-center justify-center h-8 w-8 sm:h-5 sm:w-5 rounded border border-[#3B3E58] bg-[#25273A] hover:bg-[#353852] text-[#CBD5E1] hover:text-white cursor-pointer"
                 >
                   <ChevronDown className="h-3.5 w-3.5" />
                 </button>
@@ -1638,8 +1645,9 @@ export function MiniIdePanel({
                   <input
                     value={terminalCmd}
                     onChange={(e) => setTerminalCmd(e.target.value)}
+                    enterKeyHint="send"
                     placeholder='Type "run", "npm test", "sonar", "git status", or "help"...'
-                    className="flex-1 bg-transparent text-white focus:outline-none"
+                    className="flex-1 min-w-0 bg-transparent text-base sm:text-[11px] text-white focus:outline-none"
                   />
                 </form>
               </div>

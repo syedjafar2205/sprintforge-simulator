@@ -416,6 +416,9 @@ export function QualifierClient({
 
   useEffect(() => {
     if (view !== "exam" || !strictOaMode) return;
+    const isCoarsePointer =
+      typeof window !== "undefined" &&
+      Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
     const onVis = () => {
       if (document.hidden) {
         setTabSwitchCount((c) => c + 1);
@@ -423,10 +426,14 @@ export function QualifierClient({
     };
     const onBlur = () => setTabSwitchCount((c) => c + 1);
     document.addEventListener("visibilitychange", onVis);
-    window.addEventListener("blur", onBlur);
+    if (!isCoarsePointer) {
+      window.addEventListener("blur", onBlur);
+    }
     return () => {
       document.removeEventListener("visibilitychange", onVis);
-      window.removeEventListener("blur", onBlur);
+      if (!isCoarsePointer) {
+        window.removeEventListener("blur", onBlur);
+      }
     };
   }, [view, strictOaMode]);
 
@@ -443,7 +450,17 @@ export function QualifierClient({
     setSavingNotice(null);
     setView("exam");
     if (strictOaMode && typeof document !== "undefined") {
-      document.documentElement.requestFullscreen?.().catch(() => {});
+      const reqFs = document.documentElement.requestFullscreen;
+      if (typeof reqFs === "function") {
+        try {
+          const maybePromise = reqFs.call(document.documentElement);
+          if (maybePromise && typeof maybePromise.catch === "function") {
+            maybePromise.catch(() => {});
+          }
+        } catch {
+          // Fullscreen API unsupported or blocked (e.g. iOS Safari)
+        }
+      }
     }
   }
 
@@ -566,14 +583,14 @@ export function QualifierClient({
                         {completedCount}/{weeklyMocks.length} Attempted
                       </span>
                     </div>
-                    <p className="text-xs text-[var(--ink-2)] mt-0.5 truncate">
+                    <p className="text-xs text-[var(--ink-2)] mt-0.5 line-clamp-2 sm:truncate">
                       Timed placement assessments · Aptitude, reasoning &amp; technical CS patterns
                     </p>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0" data-tour="qf-week">
-                  <div className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] px-2.5 h-8 text-xs">
+                  <div className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] px-2.5 min-h-[40px] sm:h-8 text-xs">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
                     <label
                       htmlFor="qualifier-week-select"
@@ -626,7 +643,7 @@ export function QualifierClient({
                   <button
                     type="button"
                     onClick={() => setLeaderboardOpen(true)}
-                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[var(--line-soft)] bg-[var(--surface)] hover:border-[#4F46E5]/40 hover:bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink)] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[40px] sm:h-8 px-3 rounded-lg border border-[var(--line-soft)] bg-[var(--surface)] hover:border-[#4F46E5]/40 hover:bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink)] transition-colors cursor-pointer"
                   >
                     <Award className="h-3.5 w-3.5 text-[#4F46E5] dark:text-[#818CF8]" />
                     <span>XP Rank</span>
@@ -640,7 +657,7 @@ export function QualifierClient({
                   {!canUseAllMocks && (
                     <Link
                       href="/pricing?upgrade=pro"
-                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm transition-colors no-underline"
+                      className="inline-flex items-center gap-1.5 min-h-[40px] sm:h-8 px-3 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm transition-colors no-underline"
                     >
                       <Sparkles className="h-3.5 w-3.5" />
                       Unlock Pro
@@ -1034,7 +1051,7 @@ export function QualifierClient({
         {view === "exam" && (
           <div className="space-y-4">
             {/* Sticky Timed Exam Bar */}
-            <div className="sticky top-[56px] z-30 rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)]/95 backdrop-blur-md px-3.5 sm:px-4 py-3 shadow-[var(--sh)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)]/95 backdrop-blur-md px-3.5 sm:px-4 py-2 sm:py-3 shadow-[var(--sh)] flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 sm:gap-3">
               <div className="flex items-center justify-between gap-2 min-w-0">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 min-w-0">
@@ -1071,32 +1088,41 @@ export function QualifierClient({
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 {strictOaMode && (
                   <span
-                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 font-mono text-[10.5px] font-semibold ${
+                    aria-label={`Proctor · ${tabSwitchCount} Switches`}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2 sm:px-2.5 py-1 font-mono text-[10.5px] font-semibold ${
                       tabSwitchCount > 0
                         ? "border-rose-500/35 bg-rose-500/10 text-rose-600 dark:text-rose-300"
                         : "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                     }`}
                   >
                     <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-                    Proctor · {tabSwitchCount} Switches
+                    <span className="sm:hidden">{tabSwitchCount} sw</span>
+                    <span className="hidden sm:inline">Proctor · {tabSwitchCount} Switches</span>
                   </span>
                 )}
 
                 <div className="inline-flex rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-0.5 text-[11px] font-semibold">
                   <button
                     type="button"
+                    aria-label="Aptitude (1–15)"
                     disabled={strictOaMode && oaSection === "coding"}
                     onClick={() => setQIdx(0)}
-                    className={`px-2.5 py-1 rounded-lg transition-colors disabled:opacity-45 cursor-pointer ${
+                    className={`inline-flex items-center justify-center min-h-[40px] sm:h-8 px-2.5 py-1 rounded-lg transition-colors disabled:opacity-45 cursor-pointer ${
                       qIdx < 15
                         ? "bg-[var(--surface)] text-[#4F46E5] dark:text-[#A5B4FC] shadow-xs"
                         : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                     }`}
                   >
-                    Aptitude (1–15)
+                    <span className="sm:hidden">1–15</span>
+                    <span className="hidden sm:inline">Aptitude (1–15)</span>
                   </button>
                   <button
                     type="button"
+                    aria-label={
+                      strictOaMode && oaSection === "aptitude"
+                        ? "Lock & Enter Coding"
+                        : "Coding (16–30)"
+                    }
                     onClick={() => {
                       if (strictOaMode && oaSection === "aptitude") {
                         setOaSection("coding");
@@ -1104,15 +1130,20 @@ export function QualifierClient({
                       }
                       setQIdx(15);
                     }}
-                    className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
+                    className={`inline-flex items-center justify-center min-h-[40px] sm:h-8 px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
                       qIdx >= 15
                         ? "bg-[var(--surface)] text-[#4F46E5] dark:text-[#A5B4FC] shadow-xs"
                         : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                     }`}
                   >
-                    {strictOaMode && oaSection === "aptitude"
-                      ? "Lock & Enter Coding"
-                      : "Coding (16–30)"}
+                    <span className="sm:hidden">
+                      {strictOaMode && oaSection === "aptitude" ? "Lock 16–30" : "16–30"}
+                    </span>
+                    <span className="hidden sm:inline">
+                      {strictOaMode && oaSection === "aptitude"
+                        ? "Lock & Enter Coding"
+                        : "Coding (16–30)"}
+                    </span>
                   </button>
                 </div>
 
@@ -1136,7 +1167,7 @@ export function QualifierClient({
                 <button
                   type="button"
                   onClick={handleSubmitExam}
-                  className="inline-flex items-center justify-center h-8 px-3.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center min-h-[40px] sm:h-8 px-3.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
                 >
                   Submit Test
                 </button>
@@ -1146,7 +1177,7 @@ export function QualifierClient({
                     exitFullscreenSafe();
                     setView("list");
                   }}
-                  className="inline-flex items-center justify-center h-8 px-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink-2)] transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center min-h-[40px] sm:h-8 px-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink-2)] transition-colors cursor-pointer"
                 >
                   Exit
                 </button>
@@ -1270,20 +1301,28 @@ export function QualifierClient({
                       </button>
                       <button
                         type="button"
+                        aria-label="Mark for Review"
                         onClick={() =>
                           setMarkedIds((prev) => ({
                             ...prev,
                             [currentQuestion.id]: !prev[currentQuestion.id],
                           }))
                         }
-                        className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 min-h-[40px] sm:h-9 px-3 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
                           markedIds[currentQuestion.id]
                             ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
                             : "border-[var(--line-soft)] bg-[var(--surface)] hover:bg-[var(--paper-2)] text-[var(--ink-2)]"
                         }`}
                       >
                         <Flag className="h-3.5 w-3.5" />
-                        {markedIds[currentQuestion.id] ? "Marked" : "Mark for Review"}
+                        {markedIds[currentQuestion.id] ? (
+                          "Marked"
+                        ) : (
+                          <>
+                            <span className="sm:hidden">Mark</span>
+                            <span className="hidden sm:inline">Mark for Review</span>
+                          </>
+                        )}
                       </button>
                       <button
                         type="button"
@@ -1294,7 +1333,7 @@ export function QualifierClient({
                             return next;
                           })
                         }
-                        className="inline-flex items-center h-9 px-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink-3)] hover:text-[var(--ink)] transition-colors cursor-pointer"
+                        className="inline-flex items-center min-h-[40px] sm:h-9 px-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink-3)] hover:text-[var(--ink)] transition-colors cursor-pointer"
                       >
                         Clear
                       </button>
@@ -1306,7 +1345,7 @@ export function QualifierClient({
                         onClick={() =>
                           setQIdx((p) => Math.min(activeMock.questions.length - 1, p + 1))
                         }
-                        className="inline-flex items-center h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center h-11 sm:h-9 w-full sm:w-auto px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
                       >
                         Save &amp; Next &rarr;
                       </button>
@@ -1314,7 +1353,7 @@ export function QualifierClient({
                       <button
                         type="button"
                         onClick={handleSubmitExam}
-                        className="inline-flex items-center h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center h-11 sm:h-9 w-full sm:w-auto px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
                       >
                         Finish &amp; Submit Test &rarr;
                       </button>
@@ -1359,7 +1398,7 @@ export function QualifierClient({
                               setQIdx(idx);
                               setMobilePaletteOpen(false);
                             }}
-                            className={`h-8 rounded-lg border font-mono text-xs font-bold transition-all cursor-pointer disabled:opacity-40 ${
+                            className={`min-h-[40px] sm:h-8 rounded-lg border font-mono text-xs font-bold transition-all cursor-pointer disabled:opacity-40 ${
                               isRev
                                 ? "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200"
                                 : isAns
@@ -1396,7 +1435,7 @@ export function QualifierClient({
                               setQIdx(idx);
                               setMobilePaletteOpen(false);
                             }}
-                            className={`h-8 rounded-lg border font-mono text-xs font-bold transition-all cursor-pointer ${
+                            className={`min-h-[40px] sm:h-8 rounded-lg border font-mono text-xs font-bold transition-all cursor-pointer ${
                               isRev
                                 ? "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200"
                                 : isAns
@@ -1717,9 +1756,9 @@ export function QualifierClient({
             onClick={(e) => {
               if (e.target === e.currentTarget) setWeakDrillOpen(false);
             }}
-            className="fixed inset-0 z-[75] bg-slate-950/65 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto"
+            className="fixed inset-0 z-[75] bg-slate-950/65 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-5 overflow-y-auto"
           >
-            <div className="w-full max-w-2xl rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-5 sm:p-6 shadow-2xl space-y-4">
+            <div className="w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-5 sm:p-6 shadow-2xl space-y-4">
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--line-soft)]">
                 <div>
                   <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#4F46E5] dark:text-[#A5B4FC]">
@@ -1734,7 +1773,7 @@ export function QualifierClient({
                 <button
                   type="button"
                   onClick={() => setWeakDrillOpen(false)}
-                  className="inline-flex items-center h-8 px-3 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:bg-[var(--surface-2)] text-xs font-semibold text-[var(--ink)] cursor-pointer"
+                  className="inline-flex items-center h-10 sm:h-8 px-3 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:bg-[var(--surface-2)] text-xs font-semibold text-[var(--ink)] cursor-pointer shrink-0"
                 >
                   Close
                 </button>

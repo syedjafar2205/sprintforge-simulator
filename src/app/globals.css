@@ -55,6 +55,7 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --sidebar-width: 264px;
   --header-height: 56px;
+  --mobile-tabbar-height: 62px;
 }
 
 html[data-theme=dark] {
@@ -112,6 +113,7 @@ body {
   font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
   margin: 0;
   padding: 0;
+  overflow-x: clip;
 }
 
 button,
@@ -233,7 +235,66 @@ html[data-theme=dark] .card-accent {
 }
 
 .press:active:not(:disabled) {
-  transform: scale(0.985);
+  transform: scale(0.97);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Native iOS / Android frosted bottom tab bar */
+.rl-mobile-tabbar {
+  background-color: rgba(255, 255, 255, 0.92);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  backdrop-filter: saturate(180%) blur(18px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html[data-theme="dark"] .rl-mobile-tabbar {
+  background-color: rgba(26, 28, 51, 0.92);
+}
+
+.rl-mobile-tab-item {
+  transition: transform 110ms var(--ease-out), color 120ms ease, background-color 120ms ease;
+}
+
+.rl-mobile-tab-item:active {
+  transform: scale(0.93);
+}
+
+@keyframes rl-drawer-in {
+  from {
+    transform: translate3d(-100%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes rl-sheet-in {
+  from {
+    transform: translate3d(0, 24px, 0);
+    opacity: 0;
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+}
+
+.rl-drawer-enter {
+  animation: rl-drawer-in 200ms var(--ease-out) both;
+}
+
+.rl-sheet-enter {
+  animation: rl-sheet-in 180ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rl-drawer-enter,
+  .rl-sheet-enter {
+    animation: none;
+  }
 }
 
 /* Buttons */

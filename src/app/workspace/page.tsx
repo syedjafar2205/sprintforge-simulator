@@ -492,7 +492,7 @@ function StrictRoleDailyWorkspaceContent() {
 
   if (loadError) {
     return (
-      <div className="min-h-screen bg-[var(--paper)] flex items-center justify-center p-6">
+      <div className="min-h-dvh bg-[var(--paper)] flex items-center justify-center p-6">
         <Card variant="accent" accentColor="coral" className="max-w-md p-6 space-y-3">
           <p className="text-sm font-extrabold">{loadError}</p>
           <Button size="sm" variant="primary" onClick={() => void loadWorkspace()}>
@@ -1105,7 +1105,7 @@ function StrictRoleDailyWorkspaceContent() {
                         type="button"
                         disabled={Boolean(languageSwitching)}
                         onClick={() => void handleSetPreferredLanguage(l.id)}
-                        className={`h-6 px-2 rounded-md inline-flex items-center gap-1 cursor-pointer disabled:opacity-70 transition-colors ${
+                        className={`min-h-[38px] sm:min-h-0 sm:h-6 px-2.5 sm:px-2 rounded-md inline-flex items-center gap-1 cursor-pointer disabled:opacity-70 transition-colors ${
                           isLangActive
                             ? "bg-[var(--accent)] text-white shadow-xs"
                             : "text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -1136,7 +1136,7 @@ function StrictRoleDailyWorkspaceContent() {
         {viewTab === "roadmap" ? (
           <div className="space-y-4">
             {/* Sticky Top Search + Build Language Picker + Active Project Spotlight Bar */}
-            <div className="sticky top-[56px] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 pt-1 pb-2 bg-[var(--paper)]/95 backdrop-blur-sm">
+            <div className="md:sticky md:top-[56px] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 pt-1 pb-2 bg-[var(--paper)]/95 backdrop-blur-sm">
               <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 sm:p-4 shadow-[var(--sh-sm)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1163,7 +1163,7 @@ function StrictRoleDailyWorkspaceContent() {
                         e.target.value as ProjectLanguageId
                       )
                     }
-                    className="h-8 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 text-xs font-extrabold text-[var(--ink)] cursor-pointer shrink-0"
+                    className="min-h-[38px] sm:min-h-0 sm:h-8 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 text-base sm:text-xs font-extrabold text-[var(--ink)] cursor-pointer shrink-0"
                   >
                     {PROJECT_LANGUAGE_OPTIONS.map((l) => (
                       <option key={l.id} value={l.id}>
@@ -1172,15 +1172,16 @@ function StrictRoleDailyWorkspaceContent() {
                     ))}
                   </select>
 
-                  <div className="relative flex-1 sm:w-56 min-w-[160px]">
+                  <div className="relative w-full sm:w-56 sm:flex-1">
                     <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="search"
+                      enterKeyHint="search"
                       value={projectSearch}
                       onChange={(e) => setProjectSearch(e.target.value)}
                       aria-label="Search 125 projects"
                       placeholder="Search project #, domain, or stack..."
-                      className="rl-input !pl-8 !py-1.5 !h-8 text-xs bg-[var(--paper-2)] w-full"
+                      className="rl-input !pl-8 !py-1.5 min-h-[38px] sm:min-h-0 sm:!h-8 text-base sm:text-xs bg-[var(--paper-2)] w-full"
                     />
                   </div>
                   <Button
@@ -1188,7 +1189,7 @@ function StrictRoleDailyWorkspaceContent() {
                     size="sm"
                     variant="primary"
                     onClick={() => setViewTab("daily")}
-                    className="!h-8 !px-3 text-xs font-extrabold whitespace-nowrap shrink-0"
+                    className="min-h-[38px] sm:min-h-0 sm:!h-8 !px-3 text-xs font-extrabold whitespace-nowrap shrink-0"
                   >
                     Continue #{progress.projectNumber} →
                   </Button>
@@ -1382,14 +1383,14 @@ function StrictRoleDailyWorkspaceContent() {
                                 prev === item.projectNumber ? null : item.projectNumber
                               )
                             }
-                            className="font-mono font-bold text-[var(--ink-3)] hover:text-[var(--ink)] cursor-pointer"
+                            className="min-h-[38px] sm:min-h-0 py-1.5 sm:py-0 font-mono font-bold text-[var(--ink-3)] hover:text-[var(--ink)] cursor-pointer"
                           >
                             {isExpanded ? "Hide Blueprint ↑" : "View Blueprint ↓"}
                           </button>
                           {proRequiredForItem ? (
                             <Link
                               href="/pricing?upgrade=pro"
-                              className="btn press !h-8 !px-3 text-[11px] font-extrabold bg-[var(--yellow)] text-[#111]"
+                              className="btn press min-h-[38px] sm:min-h-0 sm:!h-8 !px-3 text-[11px] font-extrabold bg-[var(--yellow)] text-[#111]"
                             >
                               Unlock Pro &rarr;
                             </Link>
@@ -1401,7 +1402,7 @@ function StrictRoleDailyWorkspaceContent() {
                               disabled={busy}
                               onClick={() => void handleSelectProject(item.projectNumber)}
                               aria-label={`Open Project #${item.projectNumber}`}
-                              className="!h-8 !px-3.5 text-[11px] font-extrabold whitespace-nowrap"
+                              className="min-h-[38px] sm:min-h-0 sm:!h-8 !px-3.5 text-[11px] font-extrabold whitespace-nowrap"
                             >
                               {item.status === "active" ? "Continue Work →" : "Start Sprint →"}
                             </Button>
@@ -1464,7 +1465,7 @@ function StrictRoleDailyWorkspaceContent() {
                     type="button"
                     size="sm"
                     onClick={() => setShowLockedProjectsCatalog((v) => !v)}
-                    className="shrink-0 !h-8 text-xs"
+                    className="shrink-0 min-h-[38px] sm:min-h-0 sm:!h-8 text-xs"
                   >
                     {showLockedProjectsCatalog ? "Hide Pro Catalog" : "Preview Projects 2–125 (Pro)"}
                   </Button>
@@ -1535,7 +1536,7 @@ function StrictRoleDailyWorkspaceContent() {
                       key={l.id}
                       type="button"
                       onClick={() => void handleSetPreferredLanguage(l.id)}
-                      className={`rounded-[var(--r-sm)] border px-2 py-1 text-[11px] font-extrabold cursor-pointer transition-colors ${
+                      className={`rounded-[var(--r-sm)] border px-2.5 sm:px-2 py-1.5 sm:py-1 min-h-[38px] sm:min-h-0 text-[11px] font-extrabold cursor-pointer transition-colors ${
                         activeLanguage === l.id
                           ? "border-[var(--ink)] bg-[var(--accent)] text-white"
                           : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)]"
@@ -1569,11 +1570,12 @@ function StrictRoleDailyWorkspaceContent() {
                     <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="search"
+                      enterKeyHint="search"
                       value={projectSearch}
                       onChange={(e) => setProjectSearch(e.target.value)}
                       aria-label="Search 125 projects"
                       placeholder="Search 125 projects by name, domain, stack (SQL, AI Live, RAG, UPI) or #..."
-                      className="rl-input !pl-8 !py-1.5 !h-9 text-xs bg-[var(--surface)] w-full"
+                      className="rl-input !pl-8 !py-1.5 min-h-[38px] sm:min-h-0 sm:!h-9 text-base sm:text-xs bg-[var(--surface)] w-full"
                     />
                   </div>
                   <select
@@ -1584,7 +1586,7 @@ function StrictRoleDailyWorkspaceContent() {
                         e.target.value as ProjectLanguageId
                       )
                     }
-                    className="h-9 sm:w-52 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs font-extrabold text-[var(--ink)] cursor-pointer shrink-0"
+                    className="min-h-[38px] sm:min-h-0 sm:h-9 sm:w-52 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-base sm:text-xs font-extrabold text-[var(--ink)] cursor-pointer shrink-0"
                   >
                     {PROJECT_LANGUAGE_OPTIONS.map((l) => (
                       <option key={l.id} value={l.id}>
@@ -1607,7 +1609,7 @@ function StrictRoleDailyWorkspaceContent() {
                           | "Production"
                       )
                     }
-                    className="h-9 sm:w-56 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs font-extrabold text-[var(--ink)] cursor-pointer shrink-0"
+                    className="min-h-[38px] sm:min-h-0 sm:h-9 sm:w-56 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-base sm:text-xs font-extrabold text-[var(--ink)] cursor-pointer shrink-0"
                   >
                     <option value="all">All 125 Projects</option>
                     <option value="Easy">Easy · Foundation (1–15)</option>
@@ -2016,10 +2018,10 @@ function StrictRoleDailyWorkspaceContent() {
                                 Done for today! Continue practicing in Visual Hub or Playground.
                               </p>
                               <div className="flex flex-wrap gap-2">
-                                <Link href="/learn" prefetch={false} className="btn btn-primary press !h-8 text-xs">
+                                <Link href="/learn" prefetch={false} className="btn btn-primary press min-h-[38px] sm:min-h-0 sm:!h-8 text-xs">
                                   Try Next Visual Lesson →
                                 </Link>
-                                <Link href="/playground" prefetch={false} className="btn press !h-8 text-xs">
+                                <Link href="/playground" prefetch={false} className="btn press min-h-[38px] sm:min-h-0 sm:!h-8 text-xs">
                                   Try Playground Challenge →
                                 </Link>
                               </div>
@@ -2118,7 +2120,7 @@ function StrictRoleDailyWorkspaceContent() {
                             }
                           }}
                           placeholder={editorPlaceholder}
-                          className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--field)] p-3.5 text-sm focus:border-[#4F46E5] focus:outline-none"
+                          className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--field)] p-3.5 text-base sm:text-sm focus:border-[#4F46E5] focus:outline-none"
                         />
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
@@ -2177,7 +2179,7 @@ function StrictRoleDailyWorkspaceContent() {
                                         [blank.id]: !isOpen,
                                       }))
                                     }
-                                    className={`rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+                                    className={`rounded-lg border px-2.5 py-1.5 sm:py-1 min-h-[38px] sm:min-h-0 text-[11px] font-bold cursor-pointer transition-colors ${
                                       isOpen
                                         ? "border-[#4F46E5] bg-[#4F46E5] text-white"
                                         : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[#4F46E5]"
@@ -2207,7 +2209,7 @@ function StrictRoleDailyWorkspaceContent() {
                                         onClick={() =>
                                           handleFillNonCodeBlank(idx, blank.answerSnippet)
                                         }
-                                        className="shrink-0 rounded-md bg-[#4F46E5] hover:bg-[#4338CA] text-white px-2.5 py-1 text-[10.5px] font-bold cursor-pointer whitespace-nowrap"
+                                        className="shrink-0 rounded-md bg-[#4F46E5] hover:bg-[#4338CA] text-white px-2.5 py-1.5 sm:py-1 min-h-[38px] sm:min-h-0 text-[10.5px] font-bold cursor-pointer whitespace-nowrap"
                                       >
                                         Fill Blank #{idx + 1}
                                       </button>
@@ -2269,7 +2271,7 @@ function StrictRoleDailyWorkspaceContent() {
               </div>
 
               {/* RIGHT SIDE: Project Sprint Day Tracker + Simple Task Card Below */}
-              <div className="lg:col-span-5 min-w-0 space-y-3">
+              <div className="lg:col-span-5 min-w-0 space-y-3 order-first lg:order-none">
                 {/* Sleek 5-Day Project Sprint Tracker */}
                 <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-sm)] space-y-2.5">
                   {(() => {
@@ -2287,7 +2289,7 @@ function StrictRoleDailyWorkspaceContent() {
                             Day {activeDayNum} of 5
                           </span>
                         </div>
-                        <div className="grid grid-cols-5 gap-1.5">
+                        <div className="flex overflow-x-auto no-scrollbar gap-1.5 sm:grid sm:grid-cols-5">
                           {[
                             { day: 1, tag: "Setup" },
                             { day: 2, tag: "Core" },
@@ -2319,7 +2321,7 @@ function StrictRoleDailyWorkspaceContent() {
                                     ? `Switch to Day ${d.day} (${d.tag})`
                                     : `Day ${d.day} unlocks after completing earlier days`
                                 }
-                                className={`rounded-lg border px-1.5 py-1.5 text-center transition-all ${
+                                className={`min-w-[64px] shrink-0 sm:min-w-0 min-h-[42px] sm:min-h-0 rounded-lg border px-1.5 py-1.5 text-center transition-all ${
                                   isCurrent
                                     ? "border-[#4F46E5] bg-[#4F46E5] text-white shadow-xs cursor-pointer"
                                     : isCompleted
@@ -2441,22 +2443,23 @@ function StrictRoleDailyWorkspaceContent() {
                         <div className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-1">
                           {(
                             [
-                              { id: "expected", label: "1. Expected Output" },
-                              { id: "steps", label: "2. How to Build" },
-                              { id: "pattern", label: "3. Reference" },
+                              { id: "expected", label: "1. Expected Output", shortLabel: "Expected" },
+                              { id: "steps", label: "2. How to Build", shortLabel: "Steps" },
+                              { id: "pattern", label: "3. Reference", shortLabel: "Reference" },
                             ] as const
                           ).map((t) => (
                             <button
                               key={t.id}
                               type="button"
                               onClick={() => setSeniorHelpTab(t.id)}
-                              className={`rounded-lg px-1.5 sm:px-2 py-1.5 text-[10px] sm:text-[10.5px] font-bold transition-colors cursor-pointer truncate ${
+                              className={`min-h-[38px] sm:min-h-0 rounded-lg px-1.5 sm:px-2 py-1.5 text-[10px] sm:text-[10.5px] font-bold transition-colors cursor-pointer truncate ${
                                 seniorHelpTab === t.id
                                   ? "bg-[#4F46E5] text-white shadow-xs"
                                   : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                               }`}
                             >
-                              {t.label}
+                              <span className="sm:hidden">{t.shortLabel}</span>
+                              <span className="hidden sm:inline">{t.label}</span>
                             </button>
                           ))}
                         </div>
@@ -2528,7 +2531,7 @@ function StrictRoleDailyWorkspaceContent() {
                                       window.setTimeout(() => setRefCopied(false), 1800);
                                     }
                                   }}
-                                  className="inline-flex items-center gap-1 rounded-lg border border-[#4F46E5]/30 bg-[#4F46E5]/10 px-2.5 py-1 text-[10.5px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] hover:bg-[#4F46E5]/20 cursor-pointer shrink-0"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#4F46E5]/30 bg-[#4F46E5]/10 px-2.5 py-1.5 sm:py-1 min-h-[38px] sm:min-h-0 text-[10.5px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] hover:bg-[#4F46E5]/20 cursor-pointer shrink-0"
                                 >
                                   {refCopied ? (
                                     <>

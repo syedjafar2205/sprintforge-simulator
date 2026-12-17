@@ -1,0 +1,137 @@
+import { test, expect, type Page } from "@playwright/test";
+
+async function assertZeroHorizontalOverflow(page: Page, routeLabel: string) {
+  const metrics = await page.evaluate(() => ({
+    innerWidth: window.innerWidth,
+    scrollWidth: document.documentElement.scrollWidth,
+    bodyScrollWidth: document.body.scrollWidth,
+  }));
+  expect(
+    metrics.scrollWidth,
+    `${routeLabel}: documentElement.scrollWidth (${metrics.scrollWidth}) exceeded innerWidth (${metrics.innerWidth})`
+  ).toBeLessThanOrEqual(metrics.innerWidth + 2);
+}
+
+test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, bottom tab bar & zero overflow across all routes", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(180000);
+  const pageErrors: string[] = [];
+  page.on("pageerror", (err) => pageErrors.push(err.message));
+
+  const mobileIp = `198.51.102.${(Date.now() % 200) + 10}`;
+  await page.context().setExtraHTTPHeaders({
+    "x-forwarded-for": mobileIp,
+  });
+
+  // 1. Android Portrait 360x800 — Public & Auth + Onboarding
+  await page.setViewportSize({ width: 360, height: 800 });
+
+  for (const publicRoute of ["/", "/projects", "/ai-projects", "/pricing"]) {
+    await page.goto(publicRoute, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(350);
+    await assertZeroHorizontalOverflow(page, `360px ${publicRoute}`);
+  }
+
+  // Register a student & grant Pro so every authenticated Pro screen is audited at 360x800
+  const email = `mobile_pro_${Date.now()}@testmail.in`;
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
+  await page.getByRole("button", { name: /^Sign up$/i }).click();
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("Mobile@Pass99");
+  const otpProm = page.waitForResponse(
+    (res) => res.url().includes("/api/auth") && res.request().method() === "POST"
+  );
+  await page.getByRole("button", { name: /^Continue$/i }).click();
+  const otpJson = (await (await otpProm).json()) as { devPreviewCode?: string };
+  await page.getByLabel("6-digit verification code").fill(otpJson.devPreviewCode!);
+  await page.getByRole("button", { name: /Verify & Continue/i }).click();
+  await page.waitForURL(/\/onboarding/);
+  await assertZeroHorizontalOverflow(page, "360px /onboarding");
+
+  await page.getByRole("button", { name: /Starting from Zero/i }).click();
+  await page.getByRole("button", { name: /Individual \/ Solo/i }).click();
+  await page.getByLabel("Full Name").fill("Meera Nair");
+  await page.getByLabel(/College \/ University Name/i).fill("NIT Calicut");
+  await page.getByRole("button", { name: /^2026$/i }).click();
+  await page.getByRole("button", { name: /Save Profile & Choose Plan/i }).click();
+  await page.waitForURL(/\/learn/);
+
+  // Upgrade to Pro via Admin Console so Pro-gated screens render in full
+  const adminCtx = await browser.newContext();
+  const adminPage = await adminCtx.newPage();
+  await adminPage.goto("/admin");
+  await adminPage.getByPlaceholder("Enter Super-Admin secret key...").fill("e2e-superadmin-test-key");
+  await adminPage.getByRole("button", { name: /Unlock Super-Admin Console/i }).click();
+  await expect(adminPage.locator("#admin-grant-pro-email")).toBeVisible();
+  await adminPage.locator("#admin-grant-pro-email").fill(email);
+  await adminPage.locator("#admin-grant-pro-days").selectOption("365");
+  await adminPage.getByRole("button", { name: /Grant Full Pro Access/i }).click();
+  await expect(adminPage.locator("body")).toContainText(/Granted RoleLoop Pro/i);
+  await adminCtx.close();
+
+  // Refresh session so student cookie/localStorage reflects Pro
+  await page.request.post("/api/auth", { data: { action: "logout" } });
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill("Mobile@Pass99");
+  await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
+  await page.waitForURL(/\/learn/);
+
+  // 2. Audit ALL AppShell screens at 360x800 (Android portrait)
+  const appRoutes = [
+    "/learn",
+    "/ai-academy",
+    "/challenges",
+    "/playground",
+    "/workspace",
+    "/workspace?tab=roadmap",
+    "/flow",
+    "/tools",
+    "/workflows",
+    "/agent-guide",
+    "/qualifier",
+    "/interviews",
+    "/portfolio/priya_strict",
+  ];
+
+  for (const route of appRoutes) {
+    await page.goto(route, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(450);
+
+    // Dismiss any first-visit tour dialog if it appears
+    const skipBtn = page.getByRole("button", { name: /Skip Tour|Got it|Close walkthrough/i }).first();
+    if (await skipBtn.isVisible().catch(() => false)) {
+      await skipBtn.click().catch(() => {});
+      await page.waitForTimeout(150);
+    }
+
+    await assertZeroHorizontalOverflow(page, `360px ${route}`);
+
+    // Native mobile bottom tab bar must be visible and pinned at bottom
+    const tabBar = page.locator('nav[aria-label="Mobile app navigation"]');
+    await expect(tabBar, `${route}: mobile bottom tab bar should be visible`).toBeVisible();
+    const box = await tabBar.boundingBox();
+    expect(box, `${route}: tab bar boundingBox`).not.toBeNull();
+    expect(box!.y + box!.height).toBeGreaterThanOrEqual(790);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(804);
+  }
+
+  // Verify bottom tab bar Menu opens the native drawer & closes cleanly
+  await page.locator('nav[aria-label="Mobile app navigation"]').getByRole("button", { name: /More app sections/i }).click();
+  await expect(page.getByRole("button", { name: /Close navigation/i })).toBeVisible();
+  await page.getByRole("button", { name: /Close navigation/i }).click();
+
+  // 3. Spot-check iPhone Portrait 375x812 on key dense screens (IDE, Workflows, Qualifier, Portfolio)
+  await page.setViewportSize({ width: 375, height: 812 });
+  for (const route of ["/workspace", "/workflows", "/qualifier", "/interviews", "/portfolio/priya_strict"]) {
+    await page.goto(route, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(350);
+    await assertZeroHorizontalOverflow(page, `375px ${route}`);
+  }
+
+  expect(pageErrors, `Uncaught page errors: ${pageErrors.join("; ")}`).toHaveLength(0);
+});

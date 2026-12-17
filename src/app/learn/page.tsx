@@ -19,7 +19,7 @@ function LearningHubRouteInner() {
 export default function LearningHubPage() {
   return (
     <Suspense
-      fallback={<div className="min-h-screen bg-[var(--paper)]" aria-hidden="true" />}
+      fallback={<div className="min-h-dvh bg-[var(--paper)]" aria-hidden="true" />}
     >
       <LearningHubRouteInner />
     </Suspense>

@@ -1486,8 +1486,8 @@ export function WorkflowBuilderShell() {
       className={
         isFullscreen
           ? viewTab === "editor"
-            ? "fixed inset-0 z-[75] bg-[var(--paper)] p-2 sm:p-3 flex flex-col gap-1.5 overflow-hidden"
-            : "fixed inset-0 z-[75] bg-[var(--paper)] p-2 sm:p-3 flex flex-col gap-1.5 overflow-y-auto"
+            ? "fixed inset-0 z-[75] h-dvh bg-[var(--paper)] p-2 sm:p-3 pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] sm:pt-3 sm:pb-3 flex flex-col gap-1.5 overflow-hidden"
+            : "fixed inset-0 z-[75] h-dvh bg-[var(--paper)] p-2 sm:p-3 pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] sm:pt-3 sm:pb-3 flex flex-col gap-1.5 overflow-y-auto"
           : viewTab === "editor"
             ? "flex flex-col gap-1.5 min-w-0 lg:[@media(min-height:640px)]:h-[calc(100dvh-72px)] lg:[@media(min-height:640px)]:overflow-hidden"
             : "flex flex-col gap-1.5 min-w-0"
@@ -1525,7 +1525,7 @@ export function WorkflowBuilderShell() {
             aria-label="Rename or tag workflow"
             title="Rename or manage tags"
             onClick={() => setRenamePopoverOpen((v) => !v)}
-            className={`btn press !h-7.5 !w-7.5 !p-0 shrink-0 ${
+            className={`btn press min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 !h-7.5 !w-7.5 !p-0 shrink-0 ${
               renamePopoverOpen ? "border-[#4F46E5] text-[#4F46E5]" : ""
             }`}
           >
@@ -1533,7 +1533,7 @@ export function WorkflowBuilderShell() {
           </button>
 
           {renamePopoverOpen && (
-            <div className="absolute left-0 top-9 z-50 w-72 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-xl p-3 space-y-2.5 origin-top-left transition-transform duration-150">
+            <div className="absolute left-0 top-9 z-50 w-[min(18rem,calc(100vw-2rem))] rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-xl p-3 space-y-2.5 origin-top-left transition-transform duration-150">
               <div className="flex items-center justify-between">
                 <span className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
                   {tenantId.startsWith("org:") ? "Org" : "Personal"} Workflow
@@ -1620,7 +1620,7 @@ export function WorkflowBuilderShell() {
         </div>
 
         {/* Center: Segmented Editor | Executions | Evaluations | Published Agents Switch */}
-        <div className="flex flex-wrap items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 gap-0.5 max-w-full shrink-0">
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 gap-0.5 max-w-full shrink-0">
           <button
             type="button"
             onClick={() => setViewTab("editor")}
@@ -1682,7 +1682,7 @@ export function WorkflowBuilderShell() {
                   activeWorkflow.status === "published" ? "draft" : "published"
                 )
               }
-              className={`h-7.5 rounded-full border px-2.5 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer disabled:opacity-70 transition-all active:scale-[0.97] ${
+              className={`min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 h-7.5 rounded-full border px-2.5 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer disabled:opacity-70 transition-all active:scale-[0.97] ${
                 publishing
                   ? "border-[#4F46E5]/40 bg-[#4F46E5]/12 text-[#4F46E5] dark:text-[#A5B4FC]"
                   : activeWorkflow.status === "published"
@@ -1704,7 +1704,7 @@ export function WorkflowBuilderShell() {
             size="sm"
             aria-label="Templates"
             onClick={() => setTemplatesOpen(true)}
-            className="!h-7.5 !px-2.5 text-[11px] rounded-full"
+            className="min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 !h-7.5 !px-2.5 text-[11px] rounded-full"
           >
             <LayoutTemplate className="h-3.5 w-3.5 text-[#4F46E5]" />
             <span className="hidden sm:inline">Templates</span>
@@ -1712,7 +1712,7 @@ export function WorkflowBuilderShell() {
               {WORKFLOW_STARTER_TEMPLATES.length}
             </span>
           </Button>
-          <Button type="button" size="sm" onClick={() => setVaultOpen(true)} className="!h-7.5 !px-2 text-[11px] rounded-full">
+          <Button type="button" size="sm" onClick={() => setVaultOpen(true)} className="min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 !h-7.5 !px-2 text-[11px] rounded-full">
             <KeyRound className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Vault ({credentials.length})</span>
           </Button>
@@ -1721,7 +1721,7 @@ export function WorkflowBuilderShell() {
             size="sm"
             disabled={saving}
             onClick={() => void handleSaveWorkflow()}
-            className="!h-7.5 !px-2.5 text-[11px] rounded-full"
+            className="min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 !h-7.5 !px-2.5 text-[11px] rounded-full"
           >
             <Save className="h-3.5 w-3.5" />
             <span className="hidden md:inline">
@@ -1733,7 +1733,7 @@ export function WorkflowBuilderShell() {
             size="sm"
             onClick={() => setIsFullscreen((v) => !v)}
             aria-label={isFullscreen ? "Exit Fullscreen Console" : "Enter Fullscreen Console"}
-            className="!h-7.5 !px-2 text-[11px] rounded-full"
+            className="min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 !h-7.5 !px-2 text-[11px] rounded-full"
           >
             {isFullscreen ? (
               <Minimize2 className="h-3.5 w-3.5" />
@@ -1747,7 +1747,7 @@ export function WorkflowBuilderShell() {
             type="button"
             aria-label="Workflow options menu"
             onClick={() => setOptionsMenuOpen((v) => !v)}
-            className="btn press !h-7.5 !w-7.5 !p-0 rounded-full"
+            className="btn press min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 !h-7.5 !w-7.5 !p-0 rounded-full"
           >
             <MoreHorizontal className="h-4 w-4" />
           </button>
@@ -1823,12 +1823,12 @@ export function WorkflowBuilderShell() {
               /chat/{webhook.pathToken}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div className="flex flex-nowrap overflow-x-auto no-scrollbar max-w-full sm:flex-wrap sm:overflow-visible items-center gap-1.5 shrink-0">
             <Link
               href={`/chat/${webhook.pathToken}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-0.5 h-6.5 text-[11px] font-extrabold no-underline transition-colors"
+              className="inline-flex items-center gap-1 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-0.5 min-h-[36px] sm:min-h-0 h-6.5 text-[11px] font-extrabold no-underline whitespace-nowrap shrink-0 transition-colors"
             >
               <MessageSquare className="h-3 w-3" />
               Open Live Chat
@@ -1837,7 +1837,7 @@ export function WorkflowBuilderShell() {
               href={`/forms/${webhook.pathToken}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] text-white px-2.5 py-0.5 h-6.5 text-[11px] font-extrabold no-underline transition-colors"
+              className="inline-flex items-center gap-1 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] text-white px-2.5 py-0.5 min-h-[36px] sm:min-h-0 h-6.5 text-[11px] font-extrabold no-underline whitespace-nowrap shrink-0 transition-colors"
             >
               <ExternalLink className="h-3 w-3" />
               Open Form
@@ -1851,7 +1851,7 @@ export function WorkflowBuilderShell() {
                 setCopiedLiveUrl("page");
                 setTimeout(() => setCopiedLiveUrl(null), 1800);
               }}
-              className="btn press !h-6.5 !px-2 text-[10.5px] rounded-full"
+              className="btn press min-h-[36px] sm:min-h-0 !h-6.5 !px-2 text-[10.5px] rounded-full whitespace-nowrap shrink-0"
             >
               <Copy className="h-3 w-3" />
               {copiedLiveUrl === "page" ? "Copied ✓" : "Copy Chat URL"}
@@ -1864,7 +1864,7 @@ export function WorkflowBuilderShell() {
                 setEmbedModalOpen(true);
                 setTimeout(() => setCopiedLiveUrl(null), 1800);
               }}
-              className="btn press !h-6.5 !px-2 text-[10.5px] rounded-full text-[#4F46E5] border-[#4F46E5]/35"
+              className="btn press min-h-[36px] sm:min-h-0 !h-6.5 !px-2 text-[10.5px] rounded-full text-[#4F46E5] border-[#4F46E5]/35 whitespace-nowrap shrink-0"
             >
               <Code2 className="h-3 w-3" />
               {copiedLiveUrl === "embed" ? "Copied <script> ✓" : "Copy Embed <script>"}
@@ -1880,7 +1880,7 @@ export function WorkflowBuilderShell() {
                 setCopiedLiveUrl("webhook");
                 setTimeout(() => setCopiedLiveUrl(null), 1800);
               }}
-              className="btn press !h-6.5 !px-2 text-[10.5px] rounded-full"
+              className="btn press min-h-[36px] sm:min-h-0 !h-6.5 !px-2 text-[10.5px] rounded-full whitespace-nowrap shrink-0"
             >
               <Copy className="h-3 w-3" />
               {copiedLiveUrl === "webhook" ? "Copied API ✓" : "API"}
@@ -2297,10 +2297,10 @@ export function WorkflowBuilderShell() {
                     <input
                       value={state.label}
                       onChange={(e) => setter((prev) => ({ ...prev, label: e.target.value }))}
-                      className="flex-1 h-7 rounded border border-[var(--line-mid)] bg-[var(--field)] px-2 text-xs font-bold"
+                      className="flex-1 h-10 sm:h-7 rounded border border-[var(--line-mid)] bg-[var(--field)] px-2 text-base sm:text-xs font-bold"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     <select
                       value={state.provider}
                       onChange={(e) =>
@@ -2309,7 +2309,7 @@ export function WorkflowBuilderShell() {
                           provider: e.target.value as NonNullable<WorkflowNodeConfig["provider"]>,
                         }))
                       }
-                      className="h-7 rounded border border-[var(--line-mid)] bg-[var(--field)] px-2 text-xs"
+                      className="h-10 sm:h-7 rounded border border-[var(--line-mid)] bg-[var(--field)] px-2 text-base sm:text-xs"
                     >
                       <option value="flash_api">Flash LLM Engine</option>
                       <option value="chat_v1">Chat Completions (/v1)</option>
@@ -2320,7 +2320,7 @@ export function WorkflowBuilderShell() {
                       value={state.model}
                       onChange={(e) => setter((prev) => ({ ...prev, model: e.target.value }))}
                       placeholder="Model override (optional)"
-                      className="h-7 rounded border border-[var(--line-mid)] bg-[var(--field)] px-2 font-mono text-[11px]"
+                      className="h-10 sm:h-7 rounded border border-[var(--line-mid)] bg-[var(--field)] px-2 font-mono text-base sm:text-xs"
                     />
                   </div>
                   <textarea
@@ -2655,7 +2655,7 @@ export function WorkflowBuilderShell() {
                 key={tab.id}
                 type="button"
                 onClick={() => setMobilePane(tab.id)}
-                className={`rounded-lg py-1.5 text-[11px] font-extrabold cursor-pointer ${
+                className={`min-h-[40px] rounded-lg py-1.5 text-[11px] font-extrabold cursor-pointer ${
                   mobilePane === tab.id ? "bg-[#4F46E5] text-white" : "text-[var(--ink-2)]"
                 }`}
               >
@@ -2679,12 +2679,12 @@ export function WorkflowBuilderShell() {
               } lg:min-w-0 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] overflow-hidden ${
                 isFullscreen
                   ? "flex-1 min-h-0"
-                  : "h-[410px] sm:h-[460px] lg:h-auto lg:flex-1 min-h-[420px] lg:[@media(min-height:640px)]:min-h-[260px]"
+                  : "h-[calc(100dvh-290px)] min-h-[320px] max-h-[460px] lg:h-[62vh] lg:min-h-[460px] lg:max-h-none lg:flex-1 lg:[@media(min-height:640px)]:min-h-[260px]"
               } relative transition-all`}
             >
               {/* Floating Single-Line Status Toast (Zero Layout Shift) */}
               {statusBanner && (
-                <div className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-6rem)] max-w-[540px] flex justify-center">
+                <div className="pointer-events-none absolute top-2.5 left-3 right-14 lg:left-1/2 lg:right-auto lg:-translate-x-1/2 lg:w-auto z-30 max-w-[540px] flex justify-center">
                   <div
                     className={`pointer-events-auto rounded-full border px-3 py-1 text-[11px] font-extrabold shadow-lg backdrop-blur-md flex items-center gap-2 ${
                       statusBanner.ok
@@ -2748,7 +2748,11 @@ export function WorkflowBuilderShell() {
                   aria-label="Open Nodes Drawer"
                   onClick={() => {
                     setInsertContext({ kind: "standalone" });
-                    setNodesDrawerOpen((v) => !v);
+                    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                      setMobilePane("palette");
+                    } else {
+                      setNodesDrawerOpen((v) => !v);
+                    }
                   }}
                   className="h-8 w-8 rounded-lg hover:bg-[#4F46E5]/10 text-[#4F46E5] flex items-center justify-center cursor-pointer"
                 >
@@ -3478,7 +3482,7 @@ export function WorkflowBuilderShell() {
               if (e.target === e.currentTarget) setTemplatesOpen(false);
             }}
           >
-            <div className="w-full max-w-4xl rounded-3xl border border-white/15 bg-[var(--surface)] shadow-2xl overflow-hidden flex flex-col max-h-[88vh]">
+            <div className="w-full max-w-4xl rounded-3xl border border-white/15 bg-[var(--surface)] shadow-2xl overflow-hidden flex flex-col max-h-[88dvh]">
               {/* Dark Monochrome Editorial Header */}
               <div className="bg-[#090A10] text-white px-5 py-4 sm:px-6 sm:py-5 border-b border-white/10 space-y-3.5 shrink-0">
                 <div className="flex items-start justify-between gap-3">

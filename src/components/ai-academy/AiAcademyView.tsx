@@ -307,37 +307,43 @@ export function AiAcademyView({
             <button
               type="button"
               onClick={() => setTab("lessons")}
-              className={`h-8 px-2 sm:px-3 rounded-md text-[11px] sm:text-xs font-extrabold cursor-pointer text-center leading-tight transition-colors ${
+              aria-label={`Visual Lessons (${ALL_AI_ACADEMY_LESSONS.length})`}
+              className={`min-h-[44px] sm:min-h-0 sm:h-8 py-1.5 px-2 sm:px-3 rounded-md text-[11px] sm:text-xs font-extrabold cursor-pointer text-center leading-tight transition-colors ${
                 tab === "lessons"
                   ? "bg-[var(--accent)] text-white shadow-xs"
                   : "text-[var(--ink-2)] hover:text-[var(--ink)]"
               }`}
             >
-              Visual Lessons ({ALL_AI_ACADEMY_LESSONS.length})
+              <span className="sm:hidden">Lessons</span>
+              <span className="hidden sm:inline">Visual Lessons ({ALL_AI_ACADEMY_LESSONS.length})</span>
             </button>
             <button
               type="button"
               onClick={() => setTab("labs")}
-              className={`h-8 px-2 sm:px-3 rounded-md text-[11px] sm:text-xs font-extrabold cursor-pointer inline-flex items-center justify-center gap-1 text-center leading-tight transition-colors ${
+              aria-label={`Interactive AI Labs (${labList.length})`}
+              className={`min-h-[44px] sm:min-h-0 sm:h-8 py-1.5 px-2 sm:px-3 rounded-md text-[11px] sm:text-xs font-extrabold cursor-pointer inline-flex items-center justify-center gap-1 text-center leading-tight transition-colors ${
                 tab === "labs"
                   ? "bg-[var(--accent)] text-white shadow-xs"
                   : "text-[var(--ink-2)] hover:text-[var(--ink)]"
               }`}
             >
               <FlaskConical className="h-3.5 w-3.5 shrink-0 hidden sm:inline" />
-              <span>Interactive AI Labs ({labList.length})</span>
+              <span className="sm:hidden">Labs</span>
+              <span className="hidden sm:inline">Interactive AI Labs ({labList.length})</span>
             </button>
             <button
               type="button"
               onClick={() => setTab("projects")}
-              className={`h-8 px-2 sm:px-3 rounded-md text-[11px] sm:text-xs font-extrabold cursor-pointer inline-flex items-center justify-center gap-1 text-center leading-tight transition-colors ${
+              aria-label={`AI Real Projects (${aiProjects.length})`}
+              className={`min-h-[44px] sm:min-h-0 sm:h-8 py-1.5 px-2 sm:px-3 rounded-md text-[11px] sm:text-xs font-extrabold cursor-pointer inline-flex items-center justify-center gap-1 text-center leading-tight transition-colors ${
                 tab === "projects"
                   ? "bg-[var(--accent)] text-white shadow-xs"
                   : "text-[var(--ink-2)] hover:text-[var(--ink)]"
               }`}
             >
               <Cpu className="h-3.5 w-3.5 shrink-0 hidden sm:inline" />
-              <span>AI Real Projects ({aiProjects.length})</span>
+              <span className="sm:hidden">Projects</span>
+              <span className="hidden sm:inline">AI Real Projects ({aiProjects.length})</span>
             </button>
           </div>
 
@@ -346,7 +352,7 @@ export function AiAcademyView({
               type="button"
               size="sm"
               onClick={() => setWarmupOpen(true)}
-              className="!min-h-8 !h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
+              className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
             >
               <Flame className="h-3.5 w-3.5 text-[#EA580C] shrink-0" />
               <span>Daily 5m Warmup</span>
@@ -355,7 +361,7 @@ export function AiAcademyView({
               type="button"
               size="sm"
               onClick={() => setCertOpen(true)}
-              className="!min-h-8 !h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
+              className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
             >
               <Award className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
               <span>Track Certificate</span>
@@ -363,7 +369,7 @@ export function AiAcademyView({
           </div>
 
           {!effectivePro && (
-            <Link href="/pricing?upgrade=pro" className="btn btn-primary press !h-8 !px-3 text-xs shrink-0">
+            <Link href="/pricing?upgrade=pro" className="btn btn-primary press min-h-[40px] sm:min-h-0 sm:!h-8 !px-3 text-xs shrink-0">
               <Sparkles className="h-3.5 w-3.5" />
               Unlock Pro · ₹199/mo
             </Link>
@@ -405,7 +411,7 @@ export function AiAcademyView({
                       role="tab"
                       aria-selected={isSelected}
                       onClick={() => handleSelectCategory(cat.id)}
-                      className={`inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:!h-8 px-2.5 rounded-xl border text-xs whitespace-nowrap transition-all shrink-0 cursor-pointer ${
                         isSelected
                           ? "border-[#4F46E5] bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold shadow-xs"
                           : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[#4F46E5]/40 hover:text-[var(--ink)] font-semibold"
@@ -426,11 +432,13 @@ export function AiAcademyView({
                   type="button"
                   size="sm"
                   variant="primary"
+                  aria-label="Explore Topics"
                   onClick={() => setCourseDrawerOpen(true)}
-                  className="!h-8 !px-3 text-xs font-extrabold whitespace-nowrap"
+                  className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-3 text-xs font-extrabold whitespace-nowrap"
                 >
                   <Layers className="h-3.5 w-3.5 shrink-0" />
-                  <span>Explore Topics</span>
+                  <span className="sm:hidden">Topics</span>
+                  <span className="hidden sm:inline">Explore Topics</span>
                 </Button>
               </div>
             </div>
@@ -458,7 +466,7 @@ export function AiAcademyView({
                     <button
                       type="button"
                       onClick={() => setLessonPageMode("lesson")}
-                      className={`px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
+                      className={`min-h-[38px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
                         lessonPageMode === "lesson"
                           ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                           : "text-[var(--ink-3)] hover:text-[var(--ink)]"
@@ -469,7 +477,7 @@ export function AiAcademyView({
                     <button
                       type="button"
                       onClick={() => setLessonPageMode("quiz")}
-                      className={`px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
+                      className={`min-h-[38px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
                         lessonPageMode === "quiz"
                           ? "bg-[var(--accent)] text-white shadow-xs"
                           : "text-[var(--ink-3)] hover:text-[var(--ink)]"
@@ -496,7 +504,7 @@ export function AiAcademyView({
                     }
                   }}
                   aria-label="Prev AI Lesson"
-                  className="!h-8 !px-2 text-xs"
+                  className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                 </Button>
@@ -506,7 +514,7 @@ export function AiAcademyView({
                   disabled={!nextLessonTitle}
                   onClick={handleNextLesson}
                   aria-label="Next AI Lesson"
-                  className="!h-8 !px-2 text-xs"
+                  className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
                 </Button>
@@ -643,13 +651,13 @@ export function AiAcademyView({
                         Page-wise mastery: Lesson → 3-Question Topic Quiz → Next Topic
                       </p>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
                       <Button
                         type="button"
                         size="sm"
                         variant="primary"
                         onClick={() => setLessonPageMode("quiz")}
-                        className="!h-9 !px-4 text-xs font-extrabold"
+                        className="flex-1 sm:flex-none min-h-[40px] sm:min-h-0 sm:!h-9 !px-4 text-xs font-extrabold"
                       >
                         <ClipboardCheck className="h-3.5 w-3.5" />
                         {masteredSet.has(activeLesson.id)
@@ -661,7 +669,7 @@ export function AiAcademyView({
                           type="button"
                           size="sm"
                           onClick={handleNextLesson}
-                          className="!h-9 !px-3.5 text-xs font-extrabold"
+                          className="flex-1 sm:flex-none min-h-[40px] sm:min-h-0 sm:!h-9 !px-3.5 text-xs font-extrabold"
                         >
                           Next Topic →
                         </Button>
@@ -704,7 +712,7 @@ export function AiAcademyView({
                       const prev = labList[activeLabIdx - 1];
                       if (prev) setSelectedLabNum(prev.projectNumber);
                     }}
-                    className="!h-8 !px-2.5 text-xs"
+                    className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs"
                   >
                     <ChevronLeft className="h-3.5 w-3.5" />
                     Prev
@@ -717,7 +725,7 @@ export function AiAcademyView({
                       const next = labList[activeLabIdx + 1];
                       if (next) setSelectedLabNum(next.projectNumber);
                     }}
-                    className="!h-8 !px-2.5 text-xs"
+                    className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs"
                   >
                     Next
                     <ChevronRight className="h-3.5 w-3.5" />
@@ -737,7 +745,7 @@ export function AiAcademyView({
                   aria-label="Choose Interactive AI Lab"
                   value={selectedLabNum}
                   onChange={(e) => setSelectedLabNum(Number(e.target.value))}
-                  className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 text-xs sm:text-sm font-extrabold text-[var(--ink)] shadow-[var(--sh-sm)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)] cursor-pointer"
+                  className="min-h-[44px] w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 text-base sm:text-sm font-extrabold text-[var(--ink)] shadow-[var(--sh-sm)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)] cursor-pointer"
                 >
                   {labList.map((spec) => {
                     const isFreeLab = spec.projectNumber === 101;
@@ -777,13 +785,13 @@ export function AiAcademyView({
                   {proj.realWorldScenario}
                 </p>
               </div>
-              <div className="pt-1 flex items-center justify-between gap-2">
-                <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+              <div className="pt-1 flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-[10px] font-bold text-[var(--ink-3)] min-w-0 truncate">
                   {proj.techStack.slice(0, 3).join(" · ")}
                 </span>
                 <Link
                   href={proUnlocked ? `/workspace?project=${proj.projectNumber}` : "/pricing?upgrade=pro"}
-                  className="btn press !h-8 px-3 text-xs shrink-0"
+                  className="btn press min-h-[40px] sm:min-h-0 sm:!h-8 px-3 text-xs shrink-0"
                 >
                   {proUnlocked ? "Build in Workspace →" : "🔒 Pro Project"}
                 </Link>

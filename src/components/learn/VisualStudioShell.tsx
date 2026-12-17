@@ -934,7 +934,7 @@ export function VisualStudioShell({
                     aria-selected={isActive}
                     aria-label={`${TRACK_SHORT_LABELS[meta.id]} (${meta.lessonCount} lessons)`}
                     onClick={() => handleSelectTrack(meta.id)}
-                    className={`inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:!h-8 px-2.5 rounded-xl border text-xs whitespace-nowrap transition-all shrink-0 cursor-pointer ${
                       isActive
                         ? "border-[#4F46E5] bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold shadow-xs"
                         : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[#4F46E5]/40 hover:text-[var(--ink)] font-semibold"
@@ -956,11 +956,13 @@ export function VisualStudioShell({
                 size="sm"
                 variant="primary"
                 data-tour="learn-topics"
+                aria-label="Explore Topics"
                 onClick={() => setCourseDrawerOpen(true)}
-                className="!h-8 !px-3 text-xs font-extrabold whitespace-nowrap"
+                className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-3 text-xs font-extrabold whitespace-nowrap"
               >
                 <Layers className="h-3.5 w-3.5 shrink-0" />
-                <span>Explore Topics</span>
+                <span className="sm:hidden">Topics</span>
+                <span className="hidden sm:inline">Explore Topics</span>
               </Button>
             </div>
           </div>
@@ -995,7 +997,7 @@ export function VisualStudioShell({
                   <button
                     type="button"
                     onClick={() => setLearnPageMode("lesson")}
-                    className={`px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
+                    className={`min-h-[38px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
                       learnPageMode === "lesson"
                         ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                         : "text-[var(--ink-3)] hover:text-[var(--ink)]"
@@ -1006,7 +1008,7 @@ export function VisualStudioShell({
                   <button
                     type="button"
                     onClick={() => setLearnPageMode("quiz")}
-                    className={`px-2 py-0.5 rounded-md transition-colors cursor-pointer ${
+                    className={`min-h-[38px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
                       learnPageMode === "quiz"
                         ? "bg-[var(--accent)] text-white shadow-xs"
                         : "text-[var(--ink-3)] hover:text-[var(--ink)]"
@@ -1021,7 +1023,7 @@ export function VisualStudioShell({
                 type="button"
                 size="sm"
                 onClick={() => setWarmupOpen(true)}
-                className="!min-h-8 !h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
+                className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
               >
                 <Flame className="h-3.5 w-3.5 text-[#EA580C] shrink-0" />
                 <span>Daily 5m Warmup</span>
@@ -1031,7 +1033,7 @@ export function VisualStudioShell({
                 type="button"
                 size="sm"
                 onClick={() => setCertOpen(true)}
-                className="!min-h-8 !h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
+                className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
               >
                 <Award className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
                 <span>Track Certificate</span>
@@ -1052,7 +1054,7 @@ export function VisualStudioShell({
                     }
                   }
                 }}
-                className="btn press !h-8 !px-2.5 text-xs whitespace-nowrap"
+                className="btn press min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs whitespace-nowrap"
               >
                 <Play className="h-3 w-3 shrink-0" />
                 <span className="hidden sm:inline">Practice Coding</span>
@@ -1067,7 +1069,7 @@ export function VisualStudioShell({
                   prevLessonItem &&
                   handleSelectLesson(prevLessonItem.mIdx, prevLessonItem.lIdx)
                 }
-                className="!h-8 !px-2 text-xs"
+                className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
                 title={prevLessonItem?.title}
                 aria-label="Prev Lesson"
               >
@@ -1081,7 +1083,7 @@ export function VisualStudioShell({
                   nextLessonItem &&
                   handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
                 }
-                className="!h-8 !px-2 text-xs"
+                className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
                 title={nextLessonItem?.title}
                 aria-label="Next Lesson"
               >
@@ -1117,7 +1119,7 @@ export function VisualStudioShell({
               type="button"
               onClick={() => setDailyPlanExpanded((v) => !v)}
               aria-expanded={dailyPlanExpanded}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[#4F46E5]/40 px-2.5 py-1 text-[11px] font-extrabold text-[var(--ink)] cursor-pointer shrink-0 transition-colors"
+              className="inline-flex items-center gap-1 min-h-[38px] rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[#4F46E5]/40 px-2.5 py-1 text-[11px] font-extrabold text-[var(--ink)] cursor-pointer shrink-0 transition-colors"
             >
               <span>{dailyPlanExpanded ? "Hide Plan" : "Open Daily Plan"}</span>
               <ChevronDown
@@ -1132,7 +1134,7 @@ export function VisualStudioShell({
                 <span className="text-[11px] font-extrabold text-[var(--ink-2)] uppercase tracking-wider font-mono">
                   Pick Target Role Pack
                 </span>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5 w-full sm:w-auto">
                   {TARGET_ROLE_PACKS.map((p) => (
                     <button
                       key={p.id}
@@ -1145,7 +1147,7 @@ export function VisualStudioShell({
                           // ignore
                         }
                       }}
-                      className={`rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+                      className={`shrink-0 whitespace-nowrap min-h-[38px] rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
                         rolePackId === p.id
                           ? "border-[#4F46E5] bg-[#4F46E5] text-white"
                           : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -1397,13 +1399,13 @@ export function VisualStudioShell({
                       Page-wise mastery: Lesson → 3-Question Topic Quiz → Next Topic
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
                     <Button
                       type="button"
                       size="sm"
                       variant="primary"
                       onClick={() => setLearnPageMode("quiz")}
-                      className="!h-9 !px-4 text-xs font-extrabold"
+                      className="flex-1 sm:flex-none min-h-[40px] sm:min-h-0 sm:!h-9 !px-4 text-xs font-extrabold"
                     >
                       <ClipboardCheck className="h-3.5 w-3.5" />
                       {completedIds.includes(activeLesson.id) ? "Retake Topic Quiz" : "Take Topic Quiz →"}
@@ -1415,7 +1417,7 @@ export function VisualStudioShell({
                         onClick={() =>
                           handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
                         }
-                        className="!h-9 !px-3.5 text-xs font-extrabold"
+                        className="flex-1 sm:flex-none min-h-[40px] sm:min-h-0 sm:!h-9 !px-3.5 text-xs font-extrabold"
                       >
                         Next Topic
                         <ArrowRight className="h-3.5 w-3.5" />
@@ -1532,10 +1534,12 @@ export function VisualStudioShell({
               <input
                 ref={searchInputRef}
                 type="search"
+                enterKeyHint="search"
+                autoComplete="off"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={`Search all ${TOTAL_VISUAL_LESSONS} visual lessons (JOIN, Binary Search, B-Tree, RAG, Redis...)`}
-                className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-bold text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none"
+                className="flex-1 min-w-0 bg-transparent text-base sm:text-sm font-bold text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none"
                 aria-label="Search lessons"
               />
               {loadingAllTracks && (
@@ -1546,7 +1550,7 @@ export function VisualStudioShell({
                 size="sm"
                 onClick={() => setSearchOpen(false)}
                 aria-label="Close search"
-                className="!h-7 !w-7 !p-0 shrink-0"
+                className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 sm:!w-8 !p-0 shrink-0"
               >
                 <X className="h-3.5 w-3.5" />
               </Button>

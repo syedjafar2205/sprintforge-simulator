@@ -395,7 +395,7 @@ export function BeginnerExplainCard({
               onClick={handleToggleSpeech}
               aria-pressed={isSpeaking}
               title="Listen to plain-English audio explanation"
-              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+              className={`inline-flex items-center gap-1 min-h-[38px] sm:min-h-[28px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold cursor-pointer transition-colors ${
                 isSpeaking
                   ? "border-rose-500 bg-rose-500/12 text-rose-700 dark:text-rose-300"
                   : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-[#4F46E5]/40"
@@ -410,7 +410,7 @@ export function BeginnerExplainCard({
             onClick={() => setEverydayMode((v) => !v)}
             aria-pressed={everydayMode}
             title="Show everyday campus/store analogy in super-simple English"
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1 min-h-[38px] sm:min-h-[28px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold cursor-pointer transition-colors ${
               everydayMode
                 ? "border-teal-600 bg-teal-600 text-white"
                 : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-teal-500/50"
@@ -429,7 +429,7 @@ export function BeginnerExplainCard({
             }}
             aria-pressed={isBookmarked}
             title="Bookmark topic & save quick personal note"
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1 min-h-[38px] sm:min-h-[28px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold cursor-pointer transition-colors ${
               isBookmarked
                 ? "border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-300"
                 : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-amber-500/50"
@@ -441,11 +441,19 @@ export function BeginnerExplainCard({
           <button
             type="button"
             disabled={aiLoading}
+            aria-label={aiLoading ? "Explaining..." : "Explain Simpler + More Examples"}
             onClick={() => void askAiForSimpleExample()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#4F46E5]/30 bg-[#4F46E5]/8 hover:bg-[#4F46E5]/15 px-2.5 py-1 text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC] cursor-pointer disabled:opacity-60 transition-colors"
+            className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-[28px] rounded-lg border border-[#4F46E5]/30 bg-[#4F46E5]/8 hover:bg-[#4F46E5]/15 px-2.5 py-1.5 text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC] cursor-pointer disabled:opacity-60 transition-colors"
           >
             {aiLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
-            {aiLoading ? "Explaining..." : "Explain Simpler + More Examples"}
+            {aiLoading ? (
+              "Explaining..."
+            ) : (
+              <>
+                <span className="sm:hidden">AI Simpler</span>
+                <span className="hidden sm:inline">Explain Simpler + More Examples</span>
+              </>
+            )}
           </button>
         </div>
       </div>
@@ -480,7 +488,7 @@ export function BeginnerExplainCard({
                   setNoteDraft("");
                   setNoteOpen(false);
                 }}
-                className="text-[10.5px] font-bold text-rose-600 hover:underline cursor-pointer"
+                className="inline-flex items-center min-h-[36px] px-2 py-1 text-[10.5px] font-bold text-rose-600 hover:underline cursor-pointer"
               >
                 Remove Bookmark
               </button>
@@ -489,15 +497,16 @@ export function BeginnerExplainCard({
           <div className="flex flex-col sm:flex-row gap-2">
             <input
               type="text"
+              enterKeyHint="done"
               value={noteDraft}
               onChange={(e) => setNoteDraft(e.target.value)}
               placeholder="Write 1 line to remember before interviews..."
-              className="rl-input !h-8 text-xs flex-1 min-w-0 bg-[var(--surface)]"
+              className="rl-input min-h-[44px] sm:min-h-0 sm:!h-8 text-base sm:text-xs flex-1 min-w-0 bg-[var(--surface)]"
             />
             <button
               type="button"
               onClick={() => handleSaveBookmarkNote(false)}
-              className="inline-flex items-center justify-center gap-1 rounded-lg bg-[var(--accent)] text-white px-3 h-8 text-xs font-extrabold cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-1 rounded-lg bg-[var(--accent)] text-white px-3 min-h-[44px] sm:min-h-0 sm:h-8 text-xs font-extrabold cursor-pointer shrink-0"
             >
               {noteSavedToast ? <Check className="h-3.5 w-3.5" /> : null}
               {noteSavedToast ? "Saved!" : "Save Note"}
@@ -537,7 +546,7 @@ export function BeginnerExplainCard({
             Real-Life Picture (Why This Matters)
           </p>
         </div>
-        <p className="text-[12.5px] font-semibold text-[var(--ink)] leading-relaxed break-words pl-7">
+        <p className="text-[12.5px] font-semibold text-[var(--ink)] leading-relaxed break-words pl-0 sm:pl-7">
           {stripBackticks(deepExamples.analogy)}
         </p>
       </section>
@@ -561,7 +570,7 @@ export function BeginnerExplainCard({
               key={tc.id}
               type="button"
               onClick={() => setActiveTryId(tc.id)}
-              className={`min-h-[34px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold text-left sm:text-center cursor-pointer transition-all ${
+              className={`min-h-[44px] sm:min-h-[36px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold text-left sm:text-center cursor-pointer transition-all ${
                 activeTryId === tc.id
                   ? "border-[#4F46E5] bg-[#4F46E5] text-white shadow-sm"
                   : "border-[var(--line-soft)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[#4F46E5]/40 hover:text-[var(--ink)]"
@@ -573,15 +582,15 @@ export function BeginnerExplainCard({
         </div>
         <div className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] p-3 space-y-1.5 text-[11.5px] min-w-0">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div className="rounded-md bg-[var(--surface)] border border-[var(--line-soft)] px-2.5 py-1.5">
+            <div className="rounded-md bg-[var(--surface)] border border-[var(--line-soft)] px-2.5 py-1.5 min-w-0 overflow-x-auto">
               <span className="block font-mono text-[9.5px] font-bold uppercase text-[var(--ink-3)]">Input</span>
-              <span className="font-mono text-[11px] font-semibold text-[var(--ink)] break-words">
+              <span className="font-mono text-[11px] font-semibold text-[var(--ink)] break-all">
                 {activeTryCase.sampleInput}
               </span>
             </div>
-            <div className="rounded-md bg-[#4F46E5]/[0.07] border border-[#4F46E5]/20 px-2.5 py-1.5">
+            <div className="rounded-md bg-[#4F46E5]/[0.07] border border-[#4F46E5]/20 px-2.5 py-1.5 min-w-0 overflow-x-auto">
               <span className="block font-mono text-[9.5px] font-bold uppercase text-[#4F46E5] dark:text-[#A5B4FC]">Output / Result</span>
-              <span className="font-mono text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC] break-words">
+              <span className="font-mono text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC] break-all">
                 {activeTryCase.sampleOutput}
               </span>
             </div>
@@ -614,9 +623,9 @@ export function BeginnerExplainCard({
               {zeroPack.symbols.map((sym) => (
                 <div
                   key={sym.token}
-                  className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] px-2.5 py-2 text-[11px] leading-snug min-w-0 flex items-start gap-2"
+                  className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] px-2.5 py-2 text-[11px] leading-snug min-w-0 flex flex-wrap sm:flex-nowrap items-start gap-2"
                 >
-                  <span className="inline-flex rounded bg-[#4F46E5]/12 px-1.5 py-0.5 font-mono text-[10.5px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] shrink-0">
+                  <span className="inline-flex max-w-full break-all rounded bg-[#4F46E5]/12 px-1.5 py-0.5 font-mono text-[10.5px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] shrink-0">
                     {sym.token}
                   </span>
                   <span className="text-[var(--ink-2)] break-words">{sym.meaning}</span>
@@ -712,7 +721,7 @@ export function BeginnerExplainCard({
                 key={opt}
                 type="button"
                 onClick={() => setQuickAnswerIdx(idx)}
-                className={`min-h-[38px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold text-left flex items-center gap-1.5 cursor-pointer transition-all ${
+                className={`min-h-[44px] sm:min-h-[36px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold text-left flex items-center gap-1.5 cursor-pointer transition-all ${
                   picked
                     ? isCorrect
                       ? "border-emerald-500 bg-emerald-500/12 text-emerald-800 dark:text-emerald-200"

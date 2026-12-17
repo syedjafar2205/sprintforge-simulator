@@ -748,11 +748,12 @@ export function RoleLoopGuideAgent({
               >
                 <input
                   type="text"
+                  enterKeyHint="send"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Ask AI Copilot anything..."
                   aria-label="Ask RoleLoop Help Guide"
-                  className="flex-1 min-w-0 h-9 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-xs font-semibold text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:border-[var(--ink)] focus:outline-none"
+                  className="flex-1 min-w-0 h-10 sm:h-9 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-semibold text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:border-[var(--ink)] focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -774,7 +775,7 @@ export function RoleLoopGuideAgent({
           className="fixed z-[45] print:hidden select-none"
           style={{
             right: `${pos.right}px`,
-            bottom: `calc(${pos.bottom}px + env(safe-area-inset-bottom, 0px))`,
+            bottom: `calc(${viewport.width < 1024 ? Math.max(pos.bottom, 74) : pos.bottom}px + env(safe-area-inset-bottom, 0px))`,
           }}
         >
           <button

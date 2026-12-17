@@ -231,7 +231,7 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(workspaceSrc).not.toContain("SquadPulseBar");
     expect(workspaceSrc).not.toContain("AiLiveLabWorkbench");
     expect(launchSrc).toContain("aspect-video");
-    expect(launchSrc).toContain("max-h-[62dvh]");
+    expect(launchSrc).toContain("max-h-[56svh]");
     expect(launchSrc).not.toContain("Try Interactive Demo");
     expect(launchSrc).not.toContain("Demo Password");
     expect(launchSrc).not.toContain("Authentication Required");

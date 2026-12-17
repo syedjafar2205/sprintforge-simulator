@@ -503,7 +503,7 @@ function HomePageContent() {
             role="dialog"
             aria-modal="true"
             aria-label="RoleLoop Account Access"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-2.5 sm:p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-2.5 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]"
             onClick={(e) => {
               if (e.target === e.currentTarget) closeAuthModal();
             }}
@@ -518,7 +518,7 @@ function HomePageContent() {
                   type="button"
                   onClick={closeAuthModal}
                   aria-label="Close sign in dialog"
-                  className="btn press !h-7 !w-7 !p-0"
+                  className="btn press !h-10 !w-10 sm:!h-8 sm:!w-8 !p-0"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -625,7 +625,7 @@ function HomePageContent() {
                           setAuthError(null);
                           setApplySuccess(null);
                         }}
-                        className={`px-2.5 py-1 text-xs font-extrabold rounded-[calc(var(--r-sm)-3px)] transition-colors ${
+                        className={`px-2.5 py-2 sm:py-1 text-xs font-extrabold rounded-[calc(var(--r-sm)-3px)] transition-colors ${
                           instTab === "login"
                             ? "bg-[var(--ink)] text-[var(--surface)]"
                             : "text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -640,7 +640,7 @@ function HomePageContent() {
                           setAuthError(null);
                           setApplySuccess(null);
                         }}
-                        className={`px-2.5 py-1 text-xs font-extrabold rounded-[calc(var(--r-sm)-3px)] transition-colors ${
+                        className={`px-2.5 py-2 sm:py-1 text-xs font-extrabold rounded-[calc(var(--r-sm)-3px)] transition-colors ${
                           instTab === "apply"
                             ? "bg-[var(--ink)] text-[var(--surface)]"
                             : "text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -656,7 +656,7 @@ function HomePageContent() {
                       {savedLoginInfo.instEmail && (
                         <div className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--paper-2)] px-3 py-1.5 flex items-center justify-between gap-2 text-xs">
                           <span className="font-bold truncate">
-                            Saved Login: {savedLoginInfo.instCode} Â· {savedLoginInfo.instEmail}
+                            Saved Login: {savedLoginInfo.instCode} · {savedLoginInfo.instEmail}
                           </span>
                           <div className="flex gap-2 shrink-0">
                             <button
@@ -909,7 +909,7 @@ function HomePageContent() {
               role="dialog"
               aria-modal="true"
               aria-label="RoleLoop Pricing Plans"
-              className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-2.5 sm:p-4"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-2.5 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]"
               onClick={(e) => {
                 if (e.target === e.currentTarget) setPricingModalOpen(false);
               }}
@@ -924,7 +924,7 @@ function HomePageContent() {
                     type="button"
                     onClick={() => setPricingModalOpen(false)}
                     aria-label="Close pricing popup"
-                    className="btn press !h-8 !w-8 !p-0"
+                    className="btn press !h-10 !w-10 sm:!h-8 sm:!w-8 !p-0"
                   >
                     <X className="h-4 w-4" />
                   </button>

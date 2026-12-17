@@ -328,9 +328,9 @@ export function FresherInterviewHub() {
           >
             {(
               [
-                { id: "mock", label: "Mock Room", icon: Mic },
-                { id: "bank", label: "Question Bank", icon: BookOpen },
-                { id: "resume", label: "Resume Matcher", icon: FileText },
+                { id: "mock", label: "Mock Room", shortLabel: "Mock", icon: Mic },
+                { id: "bank", label: "Question Bank", shortLabel: "Q Bank", icon: BookOpen },
+                { id: "resume", label: "Resume Matcher", shortLabel: "Resume", icon: FileText },
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
@@ -340,16 +340,18 @@ export function FresherInterviewHub() {
                   key={tab.id}
                   type="button"
                   role="tab"
+                  aria-label={tab.label}
                   aria-selected={active}
                   onClick={() => setStudioMode(tab.id)}
-                  className={`h-8 px-2.5 rounded-md text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
+                  className={`min-h-[40px] sm:h-8 px-2.5 rounded-md text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
                     active
                       ? "bg-[var(--accent)] text-white shadow-xs"
                       : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5 shrink-0 hidden sm:inline" />
-                  <span>{tab.label}</span>
+                  <span className="sm:hidden">{tab.shortLabel}</span>
+                  <span className="hidden sm:inline">{tab.label}</span>
                 </button>
               );
             })}
@@ -384,7 +386,7 @@ export function FresherInterviewHub() {
                       setSearchQuery("");
                       resetQuestionState();
                     }}
-                    className={`h-8 px-2.5 rounded-md text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap truncate ${
+                    className={`min-h-[40px] sm:h-8 px-2.5 rounded-md text-xs font-extrabold transition-colors cursor-pointer whitespace-nowrap truncate ${
                       selected
                         ? "bg-[var(--accent)] text-white shadow-xs"
                         : "text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
@@ -412,7 +414,7 @@ export function FresherInterviewHub() {
                 />
               </div>
             ) : (
-              <p className="text-xs text-[var(--ink-2)] truncate">
+              <p className="text-xs text-[var(--ink-2)] line-clamp-2 sm:truncate">
                 <strong className="text-[var(--ink)]">{activeRoundMeta.step} · {activeRoundMeta.label}:</strong>{" "}
                 {activeRoundMeta.summary}
               </p>
@@ -432,7 +434,7 @@ export function FresherInterviewHub() {
                       setCurrentIdx(0);
                       resetQuestionState();
                     }}
-                    className={`shrink-0 h-7 px-2.5 rounded-md border text-[11px] font-extrabold cursor-pointer transition-colors ${
+                    className={`shrink-0 min-h-[36px] sm:h-7 px-2.5 rounded-md border text-[11px] font-extrabold cursor-pointer transition-colors ${
                       active
                         ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"
                         : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -479,7 +481,7 @@ export function FresherInterviewHub() {
                     type="button"
                     onClick={() => selectTimerPreset(90)}
                     aria-pressed={timerPreset === 90}
-                    className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors whitespace-nowrap ${
+                    className={`min-h-[38px] sm:min-h-0 px-2 py-0.5 rounded-md cursor-pointer transition-colors whitespace-nowrap ${
                       timerPreset === 90
                         ? "bg-[var(--accent)] text-white"
                         : "text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -491,7 +493,7 @@ export function FresherInterviewHub() {
                     type="button"
                     onClick={() => selectTimerPreset(120)}
                     aria-pressed={timerPreset === 120}
-                    className={`px-2 py-0.5 rounded-md cursor-pointer transition-colors whitespace-nowrap ${
+                    className={`min-h-[38px] sm:min-h-0 px-2 py-0.5 rounded-md cursor-pointer transition-colors whitespace-nowrap ${
                       timerPreset === 120
                         ? "bg-[var(--accent)] text-white"
                         : "text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -508,7 +510,7 @@ export function FresherInterviewHub() {
                     type="button"
                     onClick={() => setTimerRunning((r) => !r)}
                     aria-label={timerRunning ? "Pause timer" : "Start timer"}
-                    className="p-0.5 text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
+                    className="inline-flex items-center justify-center h-9 w-9 sm:h-6 sm:w-6 text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
                   >
                     {timerRunning ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
                   </button>
@@ -519,7 +521,7 @@ export function FresherInterviewHub() {
                       setTimerSeconds(timerPreset);
                     }}
                     aria-label="Reset timer"
-                    className="p-0.5 text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
+                    className="inline-flex items-center justify-center h-9 w-9 sm:h-6 sm:w-6 text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
                   >
                     <RotateCcw className="h-3 w-3" />
                   </button>
@@ -530,7 +532,7 @@ export function FresherInterviewHub() {
                   onClick={handleToggleVoiceDictation}
                   aria-pressed={isListening}
                   aria-label={isListening ? "Stop voice dictation" : "Start voice dictation"}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-extrabold cursor-pointer transition-colors ${
+                  className={`inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 rounded-lg border px-2.5 py-1 text-xs font-extrabold cursor-pointer transition-colors ${
                     isListening
                       ? "border-[#dc2626] bg-[#dc2626]/10 text-[#dc2626]"
                       : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[var(--accent)]"
@@ -557,7 +559,7 @@ export function FresherInterviewHub() {
                 aria-live="polite"
                 className="rounded-lg border border-[#dc2626]/30 bg-[#dc2626]/8 px-3 py-2 text-xs space-y-1"
               >
-                <div className="flex items-center gap-2 font-extrabold text-[#dc2626]">
+                <div className="flex flex-wrap items-center gap-2 font-extrabold text-[#dc2626]">
                   <span className="h-2 w-2 rounded-full bg-[#dc2626] animate-pulse" />
                   <span>Listening...</span>
                   <span className="font-normal text-[var(--ink-2)]">
@@ -620,7 +622,7 @@ export function FresherInterviewHub() {
                 </Button>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 w-full sm:w-auto">
                 <Button
                   type="button"
                   size="sm"
@@ -630,7 +632,7 @@ export function FresherInterviewHub() {
                     setTimerRunning(false);
                     setEvaluated(true);
                   }}
-                  className="!h-9 !px-4 text-xs font-extrabold"
+                  className="w-full sm:w-auto justify-center !h-11 sm:!h-9 !px-4 text-xs font-extrabold"
                 >
                   <Sparkles className="h-3.5 w-3.5" />
                   {draftAnswer.trim() ? "Evaluate My Answer →" : "Reveal Model Answer →"}
@@ -650,7 +652,7 @@ export function FresherInterviewHub() {
                   </h3>
                 </div>
                 <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-                  Draft your answer on the left and click <strong>Evaluate My Answer</strong> to get an instant concept coverage score, crisp model answer, and trap warnings.
+                  Draft your answer above (or on the left) and click <strong>Evaluate My Answer</strong> to get an instant concept coverage score, crisp model answer, and trap warnings.
                 </p>
                 <div className="space-y-2 text-xs">
                   <div className="rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5">
@@ -676,7 +678,7 @@ export function FresherInterviewHub() {
                   type="button"
                   size="sm"
                   onClick={() => setEvaluated(true)}
-                  className="w-full justify-center !h-8 text-xs"
+                  className="w-full justify-center min-h-[40px] sm:min-h-0 sm:!h-8 text-xs"
                 >
                   <Eye className="h-3.5 w-3.5" />
                   Peek at Model Answer
@@ -794,7 +796,7 @@ export function FresherInterviewHub() {
                     resetQuestionState();
                     setStudioMode("mock");
                   }}
-                  className="!h-8 !px-3 text-xs shrink-0 self-start sm:self-center"
+                  className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-3 text-xs shrink-0 self-start sm:self-center"
                 >
                   Practice →
                 </Button>

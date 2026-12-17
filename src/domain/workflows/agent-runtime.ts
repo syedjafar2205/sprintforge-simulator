@@ -11,7 +11,7 @@ import {
   resolveDefaultSecretForTenantProvider,
   saveAgentMemoryTurns,
 } from "../../repositories/workflow-store";
-import { assertSafePublicTargetUrl, safeJsonParse } from "./expressions";
+import { assertSafePublicTargetUrlWithDns, safeJsonParse } from "./expressions";
 import {
   formatKnowledgeContextBlock,
   retrieveKnowledgeChunks,
@@ -100,11 +100,12 @@ async function buildAgentTools(
         bodyJson: z.string().optional().describe("Optional JSON request body string"),
       }),
       execute: async (input) => {
-        const safeUrl = assertSafePublicTargetUrl(input.url);
+        const safeUrl = await assertSafePublicTargetUrlWithDns(input.url);
         const res = await fetch(safeUrl.toString(), {
           method: input.method ?? "GET",
           headers: { "Content-Type": "application/json" },
           body: input.method === "POST" && input.bodyJson ? input.bodyJson : undefined,
+          redirect: "manual",
           signal: AbortSignal.timeout(8000),
         });
         const text = await res.text();
@@ -208,7 +209,7 @@ export async function runWorkflowAgent(params: {
 
   let apiKey = "";
   let customBaseUrl = config.baseUrl?.trim() || "";
-  let keySource: "none" | "tenant_vault" | "server_env" = "none";
+  let keySource: "none" | "tenant_vault" | "server_env" | "local_default" = "none";
 
   if (config.credentialId) {
     const cred = await resolveDecryptedSecretForTenant(tenantId, config.credentialId);
@@ -235,9 +236,20 @@ export async function runWorkflowAgent(params: {
       }
       if (provider === "chat_v1") apiKey = process.env.OPENAI_API_KEY?.trim() || "";
       if (provider === "messages_v1") apiKey = process.env.ANTHROPIC_API_KEY?.trim() || "";
-      if (provider === "local_v1") apiKey = "local-token";
-      if (apiKey) keySource = "server_env";
+      if (provider === "local_v1") {
+        apiKey = "local-token";
+        keySource = "local_default";
+      } else if (apiKey) {
+        keySource = "server_env";
+      }
     }
+  }
+
+  // Prevent server-managed API key exfiltration to attacker-controlled custom Base URLs
+  if (keySource === "server_env" && config.baseUrl?.trim()) {
+    throw new Error(
+      "Custom Base URL is not allowed when using RoleLoop's server-managed API key. Please attach your own BYOK credential in Credentials Vault to use a custom Base URL."
+    );
   }
 
   const maxTurns = Math.max(2, Math.min(20, config.memoryWindow ?? TENANT_MEMORY_MAX_TURNS));
@@ -320,11 +332,17 @@ export async function runWorkflowAgent(params: {
   }
   const runtimeModelId = resolveRuntimeModelId(provider, displayModel, isGroqKey);
 
+  const noRedirectFetch: typeof fetch = (input, init) =>
+    fetch(input, { ...init, redirect: "manual" });
+
   let languageModel: AgentModelConfig;
   if (provider === "chat_v1") {
+    if (customBaseUrl) {
+      await assertSafePublicTargetUrlWithDns(customBaseUrl);
+    }
     const chatClient = createOpenAI({
       apiKey,
-      ...(customBaseUrl ? { baseURL: customBaseUrl } : {}),
+      ...(customBaseUrl ? { baseURL: customBaseUrl, fetch: noRedirectFetch } : {}),
     });
     // Use .chat() so @ai-sdk/openai sends /chat/completions instead of OpenAI-only /responses
     languageModel = chatClient.chat(runtimeModelId) as unknown as AgentModelConfig;
@@ -333,8 +351,12 @@ export async function runWorkflowAgent(params: {
     languageModel = msgClient(runtimeModelId) as unknown as AgentModelConfig;
   } else if (provider === "local_v1") {
     const localUrl = customBaseUrl || "https://localhost.invalid/v1";
-    assertSafePublicTargetUrl(localUrl);
-    const compat = createOpenAI({ apiKey: apiKey || "local-token", baseURL: localUrl });
+    await assertSafePublicTargetUrlWithDns(localUrl);
+    const compat = createOpenAI({
+      apiKey: apiKey || "local-token",
+      baseURL: localUrl,
+      fetch: noRedirectFetch,
+    });
     languageModel = compat.chat(runtimeModelId) as unknown as AgentModelConfig;
   } else {
     const flashClient = createGoogleGenerativeAI({ apiKey });

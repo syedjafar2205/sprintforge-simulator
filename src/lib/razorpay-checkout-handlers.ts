@@ -18,7 +18,6 @@ import {
 } from "../domain/plans";
 import {
   DEFAULT_SESSION_TTL_MS,
-  checkRateLimit,
   extractClientIpAddress,
   isHttpsRequest,
   readVerifiedSessionFromRequest,
@@ -64,7 +63,7 @@ export async function resolveAuthenticatedStudent(request: Request): Promise<
   | { ok: false; response: NextResponse }
 > {
   const clientIp = extractClientIpAddress(request);
-  if (!checkRateLimit(`pricing:${clientIp}`, 40, 60_000)) {
+  if (!(await checkDistributedRateLimit(`pricing:${clientIp}`, 40, 60_000))) {
     return {
       ok: false,
       response: NextResponse.json(

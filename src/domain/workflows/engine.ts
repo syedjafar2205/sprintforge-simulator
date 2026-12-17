@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { CronExpressionParser } from "cron-parser";
 import { sendRoleLoopEmail } from "../email";
 import { checkDistributedRateLimit } from "../../repositories/auth-state";
+import { listUsers } from "../../repositories/store";
 import {
   claimCronExecutionSlot,
   getWorkflowRunForTenant,
@@ -21,6 +22,7 @@ import {
 } from "./knowledge";
 import {
   assertSafePublicTargetUrl,
+  assertSafePublicTargetUrlWithDns,
   evaluateConditionExpr,
   resolveExpressionOperand,
   resolveTemplateString,
@@ -534,10 +536,13 @@ async function executeSingleNode(params: {
           ? safeUrl.toString().replace("https://api.roleloop.in", "https://www.roleloop.in")
           : safeUrl.toString();
 
+      await assertSafePublicTargetUrlWithDns(fetchUrl);
+
       const res = await fetch(fetchUrl, {
         method,
         headers,
         body: bodyRaw,
+        redirect: "manual",
         signal: AbortSignal.timeout(8000),
       });
       const text = await res.text();
@@ -566,6 +571,43 @@ async function executeSingleNode(params: {
         context
       ).trim();
       const textBody = resolveTemplateString(cfg.emailBody || "", context);
+
+      // Prevent external email relay abuse: non-superadmin tenants can only send live external
+      // emails to their own verified email address; all other recipients run in dry-run preview mode.
+      const isSuperAdminTenant = tenantId.startsWith("admin:");
+      if (!isSuperAdminTenant) {
+        const normalizedTo = to.toLowerCase();
+        let canSendLive = false;
+        if (tenantId.startsWith("user:")) {
+          const studentId = tenantId.slice("user:".length);
+          const owner = listUsers().find((u) => u.id === studentId);
+          canSendLive = Boolean(
+            owner?.emailVerified && owner.email.trim().toLowerCase() === normalizedTo
+          );
+        } else if (tenantId.startsWith("org:")) {
+          const instId = tenantId.slice("org:".length);
+          canSendLive = listUsers().some(
+            (u) =>
+              u.institutionId === instId &&
+              u.emailVerified &&
+              u.email.trim().toLowerCase() === normalizedTo
+          );
+        }
+        if (!canSendLive) {
+          return {
+            output: {
+              to,
+              subject,
+              sent: false,
+              simulated: true,
+              provider: "sandbox_preview",
+              previewBody: textBody.slice(0, 500),
+              note: "Simulated in dry-run preview mode: student workflows can only send live emails to their own verified email address.",
+            },
+          };
+        }
+      }
+
       const sendRes = await sendRoleLoopEmail({
         to,
         subject,

@@ -11,7 +11,7 @@ import {
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-RoleLoop-Signature",
+  "Access-Control-Allow-Headers": "Content-Type, X-RoleLoop-Signature, X-RoleLoop-Source",
 };
 
 async function handleIncomingWebhook(
@@ -47,18 +47,36 @@ async function handleIncomingWebhook(
     return NextResponse.json({ error: "Webhook payload exceeds 256 KB limit." }, { status: 413 });
   }
 
-  // Optional HMAC verification if caller provides X-RoleLoop-Signature (sha256=...)
+  // Enforce HMAC verification whenever hmacSecret is configured on the webhook,
+  // except for legitimate public hosted-form / live-chat / embed-widget UI submissions.
   const sigHeader = request.headers.get("x-roleloop-signature")?.trim();
-  if (sigHeader && hmacSecret) {
-    const expected = crypto
-      .createHmac("sha256", hmacSecret)
-      .update(rawText)
-      .digest("hex");
-    const provided = sigHeader.replace(/^sha256=/i, "");
-    const a = Buffer.from(expected, "utf8");
-    const b = Buffer.from(provided, "utf8");
-    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
-      return NextResponse.json({ error: "Invalid webhook HMAC signature." }, { status: 401 });
+  const sourceHeader = request.headers.get("x-roleloop-source")?.trim().toLowerCase() ?? "";
+  const isHostedFormCall =
+    sourceHeader === "hosted-form" &&
+    loaded.version.nodes.some((n) => n.kind === "trigger_form" && !n.disabled);
+  const isPublicChatWidgetCall =
+    sourceHeader === "public-chat" || sourceHeader === "embed-widget";
+
+  if (hmacSecret) {
+    if (sigHeader) {
+      const expected = crypto
+        .createHmac("sha256", hmacSecret)
+        .update(rawText)
+        .digest("hex");
+      const provided = sigHeader.replace(/^sha256=/i, "");
+      const a = Buffer.from(expected, "utf8");
+      const b = Buffer.from(provided, "utf8");
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        return NextResponse.json(
+          { error: "Invalid webhook HMAC signature." },
+          { status: 401, headers: CORS_HEADERS }
+        );
+      }
+    } else if (!isHostedFormCall && !isPublicChatWidgetCall) {
+      return NextResponse.json(
+        { error: "Missing required X-RoleLoop-Signature header." },
+        { status: 401, headers: CORS_HEADERS }
+      );
     }
   }
 

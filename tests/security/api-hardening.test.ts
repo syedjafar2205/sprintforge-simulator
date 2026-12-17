@@ -8,6 +8,14 @@ import { GET as getRecruiterShortlist } from "../../src/app/api/recruiter/[code]
 import { POST as postRazorpayWebhook } from "../../src/app/api/webhooks/razorpay/route";
 import { signSessionToken } from "../../src/domain/security";
 import { buildReactBundleSrcdoc } from "../../src/domain/template-preview";
+import {
+  getInstituteDashboard,
+  getStudentDailyWorkspace,
+  listInstitutions,
+  listUsers,
+  registerStudent,
+  resetInstitutePasswordByAdmin,
+} from "../../src/repositories/store";
 
 describe("Application-Wide API, CSRF, Payload & Header Security", () => {
   it("blocks oversized payloads on /api/contact and /api/webhooks/razorpay and rejects invalid HMAC", async () => {
@@ -139,5 +147,47 @@ describe("Application-Wide API, CSRF, Payload & Header Security", () => {
       if (prevRzpSecret === undefined) delete process.env.RAZORPAY_KEY_SECRET;
       else process.env.RAZORPAY_KEY_SECRET = prevRzpSecret;
     }
+  });
+
+  it("strips passwordHash and adminPasswordHash from getStudentDailyWorkspace and getInstituteDashboard without mutating store", () => {
+    const reg = registerStudent({
+      name: "Secret Strip Test",
+      email: `secret.strip.${Date.now()}@vit.ac.in`,
+      institutionCode: "VIT-2026",
+      password: "Password99!",
+      githubUsername: `secret_strip_${Date.now()}`,
+      emailVerified: true,
+    });
+    const storedStudent = listUsers().find((u) => u.id === reg.user.id);
+    expect(storedStudent?.passwordHash).toBeTruthy();
+    const originalStudentHash = storedStudent!.passwordHash;
+
+    const workspace = getStudentDailyWorkspace(reg.user.id);
+    expect(workspace.user.passwordHash).toBeUndefined();
+    expect("passwordHash" in workspace.user).toBe(false);
+    expect(storedStudent!.passwordHash).toBe(originalStudentHash);
+
+    resetInstitutePasswordByAdmin(reg.institution.id, "InstAdminPass99!");
+    const instWithHash = listInstitutions().find(
+      (i) => i.id === reg.institution.id && Boolean(i.adminPasswordHash)
+    );
+    expect(instWithHash).toBeDefined();
+    const originalInstHash = instWithHash!.adminPasswordHash;
+
+    const dashboard = getInstituteDashboard(instWithHash!.id);
+    expect(dashboard.institution.adminPasswordHash).toBeUndefined();
+    expect("adminPasswordHash" in dashboard.institution).toBe(false);
+    expect(instWithHash!.adminPasswordHash).toBe(originalInstHash);
+
+    expect(dashboard.students.some((s) => s.id === reg.user.id)).toBe(true);
+    for (const stu of dashboard.students) {
+      expect(stu.passwordHash).toBeUndefined();
+      expect("passwordHash" in stu).toBe(false);
+    }
+    for (const row of dashboard.studentRows) {
+      expect(row.user.passwordHash).toBeUndefined();
+      expect("passwordHash" in row.user).toBe(false);
+    }
+    expect(storedStudent!.passwordHash).toBe(originalStudentHash);
   });
 });

@@ -93,7 +93,10 @@ export function LiveAgentChatView({
 
       const res = await fetch(`/api/webhooks/workflows/${encodeURIComponent(pathToken)}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-RoleLoop-Source": "public-chat",
+        },
         body: JSON.stringify({
           chatSessionId: activeKey,
           userId: activeKey,

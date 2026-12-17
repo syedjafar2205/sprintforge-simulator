@@ -130,12 +130,96 @@ export function evaluateConditionExpr(
   }
 }
 
-const PRIVATE_IP_RE =
-  /^(127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$|fc00:|fd00:|fe80:)/i;
+function parseIpv4Octets(ip: string): [number, number, number, number] | null {
+  const parts = ip.split(".");
+  if (parts.length !== 4) return null;
+  const nums: number[] = [];
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part)) return null;
+    const n = Number(part);
+    if (!Number.isInteger(n) || n < 0 || n > 255) return null;
+    nums.push(n);
+  }
+  return [nums[0], nums[1], nums[2], nums[3]];
+}
+
+function isPrivateOrReservedIpv4(ip: string): boolean {
+  const octets = parseIpv4Octets(ip);
+  if (!octets) return false;
+  const [a, b, c] = octets;
+  if (a === 0) return true; // 0.0.0.0/8
+  if (a === 10) return true; // 10.0.0.0/8 (RFC1918)
+  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 (CGNAT)
+  if (a === 127) return true; // 127.0.0.0/8 (loopback)
+  if (a === 169 && b === 254) return true; // 169.254.0.0/16 (link-local & cloud metadata)
+  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 (RFC1918)
+  if (a === 192 && b === 0 && c === 0) return true; // 192.0.0.0/24
+  if (a === 192 && b === 168) return true; // 192.168.0.0/16 (RFC1918)
+  if (a === 198 && (b === 18 || b === 19)) return true; // 198.18.0.0/15
+  if (a >= 224) return true; // Multicast / reserved / broadcast
+  return false;
+}
+
+function isPrivateOrReservedIpv6(rawIp: string): boolean {
+  const ip = rawIp.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
+  if (!ip.includes(":")) return false;
+
+  // Unspecified & loopback
+  if (ip === "::" || ip === "::1") return true;
+
+  // IPv4-mapped / IPv4-compatible / NAT64 IPv6 addresses
+  if (
+    ip.startsWith("::ffff:") ||
+    ip.startsWith("0:0:0:0:0:ffff:") ||
+    ip.startsWith("0000:0000:0000:0000:0000:ffff:") ||
+    ip.startsWith("64:ff9b:")
+  ) {
+    return true;
+  }
+
+  // Check if all groups are zero or loopback (0:0:...:0 or 0:0:...:1)
+  const cleanHexGroups = ip.split(":").filter((g) => g.length > 0);
+  if (cleanHexGroups.length === 0) return true;
+  if (cleanHexGroups.every((g) => /^0+$/.test(g))) return true;
+  if (
+    cleanHexGroups.slice(0, -1).every((g) => /^0+$/.test(g)) &&
+    /^0*1$/.test(cleanHexGroups[cleanHexGroups.length - 1]) &&
+    (ip.startsWith("::") || ip.startsWith("0:"))
+  ) {
+    return true;
+  }
+
+  // First hextet checks for ULA (fc00::/7), link-local (fe80::/10), multicast (ff00::/8)
+  const firstSegment = ip.split(":")[0];
+  if (firstSegment && /^[0-9a-f]{1,4}$/.test(firstSegment)) {
+    const first = parseInt(firstSegment, 16);
+    if ((first & 0xfe00) === 0xfc00) return true; // fc00::/7 (fc00..fdff)
+    if ((first & 0xffc0) === 0xfe80) return true; // fe80::/10 (fe80..febf)
+    if ((first & 0xff00) === 0xff00) return true; // ff00::/8 (multicast)
+  }
+
+  return false;
+}
+
+export function isPrivateOrReservedIp(rawIp: string): boolean {
+  const cleaned = rawIp.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (!cleaned) return true;
+  if (parseIpv4Octets(cleaned) !== null) {
+    return isPrivateOrReservedIpv4(cleaned);
+  }
+  if (cleaned.includes(":")) {
+    return isPrivateOrReservedIpv6(cleaned);
+  }
+  return false;
+}
+
+function isIpLiteral(host: string): boolean {
+  return parseIpv4Octets(host) !== null || host.includes(":");
+}
 
 /**
  * Validates external HTTP endpoints triggered by tenant workflows to prevent SSRF attacks
- * targeting localhost, cloud metadata IPs, or private internal networks.
+ * targeting localhost, cloud metadata IPs, IPv6 private/ULA/link-local/mapped ranges, or private internal networks.
  */
 export function assertSafePublicTargetUrl(rawUrl: string): URL {
   let parsed: URL;
@@ -147,16 +231,45 @@ export function assertSafePublicTargetUrl(rawUrl: string): URL {
   if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
     throw new Error("Only http:// or https:// URLs are permitted.");
   }
-  const host = parsed.hostname.toLowerCase();
+  if (parsed.username || parsed.password) {
+    throw new Error("Embedded URL credentials are not permitted.");
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (
     !host ||
     host === "localhost" ||
     host.endsWith(".localhost") ||
     host.endsWith(".local") ||
     host.endsWith(".internal") ||
-    PRIVATE_IP_RE.test(host)
+    isPrivateOrReservedIp(host)
   ) {
     throw new Error(`Blocked internal/private network target host: ${host}`);
+  }
+  return parsed;
+}
+
+/**
+ * Validates external HTTP endpoints AND performs DNS resolution (`dns.lookup(..., { all: true })`)
+ * to verify every resolved IPv4/IPv6 address is public (prevents DNS rebinding & internal A/AAAA records).
+ */
+export async function assertSafePublicTargetUrlWithDns(rawUrl: string): Promise<URL> {
+  const parsed = assertSafePublicTargetUrl(rawUrl);
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (isIpLiteral(host)) {
+    return parsed;
+  }
+  const dnsModuleName = "node:dns/promises";
+  const dns = (await import(/* webpackIgnore: true */ dnsModuleName)) as typeof import("node:dns/promises");
+  const records = await dns.lookup(host, { all: true });
+  if (!records || records.length === 0) {
+    throw new Error(`Blocked target host "${host}": DNS resolution returned no addresses.`);
+  }
+  for (const record of records) {
+    if (isPrivateOrReservedIp(record.address)) {
+      throw new Error(
+        `Blocked target host "${host}" resolving to private/internal IP: ${record.address}`
+      );
+    }
   }
   return parsed;
 }

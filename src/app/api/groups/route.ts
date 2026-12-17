@@ -88,12 +88,7 @@ export async function GET(request: Request) {
   if (groupId) {
     try {
       const ws = getGroupWorkspace(groupId);
-      if (
-        session.type !== "superadmin" &&
-        callerInstId &&
-        ws.group.institutionId !== callerInstId &&
-        !ws.group.isOpenTeam
-      ) {
+      if (!canSessionAccessGroupTarget(session, { groupId })) {
         return NextResponse.json({ error: "Access denied for this squad" }, { status: 403 });
       }
       return NextResponse.json({

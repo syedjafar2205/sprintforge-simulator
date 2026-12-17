@@ -17,6 +17,8 @@ import { POST as postWorkflowEval } from "../../src/app/api/workflows/[id]/eval/
 import { POST as postApproveRun } from "../../src/app/api/workflows/[id]/runs/[runId]/approve/route";
 import { GET as getWidgetScript } from "../../src/app/api/workflows/widget/[pathToken]/route";
 import { POST as postPublicWebhook } from "../../src/app/api/webhooks/workflows/[pathToken]/route";
+import { POST as postCronTick } from "../../src/app/api/workflows/cron/tick/route";
+import { runWorkflowAgent } from "../../src/domain/workflows/agent-runtime";
 import { checkDistributedRateLimit } from "../../src/repositories/auth-state";
 import { signSessionToken } from "../../src/domain/security";
 import { executeSandboxedTransformCode } from "../../src/domain/workflows/code-sandbox";
@@ -139,13 +141,16 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     );
   });
 
-  it("resolves tenant boundaries strictly between personal Pro users and Org seats", () => {
+  it("resolves tenant boundaries strictly per student and scopes org seats to institute accounts only", () => {
     expect(resolveWorkflowTenantId({ id: "u-1", userType: "student" })).toBe("user:u-1");
     expect(
       resolveWorkflowTenantId({ id: "u-1b", userType: "student", institutionId: "inst-open-cohort" })
     ).toBe("user:u-1b");
     expect(
       resolveWorkflowTenantId({ id: "u-2", userType: "student", institutionId: "inst-campus-9" })
+    ).toBe("user:u-2");
+    expect(
+      resolveWorkflowTenantId({ id: "inst-campus-9", userType: "institute", institutionId: "inst-campus-9" })
     ).toBe("org:inst-campus-9");
   });
 
@@ -1419,7 +1424,10 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
       authedReq(`http://localhost/api/workflows/${wfId}/webhook`, "POST", cookie, { rotate: true }),
       { params: Promise.resolve({ id: wfId }) }
     );
-    const whJson = (await whCreate.json()) as { webhook: { pathToken: string } };
+    const whJson = (await whCreate.json()) as {
+      webhook: { pathToken: string };
+      plainHmacSecret: string;
+    };
     const pathToken = whJson.webhook.pathToken;
 
     // Missing token -> 404
@@ -1451,12 +1459,31 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     expect(widgetJs).toContain("/api/webhooks/workflows/");
     expect(widgetJs).toContain("/chat/");
 
-    // Live webhook capture stores payload on webhook metadata
-    const liveHookRes = await postPublicWebhook(
+    // Unsigned raw webhook call when HMAC secret is configured is rejected with 401
+    const unsignedHookRes = await postPublicWebhook(
       new Request(`http://localhost/api/webhooks/workflows/${pathToken}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: "Urgent live capture test" }),
+        body: JSON.stringify({ message: "Unsigned attempt" }),
+      }),
+      { params: Promise.resolve({ pathToken }) }
+    );
+    expect(unsignedHookRes.status).toBe(401);
+
+    // Live webhook capture stores payload on webhook metadata when signed with valid HMAC
+    const livePayload = JSON.stringify({ message: "Urgent live capture test" });
+    const liveSig = crypto
+      .createHmac("sha256", whJson.plainHmacSecret)
+      .update(livePayload)
+      .digest("hex");
+    const liveHookRes = await postPublicWebhook(
+      new Request(`http://localhost/api/webhooks/workflows/${pathToken}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-roleloop-signature": `sha256=${liveSig}`,
+        },
+        body: livePayload,
       }),
       { params: Promise.resolve({ pathToken }) }
     );
@@ -1496,5 +1523,123 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     expect(abJson.summaryB.passRatePct).toBe(100);
     expect(abJson.results).toHaveLength(1);
     expect(abJson.resultsB).toHaveLength(1);
+  });
+
+  it("enforces security hardening: pure-JS code sandbox, IPv6/CGNAT SSRF guard, BYOK baseUrl lock, cron 403, and email relay protection", async () => {
+    // 1. Pure-JS code sandbox supports templates, regex split, map/filter, Date without node:vm
+    const complexOut = executeSandboxedTransformCode({
+      codeScript:
+        "const text = String($input.text || $trigger.message || '');\nconst words = text.trim().split(/\\s+/).filter(Boolean);\nreturn { count: words.length, tags: words.map(w => `#${w.toUpperCase()}`), ts: new Date().toISOString() };",
+      input: { text: "hello   world" },
+      trigger: {},
+      context: {},
+    }) as { count: number; tags: string[]; ts: string };
+    expect(complexOut.count).toBe(2);
+    expect(complexOut.tags).toEqual(["#HELLO", "#WORLD"]);
+    expect(complexOut.ts).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+
+    // Computed constructor escape blocked at runtime
+    expect(() =>
+      executeSandboxedTransformCode({
+        codeScript: "const k = 'cons' + 'tructor'; return $input[k];",
+        input: {},
+        trigger: {},
+        context: {},
+      })
+    ).toThrow(/Disallowed token/i);
+
+    // 2. IPv6 & CGNAT SSRF targets blocked
+    expect(() => assertSafePublicTargetUrl("http://[::1]:8080/admin")).toThrow(/Blocked/i);
+    expect(() => assertSafePublicTargetUrl("http://[::ffff:127.0.0.1]/secret")).toThrow(/Blocked/i);
+    expect(() => assertSafePublicTargetUrl("http://[fc00::1]/internal")).toThrow(/Blocked/i);
+    expect(() => assertSafePublicTargetUrl("http://[fe80::1]/link-local")).toThrow(/Blocked/i);
+    expect(() => assertSafePublicTargetUrl("http://100.64.0.1/cgnat")).toThrow(/Blocked/i);
+
+    // 3. Server-env API key cannot be exfiltrated via custom baseUrl
+    const prevOpenAi = process.env.OPENAI_API_KEY;
+    process.env.OPENAI_API_KEY = "sk-test-server-secret";
+    try {
+      await expect(
+        runWorkflowAgent({
+          tenantId: "user:exfil-test",
+          workflowId: "wf-exfil",
+          nodeId: "ag1",
+          config: {
+            provider: "chat_v1",
+            baseUrl: "https://evil.example.com/v1",
+          },
+          resolvedSystemPrompt: "hi",
+          resolvedUserPrompt: "test",
+        })
+      ).rejects.toThrow(/BYOK/i);
+    } finally {
+      if (prevOpenAi === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = prevOpenAi;
+    }
+
+    // 4. Cron tick rejects unauthenticated (401) and student sessions (403), allows superadmin (200)
+    const unauthCron = await postCronTick(new Request("http://localhost/api/workflows/cron/tick", { method: "POST" }));
+    expect(unauthCron.status).toBe(401);
+
+    const stuCronCookie = `roleloop_session=${signSessionToken({
+      id: "stu-cron-1",
+      type: "student",
+      planState: "pro",
+      proExpiresMs: Date.now() + 86_400_000,
+    })}`;
+    const stuCronRes = await postCronTick(
+      authedReq("http://localhost/api/workflows/cron/tick", "POST", stuCronCookie)
+    );
+    expect(stuCronRes.status).toBe(403);
+
+    const adminCronCookie = `roleloop_session=${signSessionToken({
+      id: "admin-1",
+      type: "superadmin",
+    })}`;
+    const adminCronRes = await postCronTick(
+      authedReq("http://localhost/api/workflows/cron/tick", "POST", adminCronCookie)
+    );
+    expect(adminCronRes.status).toBe(200);
+
+    // 5. Student action_email simulates external addresses instead of relaying spam
+    const mailReg = registerStudent({
+      name: "Mail Tester",
+      email: "owner@roleloop.in",
+      isIndividualLearner: true,
+      password: "Password123!",
+      emailVerified: true,
+    });
+    const emailWf = await createWorkflowForTenant({
+      tenantId: `user:${mailReg.user.id}`,
+      createdBy: mailReg.user.id,
+      name: "External Email Guard Test",
+      nodes: [
+        { id: "t1", kind: "trigger_manual", label: "Trigger", position: { x: 0, y: 0 }, config: {} },
+        {
+          id: "em1",
+          kind: "action_email",
+          label: "Send External",
+          position: { x: 250, y: 0 },
+          config: {
+            emailTo: "victim@external-company.com",
+            emailSubject: "Hello",
+            emailBody: "Body",
+          },
+        },
+      ],
+      edges: [{ id: "e1", source: "t1", target: "em1" }],
+    });
+    const emailRun = await executeWorkflowGraph({
+      tenantId: `user:${mailReg.user.id}`,
+      workflowId: emailWf.workflow.id,
+      version: emailWf.version,
+      triggerType: "manual",
+      triggerPayload: {},
+    });
+    expect(emailRun.run.status).toBe("success");
+    const emailOut = emailRun.steps[1]?.output as { sent?: boolean; simulated?: boolean; provider?: string };
+    expect(emailOut.sent).toBe(false);
+    expect(emailOut.simulated).toBe(true);
+    expect(emailOut.provider).toBe("sandbox_preview");
   });
 });

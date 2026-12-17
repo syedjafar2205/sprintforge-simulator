@@ -5,7 +5,6 @@ import { enforceStudentPlanAccess } from "./plan-guard";
 import {
   ensurePostgresSeededOnce,
   hydrateStudentWorkspaceFromPostgres,
-  listUsers,
 } from "../repositories/store";
 
 export type WorkflowAuthResult =
@@ -37,11 +36,9 @@ export async function authorizeWorkflowTenant(
     if (blocked) {
       return { ok: false, response: blocked };
     }
-    const user = listUsers().find((u) => u.id === session.id);
     const tenantId = resolveWorkflowTenantId({
       id: session.id,
-      institutionId: user?.institutionId,
-      userType: user?.userType ?? "student",
+      userType: "student",
     });
     return { ok: true, tenantId, actorId: session.id, sessionType: "student" };
   }
@@ -49,7 +46,10 @@ export async function authorizeWorkflowTenant(
   if (session.type === "institute") {
     return {
       ok: true,
-      tenantId: `org:${session.id}`,
+      tenantId: resolveWorkflowTenantId({
+        id: session.id,
+        userType: "institute",
+      }),
       actorId: session.id,
       sessionType: "institute",
     };

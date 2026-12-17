@@ -8,7 +8,7 @@ import {
 } from "../../../domain/email";
 import {
   CAMPUS_NAT_AUTH_IP_LIMIT,
-  checkRateLimit,
+  extractClientIpAddress,
   isHttpsRequest,
   isStrongPassword,
   isValidEmailAddress,
@@ -161,9 +161,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const ip =
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ??
-    "local-client";
+  const ip = extractClientIpAddress(request);
 
   try {
     const parsedReq = await parseBoundedJson<{
@@ -349,7 +347,7 @@ export async function POST(request: Request) {
       }
       const cleanEmail = body.email.trim().toLowerCase();
       const otpEmailKey = `otp-req:${cleanEmail}`;
-      if (!checkRateLimit(otpEmailKey, 3, 5 * 60_000)) {
+      if (!(await checkDistributedRateLimit(otpEmailKey, 3, 5 * 60_000))) {
         return NextResponse.json(
           { error: "Too many password reset requests for this email. Wait 5 minutes." },
           { status: 429 }
@@ -481,13 +479,13 @@ export async function POST(request: Request) {
           { status: 400 }
         );
       }
-      if (!checkRateLimit(`reg-otp-ip:${ip}`, 300, 10 * 60_000)) {
+      if (!(await checkDistributedRateLimit(`reg-otp-ip:${ip}`, 300, 10 * 60_000))) {
         return NextResponse.json(
           { error: "Too many verification requests from this network. Try again shortly." },
           { status: 429 }
         );
       }
-      if (!checkRateLimit(`reg-otp-email:${cleanEmail}`, 3, 5 * 60_000)) {
+      if (!(await checkDistributedRateLimit(`reg-otp-email:${cleanEmail}`, 3, 5 * 60_000))) {
         return NextResponse.json(
           { error: "Verification code already sent recently. Wait a moment or check your inbox." },
           { status: 429 }

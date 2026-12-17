@@ -1203,6 +1203,18 @@ function buildSquadFlowArtifacts(
   return { groupName: group.name, artifactsByRole };
 }
 
+function stripUserSecrets(u: User): User {
+  const safe = { ...u };
+  delete safe.passwordHash;
+  return safe;
+}
+
+function stripInstitutionSecrets(inst: Institution): Institution {
+  const safe = { ...inst };
+  delete safe.adminPasswordHash;
+  return safe;
+}
+
 export function getStudentDailyWorkspace(userId: string) {
   const state = getState();
   const user = state.users.find((u) => u.id === userId);
@@ -1235,7 +1247,7 @@ export function getStudentDailyWorkspace(userId: string) {
   const rollingRoomSummary = getActiveRollingRoomSummaryForStudent(userId);
 
   return {
-    user,
+    user: stripUserSecrets(user),
     planStatus: getUserPlanStatus(user),
     progress: {
       ...progress,
@@ -2293,7 +2305,7 @@ export function getInstituteDashboard(
     );
 
     return {
-      user: u,
+      user: stripUserSecrets(u),
       projectNumber,
       sprintNumber,
       roleId,
@@ -2365,9 +2377,9 @@ export function getInstituteDashboard(
   }
 
   return {
-    institution,
+    institution: stripInstitutionSecrets(institution),
     projects,
-    students: pagedRows.map((r) => r.user),
+    students: pagedRows.map((r) => stripUserSecrets(r.user)),
     studentRows: pagedRows,
     duplicateAlerts,
     pasteRiskAlerts,

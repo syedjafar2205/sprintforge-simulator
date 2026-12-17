@@ -1,29 +1,59 @@
 import { NextResponse } from "next/server";
-import { readVerifiedSessionFromRequest } from "../../../../../domain/security";
+import {
+  extractClientIpAddress,
+  readVerifiedSessionFromRequest,
+  timingSafeSecretEquals,
+} from "../../../../../domain/security";
 import { runDueCronWorkflows } from "../../../../../domain/workflows/engine";
+import { checkDistributedRateLimit } from "../../../../../repositories/auth-state";
 
-function isAuthorizedCronRequest(request: Request): boolean {
+type CronAuthOutcome = "authorized" | "forbidden" | "unauthorized";
+
+function checkCronAuthorization(request: Request): CronAuthOutcome {
   const cronSecret = process.env.CRON_SECRET?.trim();
   const authHeader = request.headers.get("authorization")?.trim() || "";
-  if (cronSecret && authHeader === `Bearer ${cronSecret}`) {
-    return true;
+  if (cronSecret && authHeader.startsWith("Bearer ")) {
+    const providedBearer = authHeader.slice("Bearer ".length).trim();
+    if (providedBearer && timingSafeSecretEquals(providedBearer, cronSecret)) {
+      return "authorized";
+    }
   }
+
   const superKey = process.env.SUPERADMIN_KEY?.trim();
-  const hdrKey = request.headers.get("x-superadmin-key")?.trim();
-  if (superKey && hdrKey === superKey) {
-    return true;
+  const hdrKey = request.headers.get("x-superadmin-key")?.trim() || "";
+  if (superKey && hdrKey && timingSafeSecretEquals(hdrKey, superKey)) {
+    return "authorized";
   }
+
   const session = readVerifiedSessionFromRequest(request);
-  if (session && (session.type === "superadmin" || session.type === "institute" || session.planState === "pro")) {
-    return true;
+  if (session) {
+    if (session.type === "superadmin") {
+      return "authorized";
+    }
+    return "forbidden";
   }
-  return false;
+
+  return "unauthorized";
 }
 
 async function handleCronTick(request: Request) {
-  if (!isAuthorizedCronRequest(request)) {
+  const ip = extractClientIpAddress(request);
+  const allowed = await checkDistributedRateLimit(`wf-cron-tick:${ip}`, 30, 60_000);
+  if (!allowed) {
+    return NextResponse.json({ error: "Cron tick rate limit exceeded." }, { status: 429 });
+  }
+
+  const authOutcome = checkCronAuthorization(request);
+  if (authOutcome === "forbidden") {
+    return NextResponse.json(
+      { error: "Forbidden: super-admin or CRON_SECRET required." },
+      { status: 403 }
+    );
+  }
+  if (authOutcome !== "authorized") {
     return NextResponse.json({ error: "Unauthorized cron trigger." }, { status: 401 });
   }
+
   const result = await runDueCronWorkflows(new Date());
   return NextResponse.json({
     ok: true,

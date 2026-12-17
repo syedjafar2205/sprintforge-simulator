@@ -41,7 +41,10 @@ export function HostedFormView({
     try {
       const res = await fetch(`/api/webhooks/workflows/${encodeURIComponent(pathToken)}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "X-RoleLoop-Source": "hosted-form",
+        },
         body: JSON.stringify({
           ...values,
           formTitle,

@@ -308,15 +308,15 @@ export interface WorkflowCronStateRecord {
 
 /**
  * Deterministic multi-tenant scope resolver using RoleLoop's User / Institution model.
- * Non-open-cohort org/campus seats share `org:<institutionId>`; individual Pro users get `user:<userId>`.
+ * Every student is strictly isolated to `user:<userId>`; only institute sessions use `org:<institutionId>`.
  */
 export function resolveWorkflowTenantId(actor: {
   id: string;
   institutionId?: string;
   userType?: string;
 }): string {
-  const inst = actor.institutionId?.trim();
-  if (inst && inst !== "inst-open-cohort" && inst !== "inst-ind") {
+  if (actor.userType === "institute") {
+    const inst = actor.institutionId?.trim() || actor.id;
     return `org:${inst}`;
   }
   return `user:${actor.id}`;

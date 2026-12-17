@@ -170,7 +170,10 @@ export async function GET(
     var pendingBubble = addBubble("assistant", "Thinking...");
     fetch(HOOK_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "X-RoleLoop-Source": "embed-widget"
+      },
       body: JSON.stringify({
         chatSessionId: sessionId,
         userId: sessionId,

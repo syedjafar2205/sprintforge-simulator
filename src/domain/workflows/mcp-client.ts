@@ -1,4 +1,4 @@
-import { assertSafePublicTargetUrl, safeJsonParse } from "./expressions";
+import { assertSafePublicTargetUrlWithDns, safeJsonParse } from "./expressions";
 
 export interface McpToolDescriptor {
   name: string;
@@ -14,7 +14,7 @@ export async function listMcpServerTools(
   rawUrl: string,
   authHeader?: string
 ): Promise<McpToolDescriptor[]> {
-  const safeUrl = assertSafePublicTargetUrl(rawUrl);
+  const safeUrl = await assertSafePublicTargetUrlWithDns(rawUrl);
   const res = await fetch(safeUrl.toString(), {
     method: "POST",
     headers: {
@@ -27,6 +27,7 @@ export async function listMcpServerTools(
       method: "tools/list",
       params: {},
     }),
+    redirect: "manual",
     signal: AbortSignal.timeout(5000),
   });
 
@@ -55,7 +56,7 @@ export async function callMcpServerTool(params: {
   args: Record<string, unknown>;
   authHeader?: string;
 }): Promise<unknown> {
-  const safeUrl = assertSafePublicTargetUrl(params.serverUrl);
+  const safeUrl = await assertSafePublicTargetUrlWithDns(params.serverUrl);
   const res = await fetch(safeUrl.toString(), {
     method: "POST",
     headers: {
@@ -71,6 +72,7 @@ export async function callMcpServerTool(params: {
         arguments: params.args ?? {},
       },
     }),
+    redirect: "manual",
     signal: AbortSignal.timeout(8000),
   });
 

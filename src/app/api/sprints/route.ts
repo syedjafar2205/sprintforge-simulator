@@ -15,7 +15,6 @@ import {
   getGroupWorkspace,
   hydrateGroupBundleFromPostgres,
   hydrateUserByIdFromPostgres,
-  listUsers,
   submitSprintDemo,
 } from "../../../repositories/store";
 
@@ -35,22 +34,9 @@ export async function GET(request: Request) {
   }
   const blockedGet = enforceStudentPlanAccess(session);
   if (blockedGet) return blockedGet;
-  const caller =
-    session.type === "student"
-      ? listUsers().find((u) => u.id === session.id)
-      : null;
-  const callerInstId =
-    session.type === "institute"
-      ? session.id
-      : caller?.institutionId;
   try {
     const ws = getGroupWorkspace(groupId);
-    if (
-      session.type !== "superadmin" &&
-      callerInstId &&
-      ws.group.institutionId !== callerInstId &&
-      !ws.group.isOpenTeam
-    ) {
+    if (!canSessionAccessGroupTarget(session, { groupId })) {
       return NextResponse.json({ error: "Access denied for this squad" }, { status: 403 });
     }
     return NextResponse.json({

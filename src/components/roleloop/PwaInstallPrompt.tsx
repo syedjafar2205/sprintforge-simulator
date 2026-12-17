@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { usePathname } from "next/navigation";
 import { Download, Share, Smartphone, X } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -10,10 +11,10 @@ interface BeforeInstallPromptEvent extends Event {
 
 export const PWA_INSTALL_TRIGGER_EVENT = "roleloop:trigger-pwa-install";
 
-const DISMISS_STORAGE_KEY = "roleloop_pwa_prompt_dismissed_at";
-const DISMISS_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+const DISMISS_STORAGE_KEY = "roleloop_pwa_prompt_dismissed_permanent";
 
 export function PwaInstallPrompt() {
+  const pathname = usePathname();
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
@@ -40,7 +41,10 @@ export function PwaInstallPrompt() {
       const promptEv = e as BeforeInstallPromptEvent;
       deferredPromptRef.current = promptEv;
       setDeferredPrompt(promptEv);
-      if (isAndroid) {
+      const alreadyDismissed =
+        localStorage.getItem(DISMISS_STORAGE_KEY) === "1" ||
+        Boolean(localStorage.getItem("roleloop_pwa_prompt_dismissed_at"));
+      if (isAndroid && window.location.pathname === "/" && !alreadyDismissed) {
         setPlatformMode("android");
         setVisible(true);
       }
@@ -71,19 +75,24 @@ export function PwaInstallPrompt() {
     const standalone =
       window.matchMedia?.("(display-mode: standalone)")?.matches ||
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-    let dismissedRecently = false;
+    let dismissedPermanently = false;
     try {
-      const dismissedRaw = localStorage.getItem(DISMISS_STORAGE_KEY);
-      const dismissedAt = dismissedRaw ? Number(dismissedRaw) : 0;
-      if (Number.isFinite(dismissedAt) && Date.now() - dismissedAt < DISMISS_TTL_MS) {
-        dismissedRecently = true;
-      }
+      dismissedPermanently =
+        localStorage.getItem(DISMISS_STORAGE_KEY) === "1" ||
+        Boolean(localStorage.getItem("roleloop_pwa_prompt_dismissed_at"));
     } catch {
       // ignore storage errors
     }
 
+    const isLaunchPage = pathname === "/";
     let fallbackTimer: number | null = null;
-    if (!standalone && !dismissedRecently && (isAndroid || isIos) && !(isDesktopOs && !isAndroid && !isIos)) {
+    if (
+      isLaunchPage &&
+      !standalone &&
+      !dismissedPermanently &&
+      (isAndroid || isIos) &&
+      !(isDesktopOs && !isAndroid && !isIos)
+    ) {
       if (isIos) {
         fallbackTimer = window.setTimeout(() => {
           setPlatformMode("ios");
@@ -103,12 +112,12 @@ export function PwaInstallPrompt() {
       window.removeEventListener(PWA_INSTALL_TRIGGER_EVENT, onManualTrigger);
       if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
     };
-  }, []);
+  }, [pathname]);
 
   function dismissPrompt() {
     setVisible(false);
     try {
-      localStorage.setItem(DISMISS_STORAGE_KEY, String(Date.now()));
+      localStorage.setItem(DISMISS_STORAGE_KEY, "1");
     } catch {
       // ignore storage errors
     }

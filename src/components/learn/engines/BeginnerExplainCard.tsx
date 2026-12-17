@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   BookOpen,
@@ -25,6 +25,7 @@ import {
 import {
   buildEverydaySimpleExplanation,
   buildLessonAudioScript,
+  splitSpeechSentences,
   loadLessonBookmarks,
   removeLessonBookmark,
   saveLessonBookmarks,
@@ -189,6 +190,7 @@ export function BeginnerExplainCard({
   const [everydayMode, setEverydayMode] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
+  const speechSessionRef = useRef(0);
   const [userScope, setUserScope] = useState("anon");
   const [noteOpen, setNoteOpen] = useState(false);
   const [isBookmarked, setIsBookmarked] = useState(false);
@@ -229,11 +231,13 @@ export function BeginnerExplainCard({
     setActiveTryId("normal");
     setQuickAnswerIdx(null);
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      speechSessionRef.current += 1;
       window.speechSynthesis.cancel();
     }
     setIsSpeaking(false);
     return () => {
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        speechSessionRef.current += 1;
         window.speechSynthesis.cancel();
       }
     };
@@ -282,14 +286,45 @@ export function BeginnerExplainCard({
     [effectiveTitle, trackId, deepExamples.whatIsIt, deepExamples.whyTeamsUseIt]
   );
 
+  function pickBestClearVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
+    if (!voices.length) return null;
+    const scoreVoice = (v: SpeechSynthesisVoice): number => {
+      const name = v.name || "";
+      const lang = v.lang || "";
+      let score = 0;
+      if (/^en[-_]IN/i.test(lang)) score += 60;
+      else if (/^en[-_](US|GB|AU)/i.test(lang)) score += 35;
+      else if (/^en/i.test(lang)) score += 20;
+      else return -100;
+
+      // Prefer high-clarity neural / enhanced / studio voices over compact robotic ones
+      if (/(natural|neural|premium|enhanced|siri|google)/i.test(name)) score += 45;
+      if (/(neerja|isha|rishi|veena|prabhat|samantha|ava|allison|daniel|karen|serena|aria|jenny)/i.test(name)) {
+        score += 30;
+      }
+      if (/(compact|espeak|festival|eloquence|albert|bad news|bells|boing|bubbles|zarvox)/i.test(name)) {
+        score -= 80;
+      }
+      if (v.localService) score += 8;
+      return score;
+    };
+    const ranked = [...voices].sort((a, b) => scoreVoice(b) - scoreVoice(a));
+    return scoreVoice(ranked[0]!) > 0 ? ranked[0]! : null;
+  }
+
   function handleToggleSpeech() {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     if (isSpeaking) {
+      speechSessionRef.current += 1;
       window.speechSynthesis.cancel();
       setIsSpeaking(false);
       return;
     }
+
+    const sessionId = speechSessionRef.current + 1;
+    speechSessionRef.current = sessionId;
     window.speechSynthesis.cancel();
+
     const script = buildLessonAudioScript({
       title: effectiveTitle,
       whatIsIt: deepExamples.whatIsIt,
@@ -297,20 +332,37 @@ export function BeginnerExplainCard({
       realLifePicture: deepExamples.analogy,
       commonMistake: deepExamples.mistake,
     });
-    const utter = new SpeechSynthesisUtterance(script);
-    utter.lang = "en-IN";
-    utter.rate = 0.96;
+    const sentences = splitSpeechSentences(script);
+    if (sentences.length === 0) return;
+
     const voices = window.speechSynthesis.getVoices?.() ?? [];
-    const indianVoice =
-      voices.find((v) => /en[-_]IN/i.test(v.lang)) ??
-      voices.find((v) => /(india|heera|neerja|ravi|prabhat)/i.test(v.name));
-    if (indianVoice) {
-      utter.voice = indianVoice;
-    }
-    utter.onend = () => setIsSpeaking(false);
-    utter.onerror = () => setIsSpeaking(false);
+    const selectedVoice = pickBestClearVoice(voices);
     setIsSpeaking(true);
-    window.speechSynthesis.speak(utter);
+
+    const speakSentence = (idx: number) => {
+      if (speechSessionRef.current !== sessionId) return;
+      if (idx >= sentences.length) {
+        setIsSpeaking(false);
+        return;
+      }
+      const utter = new SpeechSynthesisUtterance(sentences[idx]!);
+      utter.lang = selectedVoice?.lang || "en-IN";
+      if (selectedVoice) utter.voice = selectedVoice;
+      utter.rate = 0.94;
+      utter.pitch = 1.0;
+      utter.volume = 1.0;
+      utter.onend = () => {
+        if (speechSessionRef.current !== sessionId) return;
+        speakSentence(idx + 1);
+      };
+      utter.onerror = () => {
+        if (speechSessionRef.current !== sessionId) return;
+        setIsSpeaking(false);
+      };
+      window.speechSynthesis.speak(utter);
+    };
+
+    speakSentence(0);
   }
 
   function handleSaveBookmarkNote(removeIfBookmarkedOnly = false) {

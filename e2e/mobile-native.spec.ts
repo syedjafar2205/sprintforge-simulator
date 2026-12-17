@@ -34,6 +34,15 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
     await assertZeroHorizontalOverflow(page, `360px ${publicRoute}`);
   }
 
+  // Verify Launch screen hero branding appears ABOVE the demo video on mobile portrait
+  await page.goto("/", { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(350);
+  const heroHeadingBox = await page.locator("h1").first().boundingBox();
+  const showcaseBox = await page.locator("#showcase").boundingBox();
+  expect(heroHeadingBox).not.toBeNull();
+  expect(showcaseBox).not.toBeNull();
+  expect(heroHeadingBox!.y).toBeLessThan(showcaseBox!.y);
+
   // Register a student & grant Pro so every authenticated Pro screen is audited at 360x800
   const email = `mobile_pro_${Date.now()}@testmail.in`;
   await page.goto("/", { waitUntil: "domcontentloaded" });
@@ -121,7 +130,7 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
   }
 
   // Verify bottom tab bar Menu opens the native drawer & closes cleanly
-  await page.locator('nav[aria-label="Mobile app navigation"]').getByRole("button", { name: /More app sections/i }).click();
+  await page.locator('nav[aria-label="Mobile app navigation"]').getByRole("button", { name: /Open navigation/i }).click();
   await expect(page.getByRole("button", { name: /Close navigation/i })).toBeVisible();
   await page.getByRole("button", { name: /Close navigation/i }).click();
 

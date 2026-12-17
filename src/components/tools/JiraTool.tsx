@@ -723,11 +723,15 @@ export function JiraTool({
       style={{ colorScheme: "light" }}
     >
       {/* Top Sprint Board Navbar */}
-      <div className="bg-[#0052CC] text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold shrink-0">
-        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <span className="font-bold tracking-tight text-sm">Sprint Board</span>
-          <span className="opacity-70">/</span>
-          <span>{projectName}</span>
+      <div className="bg-[#0052CC] text-white px-3 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 text-xs font-semibold shrink-0 min-w-0">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-3 min-w-0 w-full sm:w-auto">
+          <div className="flex items-start sm:items-center gap-1.5 min-w-0">
+            <span className="font-bold tracking-tight text-sm shrink-0">Sprint Board</span>
+            <span className="opacity-70 shrink-0">/</span>
+            <span className="min-w-0 flex-1 break-words line-clamp-2 sm:line-clamp-none leading-snug">
+              {projectName}
+            </span>
+          </div>
           <select
             aria-label="Switch sprint archive"
             value={selectedArchiveId}
@@ -742,7 +746,7 @@ export function JiraTool({
                 setBoardView("archive");
               }
             }}
-            className="bg-white/20 text-white border border-white/25 px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer"
+            className="w-full sm:w-auto max-w-full min-h-[38px] sm:min-h-0 bg-white/20 text-white border border-white/25 px-2.5 py-1 sm:py-0.5 rounded text-sm sm:text-[11px] font-bold cursor-pointer"
           >
             <option value="active" className="text-[#172B4D] bg-white">
               Sprint {sprintNumber} (Active)
@@ -753,7 +757,7 @@ export function JiraTool({
               </option>
             ))}
           </select>
-          <div className="flex gap-1 ml-1">
+          <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5 sm:gap-1 sm:ml-1 max-w-full">
             {(["sprint", "backlog", "archive"] as const).map((v) => (
               <button
                 key={v}
@@ -771,7 +775,7 @@ export function JiraTool({
                     setBoardView(v);
                   }
                 }}
-                className={`px-2 py-0.5 rounded text-[11px] font-bold cursor-pointer ${
+                className={`shrink-0 whitespace-nowrap min-h-[34px] sm:min-h-0 px-2.5 sm:px-2 py-1 sm:py-0.5 rounded text-[11px] font-bold cursor-pointer ${
                   boardView === v ? "bg-white text-[#0052CC]" : "bg-white/15 text-white"
                 }`}
               >
@@ -784,7 +788,7 @@ export function JiraTool({
             ))}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setShowCreate((s) => !s)}

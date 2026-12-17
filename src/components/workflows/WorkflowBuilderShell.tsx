@@ -248,6 +248,17 @@ export function WorkflowBuilderShell() {
   const [insertContext, setInsertContext] = useState<InsertContext>({ kind: "standalone" });
   const [paletteQuery, setPaletteQuery] = useState("");
   const [mobilePane, setMobilePane] = useState<"canvas" | "palette" | "inspector">("canvas");
+  const [isMobileViewport, setIsMobileViewport] = useState(false);
+  const [mobileCanvasPan, setMobileCanvasPan] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(max-width: 1023px)");
+    const sync = () => setIsMobileViewport(mq.matches);
+    sync();
+    mq.addEventListener?.("change", sync);
+    return () => mq.removeEventListener?.("change", sync);
+  }, []);
 
   const [credentials, setCredentials] = useState<WorkflowCredentialMeta[]>([]);
   const [webhook, setWebhook] = useState<WorkflowWebhookRecord | null>(null);
@@ -1823,7 +1834,7 @@ export function WorkflowBuilderShell() {
               /chat/{webhook.pathToken}
             </span>
           </div>
-          <div className="flex flex-nowrap overflow-x-auto no-scrollbar max-w-full sm:flex-wrap sm:overflow-visible items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto sm:shrink-0">
             <Link
               href={`/chat/${webhook.pathToken}`}
               target="_blank"
@@ -2905,6 +2916,21 @@ export function WorkflowBuilderShell() {
                 </div>
               )}
 
+              {/* Mobile Scroll/Pan Lock Pill (prevents canvas from hijacking vertical phone scrolling) */}
+              <div className="lg:hidden absolute top-2.5 left-2.5 z-20">
+                <button
+                  type="button"
+                  onClick={() => setMobileCanvasPan((p) => !p)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 min-h-[34px] text-[11px] font-extrabold shadow-md backdrop-blur-md cursor-pointer transition-colors ${
+                    mobileCanvasPan
+                      ? "border-[#818CF8] bg-[#4F46E5] text-white"
+                      : "border-white/20 bg-slate-900/85 text-white/95"
+                  }`}
+                >
+                  <span>{mobileCanvasPan ? "Pan Canvas: ON" : "Scroll Page (Tap to Pan)"}</span>
+                </button>
+              </div>
+
               <ReactFlow
                 nodes={rfNodes}
                 edges={rfEdges}
@@ -2928,10 +2954,16 @@ export function WorkflowBuilderShell() {
                     setModalEditorNodeId(node.id);
                   }
                 }}
+                preventScrolling={false}
+                panOnDrag={!isMobileViewport || mobileCanvasPan}
+                zoomOnPinch={!isMobileViewport || mobileCanvasPan}
+                nodesDraggable={!isMobileViewport || mobileCanvasPan}
                 fitView
                 fitViewOptions={{ padding: 0.22 }}
                 proOptions={{ hideAttribution: true }}
-                className="bg-[var(--paper-2)]"
+                className={`bg-[var(--paper-2)] ${
+                  isMobileViewport && !mobileCanvasPan ? "[&_.react-flow__pane]:!touch-pan-y" : ""
+                }`}
               >
                 <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} />
                 <Controls />
@@ -2940,12 +2972,13 @@ export function WorkflowBuilderShell() {
 
             {/* Mobile Palette Fallback Tab (< lg) */}
             {mobilePane === "palette" && (
-              <aside className="lg:hidden rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 space-y-2.5 max-h-[500px] overflow-y-auto">
+              <aside className="lg:hidden rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 space-y-2.5">
                 <input
                   value={paletteQuery}
                   onChange={(e) => setPaletteQuery(e.target.value)}
                   placeholder="Search nodes..."
-                  className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2.5 text-xs"
+                  enterKeyHint="search"
+                  className="w-full min-h-[40px] rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2.5 text-base sm:text-xs"
                 />
                 {CATEGORY_GROUPS.map((grp) => {
                   const items = filteredPalette.filter((p) => p.category === grp.id);

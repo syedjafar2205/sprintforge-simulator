@@ -667,9 +667,9 @@ export function QualifierClient({
               </div>
 
               {/* Filter Pills + Strict OA Mode Switch */}
-              <div className="pt-3 border-t border-[var(--line-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="pt-2.5 sm:pt-3 border-t border-[var(--line-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3">
                 <div
-                  className="flex flex-wrap items-center gap-1.5"
+                  className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 -mx-1 px-1 pb-0.5"
                   role="tablist"
                   aria-label="Filter assessments"
                 >
@@ -690,7 +690,7 @@ export function QualifierClient({
                         role="tab"
                         aria-selected={active}
                         onClick={() => setMockFilter(tab.id)}
-                        className={`inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-xs font-bold transition-all cursor-pointer border ${
+                        className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-xs font-bold transition-all cursor-pointer border ${
                           active
                             ? "border-[var(--ink)] bg-[#4F46E5] text-white shadow-sm"
                             : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[#4F46E5]/50 hover:bg-[var(--surface)]"

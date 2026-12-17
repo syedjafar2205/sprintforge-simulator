@@ -402,7 +402,8 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
       "utf8"
     );
     expect(appShellRaw).toContain('aria-label="Help"');
-    expect(appShellRaw).toContain("hideWordmarkOnXs");
+    expect(appShellRaw).toContain("RoleLoopBrand");
+    expect(appShellRaw).toContain('aria-label="Mobile app navigation"');
     expect(appShellRaw).toContain('aria-label="Log Out"');
     expect(appShellRaw).toContain("flex flex-col gap-1.5");
     expect(appShellRaw).toContain("p-1.5 space-y-0.5");

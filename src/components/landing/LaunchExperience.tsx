@@ -673,12 +673,12 @@ export function LaunchExperience({
           </div>
         )}
 
-        {/* Section 1: Wide Edge-to-Edge Split Hero (Live Video First on Mobile Top, Clean No-Chrome Autoplay) */}
+        {/* Section 1: Wide Edge-to-Edge Split Hero (Branding & CTAs First on Mobile Top, Video Below) */}
         <section className="relative border-b border-[var(--line-mid)] bg-gradient-to-br from-[#EEF2FF] via-white to-[#F5F3FF] dark:from-[#0F1020] dark:via-[#141629] dark:to-[#1B1B4B]/60">
-          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 pt-3 sm:pt-10 lg:pt-12 pb-6 sm:pb-14 lg:pb-16">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-8 lg:gap-10 items-center">
-              {/* Editorial Pitch & CTAs (Second on Mobile below Video, Left on Desktop) */}
-              <div className="lg:col-span-5 order-2 lg:order-1 space-y-3 sm:space-y-5 text-left">
+          <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 pt-4 sm:pt-10 lg:pt-12 pb-6 sm:pb-14 lg:pb-16">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-10 items-center">
+              {/* Editorial Pitch & CTAs (First on Mobile Top & Left on Desktop) */}
+              <div className="lg:col-span-5 order-1 space-y-3 sm:space-y-5 text-left">
                 <div className="rl-stagger-1 inline-flex items-center gap-2 rounded-full border border-[#4F46E5]/25 bg-[#EEF2FF] dark:bg-[#312E81]/60 dark:border-[#6366F1]/40 px-3 sm:px-3.5 py-1 sm:py-1.5 font-mono text-[10.5px] sm:text-[11px] font-bold uppercase tracking-wider text-[#4F46E5] dark:text-[#C7D2FE]">
                   <Sparkles className="h-3.5 w-3.5 shrink-0" />
                   Simulated Engineering Workplace · 14 Roles
@@ -735,8 +735,8 @@ export function LaunchExperience({
                 </div>
               </div>
 
-              {/* Main Product Walkthrough Video Showcase (First on Mobile Top, Right on Desktop) */}
-              <div id="showcase" className="lg:col-span-7 order-1 lg:order-2 min-w-0 space-y-2.5 sm:space-y-3 scroll-mt-24">
+              {/* Main Product Walkthrough Video Showcase (Second on Mobile below Branding, Right on Desktop) */}
+              <div id="showcase" className="lg:col-span-7 order-2 min-w-0 space-y-2.5 sm:space-y-3 scroll-mt-24">
                 <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] shadow-[var(--sh-lg)] overflow-hidden">
                   {/* Window Chrome */}
                   <div className="border-b border-[var(--line-mid)] bg-[var(--surface)] px-3 sm:px-4 py-2 sm:py-3 flex flex-wrap items-center justify-between gap-2">

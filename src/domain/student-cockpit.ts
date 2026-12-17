@@ -265,7 +265,52 @@ export function buildEverydaySimpleExplanation(params: {
 }
 
 /**
- * Formats a clean spoken script for the $0 browser speechSynthesis Audio Teacher.
+ * Normalizes technical text into smooth, natural spoken English so browser
+ * speechSynthesis never stumbles over symbols, slashes, arrows, or code ticks.
+ */
+export function normalizeForSpeech(raw: string): string {
+  return raw
+    .replace(/[`*_~#]/g, "")
+    .replace(/->|=>|→/g, " leads to ")
+    .replace(/<-|←/g, " comes from ")
+    .replace(/!=/g, " is not equal to ")
+    .replace(/===/g, " strictly equals ")
+    .replace(/==/g, " equals ")
+    .replace(/>=/g, " is greater than or equal to ")
+    .replace(/<=/g, " is less than or equal to ")
+    .replace(/\bO\(1\)/g, "constant time")
+    .replace(/\bO\(n\)/gi, "linear time")
+    .replace(/\bO\(log n\)/gi, "logarithmic time")
+    .replace(/\bO\(n log n\)/gi, "n log n time")
+    .replace(/\bO\(n\^2\)/gi, "quadratic time")
+    .replace(/\be\.g\.,?/gi, "for example,")
+    .replace(/\bi\.e\.,?/gi, "that is,")
+    .replace(/\bvs\.?/gi, "versus")
+    .replace(/\s*[·|•—–]\s*/g, ", ")
+    .replace(/\s*\/\s*/g, " or ")
+    .replace(/\(([^)]*)\)/g, ", $1, ")
+    .replace(/\s+,/g, ",")
+    .replace(/,\s*,+/g, ",")
+    .replace(/\.\s*\.+/g, ".")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Splits a spoken script into clean, complete sentences so iOS/Android
+ * speechSynthesis speaks smoothly without breaking mid-sentence.
+ */
+export function splitSpeechSentences(script: string): string[] {
+  const normalized = normalizeForSpeech(script);
+  if (!normalized) return [];
+  return normalized
+    .split(/(?<=[.!?])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 1);
+}
+
+/**
+ * Formats a clean spoken script for the browser speechSynthesis Audio Teacher.
  */
 export function buildLessonAudioScript(params: {
   title: string;
@@ -274,7 +319,7 @@ export function buildLessonAudioScript(params: {
   realLifePicture: string;
   commonMistake: string;
 }): string {
-  const clean = (s: string) => s.replace(/`/g, "").replace(/\s+/g, " ").trim();
+  const clean = (s: string) => normalizeForSpeech(s).replace(/[.!?]+$/, "");
   return [
     `Lesson: ${clean(params.title)}.`,
     `What is this? ${clean(params.whatIsIt)}.`,

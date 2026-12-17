@@ -1021,15 +1021,7 @@ export function AppShell({
         <header
           className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-md px-2.5 sm:px-6 min-h-[calc(56px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)]"
         >
-          <div className="flex items-center gap-1 sm:gap-2.5 min-w-0 flex-1">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="btn press lg:hidden !h-8 sm:!h-10 !px-2 sm:!px-3 shrink-0"
-              aria-label="Open navigation"
-            >
-              <Menu className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
-            </button>
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
             {sidebarHidden && (
               <button
                 type="button"
@@ -1042,28 +1034,28 @@ export function AppShell({
               </button>
             )}
             {pathname !== "/" && (
-              <BackButton
-                fallbackHref={getFallbackRouteForPath(pathname)}
-                label="Back"
-                hideLabelOnMobile
-              />
+              <div className="hidden lg:inline-flex shrink-0">
+                <BackButton
+                  fallbackHref={getFallbackRouteForPath(pathname)}
+                  label="Back"
+                  hideLabelOnMobile
+                />
+              </div>
             )}
             <Link
-              href="/workspace"
-              className={`${sidebarHidden ? "inline-flex" : "lg:hidden max-[380px]:hidden inline-flex"} items-center no-underline shrink-0`}
+              href="/learn"
+              className={`${sidebarHidden ? "inline-flex" : "lg:hidden inline-flex"} items-center no-underline shrink-0`}
               aria-label="RoleLoop Home"
             >
-              <RoleLoopBrand
-                size={22}
-                compact
-                hideWordmarkOnXs
-              />
+              <RoleLoopBrand size={24} />
             </Link>
-            <ExploreMenu
-              portfolioHref={
-                isProLocked ? "/portfolio/priya_strict" : `/portfolio/${effectivePortfolioUsername}`
-              }
-            />
+            <div className="hidden lg:inline-flex shrink-0">
+              <ExploreMenu
+                portfolioHref={
+                  isProLocked ? "/portfolio/priya_strict" : `/portfolio/${effectivePortfolioUsername}`
+                }
+              />
+            </div>
             {activeRoleLabel && (
               <Mark color={activeRoleColor} className="hidden lg:inline-flex !text-[12px] !py-1.5 !px-3 whitespace-nowrap truncate max-w-[260px]">
                 {activeRoleLabel}
@@ -1228,7 +1220,7 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              aria-label="More app sections"
+              aria-label="Open navigation"
               className={`rl-mobile-tab-item flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 px-1 cursor-pointer ${
                 mobileOpen
                   ? "text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold"

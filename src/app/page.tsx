@@ -26,6 +26,11 @@ import {
 } from "../components/roleloop/ui";
 import { resolvePostOAuthRedirectPath } from "../domain/oauth";
 import type { Institution, User } from "../domain/types";
+import {
+  COLLEGE_PROGRAM_CATALOG,
+  INSTITUTE_DESIGNATIONS,
+  type CollegeProgramType,
+} from "../domain/college-programs";
 
 function HomePageContent() {
   const router = useRouter();
@@ -82,6 +87,18 @@ function HomePageContent() {
   const [instEmail, setInstEmail] = useState("");
   const [instPassword, setInstPassword] = useState("");
   const [applyCollegeName, setApplyCollegeName] = useState("");
+  const [applyProgramType, setApplyProgramType] = useState<CollegeProgramType>("btech");
+  const [applyCourses, setApplyCourses] = useState<string[]>([
+    "CSE",
+    "AI & ML (CSM)",
+    "EEE",
+    "ECE",
+    "IT",
+  ]);
+  const [applyDesignation, setApplyDesignation] = useState<string>(
+    INSTITUTE_DESIGNATIONS[0]!
+  );
+  const [applyAffiliation, setApplyAffiliation] = useState("");
   const [applyContactName, setApplyContactName] = useState("");
   const [applyPhone, setApplyPhone] = useState("");
   const [applyCity, setApplyCity] = useState("");
@@ -389,6 +406,10 @@ function HomePageContent() {
           adminEmail: instEmail,
           contactName: applyContactName,
           contactPhone: applyPhone,
+          designation: applyDesignation,
+          affiliation: applyAffiliation,
+          programType: applyProgramType,
+          offeredCourses: applyCourses,
           city: applyCity,
           requestedSeats: Number(applySeats) || 100,
           password: instPassword,
@@ -765,11 +786,123 @@ function HomePageContent() {
                         <Label htmlFor="app-college">College / Institute Name</Label>
                         <Input
                           id="app-college"
-                          placeholder="e.g., Anna University"
+                          placeholder="e.g., Anna University / St. Joseph's Degree College"
                           value={applyCollegeName}
                           onChange={(e) => setApplyCollegeName(e.target.value)}
                           required
                         />
+                      </div>
+
+                      {/* College Program Type: B.Tech (4 Years) vs Degree (3 Years) vs Both */}
+                      <div className="space-y-1.5">
+                        <Label>Program Type &amp; Course Duration</Label>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {(["btech", "degree", "both"] as const).map((pType) => {
+                            const spec = COLLEGE_PROGRAM_CATALOG[pType];
+                            const active = applyProgramType === pType;
+                            return (
+                              <button
+                                key={pType}
+                                type="button"
+                                onClick={() => {
+                                  setApplyProgramType(pType);
+                                  setApplyCourses(spec.courses.slice(0, 5));
+                                }}
+                                className={`min-h-[44px] rounded-[var(--r-sm)] border-2 px-2 py-1.5 text-left transition-colors cursor-pointer ${
+                                  active
+                                    ? "border-[var(--ink)] bg-[#4F46E5] text-white"
+                                    : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[var(--ink)]"
+                                }`}
+                              >
+                                <span className="block text-[11px] font-black leading-tight">
+                                  {pType === "btech"
+                                    ? "B.Tech / B.E."
+                                    : pType === "degree"
+                                      ? "Degree (UG)"
+                                      : "Both (Univ)"}
+                                </span>
+                                <span className="block text-[9.5px] font-semibold opacity-85 mt-0.5">
+                                  {pType === "btech"
+                                    ? "4 Years"
+                                    : pType === "degree"
+                                      ? "3 Years"
+                                      : "3 & 4 Years"}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Dynamic Courses / Branches Offered based on B.Tech vs Degree */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <Label>
+                            {applyProgramType === "degree"
+                              ? "3-Year Degree Courses Offered"
+                              : applyProgramType === "btech"
+                                ? "4-Year B.Tech Branches Offered"
+                                : "B.Tech (4Y) & Degree (3Y) Courses"}
+                          </Label>
+                          <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                            {applyCourses.length} selected
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {COLLEGE_PROGRAM_CATALOG[applyProgramType].courses.map((course) => {
+                            const selected = applyCourses.includes(course);
+                            return (
+                              <button
+                                key={course}
+                                type="button"
+                                onClick={() =>
+                                  setApplyCourses((prev) =>
+                                    prev.includes(course)
+                                      ? prev.length > 1
+                                        ? prev.filter((c) => c !== course)
+                                        : prev
+                                      : [...prev, course]
+                                  )
+                                }
+                                className={`min-h-[32px] rounded-full border px-2.5 py-1 text-[11px] font-bold transition-colors cursor-pointer ${
+                                  selected
+                                    ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
+                                    : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)]"
+                                }`}
+                              >
+                                {selected ? "✓ " : "+ "}
+                                {course}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div className="space-y-1">
+                          <Label htmlFor="app-designation">Your Role / Designation</Label>
+                          <select
+                            id="app-designation"
+                            value={applyDesignation}
+                            onChange={(e) => setApplyDesignation(e.target.value)}
+                            className="w-full min-h-[40px] rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-2 text-base sm:text-xs font-bold text-[var(--ink)]"
+                          >
+                            {INSTITUTE_DESIGNATIONS.map((d) => (
+                              <option key={d} value={d}>
+                                {d}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="app-affiliation">University / Accreditation</Label>
+                          <Input
+                            id="app-affiliation"
+                            placeholder="e.g., JNTU / Autonomous / NAAC A+"
+                            value={applyAffiliation}
+                            onChange={(e) => setApplyAffiliation(e.target.value)}
+                          />
+                        </div>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div className="space-y-1">

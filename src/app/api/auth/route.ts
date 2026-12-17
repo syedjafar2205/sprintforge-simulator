@@ -200,6 +200,10 @@ export async function POST(request: Request) {
       institutionName?: string;
       contactName?: string;
       contactPhone?: string;
+      designation?: string;
+      affiliation?: string;
+      programType?: "btech" | "degree" | "both";
+      offeredCourses?: string[];
       city?: string;
       requestedSeats?: number;
       userId?: string;
@@ -834,6 +838,10 @@ export async function POST(request: Request) {
         adminEmail: body.adminEmail,
         contactName: body.contactName ?? "Placement Officer",
         contactPhone: body.contactPhone ?? "",
+        designation: body.designation,
+        affiliation: body.affiliation,
+        programType: body.programType,
+        offeredCourses: Array.isArray(body.offeredCourses) ? body.offeredCourses : undefined,
         city: body.city ?? "",
         requestedSeats: body.requestedSeats,
         password: body.password,

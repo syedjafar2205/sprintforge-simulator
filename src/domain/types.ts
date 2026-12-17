@@ -42,6 +42,10 @@ export interface Institution {
   adminPasswordHash?: string;
   contactName?: string;
   contactPhone?: string;
+  designation?: string;
+  affiliation?: string;
+  programType?: "btech" | "degree" | "both";
+  offeredCourses?: string[];
   examHoliday?: InstitutionExamHoliday;
   weeklyTarget?: InstitutionWeeklyTarget | null;
 }
@@ -52,6 +56,10 @@ export interface InstituteApplication {
   adminEmail: string;
   contactName: string;
   contactPhone: string;
+  designation?: string;
+  affiliation?: string;
+  programType?: "btech" | "degree" | "both";
+  offeredCourses?: string[];
   city: string;
   requestedSeats: number;
   adminPasswordHash: string;

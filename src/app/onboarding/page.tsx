@@ -11,9 +11,11 @@ import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/roleloop/ui";
 import { getUserPlanStatus } from "../../domain/plans";
 import { CAREER_TRACKS } from "../../domain/progression";
+import { BTECH_COURSES, DEGREE_COURSES } from "../../domain/college-programs";
 import type { CareerTrackId, User } from "../../domain/types";
 
-const DEPARTMENT_OPTIONS = ["CSE", "IT", "ECE", "AI/ML", "Other"] as const;
+const BTECH_DEPT_OPTIONS = [...BTECH_COURSES.slice(0, 6), "Other"] as const;
+const DEGREE_DEPT_OPTIONS = [...DEGREE_COURSES, "Other"] as const;
 const GRADUATION_YEARS = [2025, 2026, 2027, 2028, 2029] as const;
 
 export default function OnboardingPage() {
@@ -21,6 +23,7 @@ export default function OnboardingPage() {
   const [loaded, setLoaded] = useState(false);
   const [skillLevel, setSkillLevel] = useState<"zero" | "basics">("zero");
   const [joiningMode, setJoiningMode] = useState<"campus" | "solo">("campus");
+  const [programTrack, setProgramTrack] = useState<"btech" | "degree">("btech");
   const [name, setName] = useState("");
   const [institutionCode, setInstitutionCode] = useState("");
   const [college, setCollege] = useState("");
@@ -91,7 +94,11 @@ export default function OnboardingPage() {
           setName(user.name && user.name !== emailLocal ? user.name : "");
           setGithubUsername(user.githubUsername ?? emailLocal);
           if (user.department) {
-            if ((DEPARTMENT_OPTIONS as readonly string[]).includes(user.department)) {
+            if ((DEGREE_DEPT_OPTIONS as readonly string[]).includes(user.department)) {
+              setProgramTrack("degree");
+              setSelectedDeptPill(user.department);
+            } else if ((BTECH_DEPT_OPTIONS as readonly string[]).includes(user.department)) {
+              setProgramTrack("btech");
               setSelectedDeptPill(user.department);
             } else {
               setSelectedDeptPill("Other");
@@ -397,22 +404,68 @@ export default function OnboardingPage() {
             )}
 
             <div className="space-y-1.5">
-              <Label>Department / Branch</Label>
+              <Label>Program Type (B.Tech 4-Year vs Degree 3-Year)</Label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProgramTrack("btech");
+                    setSelectedDeptPill("CSE");
+                  }}
+                  className={`min-h-[44px] rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-3 py-2 text-left transition-colors cursor-pointer ${
+                    programTrack === "btech"
+                      ? "bg-[#4F46E5] text-white"
+                      : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
+                  }`}
+                >
+                  <span className="block text-xs font-black">B.Tech / B.E.</span>
+                  <span className="block text-[10px] font-semibold opacity-85">
+                    4 Years · CSE, AI, EEE, ECE
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProgramTrack("degree");
+                    setSelectedDeptPill("BCA");
+                  }}
+                  className={`min-h-[44px] rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-3 py-2 text-left transition-colors cursor-pointer ${
+                    programTrack === "degree"
+                      ? "bg-[#4F46E5] text-white"
+                      : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
+                  }`}
+                >
+                  <span className="block text-xs font-black">Degree (UG)</span>
+                  <span className="block text-[10px] font-semibold opacity-85">
+                    3 Years · BCA, B.Sc, B.Com Comp
+                  </span>
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>
+                {programTrack === "degree"
+                  ? "3-Year Degree Course / Stream"
+                  : "4-Year B.Tech Department / Branch"}
+              </Label>
               <div className="flex flex-wrap gap-1.5">
-                {DEPARTMENT_OPTIONS.map((dept) => (
-                  <button
-                    key={dept}
-                    type="button"
-                    onClick={() => setSelectedDeptPill(dept)}
-                    className={`min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-xs font-extrabold transition-colors cursor-pointer ${
-                      selectedDeptPill === dept
-                        ? "bg-[var(--ink)] text-[var(--surface)]"
-                        : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
-                    }`}
-                  >
-                    {dept}
-                  </button>
-                ))}
+                {(programTrack === "degree" ? DEGREE_DEPT_OPTIONS : BTECH_DEPT_OPTIONS).map(
+                  (dept) => (
+                    <button
+                      key={dept}
+                      type="button"
+                      onClick={() => setSelectedDeptPill(dept)}
+                      className={`min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-xs font-extrabold transition-colors cursor-pointer ${
+                        selectedDeptPill === dept
+                          ? "bg-[var(--ink)] text-[var(--surface)]"
+                          : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
+                      }`}
+                    >
+                      {dept}
+                    </button>
+                  )
+                )}
               </div>
               {selectedDeptPill === "Other" && (
                 <div className="pt-1">

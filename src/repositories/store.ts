@@ -2423,13 +2423,15 @@ export function bulkRegisterStudentsFromCsv(
   let skippedCount = 0;
   const errors: string[] = [];
 
+  let has4ColDeptFormat = false;
   for (let i = 0; i < lines.length; i++) {
     const parts = lines[i].split(",").map((p) => p.trim());
     if (parts.length < 2) {
-      errors.push(`Line ${i + 1}: expected "name, email" (RoleLoop username optional)`);
+      errors.push(`Line ${i + 1}: expected "name, email" (department & graduationYear optional)`);
       continue;
     }
-    const [rawName, rawEmail, githubUsername, department, gradYear] = parts;
+    const rawName = parts[0] ?? "";
+    const rawEmail = parts[1] ?? "";
     const name = sanitizeText(rawName.replace(/^[=+\-@]+/, ""), 80);
     const email = sanitizeText(rawEmail, 254).toLowerCase();
     if (
@@ -2437,19 +2439,28 @@ export function bulkRegisterStudentsFromCsv(
       name.toLowerCase() === "name" &&
       email.toLowerCase() === "email"
     ) {
+      if ((parts[2] ?? "").toLowerCase().includes("dept") || (parts[2] ?? "").toLowerCase().includes("course") || (parts[2] ?? "").toLowerCase().includes("branch")) {
+        has4ColDeptFormat = true;
+      }
       continue;
     }
     if (!isValidEmailAddress(email)) {
       errors.push(`Line ${i + 1}: invalid email "${email}"`);
       continue;
     }
+    const githubUsername = has4ColDeptFormat ? undefined : parts[2];
+    const department = has4ColDeptFormat ? parts[2] : parts[3];
+    const gradYear = has4ColDeptFormat ? parts[3] : parts[4];
+    const defaultDept =
+      institution.offeredCourses?.[0] ||
+      (institution.programType === "degree" ? "BCA" : "CSE");
     try {
       registerStudent({
         name,
         email,
         institutionCode: institution.code,
         githubUsername,
-        department: department || "CSE",
+        department: department || defaultDept,
         graduationYear: gradYear ? Number(gradYear) : 2027,
       });
       createdCount += 1;
@@ -4518,11 +4529,65 @@ export function createCommercialInstitution(input: {
   return inst;
 }
 
+export function updateInstituteProfile(
+  institutionId: string,
+  patch: {
+    programType?: "btech" | "degree" | "both";
+    offeredCourses?: string[];
+    contactName?: string;
+    contactPhone?: string;
+    designation?: string;
+    affiliation?: string;
+    city?: string;
+  }
+): Institution {
+  const state = getState();
+  const institution = state.institutions.find(
+    (i) => i.id === institutionId || i.code === institutionId
+  );
+  if (!institution) throw new Error(`Institution ${institutionId} not found`);
+
+  if (patch.programType && ["btech", "degree", "both"].includes(patch.programType)) {
+    institution.programType = patch.programType;
+  }
+  if (Array.isArray(patch.offeredCourses)) {
+    const cleaned = patch.offeredCourses
+      .map((c) => sanitizeText(String(c), 48))
+      .filter(Boolean)
+      .slice(0, 20);
+    if (cleaned.length > 0) {
+      institution.offeredCourses = cleaned;
+    }
+  }
+  if (typeof patch.contactName === "string" && patch.contactName.trim()) {
+    institution.contactName = sanitizeText(patch.contactName, 80);
+  }
+  if (typeof patch.contactPhone === "string" && patch.contactPhone.trim()) {
+    institution.contactPhone = sanitizeText(patch.contactPhone, 30);
+  }
+  if (typeof patch.designation === "string" && patch.designation.trim()) {
+    institution.designation = sanitizeText(patch.designation, 80);
+  }
+  if (typeof patch.affiliation === "string") {
+    institution.affiliation = sanitizeText(patch.affiliation, 100);
+  }
+  if (typeof patch.city === "string" && patch.city.trim()) {
+    institution.city = sanitizeText(patch.city, 80);
+  }
+  persistSingleInstitution(institution);
+  persistState(state);
+  return stripInstitutionSecrets(institution);
+}
+
 export function submitInstituteApplication(input: {
   institutionName: string;
   adminEmail: string;
   contactName: string;
   contactPhone: string;
+  designation?: string;
+  affiliation?: string;
+  programType?: "btech" | "degree" | "both";
+  offeredCourses?: string[];
   city: string;
   requestedSeats?: number;
   password: string;
@@ -4544,12 +4609,29 @@ export function submitInstituteApplication(input: {
     );
   }
 
+  const programType: "btech" | "degree" | "both" =
+    input.programType === "degree" || input.programType === "both"
+      ? input.programType
+      : "btech";
+  const offeredCourses =
+    Array.isArray(input.offeredCourses) && input.offeredCourses.length > 0
+      ? input.offeredCourses.map((c) => sanitizeText(String(c), 48)).filter(Boolean).slice(0, 20)
+      : programType === "degree"
+        ? ["BCA", "B.Sc Computer Science", "B.Com Computers"]
+        : programType === "both"
+          ? ["CSE", "AI & ML (CSM)", "EEE", "BCA", "B.Sc Computer Science", "B.Com Computers"]
+          : ["CSE", "AI & ML (CSM)", "EEE", "ECE", "IT"];
+
   const app: InstituteApplication = {
     id: makeUniqueEntityId("app"),
     institutionName: sanitizeText(input.institutionName, 120),
     adminEmail: cleanEmail,
     contactName: sanitizeText(input.contactName, 80) || "Placement Cell",
     contactPhone: sanitizeText(input.contactPhone, 30) || "N/A",
+    designation: sanitizeText(input.designation ?? "Training & Placement Officer (TPO)", 80),
+    affiliation: sanitizeText(input.affiliation ?? "", 100),
+    programType,
+    offeredCourses,
     city: sanitizeText(input.city, 80) || "India",
     requestedSeats: Math.max(14, Math.min(10000, Number(input.requestedSeats) || 100)),
     adminPasswordHash: hashPassword(input.password),
@@ -4596,6 +4678,10 @@ export function approveInstituteApplication(input: {
     adminPasswordHash: app.adminPasswordHash,
     contactName: app.contactName,
     contactPhone: app.contactPhone,
+    designation: app.designation,
+    affiliation: app.affiliation,
+    programType: app.programType ?? "btech",
+    offeredCourses: app.offeredCourses,
   };
 
   state.institutions.push(inst);

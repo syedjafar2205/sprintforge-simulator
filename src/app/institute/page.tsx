@@ -45,6 +45,8 @@ import {
   WeeklyTargetAndNudgePanel,
 } from "../../components/institute/InstituteCommandCenterPanels";
 import { InstituteNaacReportModal } from "../../components/institute/InstituteNaacReportModal";
+import { InstituteProfileCard } from "../../components/institute/InstituteProfileCard";
+import { getProgramSpec, type CollegeProgramType } from "../../domain/college-programs";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { Group, Institution, InterviewRequest, RoleId, Sprint, User } from "../../domain/types";
 
@@ -148,6 +150,35 @@ export default function InstituteDashboardPage() {
     "overview" | "shortlist" | "departments" | "leaderboard" | "integrity"
   >("overview");
   const [naacReportOpen, setNaacReportOpen] = useState(false);
+
+  async function handleSaveInstitutionProfile(patch: {
+    programType: CollegeProgramType;
+    offeredCourses: string[];
+    contactName: string;
+    contactPhone: string;
+    designation: string;
+    affiliation: string;
+    city: string;
+  }) {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/institute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_profile",
+          institutionId,
+          ...patch,
+        }),
+      });
+      if (res.ok) {
+        setCsvText(getProgramSpec(patch.programType).sampleCsvRows);
+        await loadDashboard(institutionId);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handlePublishWeeklyTarget(payload: {
     title: string;
@@ -770,15 +801,23 @@ export default function InstituteDashboardPage() {
         )}
 
         {activeTab === "overview" && data && (
-          <WeeklyTargetAndNudgePanel
-            institutionName={data.institution.name}
-            rows={allCohortRows}
-            weeklyTarget={data.institution.weeklyTarget}
-            busy={busy}
-            onPublishTarget={handlePublishWeeklyTarget}
-            onClearTarget={handleClearWeeklyTarget}
-            onNudgeAtRisk={handleNudgeAtRisk}
-          />
+          <>
+            <InstituteProfileCard
+              institution={data.institution}
+              enrolledStudents={data.analytics.totalStudents}
+              busy={busy}
+              onSaveProfile={handleSaveInstitutionProfile}
+            />
+            <WeeklyTargetAndNudgePanel
+              institutionName={data.institution.name}
+              rows={allCohortRows}
+              weeklyTarget={data.institution.weeklyTarget}
+              busy={busy}
+              onPublishTarget={handlePublishWeeklyTarget}
+              onClearTarget={handleClearWeeklyTarget}
+              onNudgeAtRisk={handleNudgeAtRisk}
+            />
+          </>
         )}
 
         {/* Bulk CSV Import Panel (Scale to 1,000+ students) */}

@@ -16,6 +16,7 @@ import {
   resetStudentPasswordByInstitute,
   setInstituteWeeklyTarget,
   toggleInstituteExamHoliday,
+  updateInstituteProfile,
 } from "../../../repositories/store";
 
 export async function GET(request: Request) {
@@ -92,7 +93,8 @@ export async function POST(request: Request) {
         | "reset_student_password"
         | "toggle_exam_holiday"
         | "set_weekly_target"
-        | "nudge_at_risk";
+        | "nudge_at_risk"
+        | "update_profile";
       institutionId?: string;
       csvText?: string;
       studentId?: string;
@@ -107,6 +109,13 @@ export async function POST(request: Request) {
       clearTarget?: boolean;
       message?: string;
       studentIds?: string[];
+      programType?: "btech" | "degree" | "both";
+      offeredCourses?: string[];
+      contactName?: string;
+      contactPhone?: string;
+      designation?: string;
+      affiliation?: string;
+      city?: string;
     }>(request, 262_144);
     if (!parsedReq.ok) {
       return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
@@ -216,6 +225,23 @@ export async function POST(request: Request) {
       return NextResponse.json({
         ok: true,
         nudgedCount: result.nudgedCount,
+        dashboard: getInstituteDashboard(institutionId),
+      });
+    }
+
+    if (body.action === "update_profile") {
+      updateInstituteProfile(institutionId, {
+        programType: body.programType,
+        offeredCourses: body.offeredCourses,
+        contactName: body.contactName,
+        contactPhone: body.contactPhone,
+        designation: body.designation,
+        affiliation: body.affiliation,
+        city: body.city,
+      });
+      await flushPendingPgWrites();
+      return NextResponse.json({
+        ok: true,
         dashboard: getInstituteDashboard(institutionId),
       });
     }

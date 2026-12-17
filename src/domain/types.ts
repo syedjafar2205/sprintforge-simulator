@@ -22,6 +22,15 @@ export interface InstitutionExamHoliday {
   pausedAt?: string;
 }
 
+export interface InstitutionWeeklyTarget {
+  id: string;
+  title: string;
+  description: string;
+  dueDate: string;
+  minTasksGoal: number;
+  publishedAt: string;
+}
+
 export interface Institution {
   id: string;
   name: string;
@@ -34,6 +43,7 @@ export interface Institution {
   contactName?: string;
   contactPhone?: string;
   examHoliday?: InstitutionExamHoliday;
+  weeklyTarget?: InstitutionWeeklyTarget | null;
 }
 
 export interface InstituteApplication {

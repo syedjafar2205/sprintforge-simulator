@@ -1247,6 +1247,8 @@ export function getStudentDailyWorkspace(userId: string) {
     roleDef,
     dailyState,
     examHoliday: institution?.examHoliday ?? null,
+    institutionWeeklyTarget: institution?.weeklyTarget ?? null,
+    institutionName: institution?.name ?? null,
     roadmap,
     liveEvent,
     squadFlowArtifacts,
@@ -2095,6 +2097,88 @@ export function toggleInstituteExamHoliday(
   persistSingleInstitution(institution);
   persistState(state);
   return institution;
+}
+
+export function setInstituteWeeklyTarget(
+  institutionId: string,
+  target: {
+    title: string;
+    description: string;
+    dueDate: string;
+    minTasksGoal: number;
+  } | null
+): Institution {
+  const state = getState();
+  const institution = state.institutions.find(
+    (i) => i.id === institutionId || i.code === institutionId
+  );
+  if (!institution) throw new Error(`Institution ${institutionId} not found`);
+
+  if (!target) {
+    institution.weeklyTarget = null;
+  } else {
+    const cleanTitle = target.title.trim();
+    if (!cleanTitle) throw new Error("Weekly target title is required");
+    institution.weeklyTarget = {
+      id: `wt-${Date.now()}`,
+      title: cleanTitle,
+      description: target.description.trim(),
+      dueDate: target.dueDate.trim() || "This Friday, 6:00 PM",
+      minTasksGoal: Math.max(1, Math.min(30, Number(target.minTasksGoal) || 3)),
+      publishedAt: new Date().toISOString(),
+    };
+  }
+  persistSingleInstitution(institution);
+  persistState(state);
+  return institution;
+}
+
+export function nudgeAtRiskStudentsByInstitute(
+  institutionId: string,
+  message: string,
+  targetStudentIds?: string[]
+): { nudgedCount: number } {
+  const state = getState();
+  const inst = state.institutions.find(
+    (i) => i.id === institutionId || i.code === institutionId
+  );
+  if (!inst) throw new Error(`Institution ${institutionId} not found`);
+
+  const cleanMsg = message.trim();
+  if (!cleanMsg) throw new Error("Reminder message cannot be empty");
+
+  const dashboard = getInstituteDashboard(inst.id, {
+    statusFilter: "at_risk",
+    page: 1,
+    limit: 500,
+  });
+  const idFilter =
+    Array.isArray(targetStudentIds) && targetStudentIds.length > 0
+      ? new Set(targetStudentIds)
+      : null;
+
+  const recipients = dashboard.studentRows
+    .map((r) => r.user)
+    .filter((u) => !idFilter || idFilter.has(u.id))
+    .slice(0, 500);
+
+  const nowIso = new Date().toISOString();
+  const baseTs = Date.now();
+  for (let i = 0; i < recipients.length; i += 1) {
+    const student = recipients[i]!;
+    const notif: AppNotification = {
+      id: `notif-nudge-${baseTs}-${i}`,
+      userId: student.id,
+      title: `${inst.name} · Placement Cell Reminder`,
+      message: cleanMsg,
+      read: false,
+      createdAt: nowIso,
+    };
+    state.notifications.unshift(notif);
+    persistSingleNotification(notif);
+  }
+  persistState(state);
+  return { nudgedCount: recipients.length };
 }
 
 export function getInstituteDashboard(

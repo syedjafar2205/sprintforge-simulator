@@ -12,7 +12,9 @@ import {
   flushPendingPgWrites,
   getInstituteDashboard,
   hydrateInstitutionFromPostgres,
+  nudgeAtRiskStudentsByInstitute,
   resetStudentPasswordByInstitute,
+  setInstituteWeeklyTarget,
   toggleInstituteExamHoliday,
 } from "../../../repositories/store";
 
@@ -88,7 +90,9 @@ export async function POST(request: Request) {
         | "bulk_import"
         | "mentor_note"
         | "reset_student_password"
-        | "toggle_exam_holiday";
+        | "toggle_exam_holiday"
+        | "set_weekly_target"
+        | "nudge_at_risk";
       institutionId?: string;
       csvText?: string;
       studentId?: string;
@@ -96,6 +100,13 @@ export async function POST(request: Request) {
       newPassword?: string;
       paused?: boolean;
       reason?: string;
+      title?: string;
+      description?: string;
+      dueDate?: string;
+      minTasksGoal?: number;
+      clearTarget?: boolean;
+      message?: string;
+      studentIds?: string[];
     }>(request, 262_144);
     if (!parsedReq.ok) {
       return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
@@ -159,6 +170,52 @@ export async function POST(request: Request) {
       await flushPendingPgWrites();
       return NextResponse.json({
         ok: true,
+        dashboard: getInstituteDashboard(institutionId),
+      });
+    }
+
+    if (body.action === "set_weekly_target") {
+      if (body.clearTarget) {
+        setInstituteWeeklyTarget(institutionId, null);
+      } else {
+        const cleanTitle = sanitizeText(body.title ?? "", 140);
+        const cleanDesc = sanitizeText(body.description ?? "", 320);
+        const cleanDue = sanitizeText(body.dueDate ?? "This Friday, 6:00 PM", 60);
+        if (!cleanTitle) {
+          return NextResponse.json(
+            { error: "Weekly target title is required" },
+            { status: 400 }
+          );
+        }
+        setInstituteWeeklyTarget(institutionId, {
+          title: cleanTitle,
+          description: cleanDesc,
+          dueDate: cleanDue,
+          minTasksGoal: Number(body.minTasksGoal ?? 3) || 3,
+        });
+      }
+      await flushPendingPgWrites();
+      return NextResponse.json({
+        ok: true,
+        dashboard: getInstituteDashboard(institutionId),
+      });
+    }
+
+    if (body.action === "nudge_at_risk") {
+      const cleanMsg = sanitizeText(
+        body.message ??
+          "Please complete your pending RoleLoop sprint task and Qualifier mock this week to stay eligible for upcoming campus placement drives.",
+        400
+      );
+      const result = nudgeAtRiskStudentsByInstitute(
+        institutionId,
+        cleanMsg,
+        Array.isArray(body.studentIds) ? body.studentIds.slice(0, 500) : undefined
+      );
+      await flushPendingPgWrites();
+      return NextResponse.json({
+        ok: true,
+        nudgedCount: result.nudgedCount,
         dashboard: getInstituteDashboard(institutionId),
       });
     }

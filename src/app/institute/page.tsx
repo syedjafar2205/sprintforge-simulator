@@ -9,12 +9,17 @@ import {
   BarChart3,
   Building2,
   Download,
+  FileText,
+  Filter,
   FolderKanban,
   KeyRound,
+  LayoutDashboard,
   Link2,
   LogOut,
   MessageSquarePlus,
   Search,
+  ShieldCheck,
+  Trophy,
   Upload,
   Users,
 } from "lucide-react";
@@ -27,6 +32,19 @@ import {
   buildHeatmapCsv,
   type SkillHeatmapBand,
 } from "../../domain/institute-heatmap";
+import {
+  buildCampusLeaderboard,
+  buildDepartmentComparison,
+  buildIntegritySummary,
+} from "../../domain/institute-command-center";
+import {
+  AcademicIntegrityCenterPanel,
+  CampusLeaderboardPanel,
+  DepartmentComparisonPanel,
+  PlacementShortlistPanel,
+  WeeklyTargetAndNudgePanel,
+} from "../../components/institute/InstituteCommandCenterPanels";
+import { InstituteNaacReportModal } from "../../components/institute/InstituteNaacReportModal";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { Group, Institution, InterviewRequest, RoleId, Sprint, User } from "../../domain/types";
 
@@ -126,6 +144,77 @@ export default function InstituteDashboardPage() {
   const [interviewRequests, setInterviewRequests] = useState<InterviewRequest[]>([]);
   const [examReason, setExamReason] = useState("University Semester Exams");
   const [cohortStudentRows, setCohortStudentRows] = useState<InstituteStudentRow[]>([]);
+  const [activeTab, setActiveTab] = useState<
+    "overview" | "shortlist" | "departments" | "leaderboard" | "integrity"
+  >("overview");
+  const [naacReportOpen, setNaacReportOpen] = useState(false);
+
+  async function handlePublishWeeklyTarget(payload: {
+    title: string;
+    description: string;
+    dueDate: string;
+    minTasksGoal: number;
+  }) {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/institute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "set_weekly_target",
+          institutionId,
+          ...payload,
+        }),
+      });
+      if (res.ok) {
+        await loadDashboard(institutionId);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleClearWeeklyTarget() {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/institute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "set_weekly_target",
+          institutionId,
+          clearTarget: true,
+        }),
+      });
+      if (res.ok) {
+        await loadDashboard(institutionId);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleNudgeAtRisk(message: string): Promise<number> {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/institute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "nudge_at_risk",
+          institutionId,
+          message,
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as { nudgedCount?: number };
+        return json.nudgedCount ?? 0;
+      }
+      return 0;
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function handleToggleExamPause(nextPaused: boolean) {
     setBusy(true);
@@ -389,11 +478,34 @@ export default function InstituteDashboardPage() {
     URL.revokeObjectURL(url);
   }
 
+  const allCohortRows = useMemo(
+    () => (cohortStudentRows.length > 0 ? cohortStudentRows : (data?.studentRows ?? [])),
+    [cohortStudentRows, data?.studentRows]
+  );
+
   const skillHeatmap = useMemo(() => {
-    const sourceRows =
-      cohortStudentRows.length > 0 ? cohortStudentRows : (data?.studentRows ?? []);
-    return buildCohortSkillHeatmap(sourceRows);
-  }, [cohortStudentRows, data?.studentRows]);
+    return buildCohortSkillHeatmap(allCohortRows);
+  }, [allCohortRows]);
+
+  const departmentComparison = useMemo(
+    () => buildDepartmentComparison(allCohortRows),
+    [allCohortRows]
+  );
+
+  const topCampusStars = useMemo(
+    () => buildCampusLeaderboard(allCohortRows, 20),
+    [allCohortRows]
+  );
+
+  const integritySummary = useMemo(
+    () =>
+      buildIntegritySummary({
+        duplicateAlerts: data?.duplicateAlerts ?? [],
+        pasteRiskAlerts: data?.pasteRiskAlerts ?? [],
+        totalStudents: data?.analytics.totalStudents ?? allCohortRows.length,
+      }),
+    [data?.duplicateAlerts, data?.pasteRiskAlerts, data?.analytics.totalStudents, allCohortRows.length]
+  );
 
   function handleExportHeatmapCsv() {
     const csv = buildHeatmapCsv(skillHeatmap, data?.institution.name ?? "Cohort");
@@ -480,7 +592,17 @@ export default function InstituteDashboardPage() {
             <span className="hidden md:inline">{copiedRecruiterLink ? "Recruiter Link Copied!" : "Copy Recruiter Link"}</span>
             <span className="hidden sm:inline md:hidden">{copiedRecruiterLink ? "Copied" : "Recruiter"}</span>
           </Button>
-          <Button size="sm" onClick={() => void handleExportPlacementCsv()} className="!h-9 !px-2 sm:!px-2.5">
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => setNaacReportOpen(true)}
+            className="!h-9 !px-2 sm:!px-2.5 shrink-0"
+          >
+            <FileText className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden lg:inline">NAAC / Executive PDF</span>
+            <span className="lg:hidden">PDF</span>
+          </Button>
+          <Button size="sm" onClick={() => void handleExportPlacementCsv()} className="hidden sm:inline-flex !h-9 !px-2 sm:!px-2.5">
             <Download className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden xl:inline">Export Placement CSV</span>
             <span className="hidden sm:inline xl:hidden">CSV</span>
@@ -489,11 +611,13 @@ export default function InstituteDashboardPage() {
             <LogOut className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden md:inline">Sign Out</span>
           </Button>
-          <ThemeToggle />
+          <div className="hidden sm:inline-flex">
+            <ThemeToggle />
+          </div>
         </div>
       </header>
 
-      <main className="flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto min-w-0 space-y-8">
+      <main className="flex-1 p-3 sm:p-4 lg:p-6 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:pb-10 max-w-[1440px] w-full mx-auto min-w-0 space-y-6 sm:space-y-8 overflow-x-clip">
         {/* Summary Banner + Placement KPIs */}
         <Card variant="accent" accentColor="lavender" className="p-6 lg:p-8 space-y-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -536,7 +660,7 @@ export default function InstituteDashboardPage() {
               id="exam-reason"
               value={examReason}
               onChange={(e) => setExamReason(e.target.value)}
-              className="rl-input !w-auto min-w-[220px] !py-1.5 text-xs"
+              className="rl-input w-full sm:!w-auto sm:min-w-[220px] !py-1.5 text-base sm:text-xs"
               placeholder="e.g., End-Semester Exams Dec 10-20"
             />
             {data?.institution.examHoliday?.paused && (
@@ -579,6 +703,83 @@ export default function InstituteDashboardPage() {
             </Card>
           </div>
         </Card>
+
+        {/* Command Center Mode Switcher (Desktop & Tablet Pill Strip) */}
+        <div
+          role="tablist"
+          aria-label="Institute Command Center sections"
+          className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-1.5 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-1.5 shadow-[var(--sh-sm)]"
+        >
+          {(
+            [
+              { id: "overview", label: "Overview & Roster", icon: LayoutDashboard },
+              { id: "shortlist", label: "Placement Shortlist", icon: Filter },
+              { id: "departments", label: "Departments & Years", icon: Building2 },
+              { id: "leaderboard", label: "Top 20 Stars", icon: Trophy },
+              {
+                id: "integrity",
+                label: `Integrity (${integritySummary.integrityScorePct}%)`,
+                icon: ShieldCheck,
+              },
+            ] as const
+          ).map((tab) => {
+            const TabIcon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveTab(tab.id)}
+                className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-[34px] px-3 rounded-lg text-xs font-extrabold transition-colors cursor-pointer ${
+                  active
+                    ? "bg-[#4F46E5] text-white shadow-sm"
+                    : "text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)]"
+                }`}
+              >
+                <TabIcon className="h-3.5 w-3.5 shrink-0" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Dedicated Feature Tabs */}
+        {activeTab === "shortlist" && data && (
+          <PlacementShortlistPanel
+            rows={allCohortRows}
+            institutionCode={data.institution.code}
+          />
+        )}
+
+        {activeTab === "departments" && (
+          <DepartmentComparisonPanel rows={allCohortRows} />
+        )}
+
+        {activeTab === "leaderboard" && (
+          <CampusLeaderboardPanel rows={allCohortRows} />
+        )}
+
+        {activeTab === "integrity" && data && (
+          <AcademicIntegrityCenterPanel
+            duplicateAlerts={data.duplicateAlerts ?? []}
+            pasteRiskAlerts={data.pasteRiskAlerts ?? []}
+            totalStudents={data.analytics.totalStudents}
+          />
+        )}
+
+        {activeTab === "overview" && data && (
+          <WeeklyTargetAndNudgePanel
+            institutionName={data.institution.name}
+            rows={allCohortRows}
+            weeklyTarget={data.institution.weeklyTarget}
+            busy={busy}
+            onPublishTarget={handlePublishWeeklyTarget}
+            onClearTarget={handleClearWeeklyTarget}
+            onNudgeAtRisk={handleNudgeAtRisk}
+          />
+        )}
 
         {/* Bulk CSV Import Panel (Scale to 1,000+ students) */}
         {showImport && (
@@ -1181,6 +1382,66 @@ export default function InstituteDashboardPage() {
           )}
         </section>
       </main>
+
+      {/* Native Android / iOS Mobile Bottom Tab Bar for Institute Command Center */}
+      <nav
+        aria-label="Institute mobile navigation"
+        className="rl-mobile-tabbar fixed bottom-0 left-0 right-0 z-[50] lg:hidden print:hidden border-t border-[var(--line-mid)] shadow-[0_-4px_20px_rgba(22,24,46,0.08)]"
+      >
+        <div className="grid grid-cols-5 h-[62px] max-w-lg mx-auto px-1">
+          {(
+            [
+              { id: "overview", label: "Overview", icon: LayoutDashboard },
+              { id: "shortlist", label: "Shortlist", icon: Filter },
+              { id: "departments", label: "Depts", icon: Building2 },
+              { id: "leaderboard", label: "Stars", icon: Trophy },
+              { id: "integrity", label: "Integrity", icon: ShieldCheck },
+            ] as const
+          ).map((tab) => {
+            const TabIcon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                aria-current={active ? "page" : undefined}
+                className={`rl-mobile-tab-item flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 px-1 cursor-pointer ${
+                  active
+                    ? "text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold"
+                    : "text-[var(--ink-3)] font-semibold"
+                }`}
+              >
+                <span
+                  className={`flex items-center justify-center rounded-full px-3 py-0.5 transition-colors ${
+                    active ? "bg-[#4F46E5]/12 dark:bg-[#6366F1]/22" : "bg-transparent"
+                  }`}
+                >
+                  <TabIcon className="h-[19px] w-[19px]" />
+                </span>
+                <span className="text-[10.5px] leading-none tracking-tight">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Feature #3: 1-Click NAAC / NBA / Principal Executive PDF Report Modal */}
+      {data && (
+        <InstituteNaacReportModal
+          open={naacReportOpen}
+          onClose={() => setNaacReportOpen(false)}
+          institution={data.institution}
+          analytics={data.analytics}
+          departments={departmentComparison}
+          heatmapRows={skillHeatmap}
+          topStars={topCampusStars}
+          integrity={integritySummary}
+        />
+      )}
     </div>
   );
 }

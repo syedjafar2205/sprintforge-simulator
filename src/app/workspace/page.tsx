@@ -130,6 +130,15 @@ interface DailyWorkspacePayload {
   };
   rollingRoomSummary?: { roomNumber?: number } | null;
   examHoliday?: { paused: boolean; reason: string; pausedAt?: string } | null;
+  institutionWeeklyTarget?: {
+    id: string;
+    title: string;
+    description: string;
+    dueDate: string;
+    minTasksGoal: number;
+    publishedAt: string;
+  } | null;
+  institutionName?: string | null;
   roadmap: RoadmapItem[];
   liveEvent: {
     id: string;
@@ -1062,6 +1071,29 @@ function StrictRoleDailyWorkspaceContent() {
             {data.examHoliday?.paused && (
               <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-3 py-2 text-xs font-extrabold">
                 Semester Exam Pause Active ({data.examHoliday.reason}) — Missed-day penalties are paused so you can focus cleanly on exams.
+              </div>
+            )}
+
+            {data.institutionWeeklyTarget && (
+              <div className="rounded-[12px] border border-[#4F46E5]/35 bg-[#4F46E5]/10 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div className="space-y-0.5 min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded bg-[#4F46E5] px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider text-white">
+                      {data.institutionName ? `${data.institutionName} Target` : "Campus Target"}
+                    </span>
+                    <span className="font-extrabold text-[var(--ink)]">
+                      {data.institutionWeeklyTarget.title}
+                    </span>
+                  </div>
+                  {data.institutionWeeklyTarget.description && (
+                    <p className="text-[11.5px] font-medium text-[var(--ink-2)]">
+                      {data.institutionWeeklyTarget.description}
+                    </p>
+                  )}
+                </div>
+                <span className="shrink-0 font-mono text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
+                  Due: {data.institutionWeeklyTarget.dueDate} · Goal: ≥{data.institutionWeeklyTarget.minTasksGoal} tasks
+                </span>
               </div>
             )}
 

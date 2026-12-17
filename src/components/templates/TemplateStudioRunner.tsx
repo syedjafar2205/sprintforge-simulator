@@ -532,7 +532,7 @@ export function TemplateStudioRunner({
                     Run Cell
                   </button>
                 </div>
-                <pre className="p-3 text-xs font-mono text-[#D4D4D4] overflow-x-auto">
+                <pre className="p-3 text-xs font-mono text-[#D4D4D4] overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                   {cell.source}
                 </pre>
                 {cellOutputs[cell.id] && (
@@ -618,7 +618,7 @@ export function TemplateStudioRunner({
                     rows={2}
                     value={httpBody}
                     onChange={(e) => setHttpBody(e.target.value)}
-                    className="w-full rounded border border-[#444] bg-[#1E1E1E] px-2 py-1 text-[11px] font-mono text-white"
+                    className="w-full rounded border border-[#444] bg-[#1E1E1E] px-2 py-1 text-[11px] font-mono text-white whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
                   />
                 )}
                 <button

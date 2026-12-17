@@ -77,7 +77,7 @@ export function HostedFormView({
   }
 
   return (
-    <main className="min-h-dvh bg-[#090A10] px-4 py-10 sm:py-14 flex items-center justify-center">
+    <main className="min-h-dvh bg-[#090A10] px-4 pt-[max(2.5rem,env(safe-area-inset-top,0px))] pb-[max(2.5rem,env(safe-area-inset-bottom,0px))] sm:py-14 flex items-center justify-center">
       <div className="w-full max-w-lg rounded-3xl border border-white/15 bg-[var(--surface)] shadow-2xl overflow-hidden">
         <div className="bg-[#0F1221] text-white px-6 py-5 sm:px-8 border-b border-white/10 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -123,7 +123,7 @@ export function HostedFormView({
                 </div>
               )}
               {submitted.ok && submitted.rawJson && !submitted.replyText && (
-                <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-[11px] text-emerald-300 overflow-x-auto max-h-48">
+                <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-[11px] text-emerald-300 overflow-x-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-h-48">
                   {submitted.rawJson}
                 </pre>
               )}

@@ -176,7 +176,7 @@ export function LiveAgentChatView({
   return (
     <main className="min-h-dvh bg-[#090A10] text-white flex flex-col">
       {/* Editorial Studio Header */}
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0D101B]/95 backdrop-blur-md px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-[#0D101B]/95 backdrop-blur-md px-3 sm:px-6 pb-2.5 pt-[max(0.625rem,env(safe-area-inset-top,0px))] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           <span className="h-8 w-8 rounded-xl bg-[#4F46E5] text-white flex items-center justify-center shrink-0">
             <Bot className="h-4 w-4" />
@@ -479,30 +479,33 @@ export function LiveAgentChatView({
           </div>
 
           {/* Composer Bar */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleSend();
-            }}
-            className="rounded-2xl border border-white/15 bg-[#121624] p-2 flex items-center gap-2 shadow-xl"
-          >
-            <input
-              aria-label="Chat message"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={`Message ${workflowName}...`}
-              className="flex-1 min-w-0 h-10 bg-transparent px-3 text-sm text-white placeholder:text-white/40 outline-none"
-            />
-            <button
-              type="submit"
-              disabled={sending || !input.trim()}
-              aria-label="Send message"
-              className="h-10 rounded-xl bg-white hover:bg-white/90 text-[#090A10] px-4 text-xs font-extrabold inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer transition-transform active:scale-95 shrink-0"
+          <div className="pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleSend();
+              }}
+              className="rounded-2xl border border-white/15 bg-[#121624] p-2 flex items-center gap-2 shadow-xl"
             >
-              <Send className="h-3.5 w-3.5" />
-              Send
-            </button>
-          </form>
+              <input
+                aria-label="Chat message"
+                enterKeyHint="send"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={`Message ${workflowName}...`}
+                className="flex-1 min-w-0 h-10 bg-transparent px-3 text-sm text-white placeholder:text-white/40 outline-none"
+              />
+              <button
+                type="submit"
+                disabled={sending || !input.trim()}
+                aria-label="Send message"
+                className="h-10 rounded-xl bg-white hover:bg-white/90 text-[#090A10] px-4 text-xs font-extrabold inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer transition-transform active:scale-95 shrink-0"
+              >
+                <Send className="h-3.5 w-3.5" />
+                Send
+              </button>
+            </form>
+          </div>
         </div>
       )}
     </main>

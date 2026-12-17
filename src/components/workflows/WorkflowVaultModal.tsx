@@ -93,7 +93,7 @@ export function WorkflowVaultModal({
       role="dialog"
       aria-modal="true"
       aria-label="Encrypted Credentials Vault"
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 backdrop-blur-sm p-3"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

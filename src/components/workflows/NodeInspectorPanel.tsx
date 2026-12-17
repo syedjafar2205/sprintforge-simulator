@@ -173,7 +173,7 @@ function DataJsonTableSchemaView({
 
   if (mode === "json") {
     return (
-      <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-2.5 font-mono text-[10.5px] text-emerald-300 overflow-x-auto max-h-[360px]">
+      <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-2.5 font-mono text-[10.5px] text-emerald-300 overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-h-[360px]">
         {JSON.stringify(data, null, 2)}
       </pre>
     );
@@ -639,7 +639,7 @@ export function NodeInspectorPanel({
               rows={4}
               value={cfg.samplePayloadJson ?? "{}"}
               onChange={(e) => updateConfig({ samplePayloadJson: e.target.value })}
-              className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px] text-[var(--ink)]"
+              className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px] text-[var(--ink)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
             />
           </div>
 
@@ -669,7 +669,7 @@ export function NodeInspectorPanel({
                       Captured: {new Date(latestWebhookCapturedAt).toLocaleString()}
                     </p>
                   )}
-                  <pre className="rounded-lg border border-slate-800 bg-[#0F172A] p-2 font-mono text-[10px] text-emerald-300 overflow-x-auto max-h-36">
+                  <pre className="rounded-lg border border-slate-800 bg-[#0F172A] p-2 font-mono text-[10px] text-emerald-300 overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-h-36">
                     {JSON.stringify(latestWebhookPayload, null, 2)}
                   </pre>
                   <button
@@ -816,7 +816,7 @@ export function NodeInspectorPanel({
                   rows={3}
                   value={cfg.userPrompt ?? ""}
                   onChange={(e) => updateConfig({ userPrompt: e.target.value })}
-                  className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px] text-[var(--ink)]"
+                  className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px] text-[var(--ink)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
                 />
                 {cfg.userPrompt && cfg.userPrompt.includes("{{") && (
                   <p className="mt-1 rounded bg-[var(--paper-2)] border border-[var(--line-soft)] px-2 py-1 font-mono text-[10px] text-[var(--ink-2)] truncate">
@@ -1274,7 +1274,7 @@ export function NodeInspectorPanel({
             rows={6}
             value={cfg.codeScript ?? "return { ...$input };"}
             onChange={(e) => updateConfig({ codeScript: e.target.value })}
-            className="w-full rounded-lg border border-slate-800 bg-[#0F172A] p-2 font-mono text-[11px] text-emerald-300"
+            className="w-full rounded-lg border border-slate-800 bg-[#0F172A] p-2 font-mono text-[11px] text-emerald-300 whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
           />
         </div>
       )}
@@ -1347,7 +1347,7 @@ export function NodeInspectorPanel({
                   : { outputTemplateJson: e.target.value }
               )
             }
-            className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px] text-[var(--ink)]"
+            className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px] text-[var(--ink)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
           />
         </div>
       )}
@@ -1442,7 +1442,7 @@ export function NodeInspectorPanel({
               rows={4}
               value={cfg.httpBodyJson ?? "{}"}
               onChange={(e) => updateConfig({ httpBodyJson: e.target.value })}
-              className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px] text-[var(--ink)]"
+              className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px] text-[var(--ink)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
             />
           </div>
         </div>
@@ -1480,7 +1480,7 @@ export function NodeInspectorPanel({
               rows={4}
               value={cfg.emailBody ?? ""}
               onChange={(e) => updateConfig({ emailBody: e.target.value })}
-              className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px]"
+              className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
             />
           </div>
         </div>
@@ -1514,7 +1514,7 @@ export function NodeInspectorPanel({
               rows={4}
               value={cfg.subWorkflowPayloadJson ?? "{}"}
               onChange={(e) => updateConfig({ subWorkflowPayloadJson: e.target.value })}
-              className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px]"
+              className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
             />
           </div>
         </div>
@@ -1549,7 +1549,7 @@ export function NodeInspectorPanel({
               rows={3}
               value={cfg.roleloopPayload ?? ""}
               onChange={(e) => updateConfig({ roleloopPayload: e.target.value })}
-              className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px] text-[var(--ink)]"
+              className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px] text-[var(--ink)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
             />
           </div>
         </div>
@@ -1806,7 +1806,7 @@ export function NodeInspectorPanel({
                 {latestStepLog.durationMs}ms
               </span>
             </div>
-            <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-2.5 font-mono text-[10.5px] text-emerald-300 overflow-x-auto max-h-44">
+            <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-2.5 font-mono text-[10.5px] text-emerald-300 overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-h-44">
               {JSON.stringify(currentOutputData, null, 2)}
             </pre>
           </div>
@@ -1821,7 +1821,7 @@ export function NodeInspectorPanel({
       role="dialog"
       aria-modal="true"
       aria-label={`Node Editor: ${node.label}`}
-      className="fixed inset-0 z-[85] flex items-center justify-center bg-black/55 backdrop-blur-sm p-2 sm:p-4"
+      className="fixed inset-0 z-[85] flex items-center justify-center bg-black/55 backdrop-blur-sm p-2 sm:p-4 overscroll-contain"
       onClick={(e) => {
         if (e.target === e.currentTarget) onCloseModal?.();
       }}
@@ -2097,7 +2097,7 @@ export function NodeInspectorPanel({
                     rows={12}
                     value={draftPinText}
                     onChange={(e) => setDraftPinText(e.target.value)}
-                    className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--field)] p-2.5 font-mono text-[11px] text-[var(--ink)]"
+                    className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--field)] p-2.5 font-mono text-[11px] text-[var(--ink)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
                   />
                   <button
                     type="button"

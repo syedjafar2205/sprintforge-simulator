@@ -158,7 +158,7 @@ export function ExploreMenu({ portfolioHref }: { portfolioHref?: string }) {
         <div
           role="dialog"
           aria-label="Explore RoleLoop"
-          className="fixed sm:absolute left-3 right-3 sm:left-0 sm:right-auto top-[60px] sm:top-full sm:mt-2 z-50 sm:w-[540px] rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] shadow-2xl overflow-hidden"
+          className="fixed sm:absolute left-3 right-3 sm:left-0 sm:right-auto top-[calc(60px+env(safe-area-inset-top,0px))] sm:top-full sm:mt-2 z-50 sm:w-[540px] rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] shadow-2xl overflow-hidden overscroll-contain"
         >
           <div className="grid grid-cols-1 sm:grid-cols-12">
             {/* Left 3-Pillar Rail */}

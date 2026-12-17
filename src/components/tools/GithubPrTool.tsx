@@ -992,7 +992,7 @@ export function GithubPrTool({
                   <span className="text-[#8B949E] font-mono">{chk.duration}</span>
                 </button>
                 {expandedCheck === chk.id && (
-                  <pre className="bg-[#0D1117] border-t border-[#30363D] px-3 py-2 text-[11px] font-mono text-[#8B949E] overflow-x-auto">
+                  <pre className="bg-[#0D1117] border-t border-[#30363D] px-3 py-2 text-[11px] font-mono text-[#8B949E] overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                     {chk.log}
                   </pre>
                 )}

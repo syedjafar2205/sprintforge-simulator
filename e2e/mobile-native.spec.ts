@@ -160,12 +160,65 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
   const scrollAfterNav = await page.evaluate(() => window.scrollY);
   expect(scrollAfterNav).toBe(0);
 
-  // 3. Spot-check iPhone Portrait 375x812 on key dense screens (IDE, Workflows, Qualifier, Portfolio)
+  // 3. Verify mobile-native viewport meta contract & code editor soft line-wrapping on iPhone 375x812
   await page.setViewportSize({ width: 375, height: 812 });
-  for (const route of ["/workspace", "/workflows", "/qualifier", "/interviews", "/portfolio/priya_strict"]) {
+  await page.goto("/playground", { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(450);
+
+  const viewportMeta = await page.locator('meta[name="viewport"]').getAttribute("content");
+  expect(viewportMeta).toContain("viewport-fit=cover");
+  expect(viewportMeta).toContain("interactive-widget=resizes-content");
+  expect(viewportMeta).not.toMatch(/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(\b|$)/i);
+
+  // Type a 180-char single line of code into Playground editor — must soft-wrap with ZERO horizontal scroll & >= 16px font
+  const codeTa = page.locator("textarea.rl-code-textarea").first();
+  await expect(codeTa).toBeVisible();
+  const longLine =
+    "const mobileWrappedResult = calculateStudentPlacementReadinessScore({ sql: 95, dsa: 92, systemDesign: 88, mockInterviews: 90, projectsCompleted: 12 }); console.log(mobileWrappedResult);";
+  await codeTa.fill(longLine);
+  await page.waitForTimeout(150);
+  const editorMetrics = await codeTa.evaluate((el) => {
+    const style = window.getComputedStyle(el);
+    return {
+      clientWidth: el.clientWidth,
+      scrollWidth: el.scrollWidth,
+      fontSize: parseFloat(style.fontSize),
+      whiteSpace: style.whiteSpace,
+      wrapAttr: el.getAttribute("wrap"),
+    };
+  });
+  expect(editorMetrics.wrapAttr).toBe("soft");
+  expect(editorMetrics.whiteSpace).toContain("pre-wrap");
+  expect(editorMetrics.fontSize).toBeGreaterThanOrEqual(16);
+  expect(
+    editorMetrics.scrollWidth,
+    `Mobile code editor should soft-wrap without horizontal scroll (scrollWidth=${editorMetrics.scrollWidth}, clientWidth=${editorMetrics.clientWidth})`
+  ).toBeLessThanOrEqual(editorMetrics.clientWidth + 2);
+  await assertZeroHorizontalOverflow(page, "375px /playground after long code line");
+
+  // 4. Spot-check iPhone Portrait 375x812 & 390x844 on dense screens + public/institute routes
+  for (const route of [
+    "/workspace",
+    "/challenges",
+    "/workflows",
+    "/qualifier",
+    "/interviews",
+    "/portfolio/priya_strict",
+    "/tracks",
+    "/help",
+    "/reset-password",
+    "/institute",
+  ]) {
     await page.goto(route, { waitUntil: "domcontentloaded" });
     await page.waitForTimeout(350);
     await assertZeroHorizontalOverflow(page, `375px ${route}`);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const route of ["/learn", "/playground", "/workspace", "/institute"]) {
+    await page.goto(route, { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(300);
+    await assertZeroHorizontalOverflow(page, `390px ${route}`);
   }
 
   expect(pageErrors, `Uncaught page errors: ${pageErrors.join("; ")}`).toHaveLength(0);

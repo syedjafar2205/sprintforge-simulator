@@ -497,7 +497,7 @@ export function ContentfulTool({
               </div>
 
               {cmsJsonPreview ? (
-                <pre className="rounded bg-[#0F172A] text-[#E2E8F0] p-3 font-mono text-[11px] overflow-x-auto max-h-[340px]">
+                <pre className="rounded bg-[#0F172A] text-[#E2E8F0] p-3 font-mono text-[11px] overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-h-[340px]">
                   {JSON.stringify(
                     {
                       sys: {

@@ -153,6 +153,9 @@ export function QualifierClient({
   const [oaSection, setOaSection] = useState<"aptitude" | "coding">("aptitude");
   const [oaSectionSecs, setOaSectionSecs] = useState(20 * 60);
   const [tabSwitchCount, setTabSwitchCount] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const submitInFlightRef = useRef(false);
+  const lastTabSwitchAtRef = useRef(0);
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
   const [mcqTutorByQ, setMcqTutorByQ] = useState<
     Record<string, { headline: string; analogy: string; examples: Array<{ label: string; detail: string }>; commonMistake: string; source?: string }>
@@ -276,116 +279,124 @@ export function QualifierClient({
   );
 
   const handleSubmitExam = useCallback(async () => {
-    const timeSpentSec = Math.max(1, activeMock.durationMinutes * 60 - secondsLeft);
-    let serverEval: QualifierEvaluationSummary = {
-      mockId: activeMock.id,
-      mockNumber: activeMock.mockNumber,
-      score: 0,
-      total: activeMock.questions.length,
-      aptitudeScore: 0,
-      aptitudeTotal: 15,
-      codingScore: 0,
-      codingTotal: 15,
-      percentage: 0,
-      qualified: false,
-      attemptedCount: Object.keys(answers).length,
-    };
-    let nextSolutions = solutionsByQ;
-
+    if (submitInFlightRef.current) return;
+    submitInFlightRef.current = true;
+    setSubmitting(true);
     try {
-      const res = await fetch("/api/qualifier/mocks", {
+      const timeSpentSec = Math.max(1, activeMock.durationMinutes * 60 - secondsLeft);
+      let serverEval: QualifierEvaluationSummary = {
+        mockId: activeMock.id,
+        mockNumber: activeMock.mockNumber,
+        score: 0,
+        total: activeMock.questions.length,
+        aptitudeScore: 0,
+        aptitudeTotal: 15,
+        codingScore: 0,
+        codingTotal: 15,
+        percentage: 0,
+        qualified: false,
+        attemptedCount: Object.keys(answers).length,
+      };
+      let nextSolutions = solutionsByQ;
+
+      try {
+        const res = await fetch("/api/qualifier/mocks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "submit",
+            week: selectedWeek,
+            mockId: activeMock.id,
+            answers,
+          }),
+        });
+        if (res.ok) {
+          const json = (await res.json()) as {
+            ok?: boolean;
+            evalSummary?: QualifierEvaluationSummary;
+            solutions?: Record<string, { answerIndex: 0 | 1 | 2 | 3; explanation: string }>;
+          };
+          if (json.evalSummary) serverEval = json.evalSummary;
+          if (json.solutions) {
+            nextSolutions = { ...solutionsByQ, ...json.solutions };
+            setSolutionsByQ(nextSolutions);
+          }
+        }
+      } catch {
+        // Keep zero-score safe summary if offline
+      }
+
+      const attempt: QualifierAttempt = {
+        mockId: activeMock.id,
+        mockNumber: activeMock.mockNumber,
+        score: serverEval.score,
+        total: serverEval.total,
+        aptitudeScore: serverEval.aptitudeScore,
+        codingScore: serverEval.codingScore,
+        qualified: serverEval.qualified,
+        answers: { ...answers },
+        timeSpentSec,
+        completedAt: new Date().toISOString(),
+      };
+
+      const nextAttempts = { ...attempts, [activeMock.id]: attempt };
+      setAttempts(nextAttempts);
+
+      // Auto-enqueue every missed or skipped question into the Day-3 / Day-7 Weak-Spots Review Queue
+      const wrongEntries = activeMock.questions
+        .filter((q) => {
+          const sol = nextSolutions[q.id];
+          return sol ? answers[q.id] !== sol.answerIndex : answers[q.id] === undefined;
+        })
+        .map((q) => ({
+          id: q.id,
+          source: "qualifier" as const,
+          title: q.prompt,
+          topic: `${q.companyTag} · ${q.topic}`,
+          lang: "mcq" as const,
+        }));
+      const updatedQueue = enqueueWrongAnswers(wrongQueue, wrongEntries);
+      setWrongQueue(updatedQueue);
+
+      setReviewFilter("all");
+      setView("review");
+      setSavingNotice(null);
+
+      if (typeof document !== "undefined" && document.fullscreenElement) {
+        document.exitFullscreen?.().catch(() => {});
+      }
+
+      const scopeId = user?.id ?? "guest";
+      try {
+        localStorage.setItem(`roleloop_qualifier_${scopeId}`, JSON.stringify(nextAttempts));
+        localStorage.setItem(`roleloop_wrong_queue_${scopeId}`, JSON.stringify(updatedQueue));
+      } catch {
+        // ignore storage errors
+      }
+
+      void fetch("/api/tools/state", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "submit",
-          week: selectedWeek,
-          mockId: activeMock.id,
-          answers,
+          action: "save_state",
+          patch: {
+            qualifierAttempts: nextAttempts,
+            wrongAnswerQueue: updatedQueue,
+          },
         }),
-      });
-      if (res.ok) {
-        const json = (await res.json()) as {
-          ok?: boolean;
-          evalSummary?: QualifierEvaluationSummary;
-          solutions?: Record<string, { answerIndex: 0 | 1 | 2 | 3; explanation: string }>;
-        };
-        if (json.evalSummary) serverEval = json.evalSummary;
-        if (json.solutions) {
-          nextSolutions = { ...solutionsByQ, ...json.solutions };
-          setSolutionsByQ(nextSolutions);
-        }
-      }
-    } catch {
-      // Keep zero-score safe summary if offline
-    }
-
-    const attempt: QualifierAttempt = {
-      mockId: activeMock.id,
-      mockNumber: activeMock.mockNumber,
-      score: serverEval.score,
-      total: serverEval.total,
-      aptitudeScore: serverEval.aptitudeScore,
-      codingScore: serverEval.codingScore,
-      qualified: serverEval.qualified,
-      answers: { ...answers },
-      timeSpentSec,
-      completedAt: new Date().toISOString(),
-    };
-
-    const nextAttempts = { ...attempts, [activeMock.id]: attempt };
-    setAttempts(nextAttempts);
-
-    // Auto-enqueue every missed or skipped question into the Day-3 / Day-7 Weak-Spots Review Queue
-    const wrongEntries = activeMock.questions
-      .filter((q) => {
-        const sol = nextSolutions[q.id];
-        return sol ? answers[q.id] !== sol.answerIndex : answers[q.id] === undefined;
       })
-      .map((q) => ({
-        id: q.id,
-        source: "qualifier" as const,
-        title: q.prompt,
-        topic: `${q.companyTag} · ${q.topic}`,
-        lang: "mcq" as const,
-      }));
-    const updatedQueue = enqueueWrongAnswers(wrongQueue, wrongEntries);
-    setWrongQueue(updatedQueue);
-
-    setReviewFilter("all");
-    setView("review");
-    setSavingNotice(null);
-
-    if (typeof document !== "undefined" && document.fullscreenElement) {
-      document.exitFullscreen?.().catch(() => {});
-    }
-
-    const scopeId = user?.id ?? "guest";
-    try {
-      localStorage.setItem(`roleloop_qualifier_${scopeId}`, JSON.stringify(nextAttempts));
-      localStorage.setItem(`roleloop_wrong_queue_${scopeId}`, JSON.stringify(updatedQueue));
-    } catch {
-      // ignore storage errors
-    }
-
-    void fetch("/api/tools/state", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        action: "save_state",
-        patch: {
-          qualifierAttempts: nextAttempts,
-          wrongAnswerQueue: updatedQueue,
-        },
-      }),
-    })
-      .then((res) => {
-        if (!res.ok) {
+        .then((res) => {
+          if (!res.ok) {
+            setSavingNotice("Saved locally on this device.");
+          }
+        })
+        .catch(() => {
           setSavingNotice("Saved locally on this device.");
-        }
-      })
-      .catch(() => {
-        setSavingNotice("Saved locally on this device.");
-      });
+        });
+    } finally {
+      submitInFlightRef.current = false;
+      setSubmitting(false);
+    }
   }, [activeMock, answers, attempts, secondsLeft, selectedWeek, solutionsByQ, user?.id, wrongQueue]);
 
   // Live countdown timer + Strict OA Sectional Timer & Tab-Switch Proctoring
@@ -416,24 +427,24 @@ export function QualifierClient({
 
   useEffect(() => {
     if (view !== "exam" || !strictOaMode) return;
-    const isCoarsePointer =
-      typeof window !== "undefined" &&
-      Boolean(window.matchMedia?.("(pointer: coarse)")?.matches);
-    const onVis = () => {
-      if (document.hidden) {
-        setTabSwitchCount((c) => c + 1);
-      }
+    const recordSwitch = () => {
+      const now = Date.now();
+      if (now - lastTabSwitchAtRef.current < 800) return;
+      lastTabSwitchAtRef.current = now;
+      setTabSwitchCount((c) => c + 1);
     };
-    const onBlur = () => setTabSwitchCount((c) => c + 1);
+    const onVis = () => {
+      if (document.hidden) recordSwitch();
+    };
+    const onBlur = () => recordSwitch();
+    const onPageHide = () => recordSwitch();
     document.addEventListener("visibilitychange", onVis);
-    if (!isCoarsePointer) {
-      window.addEventListener("blur", onBlur);
-    }
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("pagehide", onPageHide);
     return () => {
       document.removeEventListener("visibilitychange", onVis);
-      if (!isCoarsePointer) {
-        window.removeEventListener("blur", onBlur);
-      }
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("pagehide", onPageHide);
     };
   }, [view, strictOaMode]);
 
@@ -447,6 +458,9 @@ export function QualifierClient({
     setOaSection("aptitude");
     setOaSectionSecs(20 * 60);
     setTabSwitchCount(0);
+    lastTabSwitchAtRef.current = 0;
+    submitInFlightRef.current = false;
+    setSubmitting(false);
     setSavingNotice(null);
     setView("exam");
     if (strictOaMode && typeof document !== "undefined") {
@@ -1166,10 +1180,11 @@ export function QualifierClient({
 
                 <button
                   type="button"
+                  disabled={submitting}
                   onClick={handleSubmitExam}
-                  className="inline-flex items-center justify-center min-h-[40px] sm:h-8 px-3.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+                  className="inline-flex items-center justify-center min-h-[40px] sm:h-8 px-3.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
                 >
-                  Submit Test
+                  {submitting ? "Submitting..." : "Submit Test"}
                 </button>
                 <button
                   type="button"
@@ -1244,7 +1259,7 @@ export function QualifierClient({
                     </h2>
 
                     {currentQuestion.codeSnippet && (
-                      <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3.5 font-mono text-xs text-slate-100 overflow-x-auto leading-relaxed rl-code-scroll">
+                      <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3.5 font-mono text-xs text-slate-100 overflow-x-auto leading-relaxed rl-code-scroll whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                         {currentQuestion.codeSnippet}
                       </pre>
                     )}
@@ -1352,10 +1367,11 @@ export function QualifierClient({
                     ) : (
                       <button
                         type="button"
+                        disabled={submitting}
                         onClick={handleSubmitExam}
-                        className="inline-flex items-center justify-center h-11 sm:h-9 w-full sm:w-auto px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+                        className="inline-flex items-center justify-center h-11 sm:h-9 w-full sm:w-auto px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
                       >
-                        Finish &amp; Submit Test &rarr;
+                        {submitting ? "Submitting..." : "Finish & Submit Test →"}
                       </button>
                     )}
                   </div>
@@ -1663,7 +1679,7 @@ export function QualifierClient({
 
                       <p className="text-sm font-bold text-[var(--ink)] leading-relaxed">{q.prompt}</p>
                       {q.codeSnippet && (
-                        <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-xs text-slate-100 overflow-x-auto rl-code-scroll">
+                        <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-xs text-slate-100 overflow-x-auto rl-code-scroll whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                           {q.codeSnippet}
                         </pre>
                       )}
@@ -1802,7 +1818,7 @@ export function QualifierClient({
                     {currentPair.q.prompt}
                   </p>
                   {currentPair.q.codeSnippet && (
-                    <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-xs text-slate-100 overflow-x-auto">
+                    <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-xs text-slate-100 overflow-x-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                       <code>{currentPair.q.codeSnippet}</code>
                     </pre>
                   )}

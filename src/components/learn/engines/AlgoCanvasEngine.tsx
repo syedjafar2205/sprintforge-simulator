@@ -295,7 +295,7 @@ export function InteractiveFocusBar({
               </p>
             )}
             {current.codeSnippet && (
-              <pre className="mt-1 rounded border border-[var(--line-mid)] bg-[#1B1B1A] text-[#F5F2EA] px-2.5 py-1.5 font-mono text-[10.5px] overflow-x-auto whitespace-pre">
+              <pre className="mt-1 rounded border border-[var(--line-mid)] bg-[#1B1B1A] text-[#F5F2EA] px-2.5 py-1.5 font-mono text-[10.5px] overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                 {current.codeSnippet}
               </pre>
             )}
@@ -379,7 +379,7 @@ export function LineCodeCard({
       </div>
 
       <div
-        className="bg-[#1B1B1A] text-[#F5F2EA] overflow-x-auto py-2 font-mono text-[11px] leading-5"
+        className="bg-[#1B1B1A] text-[#F5F2EA] overflow-x-hidden py-2 font-mono text-[11px] leading-5"
         onMouseLeave={() => onLineHover?.(null)}
       >
         {lines.map((lineText, idx) => {
@@ -391,7 +391,7 @@ export function LineCodeCard({
             <div
               key={lineNo}
               onMouseEnter={() => onLineHover?.(lineNo)}
-              className={`flex min-w-full w-max px-2.5 transition-colors ${
+              className={`flex w-full min-w-0 px-2.5 transition-colors ${
                 onLineHover ? "cursor-pointer" : ""
               } ${
                 isDirectlyHovered
@@ -414,7 +414,7 @@ export function LineCodeCard({
               >
                 {lineNo}
               </span>
-              <span className="whitespace-pre pr-4">{lineText || " "}</span>
+              <span className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 flex-1 pr-2">{lineText || " "}</span>
             </div>
           );
         })}
@@ -1030,7 +1030,7 @@ export function AlgoCanvasEngine({
           ref={stageWrapperRef}
           className={
             isFullscreen
-              ? "fixed inset-0 z-50 flex flex-col bg-[var(--paper)] p-4 sm:p-6 overflow-auto"
+              ? "fixed inset-0 z-50 flex flex-col bg-[var(--paper)] p-4 sm:p-6 overflow-auto h-dvh overscroll-contain pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
               : "rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] shadow-[var(--sh)] overflow-hidden"
           }
         >

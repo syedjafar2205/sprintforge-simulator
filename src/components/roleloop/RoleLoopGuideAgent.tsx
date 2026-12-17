@@ -385,9 +385,9 @@ export function RoleLoopGuideAgent({
           data-open-direction={placement.openDirection}
           style={{
             left: `${placement.left}px`,
-            top: `${placement.top}px`,
+            top: `calc(${placement.top}px + env(safe-area-inset-top, 0px))`,
             width: `${placement.width}px`,
-            height: `${placement.height}px`,
+            height: `min(${placement.height}px, calc(100dvh - ${placement.top}px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 12px))`,
           }}
           className="fixed z-[55] print:hidden select-none flex flex-col rounded-2xl border-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-xl)] overflow-hidden transition-[left,top,width,height] duration-150"
         >
@@ -623,7 +623,7 @@ export function RoleLoopGuideAgent({
                                   )}
                                 </button>
                               </div>
-                              <pre className="p-2.5 text-[10.5px] font-mono leading-relaxed overflow-x-auto select-text">
+                              <pre className="p-2.5 text-[10.5px] font-mono leading-relaxed overflow-x-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] select-text">
                                 <code>{turn.reply.codeExample.code}</code>
                               </pre>
                             </div>

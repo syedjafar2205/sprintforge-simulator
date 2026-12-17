@@ -374,7 +374,7 @@ export function QualityGatePanel({
                     {issue.beginnerHint}
                   </p>
                   {issue.snippet && (
-                    <pre className="rounded bg-[#1E1E1E] text-[#F48771] p-2 text-[11px] font-mono overflow-x-auto">
+                    <pre className="rounded bg-[#1E1E1E] text-[#F48771] p-2 text-[11px] font-mono overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                       {issue.snippet}
                     </pre>
                   )}

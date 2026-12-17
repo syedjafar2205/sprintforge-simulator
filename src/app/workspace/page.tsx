@@ -235,6 +235,11 @@ function StrictRoleDailyWorkspaceContent() {
   const [notes, setNotes] = useState("");
   const [pastedChars, setPastedChars] = useState(0);
   const [typedChars, setTypedChars] = useState(0);
+  const prevIdeCodeLenRef = useRef(0);
+
+  useEffect(() => {
+    prevIdeCodeLenRef.current = 0;
+  }, [selectedTask?.id]);
   const [ideSyncCount, setIdeSyncCount] = useState(0);
   const [ideTestStatus, setIdeTestStatus] = useState<{
     allPassed: boolean;
@@ -2087,8 +2092,14 @@ function StrictRoleDailyWorkspaceContent() {
                         compactFileTabs={true}
                         startEmptyForTask={true}
                         onActiveCodeChange={(ideCode) => {
+                          const delta = ideCode.length - prevIdeCodeLenRef.current;
+                          prevIdeCodeLenRef.current = ideCode.length;
                           setNotes(ideCode);
-                          setTypedChars((t) => t + 1);
+                          if (delta > 24) {
+                            setPastedChars((p) => p + delta);
+                          } else if (delta > 0) {
+                            setTypedChars((t) => t + delta);
+                          }
                           if (evalResult && !evalResult.passed) setEvalResult(null);
                         }}
                         onTestsUpdated={(allPassed, summary, results) => {

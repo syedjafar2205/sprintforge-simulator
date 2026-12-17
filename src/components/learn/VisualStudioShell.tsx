@@ -1518,7 +1518,7 @@ export function VisualStudioShell({
         <div
           ref={searchDialogRef}
           tabIndex={-1}
-          className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-6 pt-12 sm:pt-20"
+          className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-6 pt-[calc(3rem+env(safe-area-inset-top,0px))] sm:pt-20 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] overscroll-contain"
           role="dialog"
           aria-modal="true"
           aria-label="Search visual lessons"

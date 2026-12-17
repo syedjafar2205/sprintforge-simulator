@@ -79,6 +79,10 @@ export function computeGuidePopupPlacement(params: {
   const triggerCenterY = triggerTop + triggerH / 2;
 
   const isCompactViewport = vw < 640;
+  const topClearance = isCompactViewport ? Math.max(margin, 60) : margin;
+  const bottomClearance = isCompactViewport ? Math.max(margin, 74) : margin;
+  const maxUsableHeight = Math.max(240, vh - topClearance - bottomClearance);
+
   const desiredWidth = isCompactViewport
     ? vw - margin * 2
     : params.expanded
@@ -87,24 +91,24 @@ export function computeGuidePopupPlacement(params: {
   const width = Math.round(Math.min(desiredWidth, vw - margin * 2));
 
   const desiredHeight = isCompactViewport
-    ? Math.min(520, Math.round(vh * 0.72))
+    ? Math.min(520, maxUsableHeight, Math.round(vh * 0.72))
     : params.expanded
       ? Math.min(640, Math.round(vh * 0.8))
       : Math.min(540, Math.round(vh * 0.74));
 
-  const spaceBelow = Math.max(0, vh - margin - (triggerBottom + gap));
-  const spaceAbove = Math.max(0, triggerTop - gap - margin);
+  const spaceBelow = Math.max(0, vh - bottomClearance - (triggerBottom + gap));
+  const spaceAbove = Math.max(0, triggerTop - gap - topClearance);
 
   // Open below whenever trigger is in top half or spaceBelow exceeds spaceAbove
   const openDirection: "below" | "above" =
     triggerCenterY < vh / 2 || spaceBelow > spaceAbove ? "below" : "above";
 
   const availableInChosenHalf = openDirection === "below" ? spaceBelow : spaceAbove;
-  const minUsableHeight = 320;
+  const minUsableHeight = isCompactViewport ? Math.min(280, maxUsableHeight) : 320;
   const canFitBesideTrigger = availableInChosenHalf >= Math.min(desiredHeight, minUsableHeight);
 
-  let height = Math.round(Math.min(desiredHeight, vh - margin * 2));
-  let top = margin;
+  let height = Math.round(Math.min(desiredHeight, maxUsableHeight));
+  let top = topClearance;
 
   if (canFitBesideTrigger) {
     height = Math.round(Math.min(desiredHeight, availableInChosenHalf));
@@ -115,14 +119,14 @@ export function computeGuidePopupPlacement(params: {
   } else {
     // Cramped height (e.g. short phone or trigger placed near dead-center):
     // give the dialog clean height aligned toward the chosen half & hide trigger while open so zero overlap occurs.
-    height = Math.round(Math.min(desiredHeight, vh - margin * 2));
+    height = Math.round(Math.min(desiredHeight, maxUsableHeight));
     top =
       openDirection === "below"
-        ? Math.round(Math.min(triggerTop, vh - margin - height))
-        : Math.round(Math.max(margin, triggerBottom - height));
+        ? Math.round(Math.min(triggerTop, vh - bottomClearance - height))
+        : Math.round(Math.max(topClearance, triggerBottom - height));
   }
 
-  top = Math.round(Math.min(Math.max(margin, top), vh - margin - height));
+  top = Math.round(Math.min(Math.max(topClearance, top), vh - bottomClearance - height));
 
   const rawLeft = triggerCenterX < vw / 2 ? triggerLeft : triggerRight - width;
   const left = Math.round(Math.min(Math.max(margin, rawLeft), vw - margin - width));

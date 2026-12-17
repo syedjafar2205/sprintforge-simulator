@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { getStudentSessionPlanClaim, getUserPlanStatus } from "@/domain/plans";
 import {
-  DEFAULT_SESSION_TTL_MS,
   decryptAtRest,
   encryptAtRest,
   isHttpsRequest,
   signSessionToken,
   timingSafeSecretEquals,
 } from "@/domain/security";
+import { SESSION_COOKIE_TTL_MS } from "@/domain/session-idle";
 import type { User } from "@/domain/types";
 
 export type OAuthProvider = "google" | "github";
@@ -151,7 +151,7 @@ export function buildOAuthSuccessRedirect(
   const target = new URL(redirectPath, origin);
   const token = signSessionToken(
     { id: user.id, type: "student", ...getStudentSessionPlanClaim(user) },
-    DEFAULT_SESSION_TTL_MS
+    SESSION_COOKIE_TTL_MS
   );
   const secure = isHttpsRequest(request);
 
@@ -161,7 +161,7 @@ export function buildOAuthSuccessRedirect(
     sameSite: "lax",
     secure,
     path: "/",
-    maxAge: Math.floor(DEFAULT_SESSION_TTL_MS / 1000),
+    maxAge: Math.floor(SESSION_COOKIE_TTL_MS / 1000),
   });
   response.cookies.set(getOAuthStateCookieName(provider), "", {
     httpOnly: true,

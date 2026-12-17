@@ -74,7 +74,7 @@ export function CourseDrawer({
         onClick={onClose}
         aria-hidden="true"
       />
-      <aside className="relative z-10 flex h-dvh max-h-dvh w-[min(390px,92vw)] flex-col border-r-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xl)]">
+      <aside className="relative z-10 flex h-dvh max-h-dvh w-[min(390px,92vw)] flex-col border-r-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xl)] pt-[env(safe-area-inset-top,0px)] overscroll-contain">
         {/* Drawer Header */}
         <div className="flex items-start justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] p-4">
           <div className="min-w-0 space-y-1.5">

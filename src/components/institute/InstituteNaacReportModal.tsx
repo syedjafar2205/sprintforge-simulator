@@ -78,7 +78,7 @@ export function InstituteNaacReportModal({
       role="dialog"
       aria-modal="true"
       aria-label="NAAC & Principal Executive Placement Report"
-      className="rl-naac-report-portal fixed inset-0 z-[110] bg-black/60 backdrop-blur-sm overflow-y-auto p-2.5 sm:p-6 flex justify-center items-start"
+      className="rl-naac-report-portal fixed inset-0 z-[110] bg-black/60 backdrop-blur-sm overflow-y-auto overscroll-contain p-2.5 sm:p-6 pt-[max(0.625rem,env(safe-area-inset-top,0px))] pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] flex justify-center items-start"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

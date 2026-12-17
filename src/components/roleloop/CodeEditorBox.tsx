@@ -79,6 +79,7 @@ export function CodeEditorBox({
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const gutterRef = useRef<HTMLDivElement | null>(null);
   const highlightRef = useRef<HTMLPreElement | null>(null);
+  const lastPasteTsRef = useRef<number>(0);
   const [copied, setCopied] = useState(false);
 
   const detectedLang = useMemo(
@@ -219,7 +220,7 @@ export function CodeEditorBox({
         <div
           ref={gutterRef}
           aria-hidden="true"
-          className="select-none shrink-0 bg-[#161722] text-[#565F89] border-r border-[#2E3044] py-3 px-2 text-right text-xs leading-6 sm:text-[11px] sm:leading-6 overflow-hidden tabular-nums"
+          className="hidden md:block select-none shrink-0 bg-[#161722] text-[#565F89] border-r border-[#2E3044] py-3 px-2 text-right text-xs leading-6 sm:text-[11px] sm:leading-6 overflow-hidden tabular-nums"
           style={{ minWidth: "2.45rem" }}
         >
           {Array.from({ length: lineCount }, (_, idx) => (
@@ -230,7 +231,7 @@ export function CodeEditorBox({
           <pre
             ref={highlightRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 m-0 py-3 px-2.5 sm:px-3 text-base leading-6 sm:text-xs sm:leading-6 font-mono whitespace-pre overflow-hidden"
+            className="pointer-events-none absolute inset-0 m-0 py-3 px-2.5 sm:px-3 text-base leading-6 sm:text-xs sm:leading-6 font-mono whitespace-pre-wrap break-words [overflow-wrap:anywhere] [tab-size:2] overflow-hidden md:whitespace-pre"
           >
             {highlightedLines.map((tokens, idx) => (
               <div key={idx} className="min-h-6">
@@ -242,7 +243,7 @@ export function CodeEditorBox({
                       key={tIdx}
                       style={{
                         color: SYNTAX_TOKEN_COLORS[tok.type],
-                        fontStyle: tok.type === "comment" ? "italic" : undefined,
+                        fontStyle: "normal",
                       }}
                     >
                       {tok.value}
@@ -257,7 +258,37 @@ export function CodeEditorBox({
             ref={textareaRef}
             rows={rows}
             value={value}
-            onChange={(e) => onChange(e.target.value)}
+            onBeforeInput={(e) => {
+              const native = e.nativeEvent as InputEvent;
+              if (
+                native.inputType === "insertFromPaste" ||
+                native.inputType === "insertFromDrop"
+              ) {
+                if (disablePaste) {
+                  e.preventDefault();
+                  onPasteBlocked?.();
+                  return;
+                }
+                const insertedLen = native.data?.length ?? 0;
+                if (insertedLen > 0 && onPasteChars) {
+                  lastPasteTsRef.current = Date.now();
+                  onPasteChars(insertedLen);
+                }
+              }
+            }}
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              const diff = nextVal.length - value.length;
+              if (diff > 8 && Date.now() - lastPasteTsRef.current > 250) {
+                if (disablePaste) {
+                  onPasteBlocked?.();
+                  return;
+                }
+                lastPasteTsRef.current = Date.now();
+                onPasteChars?.(diff);
+              }
+              onChange(nextVal);
+            }}
             onPaste={(e) => {
               if (disablePaste) {
                 e.preventDefault();
@@ -265,7 +296,10 @@ export function CodeEditorBox({
                 return;
               }
               const text = e.clipboardData?.getData("text") ?? "";
-              if (text.length > 0 && onPasteChars) onPasteChars(text.length);
+              if (text.length > 0 && onPasteChars) {
+                lastPasteTsRef.current = Date.now();
+                onPasteChars(text.length);
+              }
             }}
             onScroll={syncScroll}
             onKeyDown={handleKeyDown}
@@ -274,8 +308,8 @@ export function CodeEditorBox({
             spellCheck={false}
             autoCapitalize="none"
             autoCorrect="off"
-            wrap="off"
-            className="rl-code-textarea rl-code-scroll relative z-10 block w-full min-w-0 bg-transparent text-transparent caret-[#FDE047] selection:bg-[#3554F5]/40 placeholder:text-[#565F89] py-3 px-2.5 sm:px-3 text-base leading-6 sm:text-xs sm:leading-6 font-mono whitespace-pre overflow-x-auto overflow-y-auto focus:outline-none resize-y"
+            wrap="soft"
+            className="rl-code-textarea rl-code-scroll relative z-10 block w-full min-w-0 bg-transparent text-transparent caret-[#FDE047] selection:bg-[#3554F5]/40 placeholder:text-[#565F89] py-3 px-2.5 sm:px-3 text-base leading-6 sm:text-xs sm:leading-6 font-mono whitespace-pre-wrap break-words [overflow-wrap:anywhere] [tab-size:2] overflow-x-hidden md:whitespace-pre md:overflow-x-auto overflow-y-auto focus:outline-none resize-y"
           />
         </div>
       </div>

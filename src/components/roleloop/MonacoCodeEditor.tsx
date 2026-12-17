@@ -64,6 +64,9 @@ export function MonacoCodeEditor({
   const [monacoReady, setMonacoReady] = useState(false);
   const [monacoFailed, setMonacoFailed] = useState(false);
   const [viewportCompactHeight, setViewportCompactHeight] = useState(false);
+  const [isNarrowViewport, setIsNarrowViewport] = useState(
+    () => typeof window !== "undefined" && window.innerWidth < 640
+  );
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const monacoRef = useRef<any>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -84,6 +87,7 @@ export function MonacoCodeEditor({
     });
     const syncLandscape = () => {
       setViewportCompactHeight(window.innerHeight <= 540 && window.innerWidth > window.innerHeight);
+      setIsNarrowViewport(window.innerWidth < 640);
     };
     syncLandscape();
     window.addEventListener("resize", syncLandscape);
@@ -184,8 +188,13 @@ export function MonacoCodeEditor({
             tabSize: 2,
             automaticLayout: true,
             scrollBeyondLastLine: false,
-            wordWrap: "off",
-            scrollbar: { horizontal: "auto" },
+            wordWrap: "on",
+            wrappingStrategy: "advanced",
+            wrappingIndent: "same",
+            scrollbar: { horizontal: "hidden" },
+            ...(isNarrowViewport
+              ? { glyphMargin: false, folding: false, lineNumbersMinChars: 3 }
+              : {}),
             suggestOnTriggerCharacters: true,
             quickSuggestions: true,
             padding: { top: 10, bottom: 10 },

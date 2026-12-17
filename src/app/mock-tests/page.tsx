@@ -76,7 +76,7 @@ export default function PublicMockTestsPage() {
                   {q.prompt}
                 </p>
                 {q.codeSnippet && (
-                  <pre className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[#141414] text-[#e5e7eb] p-3 text-xs font-mono overflow-x-auto">
+                  <pre className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[#141414] text-[#e5e7eb] p-3 text-xs font-mono overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                     <code>{q.codeSnippet}</code>
                   </pre>
                 )}

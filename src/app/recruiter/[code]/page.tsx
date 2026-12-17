@@ -18,7 +18,7 @@ export default async function RecruiterShortlistPage({
 
   if (!shortlist) {
     return (
-      <div className="min-h-screen bg-[var(--paper)] text-[var(--ink)] flex items-center justify-center p-6">
+      <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex items-center justify-center p-6">
         <Card className="max-w-md w-full p-8 text-center space-y-3">
           <Label>404 · Campus Shortlist Not Found</Label>
           <h1 className="headline text-2xl">

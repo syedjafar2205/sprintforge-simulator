@@ -180,7 +180,7 @@ export function LiveSandboxDrawer({
         onClick={onClose}
         aria-hidden="true"
       />
-      <aside className="relative z-10 flex h-dvh w-full md:w-1/2 max-w-none flex-col border-l-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xl)]">
+      <aside className="relative z-10 flex h-dvh w-full md:w-1/2 max-w-none flex-col border-l-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xl)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] overscroll-contain">
         {/* Drawer Header */}
         <div className="flex items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-4 py-3">
           <div className="min-w-0 space-y-0.5">

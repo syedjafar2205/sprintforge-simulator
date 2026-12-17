@@ -82,7 +82,7 @@ export function LeaderboardModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[75] bg-black/60 flex items-center justify-center p-3 sm:p-4 overflow-y-auto"
+      className="fixed inset-0 z-[75] bg-black/60 flex items-center justify-center p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain"
     >
       <div className="w-full max-w-[560px] rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] shadow-2xl p-4 sm:p-5 space-y-4">
         <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-[var(--line-soft)]">

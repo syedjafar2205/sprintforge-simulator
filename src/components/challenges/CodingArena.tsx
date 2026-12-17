@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -305,6 +305,7 @@ export function CodingArena({
   const [oaIdx, setOaIdx] = useState(0);
   const [oaStrictMode, setOaStrictMode] = useState(true);
   const [oaTabSwitches, setOaTabSwitches] = useState(0);
+  const lastOaSwitchAtRef = useRef(0);
   const [oaUpgradeNotice, setOaUpgradeNotice] = useState(false);
   const [oaReport, setOaReport] = useState<OaFinalReport | null>(null);
   const [aiTutorByQ, setAiTutorByQ] = useState<Record<string, ArenaAiTutorReply>>({});
@@ -330,15 +331,24 @@ export function CodingArena({
 
   useEffect(() => {
     if (!oaExam || !oaStrictMode) return;
-    const onVis = () => {
-      if (document.hidden) setOaTabSwitches((c) => c + 1);
+    const recordSwitch = () => {
+      const now = Date.now();
+      if (now - lastOaSwitchAtRef.current < 800) return;
+      lastOaSwitchAtRef.current = now;
+      setOaTabSwitches((c) => c + 1);
     };
-    const onBlur = () => setOaTabSwitches((c) => c + 1);
+    const onVis = () => {
+      if (document.hidden) recordSwitch();
+    };
+    const onBlur = () => recordSwitch();
+    const onPageHide = () => recordSwitch();
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("blur", onBlur);
+    window.addEventListener("pagehide", onPageHide);
     return () => {
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("blur", onBlur);
+      window.removeEventListener("pagehide", onPageHide);
     };
   }, [oaExam, oaStrictMode]);
 
@@ -355,6 +365,7 @@ export function CodingArena({
     setOaSecondsLeft(exam.durationMinutes * 60);
     setOaIdx(0);
     setOaTabSwitches(0);
+    lastOaSwitchAtRef.current = 0;
     setLang(exam.questions[0]!.lang);
     setActiveId(exam.questions[0]!.id);
     setLeftTab("problem");

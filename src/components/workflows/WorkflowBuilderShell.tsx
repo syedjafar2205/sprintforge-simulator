@@ -2414,7 +2414,7 @@ export function WorkflowBuilderShell() {
                         )
                       )
                     }
-                    className="w-full rounded border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px]"
+                    className="w-full rounded border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
                   />
                   <input
                     value={c.expectedContains}
@@ -2641,7 +2641,7 @@ export function WorkflowBuilderShell() {
                         {s.durationMs}ms
                       </span>
                     </div>
-                    <pre className="rounded-lg border border-slate-800 bg-[#0F172A] p-2 font-mono text-[10px] text-emerald-300 overflow-x-auto max-h-36">
+                    <pre className="rounded-lg border border-slate-800 bg-[#0F172A] p-2 font-mono text-[10px] text-emerald-300 overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-h-36">
                       {JSON.stringify(s.output ?? { error: s.errorMessage }, null, 2)}
                     </pre>
                   </div>
@@ -3339,7 +3339,7 @@ export function WorkflowBuilderShell() {
           role="dialog"
           aria-modal="true"
           aria-label="Website Chat Bubble Embed Snippet"
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overscroll-contain"
           onClick={(e) => {
             if (e.target === e.currentTarget) setEmbedModalOpen(false);
           }}
@@ -3368,7 +3368,7 @@ export function WorkflowBuilderShell() {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-[11px] text-emerald-300 overflow-x-auto">
+            <pre className="rounded-xl border border-slate-800 bg-[#0F172A] p-3 font-mono text-[11px] text-emerald-300 overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
               {embedScriptCode}
             </pre>
             <div className="flex items-center justify-between gap-2">
@@ -3398,7 +3398,7 @@ export function WorkflowBuilderShell() {
           role="dialog"
           aria-modal="true"
           aria-label="Import Workflow JSON"
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overscroll-contain"
           onClick={(e) => {
             if (e.target === e.currentTarget) setImportModalOpen(false);
           }}
@@ -3459,7 +3459,7 @@ export function WorkflowBuilderShell() {
               value={importJsonText}
               onChange={(e) => setImportJsonText(e.target.value)}
               placeholder='{"name":"My Workflow","nodes":[...],"edges":[...]}'
-              className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--field)] p-2.5 font-mono text-[11px] text-[var(--ink)]"
+              className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--field)] p-2.5 font-mono text-[11px] text-[var(--ink)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
             />
 
             <div className="flex items-center justify-end gap-2">
@@ -3510,7 +3510,7 @@ export function WorkflowBuilderShell() {
             role="dialog"
             aria-modal="true"
             aria-label="Starter Workflow Templates Gallery"
-            className="fixed inset-0 z-[90] flex items-center justify-center bg-black/65 backdrop-blur-sm p-3 sm:p-5"
+            className="fixed inset-0 z-[90] flex items-center justify-center bg-black/65 backdrop-blur-sm p-3 sm:p-5 overscroll-contain"
             onClick={(e) => {
               if (e.target === e.currentTarget) setTemplatesOpen(false);
             }}

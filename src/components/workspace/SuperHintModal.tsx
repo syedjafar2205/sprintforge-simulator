@@ -662,7 +662,7 @@ export function SuperHintModal({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-6 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain"
       role="dialog"
       aria-modal="true"
       aria-labelledby="super-hint-title"
@@ -670,7 +670,7 @@ export function SuperHintModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-3xl rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xl)] overflow-hidden my-auto max-h-[90vh] flex flex-col">
+      <div className="w-full max-w-3xl rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xl)] overflow-hidden my-auto max-h-[90dvh] flex flex-col">
         {/* Modal Header */}
         <div className="flex items-start justify-between gap-3 border-b-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-4 py-3.5 shrink-0">
           <div className="space-y-1 min-w-0">

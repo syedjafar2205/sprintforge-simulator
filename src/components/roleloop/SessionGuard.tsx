@@ -6,6 +6,7 @@ import {
   IDLE_TIMEOUT_MS,
   shouldTriggerIdleLogout,
 } from "../../domain/session-idle";
+import { clearAllClientSessionData } from "@/lib/client-logout-cleanup";
 
 export { IDLE_TIMEOUT_MS, shouldTriggerIdleLogout };
 export const SESSION_AUTH_EVENT = "roleloop:auth-changed";
@@ -44,6 +45,7 @@ function readStoredActiveTs(): number {
 
 async function performIdleLogout() {
   if (typeof window === "undefined") return;
+  clearAllClientSessionData();
   localStorage.removeItem("roleloop_user");
   localStorage.removeItem("roleloop_institute");
   localStorage.removeItem(LAST_ACTIVE_KEY);

@@ -17,12 +17,12 @@ import {
   resolveProPlanOption,
 } from "../domain/plans";
 import {
-  DEFAULT_SESSION_TTL_MS,
   extractClientIpAddress,
   isHttpsRequest,
   readVerifiedSessionFromRequest,
   signSessionToken,
 } from "../domain/security";
+import { SESSION_COOKIE_TTL_MS } from "../domain/session-idle";
 import type { User } from "../domain/types";
 import {
   activateStudentProSubscription,
@@ -54,7 +54,7 @@ export function getBillingCookieOptions(request: Request) {
     secure: isHttpsRequest(request),
     sameSite: "lax" as const,
     path: "/",
-    maxAge: Math.floor(DEFAULT_SESSION_TTL_MS / 1000),
+    maxAge: Math.floor(SESSION_COOKIE_TTL_MS / 1000),
   };
 }
 
@@ -343,7 +343,7 @@ export async function handleVerifyPaymentRequest(
   );
   res.cookies.set(
     "roleloop_session",
-    signSessionToken({ id: upgraded.id, type: "student", ...planClaim }),
+    signSessionToken({ id: upgraded.id, type: "student", ...planClaim }, SESSION_COOKIE_TTL_MS),
     getBillingCookieOptions(request)
   );
   return res;

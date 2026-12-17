@@ -147,10 +147,6 @@ button,
   select {
     font-size: 16px;
   }
-
-  textarea.rl-code-textarea {
-    font-size: 12px;
-  }
 }
 
 /* Sleek dark horizontal/vertical scrollbars for mobile & desktop code windows */

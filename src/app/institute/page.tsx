@@ -589,12 +589,12 @@ export default function InstituteDashboardPage() {
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
       <header
-        className="sticky top-0 z-40 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 h-[56px] pt-[env(safe-area-inset-top)]"
+        className="sticky top-0 z-40 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 min-h-[calc(56px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)]"
       >
         <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
           <BackButton fallbackHref="/" label="Home" hideLabelOnMobile />
           <RoleLoopBrand size={24} />
-          <Mark color="lavender" className="truncate max-w-[95px] sm:max-w-[200px] lg:max-w-none">
+          <Mark color="lavender" className="truncate max-w-[84px] sm:max-w-[200px] lg:max-w-none">
             <Building2 className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{data?.institution.name ?? "Institute Portal"}</span>
           </Mark>
@@ -602,12 +602,12 @@ export default function InstituteDashboardPage() {
             <Mark color="surface" className="hidden lg:inline-flex shrink-0">Code: {data.institution.code}</Mark>
           )}
         </div>
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-1 sm:gap-2 shrink-0">
           <Link
             href={`/recruiter/${encodeURIComponent(data?.institution.code ?? "VIT-2026")}?stage=1`}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn press !h-9 !px-2 sm:!px-2.5 text-xs bg-[var(--surface)] text-[var(--ink)] shrink-0"
+            className="hidden sm:inline-flex btn press !h-9 !px-2 sm:!px-2.5 text-xs bg-[var(--surface)] text-[var(--ink)] shrink-0"
           >
             <span className="hidden md:inline">Live Stage Screen</span>
             <span className="md:hidden">Stage</span>
@@ -617,6 +617,8 @@ export default function InstituteDashboardPage() {
             variant="accent"
             accentColor="acid"
             onClick={handleCopyRecruiterLink}
+            aria-label="Copy Recruiter Link"
+            title="Copy Recruiter Link"
             className="!h-9 !px-2 sm:!px-2.5"
           >
             <Link2 className="h-3.5 w-3.5 shrink-0" />
@@ -627,11 +629,13 @@ export default function InstituteDashboardPage() {
             size="sm"
             variant="primary"
             onClick={() => setNaacReportOpen(true)}
+            aria-label="NAAC / Executive PDF"
+            title="NAAC / Executive PDF"
             className="!h-9 !px-2 sm:!px-2.5 shrink-0"
           >
             <FileText className="h-3.5 w-3.5 shrink-0" />
             <span className="hidden lg:inline">NAAC / Executive PDF</span>
-            <span className="lg:hidden">PDF</span>
+            <span className="hidden sm:inline lg:hidden">PDF</span>
           </Button>
           <Button size="sm" onClick={() => void handleExportPlacementCsv()} className="hidden sm:inline-flex !h-9 !px-2 sm:!px-2.5">
             <Download className="h-3.5 w-3.5 shrink-0" />
@@ -1128,7 +1132,7 @@ export default function InstituteDashboardPage() {
 
         {/* Searchable, Filterable, Paginated Student Directory (sticky filter dock under navbar) */}
         <section className="space-y-4">
-          <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 py-2 bg-[var(--paper)] border-b border-[var(--line-soft)] flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-3">
+          <div className="sticky top-[calc(56px+env(safe-area-inset-top,0px))] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 py-2 bg-[var(--paper)] border-b border-[var(--line-soft)] flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-3">
             <div className="flex items-center gap-2">
               <Users className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
               <h2 className="headline text-base sm:text-xl">

@@ -255,7 +255,14 @@ export function RecruiterShortlistClient({
               className="!h-9 text-xs"
             >
               <Radio className={`h-3.5 w-3.5 ${stageMode ? "animate-pulse" : ""}`} />
-              <span>{stageMode ? "Stage Live ✓" : "Auditorium Stage Mode"}</span>
+              {stageMode ? (
+                <span>Stage Live ✓</span>
+              ) : (
+                <>
+                  <span className="sm:hidden">Stage</span>
+                  <span className="hidden sm:inline">Auditorium Stage Mode</span>
+                </>
+              )}
             </Button>
             <ThemeToggle />
           </div>
@@ -360,7 +367,7 @@ export function RecruiterShortlistClient({
           </Card>
         )}
 
-        <div className="sticky top-[55px] z-30 -mx-4 lg:-mx-8 px-4 lg:px-8 py-2 bg-[var(--paper)] border-b border-[var(--line-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
+        <div className="sticky top-[calc(56px+env(safe-area-inset-top,0px))] z-30 -mx-4 lg:-mx-8 px-4 lg:px-8 py-2 bg-[var(--paper)] border-b border-[var(--line-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
           <Label>Showing {filtered.length} Shortlisted Engineers</Label>
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
             <div className="relative col-span-2 sm:col-span-1">

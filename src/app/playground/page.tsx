@@ -1195,7 +1195,7 @@ export default function ZeroInstallPlaygroundPage() {
                   value={stdinInput}
                   onChange={(e) => setStdinInput(e.target.value)}
                   placeholder="Optional: line 1 for first input(), line 2 for second..."
-                  className="w-full rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2 font-mono text-base sm:text-xs"
+                  className="w-full rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2 font-mono text-base sm:text-xs whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
                 />
               </div>
             )}
@@ -1329,7 +1329,7 @@ export default function ZeroInstallPlaygroundPage() {
                         <span className="w-6 shrink-0 text-right font-mono text-[11px] text-[#9CA3AF] select-none pt-0.5">
                           {item.lineNumber}
                         </span>
-                        <span className="min-w-0 flex-1 overflow-x-auto font-mono text-xs whitespace-pre">
+                        <span className="min-w-0 flex-1 overflow-x-hidden font-mono text-xs whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                           {item.code.length > 0 ? item.code : " "}
                         </span>
                       </button>
@@ -1347,7 +1347,7 @@ export default function ZeroInstallPlaygroundPage() {
                         {activeExplainedLine.roleTag}
                       </Mark>
                     </div>
-                    <pre className="rounded border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--ink)] overflow-x-auto whitespace-pre-wrap break-words">
+                    <pre className="rounded border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--ink)] overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                       {activeExplainedLine.code.trim() || "(empty line)"}
                     </pre>
                     <p className="text-xs sm:text-sm font-medium text-[var(--ink)] leading-relaxed">

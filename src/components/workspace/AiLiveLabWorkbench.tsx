@@ -205,7 +205,7 @@ export function AiLiveLabWorkbench({
             if (inputError) setInputError(null);
           }}
           placeholder={spec.inputPlaceholder}
-          className="rl-input w-full text-xs font-mono leading-relaxed bg-[var(--paper)]"
+          className="rl-input w-full text-xs font-mono leading-relaxed bg-[var(--paper)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
         />
         {inputError && (
           <p className="text-[11px] font-bold text-[var(--coral)]">{inputError}</p>

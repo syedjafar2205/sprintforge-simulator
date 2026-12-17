@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { CheckCircle2, CreditCard, Lock, Sparkles, XCircle, Zap } from "lucide-react";
 import {
   PRICING_PLANS,
@@ -70,6 +70,8 @@ export function PricingPlansSection({
 
   const [trialBusy, setTrialBusy] = useState(false);
   const [proBusy, setProBusy] = useState(false);
+  const trialBusyRef = useRef(false);
+  const proBusyRef = useRef(false);
   const [selectedProPlanId, setSelectedProPlanId] = useState<ProPlanOptionId>("pro_monthly");
   const [campusEventCode, setCampusEventCode] = useState("");
   const [showCampusCodeInput, setShowCampusCodeInput] = useState(false);
@@ -101,6 +103,7 @@ export function PricingPlansSection({
   );
 
   async function handleStartTrial() {
+    if (trialBusyRef.current) return;
     setStatusMsg(null);
     if (!isSignedInStudent) {
       onStartFreeTrial?.();
@@ -122,6 +125,7 @@ export function PricingPlansSection({
       });
       return;
     }
+    trialBusyRef.current = true;
     setTrialBusy(true);
     try {
       const res = await fetch("/api/pricing", {
@@ -164,11 +168,13 @@ export function PricingPlansSection({
     } catch {
       setStatusMsg({ ok: false, text: "Network error starting trial. Please retry." });
     } finally {
+      trialBusyRef.current = false;
       setTrialBusy(false);
     }
   }
 
   async function handleUnlockProCheckout() {
+    if (proBusyRef.current) return;
     setStatusMsg(null);
     if (!isSignedInStudent) {
       if (onOpenLogin) {
@@ -181,6 +187,7 @@ export function PricingPlansSection({
       return;
     }
 
+    proBusyRef.current = true;
     setProBusy(true);
     try {
       const orderRes = await fetch("/api/create-order", {
@@ -214,6 +221,7 @@ export function PricingPlansSection({
             orderJson.error ??
             "Unable to initialize payment gateway checkout. Please try again shortly.",
         });
+        proBusyRef.current = false;
         setProBusy(false);
         return;
       }
@@ -224,6 +232,7 @@ export function PricingPlansSection({
           ok: false,
           text: "Could not load payment gateway checkout script. Check your network connection and retry.",
         });
+        proBusyRef.current = false;
         setProBusy(false);
         return;
       }
@@ -239,6 +248,7 @@ export function PricingPlansSection({
         theme: { color: "#4F46E5" },
         modal: {
           ondismiss: () => {
+            proBusyRef.current = false;
             setProBusy(false);
             setStatusMsg({
               ok: false,
@@ -275,6 +285,7 @@ export function PricingPlansSection({
                   verifyJson.error ??
                   "Payment verification failed. Contact support@roleloop.in if debited.",
               });
+              proBusyRef.current = false;
               setProBusy(false);
               return;
             }
@@ -290,6 +301,7 @@ export function PricingPlansSection({
               ok: true,
               text: `Payment verified! RoleLoop Pro (₹${activeProOption.priceInr}${activeProOption.periodLabel}) is now active. Entering Workspace...`,
             });
+            proBusyRef.current = false;
             setProBusy(false);
             if (onPaymentSuccess) {
               onPaymentSuccess(verifyJson.user, verifyJson.planStatus);
@@ -303,12 +315,14 @@ export function PricingPlansSection({
               ok: false,
               text: "Network error while verifying payment signature.",
             });
+            proBusyRef.current = false;
             setProBusy(false);
           }
         },
       });
 
       razorpay.on("payment.failed", (resp) => {
+        proBusyRef.current = false;
         setProBusy(false);
         setStatusMsg({
           ok: false,
@@ -321,6 +335,7 @@ export function PricingPlansSection({
       razorpay.open();
     } catch {
       setStatusMsg({ ok: false, text: "Network error creating payment order." });
+      proBusyRef.current = false;
       setProBusy(false);
     }
   }

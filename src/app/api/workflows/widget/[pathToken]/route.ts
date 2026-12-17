@@ -59,7 +59,7 @@ export async function GET(
   document.body.appendChild(host);
 
   var panel = document.createElement("div");
-  panel.style.cssText = "display:none;flex-direction:column;width:350px;max-width:calc(100vw - 32px);height:470px;max-height:calc(100vh - 100px);margin-bottom:12px;border-radius:18px;border:1px solid rgba(15,23,42,0.14);background:#0f172a;color:#f8fafc;box-shadow:0 24px 60px rgba(2,6,23,0.45);overflow:hidden;";
+  panel.style.cssText = "display:none;flex-direction:column;width:350px;max-width:calc(100vw - 32px);height:470px;max-height:calc(100vh - 100px);max-height:calc(100dvh - 100px);margin-bottom:12px;border-radius:18px;border:1px solid rgba(15,23,42,0.14);background:#0f172a;color:#f8fafc;box-shadow:0 24px 60px rgba(2,6,23,0.45);overflow:hidden;";
   host.appendChild(panel);
 
   var header = document.createElement("div");

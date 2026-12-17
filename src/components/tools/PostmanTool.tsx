@@ -1040,8 +1040,10 @@ export function PostmanTool({
                 </div>
               ) : (
                 <pre
-                  className={`font-mono text-[11px] leading-5 text-[#CE9178] overflow-x-auto ${
-                    resMode === "raw" ? "whitespace-pre-wrap break-all" : "whitespace-pre"
+                  className={`font-mono text-[11px] leading-5 text-[#CE9178] overflow-x-hidden ${
+                    resMode === "raw"
+                      ? "whitespace-pre-wrap break-all"
+                      : "whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
                   }`}
                 >
                   {effectiveResponse?.body ?? "// Click Send or select any Collection / History item to inspect live JSON response"}

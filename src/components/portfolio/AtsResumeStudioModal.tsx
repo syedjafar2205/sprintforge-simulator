@@ -608,7 +608,7 @@ export function AtsResumeStudioModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="rl-ats-resume-portal fixed inset-0 z-[72] bg-black/75 overflow-y-auto p-2 sm:p-4 flex items-start justify-center"
+      className="rl-ats-resume-portal fixed inset-0 z-[72] bg-black/75 overflow-y-auto overscroll-contain p-2 sm:p-4 pt-[max(0.5rem,env(safe-area-inset-top,0px))] pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] flex items-start justify-center"
     >
       <div className="w-full max-w-[1220px] space-y-2.5">
         {/* Compact Real-Time ATS Header Bar */}

@@ -136,7 +136,7 @@ export function DailyWarmupModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[70] flex items-center justify-center p-2.5 sm:p-5 bg-black/55 backdrop-blur-md"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-2.5 sm:p-5 pt-[max(0.625rem,env(safe-area-inset-top,0px))] pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] bg-black/55 backdrop-blur-md overscroll-contain"
     >
       <div className="relative z-10 flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xl)]">
         {/* Header */}
@@ -253,7 +253,7 @@ export function DailyWarmupModal({
                 </p>
 
                 {q.codeSnippet && (
-                  <pre className="rl-code-scroll overflow-x-auto max-w-full rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[#141629] p-2.5 font-mono text-[11px] leading-relaxed text-[#E2E8F0]">
+                  <pre className="rl-code-scroll overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere] max-w-full rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[#141629] p-2.5 font-mono text-[11px] leading-relaxed text-[#E2E8F0]">
                     <code>{q.codeSnippet}</code>
                   </pre>
                 )}

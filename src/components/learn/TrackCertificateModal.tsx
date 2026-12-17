@@ -326,7 +326,7 @@ export function TrackCertificateModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="rl-cert-portal fixed inset-0 z-[72] flex items-center justify-center p-2.5 sm:p-5 bg-black/60 backdrop-blur-md"
+      className="rl-cert-portal fixed inset-0 z-[72] flex items-center justify-center p-2.5 sm:p-5 pt-[max(0.625rem,env(safe-area-inset-top,0px))] pb-[max(0.625rem,env(safe-area-inset-bottom,0px))] bg-black/60 backdrop-blur-md overscroll-contain"
     >
       <div className="relative z-10 flex w-full max-w-4xl max-h-[90dvh] flex-col overflow-hidden rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xl)]">
         {/* Controls Header (hidden when printing) */}

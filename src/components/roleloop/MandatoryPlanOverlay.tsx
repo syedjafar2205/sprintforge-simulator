@@ -156,7 +156,7 @@ export function MandatoryPlanOverlay({
         role="dialog"
         aria-modal="true"
         aria-label="Choose Your RoleLoop Plan"
-        className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-[var(--ink)]/35 backdrop-blur-md p-3 sm:p-6 overflow-y-auto"
+        className="fixed inset-0 z-50 flex items-start sm:items-center justify-center bg-[var(--ink)]/35 backdrop-blur-md p-3 sm:p-6 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain"
       >
         <div className="w-full max-w-4xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5 sm:p-5 shadow-[var(--sh-xl)] space-y-3 my-auto">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">

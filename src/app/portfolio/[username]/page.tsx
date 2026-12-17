@@ -1,11 +1,13 @@
 import React from "react";
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { ShieldCheck, Lock, CheckCircle2 } from "lucide-react";
 import { JdMatcherPanel } from "../../../components/portfolio/JdMatcherPanel";
 import { PortfolioActions } from "../../../components/portfolio/PortfolioActions";
 import { PortfolioInteractiveHub } from "../../../components/portfolio/PortfolioInteractiveHub";
 import { PortfolioShell } from "../../../components/portfolio/PortfolioShell";
 import { getUserPlanStatus } from "../../../domain/plans";
+import { verifySessionToken } from "../../../domain/security";
 import { buildPortfolioResumeBullets } from "../../../domain/portfolio-export";
 import { getDetailedProjectSpec } from "../../../domain/projects-100";
 import { OA_CHALLENGES } from "../../../domain/oa-judge";
@@ -25,7 +27,16 @@ export default async function PortfolioPage({
   const { username } = await params;
   await hydratePortfolioByUsernameFromPostgres(username);
   const resolvedSearch = searchParams ? await searchParams : {};
-  const isInstituteView = resolvedSearch.view === "institute";
+  const cookieStore = await cookies();
+  const rawSessionCookie = cookieStore.get("roleloop_session")?.value;
+  const verifiedSession = rawSessionCookie
+    ? verifySessionToken(rawSessionCookie)
+    : null;
+  const isVerifiedInstituteOrAdmin =
+    verifiedSession?.type === "institute" ||
+    verifiedSession?.type === "superadmin";
+  const isInstituteView =
+    resolvedSearch.view === "institute" && isVerifiedInstituteOrAdmin;
   const portfolio = getPortfolioByUsername(username);
   const projectSpec = portfolio
     ? getDetailedProjectSpec(portfolio.currentProjectNumber)

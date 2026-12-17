@@ -499,7 +499,7 @@ export function SentryTool({
                   {copiedTest ? "Copied!" : "Copy Test"}
                 </button>
               </div>
-              <pre className="p-3 text-[#AFF5B4] overflow-x-auto">{active.regressionStub}</pre>
+              <pre className="p-3 text-[#AFF5B4] overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{active.regressionStub}</pre>
             </div>
           ) : extraView === "spans" ? (
             <div className="space-y-2 rounded border border-[#3F335B] bg-[#14111E] p-3 font-mono text-[11px]">
@@ -549,7 +549,7 @@ export function SentryTool({
                           {frame.inApp ? (fIdx === 0 ? "CRASH LINE" : "App") : "Runtime"}
                         </span>
                       </div>
-                      <pre className="p-2.5 text-[#FFA69E] overflow-x-auto">{frame.line}</pre>
+                      <pre className="p-2.5 text-[#FFA69E] overflow-x-hidden whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{frame.line}</pre>
                       <div className="bg-[#191526] border-t border-[#362D59] px-3 py-1 text-[10px] text-[#A7F3D0]">
                         Locals: {frame.locals}
                       </div>

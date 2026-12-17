@@ -12,6 +12,7 @@ import {
   shouldTriggerIdleLogout,
 } from "../../domain/session-idle";
 import type { AppNotification, User } from "../../domain/types";
+import { clearAllClientSessionData } from "@/lib/client-logout-cleanup";
 import { ContactFormClient } from "../landing/ContactFormClient";
 import { BackButton } from "./BackButton";
 import { ExploreMenu } from "./ExploreMenu";
@@ -527,15 +528,7 @@ export function AppShell({
   }
 
   async function handleUniversalSignOut() {
-    localStorage.removeItem("roleloop_user");
-    localStorage.removeItem("roleloop_institute");
-    localStorage.removeItem("roleloop_last_active");
-    try {
-      window.sessionStorage.removeItem("roleloop_workspace_cache_v1");
-      window.sessionStorage.removeItem("roleloop_notifs_cache");
-    } catch {
-      // ignore storage errors
-    }
+    clearAllClientSessionData();
     window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
     await fetch("/api/auth", {
       method: "POST",
@@ -1160,7 +1153,7 @@ export function AppShell({
               )}
             </button>
             {notifOpen && (
-              <div className="card max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-16 sm:absolute sm:right-0 sm:top-12 sm:w-80 p-3.5 space-y-2 z-50">
+              <div className="card max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-[calc(64px+env(safe-area-inset-top,0px))] sm:absolute sm:right-0 sm:top-12 sm:w-80 p-3.5 space-y-2 z-50 overscroll-contain max-h-[calc(100dvh-8rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] overflow-y-auto">
                 <Label>Notifications</Label>
                 {notifications.length === 0 ? (
                   <div className="flex flex-col items-center gap-2 py-3 text-center">

@@ -132,7 +132,7 @@ export function VerifiedCertificateModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="rl-cert-portal fixed inset-0 z-[72] bg-black/70 overflow-y-auto p-3 sm:p-6 flex items-start justify-center"
+      className="rl-cert-portal fixed inset-0 z-[72] bg-black/70 overflow-y-auto overscroll-contain p-3 sm:p-6 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] flex items-start justify-center"
     >
       <div className="w-full max-w-[960px] space-y-3">
         {/* Top Action Controls */}

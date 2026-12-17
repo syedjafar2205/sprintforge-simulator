@@ -92,12 +92,12 @@ export function SyntaxCodeBlock({
         </div>
       )}
 
-      <div className={`rl-code-scroll overflow-x-auto overflow-y-auto ${maxHeightClass}`}>
-        <pre className="py-3 px-3 sm:px-3.5 text-[12px] sm:text-[12.5px] leading-6 font-mono whitespace-pre m-0">
+      <div className={`rl-code-scroll overflow-x-hidden overflow-y-auto ${maxHeightClass}`}>
+        <pre className="py-3 px-3 sm:px-3.5 text-[12px] sm:text-[12.5px] leading-6 font-mono whitespace-pre-wrap break-words [overflow-wrap:anywhere] m-0">
           {lines.map((line, idx) => {
             const tokens = tokenizeCodeLine(line, detectedLang);
             return (
-              <div key={idx} className="flex items-baseline min-w-max">
+              <div key={idx} className="flex items-baseline min-w-0">
                 {showLineNumbers && (
                   <span
                     aria-hidden="true"
@@ -106,7 +106,7 @@ export function SyntaxCodeBlock({
                     {idx + 1}
                   </span>
                 )}
-                <span className="flex-1">
+                <span className="flex-1 min-w-0">
                   {tokens.length === 0 ? (
                     " "
                   ) : (

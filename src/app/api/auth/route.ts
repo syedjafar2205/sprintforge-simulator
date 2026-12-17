@@ -818,6 +818,12 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "apply_institute") {
+      if (!(await checkDistributedRateLimit(`inst-apply:${ip}`, 5, 3_600_000))) {
+        return NextResponse.json(
+          { error: "Too many institute applications from this network. Please try again in an hour." },
+          { status: 429 }
+        );
+      }
       await hydrateStoreFromPostgres();
       if (!body.institutionName || !body.adminEmail) {
         return NextResponse.json(

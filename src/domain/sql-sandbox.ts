@@ -78,6 +78,38 @@ function resolveColValue(row: SqlRow, colRef: string): CellVal {
   return row[bare] ?? "NULL";
 }
 
+export function sqlLikeMatch(value: string, pattern: string): boolean {
+  const s = value.toLowerCase();
+  const p = pattern.toLowerCase();
+  let si = 0;
+  let pi = 0;
+  let starIdx = -1;
+  let matchIdx = 0;
+
+  while (si < s.length) {
+    if (pi < p.length && (p[pi] === "_" || p[pi] === s[si])) {
+      si += 1;
+      pi += 1;
+    } else if (pi < p.length && p[pi] === "%") {
+      starIdx = pi;
+      matchIdx = si;
+      pi += 1;
+    } else if (starIdx !== -1) {
+      pi = starIdx + 1;
+      matchIdx += 1;
+      si = matchIdx;
+    } else {
+      return false;
+    }
+  }
+
+  while (pi < p.length && p[pi] === "%") {
+    pi += 1;
+  }
+
+  return pi === p.length;
+}
+
 function evalWhere(row: SqlRow, whereRaw?: string): boolean {
   if (!whereRaw) return true;
   const trimmed = whereRaw.trim();
@@ -122,8 +154,7 @@ function evalWhere(row: SqlRow, whereRaw?: string): boolean {
   if (likeMatch) {
     const colVal = String(resolveColValue(row, likeMatch[1]));
     const rawPat = String(parseLiteral(likeMatch[3]));
-    const escaped = rawPat.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/%/g, ".*").replace(/_/g, ".");
-    const matched = new RegExp(`^${escaped}$`, "i").test(colVal);
+    const matched = sqlLikeMatch(colVal, rawPat);
     return likeMatch[2] ? !matched : matched;
   }
   const nullMatch = normalized.match(/^([\w.]+)\s+IS\s+(NOT\s+)?NULL$/i);

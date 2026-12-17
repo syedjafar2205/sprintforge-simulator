@@ -6,11 +6,16 @@ import {
   buildDailyStudyPlan,
   buildEverydaySimpleExplanation,
   buildLessonAudioScript,
+  normalizeForSpeech,
+  pickBestClearVoice,
+  pickLocalFallbackVoice,
   removeLessonBookmark,
+  splitSpeechSentences,
   translateExecutionError,
   upsertLessonBookmark,
   type LessonBookmarkNote,
 } from "../../src/domain/student-cockpit";
+import { buildLessonMultiExamples } from "../../src/domain/deep-teaching";
 
 const ROOT = process.cwd();
 
@@ -133,11 +138,87 @@ describe("Batch A Zero-Cost Student Cockpit (Daily Plan, Audio, Notes, Flashcard
 
     expect(explainSrc).toContain("Everyday Mode");
     expect(explainSrc).toContain("speechSynthesis");
+    expect(explainSrc).toContain("voiceschanged");
+    expect(explainSrc).toContain("activeUtterancesRef");
+    expect(explainSrc).toContain("pickBestClearVoice");
+    expect(explainSrc).toContain("spokenMistake");
     expect(explainSrc).toContain("Personal Cheat Note");
     expect(learnShellSrc).toContain("Open Daily Plan");
     expect(learnShellSrc).toContain("TARGET_ROLE_PACKS");
     expect(arenaSrc).toContain("Mistake Notebook");
     expect(arenaSrc).toContain("translateExecutionError");
     expect(ideSrc).toContain("translateExecutionError");
+  });
+
+  it("prioritizes clear Indian English voices over laggy remote US/UK Chrome voices and compact robots", () => {
+    const winChromeVoices = [
+      { name: "Google US English", lang: "en-US", localService: false },
+      { name: "Google UK English Female", lang: "en-GB", localService: false },
+      { name: "Microsoft David Desktop - English (United States)", lang: "en-US", localService: true },
+      { name: "Microsoft Heera - English (India)", lang: "en-IN", localService: true },
+      { name: "Google हिन्दी", lang: "hi-IN", localService: false },
+    ];
+    expect(pickBestClearVoice(winChromeVoices)?.name).toBe("Microsoft Heera - English (India)");
+
+    const edgeVoices = [
+      ...winChromeVoices,
+      { name: "Microsoft Neerja Online (Natural) - English (India)", lang: "en-IN", localService: false },
+    ];
+    expect(pickBestClearVoice(edgeVoices)?.name).toBe(
+      "Microsoft Neerja Online (Natural) - English (India)"
+    );
+    expect(pickLocalFallbackVoice(edgeVoices)?.name).toBe("Microsoft Heera - English (India)");
+
+    const androidVoices = [
+      { name: "English India network", lang: "en_IN", localService: false },
+      { name: "en-in-x-enc-local", lang: "en_IN", localService: true },
+    ];
+    expect(pickBestClearVoice(androidVoices)?.name).toBe("en-in-x-enc-local");
+
+    const appleVoices = [
+      { name: "Rishi (Compact)", lang: "en-IN", localService: true },
+      { name: "Rishi (Enhanced)", lang: "en-IN", localService: true },
+      { name: "Samantha", lang: "en-US", localService: true },
+    ];
+    expect(pickBestClearVoice(appleVoices)?.name).toBe("Rishi (Enhanced)");
+  });
+
+  it("normalizes routes, acronyms, SQL tokens, and splits smooth non-hanging chunks", () => {
+    const spoken = normalizeForSpeech(
+      "Deploy /api/health with CI/CD & SQL `O(1)` (~1ms, Rs. 199) where user_id = NULL."
+    );
+    expect(spoken).not.toContain("or api or health");
+    expect(spoken).not.toContain(", .");
+    expect(spoken).toContain("A P I health");
+    expect(spoken).toContain("C I C D");
+    expect(spoken).toContain("S Q L");
+    expect(spoken).toContain("constant time");
+    expect(spoken).toContain("around 1 millisecond");
+    expect(spoken).toContain("199 rupees");
+    expect(spoken).toContain("user id equals NULL");
+
+    const examples = buildLessonMultiExamples(
+      "setTimeout(() => log('A'), 0); Promise.resolve().then(() => log('B'));",
+      undefined,
+      "JS Event Loop & Microtasks",
+      "js_react"
+    );
+    expect(examples.spokenMistake).not.toContain("setTimeout(");
+    expect(examples.spokenMistake.length).toBeGreaterThan(20);
+
+    const script = buildLessonAudioScript({
+      title: "Two Sum Order Pair",
+      whatIsIt: examples.whatIsIt,
+      whyTeamsUseIt: examples.whyTeamsUseIt,
+      realLifePicture: examples.analogy,
+      commonMistake: examples.spokenMistake,
+    });
+    const chunks = splitSpeechSentences(script, 155);
+    expect(chunks.length).toBeGreaterThanOrEqual(4);
+    for (const chunk of chunks) {
+      expect(chunk.length).toBeLessThanOrEqual(155);
+      expect(chunk).not.toBe("What is this?");
+      expect(chunk).not.toBe("Real life picture.");
+    }
   });
 });

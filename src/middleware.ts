@@ -8,9 +8,19 @@ import {
   verifyEdgeSessionToken,
 } from "./domain/edge-security";
 
-const SESSION_SECRET =
-  process.env.SESSION_SECRET?.trim() ||
-  (process.env.VERCEL_ENV === "production" ? "" : "roleloop-local-session-secret");
+function getEdgeSessionSecret(): string {
+  const configured = process.env.SESSION_SECRET?.trim();
+  if (configured) return configured;
+  if (
+    process.env.VERCEL_ENV === "production" ||
+    process.env.VERCEL_ENV === "preview" ||
+    (process.env.NODE_ENV === "production" &&
+      process.env.ROLELOOP_E2E_LOCAL_MAILBOX !== "1")
+  ) {
+    return "";
+  }
+  return "roleloop-local-session-secret";
+}
 
 function isShareableAssetPath(pathname: string): boolean {
   return (
@@ -151,7 +161,7 @@ export async function middleware(request: NextRequest) {
 
     if (!isPublicApi(pathname, request.method.toUpperCase())) {
       const rawCookie = request.cookies.get("roleloop_session")?.value;
-      const session = await verifyEdgeSessionToken(rawCookie, SESSION_SECRET);
+      const session = await verifyEdgeSessionToken(rawCookie, getEdgeSessionSecret());
       if (!session) {
         return applySecurityHeaders(
           NextResponse.json(
@@ -186,7 +196,7 @@ export async function middleware(request: NextRequest) {
   // Page routes: enforce mandatory login on all non-public URLs
   if (!isPublicPage(pathname)) {
     const rawCookie = request.cookies.get("roleloop_session")?.value;
-    const session = await verifyEdgeSessionToken(rawCookie, SESSION_SECRET);
+    const session = await verifyEdgeSessionToken(rawCookie, getEdgeSessionSecret());
 
     if (!session) {
       const loginUrl = new URL("/?login=required", request.url);

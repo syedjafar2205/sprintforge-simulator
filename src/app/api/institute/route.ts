@@ -211,6 +211,17 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "nudge_at_risk") {
+      const allowedNudge = await checkDistributedRateLimit(
+        `inst-nudge:${institutionId}`,
+        3,
+        3_600_000
+      );
+      if (!allowedNudge) {
+        return NextResponse.json(
+          { error: "Nudge rate limit exceeded (max 3 per hour). Please wait before nudging again." },
+          { status: 429 }
+        );
+      }
       const cleanMsg = sanitizeText(
         body.message ??
           "Please complete your pending RoleLoop sprint task and Qualifier mock this week to stay eligible for upcoming campus placement drives.",

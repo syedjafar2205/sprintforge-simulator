@@ -1470,6 +1470,37 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     );
     expect(unsignedHookRes.status).toBe(401);
 
+    // Spoofed X-RoleLoop-Source: public-chat from external / script origin is rejected with 401
+    const spoofedSourceRes = await postPublicWebhook(
+      new Request(`http://localhost/api/webhooks/workflows/${pathToken}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-roleloop-source": "public-chat",
+          origin: "https://attacker.example",
+        },
+        body: JSON.stringify({ message: "Spoofed public-chat" }),
+      }),
+      { params: Promise.resolve({ pathToken }) }
+    );
+    expect(spoofedSourceRes.status).toBe(401);
+
+    // Same-origin public-chat with an invalid signature is still strictly rejected with 401
+    const badSigPublicChatRes = await postPublicWebhook(
+      new Request(`http://localhost/api/webhooks/workflows/${pathToken}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-roleloop-source": "public-chat",
+          origin: "http://localhost",
+          "x-roleloop-signature": "sha256=deadbeef",
+        },
+        body: JSON.stringify({ message: "Bad sig public-chat" }),
+      }),
+      { params: Promise.resolve({ pathToken }) }
+    );
+    expect(badSigPublicChatRes.status).toBe(401);
+
     // Live webhook capture stores payload on webhook metadata when signed with valid HMAC
     const livePayload = JSON.stringify({ message: "Urgent live capture test" });
     const liveSig = crypto
@@ -1547,6 +1578,52 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
         context: {},
       })
     ).toThrow(/Disallowed token/i);
+
+    // OOM .repeat() and nested-quantifier ReDoS patterns blocked in code sandbox
+    expect(() =>
+      executeSandboxedTransformCode({
+        codeScript: "return 'a'.repeat(100000);",
+        input: {},
+        trigger: {},
+        context: {},
+      })
+    ).toThrow(/maximum safe workflow limit/i);
+
+    expect(() =>
+      executeSandboxedTransformCode({
+        codeScript: "const s = 'a'.repeat(500); return s.repeat(500);",
+        input: {},
+        trigger: {},
+        context: {},
+      })
+    ).toThrow(/maximum safe workflow limit/i);
+
+    expect(() =>
+      executeSandboxedTransformCode({
+        codeScript: "return 'aaaaaaaaaaaaaaaaaaaa!'.match(/(a+)+$/);",
+        input: {},
+        trigger: {},
+        context: {},
+      })
+    ).toThrow(/Unsafe regular expression/i);
+
+    expect(() =>
+      executeSandboxedTransformCode({
+        codeScript: "return 'aaaaaaaaaaaaaaaaaaaa!'.match('(a+)+$');",
+        input: {},
+        trigger: {},
+        context: {},
+      })
+    ).toThrow(/Unsafe regular expression/i);
+
+    expect(() =>
+      executeSandboxedTransformCode({
+        codeScript: "return " + "(".repeat(50) + "1" + ")".repeat(50) + ";",
+        input: {},
+        trigger: {},
+        context: {},
+      })
+    ).toThrow(/nesting depth/i);
 
     // 2. IPv6 & CGNAT SSRF targets blocked
     expect(() => assertSafePublicTargetUrl("http://[::1]:8080/admin")).toThrow(/Blocked/i);

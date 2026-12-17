@@ -14,6 +14,46 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Headers": "Content-Type, X-RoleLoop-Signature, X-RoleLoop-Source",
 };
 
+function isSameOriginRequest(request: Request): boolean {
+  const secFetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
+  if (secFetchSite === "same-origin") {
+    return true;
+  }
+
+  let reqHost = "";
+  try {
+    const reqUrl = new URL(request.url);
+    reqHost = (
+      request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+      request.headers.get("host")?.trim() ||
+      reqUrl.host
+    ).toLowerCase();
+  } catch {
+    return false;
+  }
+  if (!reqHost) return false;
+
+  const origin = request.headers.get("origin")?.trim();
+  if (origin) {
+    try {
+      return new URL(origin).host.toLowerCase() === reqHost;
+    } catch {
+      return false;
+    }
+  }
+
+  const referer = request.headers.get("referer")?.trim();
+  if (referer) {
+    try {
+      return new URL(referer).host.toLowerCase() === reqHost;
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
+}
+
 async function handleIncomingWebhook(
   request: Request,
   pathToken: string,
@@ -48,14 +88,23 @@ async function handleIncomingWebhook(
   }
 
   // Enforce HMAC verification whenever hmacSecret is configured on the webhook,
-  // except for legitimate public hosted-form / live-chat / embed-widget UI submissions.
+  // except for legitimate same-origin public hosted-form / live-chat / embed-widget UI submissions
+  // targeting a workflow with an enabled trigger_webhook or trigger_form node.
   const sigHeader = request.headers.get("x-roleloop-signature")?.trim();
   const sourceHeader = request.headers.get("x-roleloop-source")?.trim().toLowerCase() ?? "";
+  const hasEnabledWebhookTrigger = loaded.version.nodes.some(
+    (n) => n.kind === "trigger_webhook" && !n.disabled
+  );
+  const hasEnabledFormTrigger = loaded.version.nodes.some(
+    (n) => n.kind === "trigger_form" && !n.disabled
+  );
+  const sameOrigin = isSameOriginRequest(request);
   const isHostedFormCall =
-    sourceHeader === "hosted-form" &&
-    loaded.version.nodes.some((n) => n.kind === "trigger_form" && !n.disabled);
+    sourceHeader === "hosted-form" && hasEnabledFormTrigger && sameOrigin;
   const isPublicChatWidgetCall =
-    sourceHeader === "public-chat" || sourceHeader === "embed-widget";
+    (sourceHeader === "public-chat" || sourceHeader === "embed-widget") &&
+    (hasEnabledWebhookTrigger || hasEnabledFormTrigger) &&
+    sameOrigin;
 
   if (hmacSecret) {
     if (sigHeader) {

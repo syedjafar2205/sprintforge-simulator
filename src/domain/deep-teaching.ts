@@ -65,6 +65,7 @@ export interface MultiExampleBreakdown {
   analogy: string;
   examples: LessonExampleItem[];
   mistake: string;
+  spokenMistake: string;
   checklist: string[];
 }
 
@@ -1850,6 +1851,7 @@ export function buildLessonMultiExamples(
     analogy: chosen.analogy,
     examples: examples.slice(0, 3),
     mistake: `${chosen.mistakeInput} -> ${chosen.mistakeOutput}. ${chosen.mistakeWhy}`,
+    spokenMistake: cleanText(chosen.mistakeWhy),
     checklist,
   };
 }

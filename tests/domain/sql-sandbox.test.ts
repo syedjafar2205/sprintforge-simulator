@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { executeSandboxSql } from "../../src/domain/sql-sandbox";
+import { executeSandboxSql, sqlLikeMatch } from "../../src/domain/sql-sandbox";
 
 describe("Relational SQL sandbox execution", () => {
   it("executes SELECT queries against seeded products table", () => {
@@ -72,5 +72,27 @@ describe("Relational SQL sandbox execution", () => {
     expect(afterMutation.ok).toBe(true);
     expect(afterMutation.rows.map((r) => r.id)).toEqual(["ord_502", "ord_503"]);
     expect(afterMutation.rows[0].status).toBe("paid");
+  });
+
+  it("evaluates LIKE wildcards in linear time without regex backtracking", () => {
+    expect(sqlLikeMatch("Mechanical Keyboard", "%keyboard%")).toBe(true);
+    expect(sqlLikeMatch("USB-C Hub 7-in-1", "usb-c _ub%")).toBe(true);
+    expect(sqlLikeMatch("Wireless Mouse", "wireless_mouse")).toBe(true);
+    expect(sqlLikeMatch("Wireless Mouse", "wired%")).toBe(false);
+
+    // Pathological backtracking pattern finishes instantly in linear time
+    const start = Date.now();
+    const adversarial = sqlLikeMatch(
+      "a".repeat(200) + "X",
+      "%a%a%a%a%a%a%a%a%a%a%a%a%a%a%a%a%a%a%a%a%b"
+    );
+    expect(adversarial).toBe(false);
+    expect(Date.now() - start).toBeLessThan(100);
+
+    const res = executeSandboxSql(
+      "SELECT title FROM products WHERE title LIKE '%keyboard%';"
+    );
+    expect(res.ok).toBe(true);
+    expect(res.rows).toEqual([{ title: "Mechanical Keyboard" }]);
   });
 });

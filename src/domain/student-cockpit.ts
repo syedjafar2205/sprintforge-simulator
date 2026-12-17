@@ -264,49 +264,347 @@ export function buildEverydaySimpleExplanation(params: {
   };
 }
 
+export interface SpeechSynthesisVoiceLike {
+  name?: string;
+  lang?: string;
+  localService?: boolean;
+  default?: boolean;
+}
+
+const UNCLEAR_VOICE_REGEX =
+  /(compact|espeak|festival|eloquence|albert|bad news|bells|boing|bubbles|trinoids|whisper|zarvox|junior|kathy|fred|ralph|organ|cellos|deranged|hysterical|pipe)/i;
+
+const NEURAL_VOICE_REGEX =
+  /(natural|neural|expressive|enhanced|premium|siri|studio|online.*natural)/i;
+
+const INDIAN_VOICE_NAME_REGEX =
+  /(neerja|prabhat|kavya|ananya|aarav|isha|rishi|veena|sangeeta|aman|tara|heera|ravi|en[-_]in[-_]x)/i;
+
 /**
- * Normalizes technical text into smooth, natural spoken English so browser
- * speechSynthesis never stumbles over symbols, slashes, arrows, or code ticks.
+ * Scores a browser SpeechSynthesisVoice for pin-to-pin Indian English clarity
+ * with zero network buffering lag.
  */
-export function normalizeForSpeech(raw: string): string {
-  return raw
-    .replace(/[`*_~#]/g, "")
-    .replace(/->|=>|→/g, " leads to ")
-    .replace(/<-|←/g, " comes from ")
-    .replace(/!=/g, " is not equal to ")
-    .replace(/===/g, " strictly equals ")
-    .replace(/==/g, " equals ")
-    .replace(/>=/g, " is greater than or equal to ")
-    .replace(/<=/g, " is less than or equal to ")
-    .replace(/\bO\(1\)/g, "constant time")
-    .replace(/\bO\(n\)/gi, "linear time")
-    .replace(/\bO\(log n\)/gi, "logarithmic time")
-    .replace(/\bO\(n log n\)/gi, "n log n time")
-    .replace(/\bO\(n\^2\)/gi, "quadratic time")
-    .replace(/\be\.g\.,?/gi, "for example,")
-    .replace(/\bi\.e\.,?/gi, "that is,")
-    .replace(/\bvs\.?/gi, "versus")
-    .replace(/\s*[·|•—–]\s*/g, ", ")
-    .replace(/\s*\/\s*/g, " or ")
-    .replace(/\(([^)]*)\)/g, ", $1, ")
-    .replace(/\s+,/g, ",")
-    .replace(/,\s*,+/g, ",")
-    .replace(/\.\s*\.+/g, ".")
-    .replace(/\s+/g, " ")
-    .trim();
+export function scoreSpeechVoice(v: SpeechSynthesisVoiceLike): number {
+  const name = v.name || "";
+  const lang = v.lang || "";
+  if (!/^en/i.test(lang)) return -1000;
+  if (UNCLEAR_VOICE_REGEX.test(name)) return -500;
+
+  let score = 0;
+  const isIndian = /^en[-_]IN/i.test(lang) || /\bindia\b/i.test(name);
+  if (isIndian) score += 220;
+  else if (/^en[-_]GB/i.test(lang)) score += 95;
+  else if (/^en[-_](SG|AU|IE|NZ)/i.test(lang)) score += 85;
+  else if (/^en[-_]US/i.test(lang)) score += 70;
+  else score += 50;
+
+  const isNeural = NEURAL_VOICE_REGEX.test(name);
+  if (isNeural) score += 80;
+  if (INDIAN_VOICE_NAME_REGEX.test(name)) score += 35;
+
+  if (v.localService) {
+    // Offline OS voices start in 0ms without HTTP round-trip stutters
+    score += 45;
+  } else if (/google/i.test(name) && !isNeural) {
+    // Chrome desktop legacy Google remote voices frequently lag and stall at ~15s
+    score -= 15;
+  }
+
+  return score;
 }
 
 /**
- * Splits a spoken script into clean, complete sentences so iOS/Android
- * speechSynthesis speaks smoothly without breaking mid-sentence.
+ * Picks the clearest Indian English (or closest natural fallback) voice.
  */
-export function splitSpeechSentences(script: string): string[] {
+export function pickBestClearVoice<T extends SpeechSynthesisVoiceLike>(
+  voices: readonly T[]
+): T | null {
+  if (!voices.length) return null;
+  let best: T | null = null;
+  let bestScore = 0;
+  for (const v of voices) {
+    const sc = scoreSpeechVoice(v);
+    if (sc > bestScore) {
+      bestScore = sc;
+      best = v;
+    }
+  }
+  return best;
+}
+
+/**
+ * Picks the best zero-latency on-device English voice when a remote voice fails.
+ */
+export function pickLocalFallbackVoice<T extends SpeechSynthesisVoiceLike>(
+  voices: readonly T[]
+): T | null {
+  const localOnly = voices.filter((v) => Boolean(v.localService));
+  return pickBestClearVoice(localOnly);
+}
+
+/**
+ * Normalizes technical text into smooth, natural spoken Indian English so
+ * speechSynthesis never stumbles over syntax brackets, paths, slashes, or acronyms.
+ */
+export function normalizeForSpeech(raw: string): string {
+  let out = raw
+    .replace(/\bC\+\+/g, "C plus plus")
+    .replace(/\bNode\.js\b/gi, "Node J S")
+    .replace(/\bNext\.js\b/gi, "Next J S")
+    .replace(/\bReact\.js\b/gi, "React")
+    .replace(/\bHashMaps\b/g, "Hash Maps")
+    .replace(/\bHashMap\b/g, "Hash Map")
+    .replace(/\bmicrotasks\b/gi, "micro tasks")
+    .replace(/\bmicrotask\b/gi, "micro task")
+    .replace(/\bmacrotasks\b/gi, "macro tasks")
+    .replace(/\bmacrotask\b/gi, "macro task")
+    .replace(/\bAbortController\b/g, "Abort Controller")
+    .replace(/\bSELECT\s+\*/gi, "Select all columns")
+    .replace(/[`*#]/g, "")
+    // Clean snake_case identifiers before stripping remaining markdown underscores
+    .replace(/([a-z0-9])_([a-z0-9])/gi, "$1 $2")
+    .replace(/([a-z0-9])_([a-z0-9])/gi, "$1 $2")
+    .replace(/_/g, "")
+    .replace(/~(\d)/g, "around $1")
+    .replace(/~/g, " ")
+    // Empty containers and array/map indexing syntax in prose
+    .replace(/\[\s*\]/g, " empty list ")
+    .replace(/\{\s*\}/g, " empty object ")
+    .replace(/\b([a-zA-Z_][a-zA-Z0-9_]*)\[([^\[\]]{1,24})\]/g, "$1 of $2")
+    .replace(/[\[\]{}<>]/g, " ")
+    // Currency & compute units before numeric/operator transforms
+    .replace(/₹\s*([\d,]+(?:\.\d+)?)/g, "$1 rupees")
+    .replace(/\bRs\.?\s*([\d,]+(?:\.\d+)?)/gi, "$1 rupees")
+    .replace(/\b1\s*ms\b/g, "1 millisecond")
+    .replace(/\b(\d+(?:\.\d+)?)\s*ms\b/g, "$1 milliseconds")
+    .replace(/\b(\d+(?:\.\d+)?)\s*KB\b/g, "$1 kilobytes")
+    .replace(/\b(\d+(?:\.\d+)?)\s*MB\b/g, "$1 megabytes")
+    .replace(/\b(\d+(?:\.\d+)?)\s*GB\b/g, "$1 gigabytes")
+    .replace(/\b24\s*\/\s*7\b/g, "24 by 7")
+    // Key-value & pipeline arrows
+    .replace(/\bkey\s*(?:->|=>|→|[-–])\s*value\b/gi, "key to value")
+    .replace(/->|=>|→/g, " leads to ")
+    .replace(/<-|←/g, " comes from ")
+    // Comparison operators & bare equals
+    .replace(/!==|!=/g, " is not equal to ")
+    .replace(/===|==/g, " equals ")
+    .replace(/>=/g, " is greater than or equal to ")
+    .replace(/<=/g, " is less than or equal to ")
+    .replace(/\s=\s/g, " equals ")
+    .replace(/\s&\s/g, " and ")
+    // Big-O complexity notation
+    .replace(/\bO\(1\)/g, "constant time")
+    .replace(/\bO\(log\s*[nNkK]\)/g, "logarithmic time")
+    .replace(/\bO\([nN]\s*log\s*[nNkK]\)/g, "n log n time")
+    .replace(/\bO\(n\^2(?:\s*log\s*n)?\)/gi, "quadratic time")
+    .replace(/\bO\(2\^n\)/gi, "exponential time")
+    .replace(/\bO\(V\s*\+\s*E\)/g, "order of V plus E time")
+    .replace(/\bO\(([nN])\s*\*\s*([mMVkK])\)/g, "$1 times $2 time")
+    .replace(/\bO\([nN]\)/g, "linear time")
+    .replace(/\bO\(([a-zA-Z])\)/g, "order of $1")
+    // Fixed slash terms & URL/API route paths BEFORE generic word/word rule
+    .replace(/\bCI\s*\/\s*CD\b/gi, "C I C D")
+    .replace(/\bUI\s*\/\s*UX\b/gi, "U I and U X")
+    .replace(/\bI\s*\/\s*O\b/g, "I O")
+    .replace(/\bTCP\s*\/\s*HTTP\b/gi, "T C P and H T T P")
+    .replace(/\bJS\s*\/\s*TS\b/gi, "JavaScript or TypeScript")
+    .replace(/\band\s*\/\s*or\b/gi, "and or")
+    .replace(/(^|[\s(\['"])\/([a-z0-9_-]+(?:\/[a-z0-9_-]+)+)/gi, (_, lead: string, rest: string) => {
+      const spokenPath = rest
+        .split("/")
+        .map((seg) => (seg.toLowerCase() === "api" ? "A P I" : seg))
+        .join(" ");
+      return `${lead}${spokenPath}`;
+    })
+    .replace(/(^|[\s(\['"])\/([a-z][a-z0-9_-]{1,20})\b/g, "$1$2")
+    .replace(/([a-zA-Z0-9])\s*\/\s*([a-zA-Z0-9])/g, "$1 or $2")
+    // Shorthand words & SQL uppercase keywords
+    .replace(/\be\.g\.,?/gi, "for example,")
+    .replace(/\bi\.e\.,?/gi, "that is,")
+    .replace(/\betc\.?(?=\s|$|[.!?])/gi, "and so on")
+    .replace(/\bvs\.?(?=\s|$)/gi, "versus")
+    .replace(/\bqty\b/gi, "quantity")
+    .replace(/\bauth\b/gi, "authentication")
+    .replace(/\bIS\s+NOT\s+NULL\b/g, "is not null")
+    .replace(/\bIS\s+NULL\b/g, "is null")
+    .replace(/\bGROUP\s+BY\b/g, "group by")
+    .replace(/\bORDER\s+BY\b/g, "order by")
+    .replace(/\bCOUNT\b/g, "count")
+    .replace(/\bSUM\b/g, "sum")
+    .replace(/\bSELECT\b/g, "Select")
+    .replace(/\bWHERE\b/g, "Where")
+    .replace(/\bFROM\b/g, "From")
+    .replace(/\bJOIN\b/g, "Join")
+    .replace(/\bLIMIT\b/g, "Limit")
+    .replace(/\bOFFSET\b/g, "Offset")
+    .replace(/\bDESC\b/g, "descending")
+    .replace(/\bASC\b/g, "ascending")
+    // Technical acronyms spoken cleanly for Indian English learners
+    .replace(/\bPostgreSQL\b/g, "Postgres S Q L")
+    .replace(/\bMySQL\b/g, "My S Q L")
+    .replace(/\bSQL\b/g, "S Q L")
+    .replace(/\bAPIs\b/g, "A P Is")
+    .replace(/\bAPI\b/g, "A P I")
+    .replace(/\bREST\b/g, "Rest")
+    .replace(/\bHTTPS\b/g, "H T T P S")
+    .replace(/\bHTTP\b/g, "H T T P")
+    .replace(/\bJWTs\b/g, "J W Ts")
+    .replace(/\bJWT\b/g, "J W T")
+    .replace(/\bDBs\b/g, "databases")
+    .replace(/\bDB\b/g, "database")
+    .replace(/\bPRs\b/g, "pull requests")
+    .replace(/\bPR\b/g, "pull request")
+    .replace(/\bIDs\b/g, "I D s")
+    .replace(/\bID\b/g, "I D")
+    .replace(/\bDSA\b/g, "D S A")
+    .replace(/\bOOP\b/g, "O O P")
+    .replace(/\bCLI\b/g, "C L I")
+    .replace(/\bSDK\b/g, "S D K")
+    .replace(/\bQA\b/g, "Q A")
+    .replace(/\bUI\b/g, "U I")
+    .replace(/\bUX\b/g, "U X")
+    .replace(/\bJS\b/g, "JavaScript")
+    .replace(/\bTS\b/g, "TypeScript")
+    .replace(/\bLLMs\b/g, "L L Ms")
+    .replace(/\bLLM\b/g, "L L M")
+    .replace(/\bMCP\b/g, "M C P")
+    .replace(/\bDLQ\b/g, "dead letter queue")
+    .replace(/\bTTL\b/g, "T T L")
+    .replace(/\bCTEs\b/g, "C T Es")
+    .replace(/\bCTE\b/g, "C T E")
+    .replace(/\bCSV\b/g, "C S V")
+    .replace(/\bDOM\b/g, "D O M")
+    .replace(/\bJVM\b/g, "J V M")
+    .replace(/\bCSS\b/g, "C S S")
+    .replace(/\bHTML\b/g, "H T M L")
+    .replace(/\bTLS\b/g, "T L S")
+    .replace(/\bDNS\b/g, "D N S")
+    .replace(/\bTCP\b/g, "T C P")
+    .replace(/\bUDP\b/g, "U D P")
+    .replace(/\bRTT\b/g, "R T T")
+    .replace(/\bBFS\b/g, "B F S")
+    .replace(/\bDFS\b/g, "D F S")
+    .replace(/\bXOR\b/g, "X O R")
+    .replace(/\bB-?Tree\b/gi, "B Tree")
+    .replace(/\bMVCC\b/g, "M V C C")
+    .replace(/\bCQRS\b/g, "C Q R S")
+    .replace(/\bOIDC\b/g, "O I D C")
+    .replace(/\bPKI\b/g, "P K I")
+    .replace(/\bIAM\b/g, "I A M")
+    .replace(/\bSSRF\b/g, "S S R F")
+    .replace(/\bWAF\b/g, "W A F")
+    .replace(/\bSIEM\b/g, "S I E M")
+    .replace(/\bSOAR\b/g, "S O A R")
+    .replace(/\bVPC\b/g, "V P C")
+    .replace(/\bHPA\b/g, "H P A")
+    .replace(/\bSSH\b/g, "S S H")
+    .replace(/\bSLA\b/g, "S L A")
+    .replace(/\bRPS\b/g, "requests per second")
+    .replace(/\bQPS\b/g, "queries per second")
+    .replace(/\bSDLC\b/g, "S D L C")
+    .replace(/\bADLC\b/g, "A D L C")
+    .replace(/\bWBS\b/g, "W B S")
+    .replace(/\bRACI\b/g, "R A C I")
+    .replace(/\bEVM\b/g, "E V M")
+    .replace(/\bFIFO\b/g, "first in first out")
+    .replace(/\bLIFO\b/g, "last in first out")
+    // Punctuation flow cleanup
+    .replace(/\s*[·|•—–;]+\s*/g, ", ")
+    .replace(/\(\s*\)/g, " ")
+    .replace(/\(([^()]{1,120})\)/g, ", $1, ");
+
+  // Strip comma/semicolon artifacts like ", ." or leading commas left after parenthetical removal
+  out = out
+    .replace(/^[,;:\s]+/, "")
+    .replace(/\s+,/g, ",")
+    .replace(/,\s*,+/g, ", ")
+    .replace(/\s*[,;:]\s*(?=[.!?])/g, "")
+    .replace(/\.\s*\.+/g, ".")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return out;
+}
+
+/**
+ * Splits a spoken script into smooth, well-sized clauses (~40-165 chars) so
+ * speechSynthesis flows without tiny stutter pauses or Chrome's 15-second hang.
+ */
+export function splitSpeechSentences(script: string, maxChunkChars = 165): string[] {
   const normalized = normalizeForSpeech(script);
   if (!normalized) return [];
-  return normalized
+
+  const rawSentences = normalized
     .split(/(?<=[.!?])\s+/)
     .map((s) => s.trim())
     .filter((s) => s.length > 1);
+
+  // Split overly long sentences FIRST at natural clause boundaries so playback stays well below Chrome's 15s cap
+  const clauseChunks: string[] = [];
+  for (const sentence of rawSentences) {
+    if (sentence.length <= maxChunkChars) {
+      clauseChunks.push(sentence);
+      continue;
+    }
+    const subParts = sentence.split(/(?<=,|;|\b(?:and|so|because|while|when|where))\s+/i);
+    let current = "";
+    for (const part of subParts) {
+      const piece = part.trim();
+      if (!piece) continue;
+      if (!current) {
+        current = piece;
+      } else if (current.length + 1 + piece.length <= maxChunkChars) {
+        current = `${current} ${piece}`;
+      } else {
+        clauseChunks.push(current);
+        current = piece;
+      }
+    }
+    if (current) clauseChunks.push(current);
+  }
+
+  // Merge tiny lead-ins ("What is this?", "Why teams use it.", "Real life picture.") into the next chunk
+  // AFTER splitting so no orphan 2-3 word utterance causes an audible pause/stutter.
+  const mergedChunks: string[] = [];
+  for (let i = 0; i < clauseChunks.length; i += 1) {
+    const seg = clauseChunks[i]!;
+    const next = clauseChunks[i + 1];
+    if (seg.length <= 36 && next && seg.length + 1 + next.length <= maxChunkChars) {
+      mergedChunks.push(`${seg} ${next}`);
+      i += 1;
+      continue;
+    }
+    const prev = mergedChunks[mergedChunks.length - 1];
+    if (prev && prev.length <= 36 && prev.length + 1 + seg.length <= maxChunkChars) {
+      mergedChunks[mergedChunks.length - 1] = `${prev} ${seg}`;
+    } else {
+      mergedChunks.push(seg);
+    }
+  }
+
+  // Guard against ultra-long comma-less run-on chunks (> maxChunkChars)
+  const finalChunks: string[] = [];
+  for (const chunk of mergedChunks) {
+    if (chunk.length <= maxChunkChars) {
+      finalChunks.push(chunk);
+      continue;
+    }
+    const words = chunk.split(" ");
+    let line = "";
+    for (const word of words) {
+      if (!line) {
+        line = word;
+      } else if (line.length + 1 + word.length <= maxChunkChars) {
+        line = `${line} ${word}`;
+      } else {
+        finalChunks.push(line);
+        line = word;
+      }
+    }
+    if (line) finalChunks.push(line);
+  }
+
+  return finalChunks.filter((c) => c.length > 1);
 }
 
 /**
@@ -319,10 +617,10 @@ export function buildLessonAudioScript(params: {
   realLifePicture: string;
   commonMistake: string;
 }): string {
-  const clean = (s: string) => normalizeForSpeech(s).replace(/[.!?]+$/, "");
+  const clean = (s: string) => normalizeForSpeech(s).replace(/[.!?,;:]+$/, "").trim();
   return [
     `Lesson: ${clean(params.title)}.`,
-    `What is this? ${clean(params.whatIsIt)}.`,
+    `In simple words: ${clean(params.whatIsIt)}.`,
     `Why teams use it: ${clean(params.whyTeamsUseIt)}.`,
     `Real life picture: ${clean(params.realLifePicture)}.`,
     `Watch out for this common mistake: ${clean(params.commonMistake)}.`,

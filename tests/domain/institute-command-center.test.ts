@@ -150,4 +150,28 @@ describe("Institute Placement Command Center (Zero-Cost 8-Feature Suite)", () =>
     const cleared = setInstituteWeeklyTarget("inst-vit", null);
     expect(cleared.weeklyTarget).toBeNull();
   });
+
+  it("neutralizes CSV formula injection payloads in shortlist and at-risk exports", () => {
+    const formulaRow: InstituteCohortRowInput = {
+      ...SAMPLE_ROWS[0]!,
+      user: {
+        ...SAMPLE_ROWS[0]!.user,
+        name: "=CMD()",
+        department: "+SUM(A1:A2)",
+      },
+      status: "at_risk",
+    };
+
+    const shortlistCsv = buildShortlistCsv(
+      [{ ...formulaRow, readinessPct: 80, departmentLabel: "+SUM(A1:A2)" }],
+      "@MALICIOUS_DRIVE"
+    );
+    expect(shortlistCsv).toContain("'=CMD()");
+    expect(shortlistCsv).toContain("'+SUM(A1:A2)");
+    expect(shortlistCsv).toContain("'@MALICIOUS_DRIVE");
+
+    const reminderCsv = buildAtRiskReminderCsv([formulaRow]);
+    expect(reminderCsv).toContain("'=CMD()");
+    expect(reminderCsv).toContain("'+SUM(A1:A2)");
+  });
 });

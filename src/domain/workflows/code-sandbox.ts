@@ -23,15 +23,129 @@ const BLOCKED_PROPS = new Set([
 
 const MAX_OPS = 10_000;
 const MAX_DEPTH = 32;
+const MAX_PARSE_DEPTH = 40;
 const MAX_ARRAY_LEN = 2_000;
+const MAX_STRING_LEN = 65_536;
+const MAX_REGEX_LEN = 200;
+const MAX_CLONE_NODES = 2_000;
+
+function assertSafeStringLength(value: string): string {
+  if (value.length > MAX_STRING_LEN) {
+    throw new Error(`String length exceeds maximum safe workflow limit (${MAX_STRING_LEN} chars).`);
+  }
+  return value;
+}
+
+function assertSafeRegexPattern(pattern: string): void {
+  if (pattern.length > MAX_REGEX_LEN) {
+    throw new Error("Regular expression exceeds maximum safe length.");
+  }
+  if (/\\[1-9]/.test(pattern)) {
+    throw new Error("Unsafe regular expression: backreferences are not permitted.");
+  }
+  if (/([+*]|\{\d+,?\d*\})\s*[+*]/.test(pattern)) {
+    throw new Error("Unsafe regular expression: nested quantifiers are not permitted.");
+  }
+  if (/\([^)]*[+*][^)]*\)[+*?{]/.test(pattern)) {
+    throw new Error("Unsafe regular expression: nested quantifiers in group are not permitted.");
+  }
+  let groupDepth = 0;
+  const groupHasQuantifier: boolean[] = [];
+  let inCharClass = false;
+  for (let i = 0; i < pattern.length; i += 1) {
+    const ch = pattern[i];
+    if (ch === "\\") {
+      i += 1;
+      continue;
+    }
+    if (ch === "[") {
+      inCharClass = true;
+      continue;
+    }
+    if (ch === "]") {
+      inCharClass = false;
+      continue;
+    }
+    if (inCharClass) continue;
+    if (ch === "(") {
+      groupDepth += 1;
+      groupHasQuantifier.push(false);
+    } else if (ch === ")") {
+      if (groupDepth > 0) {
+        const hadQuant = groupHasQuantifier.pop() ?? false;
+        groupDepth -= 1;
+        const nextCh = pattern[i + 1];
+        const isQuantified = nextCh === "+" || nextCh === "*" || nextCh === "{";
+        if (hadQuant && isQuantified) {
+          throw new Error("Unsafe regular expression: nested quantifiers in group are not permitted.");
+        }
+        if ((hadQuant || isQuantified) && groupHasQuantifier.length > 0) {
+          groupHasQuantifier[groupHasQuantifier.length - 1] = true;
+        }
+      }
+    } else if (ch === "+" || ch === "*" || ch === "{") {
+      if (groupHasQuantifier.length > 0) {
+        groupHasQuantifier[groupHasQuantifier.length - 1] = true;
+      }
+    }
+  }
+}
 
 function deepCloneSafe<T>(val: T): T {
   if (val === undefined || val === null) return val;
-  try {
-    return JSON.parse(JSON.stringify(val)) as T;
-  } catch {
-    return val;
-  }
+  let visited = 0;
+  const stack = new Set<object>();
+
+  const clone = (node: unknown, depth: number): unknown => {
+    visited += 1;
+    if (visited > MAX_CLONE_NODES) {
+      throw new Error(`Workflow script data exceeds maximum safe size (${MAX_CLONE_NODES} nodes).`);
+    }
+    if (depth > MAX_DEPTH) {
+      throw new Error("Workflow script data exceeds maximum nesting depth.");
+    }
+    if (node === null || node === undefined) return node;
+    if (typeof node === "string") {
+      return assertSafeStringLength(node);
+    }
+    if (typeof node === "number") {
+      return Number.isFinite(node) ? node : null;
+    }
+    if (typeof node === "boolean") return node;
+    if (typeof node === "function" || isSafeCallable(node)) return undefined;
+    if (node instanceof Date) {
+      return Number.isNaN(node.getTime()) ? null : node.toISOString();
+    }
+    if (typeof node !== "object") return undefined;
+
+    if (stack.has(node)) {
+      throw new Error("Circular reference detected in workflow script data.");
+    }
+    stack.add(node);
+    try {
+      if (Array.isArray(node)) {
+        const out: unknown[] = [];
+        for (let i = 0; i < node.length; i += 1) {
+          const clonedEl = clone(node[i], depth + 1);
+          out.push(clonedEl === undefined ? null : clonedEl);
+        }
+        return out;
+      }
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+        if (BLOCKED_PROPS.has(k)) continue;
+        const clonedVal = clone(v, depth + 1);
+        if (clonedVal !== undefined) {
+          out[k] = clonedVal;
+        }
+      }
+      return out;
+    } finally {
+      stack.delete(node);
+    }
+  };
+
+  return clone(val, 0) as T;
 }
 
 // ---------------------------------------------------------------------------
@@ -135,9 +249,7 @@ function tokenize(src: string): Token[] {
         flags += src[i];
         i += 1;
       }
-      if (pattern.length > 200) {
-        throw new Error("Regular expression exceeds maximum safe length.");
-      }
+      assertSafeRegexPattern(pattern);
       if (/[^gimsu]/.test(flags)) {
         throw new Error(`Unsupported regex flags: ${flags}`);
       }
@@ -300,7 +412,20 @@ type Expr =
 
 class Parser {
   private pos = 0;
+  private depth = 0;
   constructor(private readonly tokens: Token[]) {}
+
+  private withDepth<T>(fn: () => T): T {
+    this.depth += 1;
+    if (this.depth > MAX_PARSE_DEPTH) {
+      throw new Error(`Workflow script exceeds maximum syntax nesting depth (${MAX_PARSE_DEPTH}).`);
+    }
+    try {
+      return fn();
+    } finally {
+      this.depth -= 1;
+    }
+  }
 
   private peek(offset = 0): Token {
     return this.tokens[this.pos + offset] ?? { type: "eof", value: "" };
@@ -337,44 +462,46 @@ class Parser {
   }
 
   private parseStmt(): Stmt {
-    const t = this.peek();
-    if (t.type === "ident" && (t.value === "const" || t.value === "let" || t.value === "var")) {
-      this.next();
-      const id = this.next();
-      if (id.type !== "ident") throw new Error(`Expected variable name, got "${id.value}"`);
-      this.expectPunct("=");
-      const init = this.parseExpr();
-      this.matchPunct(";");
-      return { type: "VarDecl", name: id.value, init };
-    }
-    if (t.type === "ident" && t.value === "return") {
-      this.next();
-      if (this.matchPunct(";") || this.peek().type === "eof" || (this.peek().type === "punct" && this.peek().value === "}")) {
-        return { type: "Return", arg: null };
-      }
-      const arg = this.parseExpr();
-      this.matchPunct(";");
-      return { type: "Return", arg };
-    }
-    if (t.type === "ident" && t.value === "if") {
-      this.next();
-      this.expectPunct("(");
-      const test = this.parseExpr();
-      this.expectPunct(")");
-      const consequent = this.parseStmt();
-      let alternate: Stmt | null = null;
-      if (this.peek().type === "ident" && this.peek().value === "else") {
+    return this.withDepth(() => {
+      const t = this.peek();
+      if (t.type === "ident" && (t.value === "const" || t.value === "let" || t.value === "var")) {
         this.next();
-        alternate = this.parseStmt();
+        const id = this.next();
+        if (id.type !== "ident") throw new Error(`Expected variable name, got "${id.value}"`);
+        this.expectPunct("=");
+        const init = this.parseExpr();
+        this.matchPunct(";");
+        return { type: "VarDecl", name: id.value, init };
       }
-      return { type: "If", test, consequent, alternate };
-    }
-    if (t.type === "punct" && t.value === "{") {
-      return this.parseBlock();
-    }
-    const expr = this.parseExpr();
-    this.matchPunct(";");
-    return { type: "ExprStmt", expr };
+      if (t.type === "ident" && t.value === "return") {
+        this.next();
+        if (this.matchPunct(";") || this.peek().type === "eof" || (this.peek().type === "punct" && this.peek().value === "}")) {
+          return { type: "Return", arg: null };
+        }
+        const arg = this.parseExpr();
+        this.matchPunct(";");
+        return { type: "Return", arg };
+      }
+      if (t.type === "ident" && t.value === "if") {
+        this.next();
+        this.expectPunct("(");
+        const test = this.parseExpr();
+        this.expectPunct(")");
+        const consequent = this.parseStmt();
+        let alternate: Stmt | null = null;
+        if (this.peek().type === "ident" && this.peek().value === "else") {
+          this.next();
+          alternate = this.parseStmt();
+        }
+        return { type: "If", test, consequent, alternate };
+      }
+      if (t.type === "punct" && t.value === "{") {
+        return this.parseBlock();
+      }
+      const expr = this.parseExpr();
+      this.matchPunct(";");
+      return { type: "ExprStmt", expr };
+    });
   }
 
   private parseBlock(): { type: "Block"; body: Stmt[] } {
@@ -389,32 +516,34 @@ class Parser {
   }
 
   parseExpr(): Expr {
-    // Check single-param arrow: `ident => ...`
-    if (this.peek().type === "ident" && this.peek(1).type === "punct" && this.peek(1).value === "=>") {
-      const param = this.next().value;
-      this.next(); // =>
-      return this.parseArrowBody([param]);
-    }
-
-    // Check multi-param or zero-param arrow: `(a, b) => ...` or `() => ...`
-    if (this.peek().type === "punct" && this.peek().value === "(") {
-      const saved = this.pos;
-      const params = this.tryParseArrowParams();
-      if (params !== null) {
-        return this.parseArrowBody(params);
+    return this.withDepth(() => {
+      // Check single-param arrow: `ident => ...`
+      if (this.peek().type === "ident" && this.peek(1).type === "punct" && this.peek(1).value === "=>") {
+        const param = this.next().value;
+        this.next(); // =>
+        return this.parseArrowBody([param]);
       }
-      this.pos = saved;
-    }
 
-    // Check simple assignment: `ident = expr`
-    if (this.peek().type === "ident" && this.peek(1).type === "punct" && this.peek(1).value === "=") {
-      const name = this.next().value;
-      this.next(); // =
-      const value = this.parseExpr();
-      return { type: "Assign", name, value };
-    }
+      // Check multi-param or zero-param arrow: `(a, b) => ...` or `() => ...`
+      if (this.peek().type === "punct" && this.peek().value === "(") {
+        const saved = this.pos;
+        const params = this.tryParseArrowParams();
+        if (params !== null) {
+          return this.parseArrowBody(params);
+        }
+        this.pos = saved;
+      }
 
-    return this.parseConditional();
+      // Check simple assignment: `ident = expr`
+      if (this.peek().type === "ident" && this.peek(1).type === "punct" && this.peek(1).value === "=") {
+        const name = this.next().value;
+        this.next(); // =
+        const value = this.parseExpr();
+        return { type: "Assign", name, value };
+      }
+
+      return this.parseConditional();
+    });
   }
 
   private tryParseArrowParams(): string[] | null {
@@ -528,33 +657,35 @@ class Parser {
   }
 
   private parseUnary(): Expr {
-    const t = this.peek();
-    if (
-      (t.type === "punct" && (t.value === "!" || t.value === "-" || t.value === "+")) ||
-      (t.type === "ident" && t.value === "typeof")
-    ) {
-      const op = this.next().value;
-      return { type: "Unary", op, arg: this.parseUnary() };
-    }
-    if (t.type === "ident" && t.value === "new") {
-      this.next();
-      const ctor = this.next();
-      if (ctor.type !== "ident") {
-        throw new Error(`Expected constructor name after new, got "${ctor.value}"`);
+    return this.withDepth(() => {
+      const t = this.peek();
+      if (
+        (t.type === "punct" && (t.value === "!" || t.value === "-" || t.value === "+")) ||
+        (t.type === "ident" && t.value === "typeof")
+      ) {
+        const op = this.next().value;
+        return { type: "Unary", op, arg: this.parseUnary() };
       }
-      const args: Expr[] = [];
-      if (this.matchPunct("(")) {
-        if (!this.matchPunct(")")) {
-          while (true) {
-            args.push(this.parseExpr());
-            if (this.matchPunct(")")) break;
-            this.expectPunct(",");
+      if (t.type === "ident" && t.value === "new") {
+        this.next();
+        const ctor = this.next();
+        if (ctor.type !== "ident") {
+          throw new Error(`Expected constructor name after new, got "${ctor.value}"`);
+        }
+        const args: Expr[] = [];
+        if (this.matchPunct("(")) {
+          if (!this.matchPunct(")")) {
+            while (true) {
+              args.push(this.parseExpr());
+              if (this.matchPunct(")")) break;
+              this.expectPunct(",");
+            }
           }
         }
+        return this.parsePostfix({ type: "New", callee: ctor.value, args });
       }
-      return this.parsePostfix({ type: "New", callee: ctor.value, args });
-    }
-    return this.parsePostfix(this.parsePrimary());
+      return this.parsePostfix(this.parsePrimary());
+    });
   }
 
   private parsePostfix(base: Expr): Expr {
@@ -625,6 +756,7 @@ class Parser {
     }
     if (t.type === "regex") {
       this.next();
+      assertSafeRegexPattern(t.value);
       return { type: "Literal", value: new RegExp(t.value, t.flags ?? "") };
     }
     if (t.type === "ident") {
@@ -788,8 +920,15 @@ class SafeEvaluator {
         const subTokens = tokenize(exprSrc);
         const subExpr = new Parser(subTokens).parseExpr();
         const val = this.evalExpr(subExpr, env, depth + 1);
-        out += val === undefined || val === null ? "" : String(val);
+        const piece = val === undefined || val === null ? "" : String(val);
+        if (out.length + piece.length > MAX_STRING_LEN) {
+          throw new Error(`String length exceeds maximum safe workflow limit (${MAX_STRING_LEN} chars).`);
+        }
+        out += piece;
       } else {
+        if (out.length + 1 > MAX_STRING_LEN) {
+          throw new Error(`String length exceeds maximum safe workflow limit (${MAX_STRING_LEN} chars).`);
+        }
         out += raw[i];
         i += 1;
       }
@@ -893,10 +1032,17 @@ class SafeEvaluator {
         const l = this.evalExpr(expr.left, env, depth + 1);
         const r = this.evalExpr(expr.right, env, depth + 1);
         switch (expr.op) {
-          case "+":
-            return typeof l === "string" || typeof r === "string"
-              ? `${l ?? ""}${r ?? ""}`
-              : Number(l) + Number(r);
+          case "+": {
+            if (typeof l === "string" || typeof r === "string") {
+              const ls = l === null || l === undefined ? "" : String(l);
+              const rs = r === null || r === undefined ? "" : String(r);
+              if (ls.length + rs.length > MAX_STRING_LEN) {
+                throw new Error(`String length exceeds maximum safe workflow limit (${MAX_STRING_LEN} chars).`);
+              }
+              return `${ls}${rs}`;
+            }
+            return Number(l) + Number(r);
+          }
           case "-":
             return Number(l) - Number(r);
           case "*":
@@ -1069,16 +1215,40 @@ class SafeEvaluator {
             args[1] !== undefined ? Number(args[1]) : undefined
           );
         case "split": {
+          if (args[0] instanceof RegExp) {
+            assertSafeRegexPattern(args[0].source);
+          }
           const sep = args[0] instanceof RegExp ? args[0] : String(args[0] ?? "");
           const limit = args[1] !== undefined ? Math.min(MAX_ARRAY_LEN, Number(args[1])) : MAX_ARRAY_LEN;
           return obj.split(sep, limit);
         }
         case "replace": {
+          if (args[0] instanceof RegExp) {
+            assertSafeRegexPattern(args[0].source);
+          }
           const search = args[0] instanceof RegExp ? args[0] : String(args[0] ?? "");
-          return obj.replace(search, String(args[1] ?? ""));
+          const replacement = String(args[1] ?? "");
+          if (replacement.length > MAX_STRING_LEN) {
+            throw new Error(`String length exceeds maximum safe workflow limit (${MAX_STRING_LEN} chars).`);
+          }
+          return assertSafeStringLength(obj.replace(search, replacement));
         }
-        case "replaceAll":
-          return obj.replaceAll(String(args[0] ?? ""), String(args[1] ?? ""));
+        case "replaceAll": {
+          if (args[0] instanceof RegExp) {
+            assertSafeRegexPattern(args[0].source);
+          }
+          const search = args[0] instanceof RegExp ? args[0] : String(args[0] ?? "");
+          const replacement = String(args[1] ?? "");
+          if (replacement.length > MAX_STRING_LEN) {
+            throw new Error(`String length exceeds maximum safe workflow limit (${MAX_STRING_LEN} chars).`);
+          }
+          if (typeof search === "string" && search.length === 0) {
+            if ((obj.length + 1) * replacement.length + obj.length > MAX_STRING_LEN) {
+              throw new Error(`String length exceeds maximum safe workflow limit (${MAX_STRING_LEN} chars).`);
+            }
+          }
+          return assertSafeStringLength(obj.replaceAll(search, replacement));
+        }
         case "includes":
           return obj.includes(String(args[0] ?? ""));
         case "startsWith":
@@ -1089,16 +1259,47 @@ class SafeEvaluator {
           return obj.indexOf(String(args[0] ?? ""));
         case "lastIndexOf":
           return obj.lastIndexOf(String(args[0] ?? ""));
-        case "padStart":
-          return obj.padStart(Math.min(500, Number(args[0] ?? 0)), args[1] !== undefined ? String(args[1]) : undefined);
-        case "padEnd":
-          return obj.padEnd(Math.min(500, Number(args[0] ?? 0)), args[1] !== undefined ? String(args[1]) : undefined);
-        case "repeat":
-          return obj.repeat(Math.max(0, Math.min(1000, Number(args[0] ?? 0))));
+        case "padStart": {
+          const targetLen = Number(args[0] ?? 0);
+          if (targetLen > MAX_STRING_LEN) {
+            throw new Error(`String length exceeds maximum safe workflow limit (${MAX_STRING_LEN} chars).`);
+          }
+          return assertSafeStringLength(
+            obj.padStart(targetLen, args[1] !== undefined ? String(args[1]) : undefined)
+          );
+        }
+        case "padEnd": {
+          const targetLen = Number(args[0] ?? 0);
+          if (targetLen > MAX_STRING_LEN) {
+            throw new Error(`String length exceeds maximum safe workflow limit (${MAX_STRING_LEN} chars).`);
+          }
+          return assertSafeStringLength(
+            obj.padEnd(targetLen, args[1] !== undefined ? String(args[1]) : undefined)
+          );
+        }
+        case "repeat": {
+          const count = Number(args[0] ?? 0);
+          if (!Number.isFinite(count) || count < 0) {
+            throw new Error("Invalid repeat count in workflow script.");
+          }
+          const intCount = Math.floor(count);
+          if (obj.length * intCount > MAX_STRING_LEN) {
+            throw new Error(`String length exceeds maximum safe workflow limit (${MAX_STRING_LEN} chars).`);
+          }
+          return obj.repeat(intCount);
+        }
         case "charAt":
           return obj.charAt(Number(args[0] ?? 0));
         case "match": {
-          const pat = args[0] instanceof RegExp ? args[0] : new RegExp(String(args[0] ?? ""));
+          let pat: RegExp;
+          if (args[0] instanceof RegExp) {
+            assertSafeRegexPattern(args[0].source);
+            pat = args[0];
+          } else {
+            const rawPat = String(args[0] ?? "");
+            assertSafeRegexPattern(rawPat);
+            pat = new RegExp(rawPat);
+          }
           const m = obj.match(pat);
           return m ? Array.from(m) : null;
         }
@@ -1142,8 +1343,20 @@ class SafeEvaluator {
             args[0] !== undefined ? Number(args[0]) : undefined,
             args[1] !== undefined ? Number(args[1]) : undefined
           );
-        case "join":
-          return obj.join(args[0] !== undefined ? String(args[0]) : ",");
+        case "join": {
+          const sep = args[0] !== undefined ? String(args[0]) : ",";
+          let totalLen = 0;
+          const parts: string[] = [];
+          for (let i = 0; i < obj.length; i += 1) {
+            const piece = obj[i] === null || obj[i] === undefined ? "" : String(obj[i]);
+            totalLen += piece.length + (i > 0 ? sep.length : 0);
+            if (totalLen > MAX_STRING_LEN) {
+              throw new Error(`String length exceeds maximum safe workflow limit (${MAX_STRING_LEN} chars).`);
+            }
+            parts.push(piece);
+          }
+          return parts.join(sep);
+        }
         case "includes":
           return obj.includes(args[0]);
         case "indexOf":

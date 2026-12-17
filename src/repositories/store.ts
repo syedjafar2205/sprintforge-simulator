@@ -2189,6 +2189,9 @@ export function nudgeAtRiskStudentsByInstitute(
     state.notifications.unshift(notif);
     persistSingleNotification(notif);
   }
+  if (state.notifications.length > 5000) {
+    state.notifications.length = 5000;
+  }
   persistState(state);
   return { nudgedCount: recipients.length };
 }
@@ -2235,9 +2238,7 @@ export function getInstituteDashboard(
   });
 
   const allStudents = state.users.filter(
-    (u) =>
-      u.userType === "student" &&
-      (u.institutionId === institutionId || u.college === institution.name)
+    (u) => u.userType === "student" && u.institutionId === institutionId
   );
 
   const examPaused = Boolean(institution.examHoliday?.paused);
@@ -2482,11 +2483,8 @@ export function addInstituteMentorNote(
   note: string
 ): void {
   const state = getState();
-  const inst = state.institutions.find((i) => i.id === institutionId);
   const student = state.users.find(
-    (u) =>
-      u.id === studentId &&
-      (u.institutionId === institutionId || (inst && u.college === inst.name))
+    (u) => u.id === studentId && u.institutionId === institutionId
   );
   if (!student) {
     throw new Error("Student not found in this institution");
@@ -4038,12 +4036,11 @@ export function resetStudentPasswordByInstitute(
   newPassword: string
 ): void {
   const state = getState();
-  const inst = state.institutions.find((i) => i.id === institutionId);
   const student = state.users.find(
     (u) =>
       u.id === studentId &&
       u.userType === "student" &&
-      (u.institutionId === institutionId || (inst && u.college === inst.name))
+      u.institutionId === institutionId
   );
   if (!student) {
     throw new Error("Student not found in this institution");
@@ -5333,7 +5330,7 @@ export function completeStudentOnboarding(
       (u) =>
         u.id !== user.id &&
         u.userType === "student" &&
-        (u.institutionId === institution.id || u.college === institution.name)
+        u.institutionId === institution.id
     ).length;
     if (usedSeats >= maxSeats) {
       throw new Error(

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   BookOpen,
@@ -25,10 +25,12 @@ import {
 import {
   buildEverydaySimpleExplanation,
   buildLessonAudioScript,
-  splitSpeechSentences,
   loadLessonBookmarks,
+  pickBestClearVoice,
+  pickLocalFallbackVoice,
   removeLessonBookmark,
   saveLessonBookmarks,
+  splitSpeechSentences,
   upsertLessonBookmark,
 } from "../../../domain/student-cockpit";
 
@@ -190,7 +192,14 @@ export function BeginnerExplainCard({
   const [everydayMode, setEverydayMode] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [speechSupported, setSpeechSupported] = useState(false);
+  const [activeChunkText, setActiveChunkText] = useState<string | null>(null);
+  const [activeProgressLabel, setActiveProgressLabel] = useState("");
+  const [activeVoiceLabel, setActiveVoiceLabel] = useState("");
   const speechSessionRef = useRef(0);
+  const voicesRef = useRef<SpeechSynthesisVoice[]>([]);
+  const activeUtterancesRef = useRef<SpeechSynthesisUtterance[]>([]);
+  const speechTimersRef = useRef<{ startTimer?: number; watchdogTimer?: number }>({});
+  const lastProgressAtRef = useRef(0);
   const [userScope, setUserScope] = useState("anon");
   const [noteOpen, setNoteOpen] = useState(false);
   const [isBookmarked, setIsBookmarked] = useState(false);
@@ -206,9 +215,51 @@ export function BeginnerExplainCard({
     [trackId, lessonTitle]
   );
 
+  const clearSpeechTimers = useCallback(() => {
+    if (speechTimersRef.current.startTimer !== undefined) {
+      window.clearTimeout(speechTimersRef.current.startTimer);
+      speechTimersRef.current.startTimer = undefined;
+    }
+    if (speechTimersRef.current.watchdogTimer !== undefined) {
+      window.clearInterval(speechTimersRef.current.watchdogTimer);
+      speechTimersRef.current.watchdogTimer = undefined;
+    }
+  }, []);
+
+  const stopSpeechPlayback = useCallback(() => {
+    speechSessionRef.current += 1;
+    clearSpeechTimers();
+    activeUtterancesRef.current = [];
+    if (typeof window !== "undefined" && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch {
+        // ignore browser synthesis teardown errors
+      }
+    }
+    setIsSpeaking(false);
+    setActiveChunkText(null);
+    setActiveProgressLabel("");
+    setActiveVoiceLabel("");
+  }, [clearSpeechTimers]);
+
   useEffect(() => {
     if (typeof window === "undefined") return;
-    setSpeechSupported("speechSynthesis" in window);
+    const supported = "speechSynthesis" in window;
+    setSpeechSupported(supported);
+    let detachVoices: (() => void) | undefined;
+    if (supported) {
+      const synth = window.speechSynthesis;
+      const syncVoices = () => {
+        const list = synth.getVoices?.() ?? [];
+        if (list.length > 0) {
+          voicesRef.current = list;
+        }
+      };
+      syncVoices();
+      synth.addEventListener?.("voiceschanged", syncVoices);
+      detachVoices = () => synth.removeEventListener?.("voiceschanged", syncVoices);
+    }
     let uid = "anon";
     try {
       const rawUser = window.localStorage.getItem("roleloop_user");
@@ -222,6 +273,9 @@ export function BeginnerExplainCard({
     setIsBookmarked(Boolean(saved));
     setNoteDraft(saved?.note ?? "");
     setNoteOpen(false);
+    return () => {
+      detachVoices?.();
+    };
   }, [bookmarkKey]);
 
   // Reset interactive zero-knowledge state & stop audio whenever the active lesson changes
@@ -230,18 +284,11 @@ export function BeginnerExplainCard({
     setAiLoading(false);
     setActiveTryId("normal");
     setQuickAnswerIdx(null);
-    if (typeof window !== "undefined" && "speechSynthesis" in window) {
-      speechSessionRef.current += 1;
-      window.speechSynthesis.cancel();
-    }
-    setIsSpeaking(false);
+    stopSpeechPlayback();
     return () => {
-      if (typeof window !== "undefined" && "speechSynthesis" in window) {
-        speechSessionRef.current += 1;
-        window.speechSynthesis.cancel();
-      }
+      stopSpeechPlayback();
     };
-  }, [lessonTitle, searchSource, trackId]);
+  }, [lessonTitle, searchSource, trackId, stopSpeechPlayback]);
 
   const isSql = useMemo(
     () => isActualSqlContext(trackId, codeSnippet, `${lessonTitle ?? ""} ${searchSource}`),
@@ -286,83 +333,228 @@ export function BeginnerExplainCard({
     [effectiveTitle, trackId, deepExamples.whatIsIt, deepExamples.whyTeamsUseIt]
   );
 
-  function pickBestClearVoice(voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice | null {
-    if (!voices.length) return null;
-    const scoreVoice = (v: SpeechSynthesisVoice): number => {
-      const name = v.name || "";
-      const lang = v.lang || "";
-      let score = 0;
-      if (/^en[-_]IN/i.test(lang)) score += 60;
-      else if (/^en[-_](US|GB|AU)/i.test(lang)) score += 35;
-      else if (/^en/i.test(lang)) score += 20;
-      else return -100;
-
-      // Prefer high-clarity neural / enhanced / studio voices over compact robotic ones
-      if (/(natural|neural|premium|enhanced|siri|google)/i.test(name)) score += 45;
-      if (/(neerja|isha|rishi|veena|prabhat|samantha|ava|allison|daniel|karen|serena|aria|jenny)/i.test(name)) {
-        score += 30;
-      }
-      if (/(compact|espeak|festival|eloquence|albert|bad news|bells|boing|bubbles|zarvox)/i.test(name)) {
-        score -= 80;
-      }
-      if (v.localService) score += 8;
-      return score;
-    };
-    const ranked = [...voices].sort((a, b) => scoreVoice(b) - scoreVoice(a));
-    return scoreVoice(ranked[0]!) > 0 ? ranked[0]! : null;
+  async function resolveAvailableVoices(): Promise<SpeechSynthesisVoice[]> {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return [];
+    const synth = window.speechSynthesis;
+    const cached = voicesRef.current.length > 0 ? voicesRef.current : synth.getVoices?.() ?? [];
+    if (cached.length > 0) {
+      voicesRef.current = cached;
+      return cached;
+    }
+    return new Promise((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        synth.removeEventListener?.("voiceschanged", onReady);
+        const list = synth.getVoices?.() ?? [];
+        if (list.length > 0) voicesRef.current = list;
+        resolve(list);
+      };
+      const onReady = () => finish();
+      synth.addEventListener?.("voiceschanged", onReady);
+      window.setTimeout(finish, 180);
+    });
   }
 
-  function handleToggleSpeech() {
+  async function handleToggleSpeech() {
     if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
     if (isSpeaking) {
-      speechSessionRef.current += 1;
-      window.speechSynthesis.cancel();
-      setIsSpeaking(false);
+      stopSpeechPlayback();
       return;
     }
 
     const sessionId = speechSessionRef.current + 1;
     speechSessionRef.current = sessionId;
-    window.speechSynthesis.cancel();
+    clearSpeechTimers();
+    activeUtterancesRef.current = [];
 
+    const synth = window.speechSynthesis;
+    try {
+      synth.cancel();
+    } catch {
+      // ignore cancel errors on idle engine
+    }
+
+    setIsSpeaking(true);
+    lastProgressAtRef.current = Date.now();
+
+    const voices = await resolveAvailableVoices();
+    if (speechSessionRef.current !== sessionId) return;
+
+    let currentVoice = pickBestClearVoice(voices);
+    const maxChunk = currentVoice && !currentVoice.localService ? 140 : 165;
     const script = buildLessonAudioScript({
       title: effectiveTitle,
       whatIsIt: deepExamples.whatIsIt,
       whyTeamsUseIt: deepExamples.whyTeamsUseIt,
       realLifePicture: deepExamples.analogy,
-      commonMistake: deepExamples.mistake,
+      commonMistake: deepExamples.spokenMistake || deepExamples.mistake,
     });
-    const sentences = splitSpeechSentences(script);
-    if (sentences.length === 0) return;
+    const chunks = splitSpeechSentences(script, maxChunk);
+    if (chunks.length === 0) {
+      stopSpeechPlayback();
+      return;
+    }
 
-    const voices = window.speechSynthesis.getVoices?.() ?? [];
-    const selectedVoice = pickBestClearVoice(voices);
-    setIsSpeaking(true);
-
-    const speakSentence = (idx: number) => {
-      if (speechSessionRef.current !== sessionId) return;
-      if (idx >= sentences.length) {
-        setIsSpeaking(false);
-        return;
-      }
-      const utter = new SpeechSynthesisUtterance(sentences[idx]!);
-      utter.lang = selectedVoice?.lang || "en-IN";
-      if (selectedVoice) utter.voice = selectedVoice;
-      utter.rate = 0.94;
-      utter.pitch = 1.0;
-      utter.volume = 1.0;
-      utter.onend = () => {
-        if (speechSessionRef.current !== sessionId) return;
-        speakSentence(idx + 1);
-      };
-      utter.onerror = () => {
-        if (speechSessionRef.current !== sessionId) return;
-        setIsSpeaking(false);
-      };
-      window.speechSynthesis.speak(utter);
+    const formatVoiceLabel = (voice: SpeechSynthesisVoice | null): string => {
+      if (!voice) return "Indian English Teacher";
+      const cleanName = voice.name
+        .replace(/Microsoft\s+/i, "")
+        .replace(/\s*-\s*English.*$/i, "")
+        .replace(/\s*Online\s*\(Natural\)/i, " Neural")
+        .trim();
+      return `${cleanName} (${voice.lang})`;
     };
 
-    speakSentence(0);
+    setActiveVoiceLabel(formatVoiceLabel(currentVoice));
+    setActiveChunkText(chunks[0]!);
+    setActiveProgressLabel(`1/${chunks.length}`);
+
+    let queuedUpTo = -1;
+    let completedCount = 0;
+    let usedLocalFailover = false;
+    let queueEpoch = 0;
+
+    const resetQueueAndSpeak = (
+      resumeIdx: number,
+      overrideVoice?: SpeechSynthesisVoice | null
+    ) => {
+      if (speechSessionRef.current !== sessionId) return;
+      queueEpoch += 1;
+      if (speechTimersRef.current.startTimer !== undefined) {
+        window.clearTimeout(speechTimersRef.current.startTimer);
+        speechTimersRef.current.startTimer = undefined;
+      }
+      if (overrideVoice !== undefined) {
+        currentVoice = overrideVoice;
+        setActiveVoiceLabel(formatVoiceLabel(currentVoice));
+      }
+      queuedUpTo = resumeIdx - 1;
+      activeUtterancesRef.current = [];
+      lastProgressAtRef.current = Date.now();
+      try {
+        synth.cancel();
+      } catch {
+        // ignore
+      }
+      speechTimersRef.current.startTimer = window.setTimeout(() => {
+        if (speechSessionRef.current !== sessionId) return;
+        try {
+          if (synth.paused) synth.resume();
+        } catch {
+          // ignore resume state error
+        }
+        lastProgressAtRef.current = Date.now();
+        enqueueChunk(resumeIdx);
+      }, 65);
+    };
+
+    const recoverWithLocalVoice = (resumeIdx: number) => {
+      usedLocalFailover = true;
+      resetQueueAndSpeak(resumeIdx, pickLocalFallbackVoice(voices));
+    };
+
+    const enqueueChunk = (idx: number) => {
+      if (speechSessionRef.current !== sessionId) return;
+      if (idx >= chunks.length || idx <= queuedUpTo) return;
+      queuedUpTo = idx;
+      const utterEpoch = queueEpoch;
+      const text = chunks[idx]!;
+      const utter = new SpeechSynthesisUtterance(text);
+      // Retain strong reference so browser GC never drops onend mid-sentence
+      activeUtterancesRef.current.push(utter);
+      utter.lang = currentVoice?.lang || "en-IN";
+      if (currentVoice) utter.voice = currentVoice;
+      utter.rate = currentVoice && /^en[-_]IN/i.test(currentVoice.lang) ? 0.94 : 0.91;
+      utter.pitch = 1.0;
+      utter.volume = 1.0;
+
+      utter.onstart = () => {
+        if (speechSessionRef.current !== sessionId || utterEpoch !== queueEpoch) return;
+        lastProgressAtRef.current = Date.now();
+        setActiveChunkText(text);
+        setActiveProgressLabel(`${idx + 1}/${chunks.length}`);
+        // Rolling 1-ahead pre-queue eliminates audible pause/stutter between sentences
+        if (idx + 1 < chunks.length) {
+          enqueueChunk(idx + 1);
+        }
+      };
+
+      utter.onboundary = () => {
+        if (speechSessionRef.current !== sessionId || utterEpoch !== queueEpoch) return;
+        lastProgressAtRef.current = Date.now();
+      };
+
+      utter.onend = () => {
+        if (speechSessionRef.current !== sessionId || utterEpoch !== queueEpoch) return;
+        lastProgressAtRef.current = Date.now();
+        completedCount = Math.max(completedCount, idx + 1);
+        if (completedCount >= chunks.length) {
+          stopSpeechPlayback();
+          return;
+        }
+        if (queuedUpTo < idx + 1) {
+          enqueueChunk(idx + 1);
+        }
+      };
+
+      utter.onerror = () => {
+        if (speechSessionRef.current !== sessionId || utterEpoch !== queueEpoch) return;
+        if (currentVoice && !currentVoice.localService && !usedLocalFailover) {
+          recoverWithLocalVoice(idx);
+          return;
+        }
+        stopSpeechPlayback();
+      };
+
+      try {
+        synth.speak(utter);
+      } catch {
+        stopSpeechPlayback();
+      }
+    };
+
+    // Yield briefly after cancel() so Chrome/Edge/WebKit finish flushing the prior queue cleanly
+    speechTimersRef.current.startTimer = window.setTimeout(() => {
+      if (speechSessionRef.current !== sessionId) return;
+      try {
+        if (synth.paused) synth.resume();
+      } catch {
+        // ignore resume state error
+      }
+      lastProgressAtRef.current = Date.now();
+      enqueueChunk(0);
+
+      // Watchdog guards against silent Chrome 15s stalls or dropped onend events
+      speechTimersRef.current.watchdogTimer = window.setInterval(() => {
+        if (speechSessionRef.current !== sessionId) return;
+        const elapsed = Date.now() - lastProgressAtRef.current;
+        if (elapsed > 13_500) {
+          if (currentVoice && !currentVoice.localService && !usedLocalFailover) {
+            recoverWithLocalVoice(Math.min(completedCount, chunks.length - 1));
+            return;
+          }
+          const nextIdx = completedCount;
+          if (nextIdx >= chunks.length) {
+            stopSpeechPlayback();
+          } else {
+            resetQueueAndSpeak(nextIdx);
+          }
+          return;
+        }
+        if (!synth.speaking && !synth.pending && elapsed > 2400) {
+          if (completedCount >= chunks.length) {
+            stopSpeechPlayback();
+          } else if (queuedUpTo + 1 < chunks.length) {
+            lastProgressAtRef.current = Date.now();
+            enqueueChunk(queuedUpTo + 1);
+          } else {
+            stopSpeechPlayback();
+          }
+        }
+      }, 1000);
+    }, 55);
   }
 
   function handleSaveBookmarkNote(removeIfBookmarkedOnly = false) {
@@ -444,9 +636,9 @@ export function BeginnerExplainCard({
           {speechSupported && (
             <button
               type="button"
-              onClick={handleToggleSpeech}
+              onClick={() => void handleToggleSpeech()}
               aria-pressed={isSpeaking}
-              title="Listen to plain-English audio explanation"
+              title="Listen to Indian English Audio Teacher explanation"
               className={`inline-flex items-center gap-1 min-h-[38px] sm:min-h-[28px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold cursor-pointer transition-colors ${
                 isSpeaking
                   ? "border-rose-500 bg-rose-500/12 text-rose-700 dark:text-rose-300"
@@ -454,7 +646,7 @@ export function BeginnerExplainCard({
               }`}
             >
               {isSpeaking ? <Square className="h-3 w-3 fill-current" /> : <Volume2 className="h-3 w-3 text-[#4F46E5] dark:text-[#A5B4FC]" />}
-              <span>{isSpeaking ? "Stop" : "Listen"}</span>
+              <span>{isSpeaking ? "Stop Audio" : "Listen"}</span>
             </button>
           )}
           <button
@@ -509,6 +701,28 @@ export function BeginnerExplainCard({
           </button>
         </div>
       </div>
+
+      {isSpeaking && activeChunkText && (
+        <section
+          aria-live="polite"
+          className="rounded-xl border border-[#4F46E5]/35 bg-[#4F46E5]/[0.07] px-3 py-2.5 space-y-1 text-[11.5px] shadow-[var(--sh-sm)]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#4F46E5] dark:text-[#A5B4FC]">
+              <Volume2 className="h-3 w-3 animate-pulse" />
+              Audio Teacher {activeProgressLabel ? `· ${activeProgressLabel}` : ""}
+            </span>
+            {activeVoiceLabel && (
+              <span className="font-mono text-[10px] font-semibold text-[var(--ink-3)] truncate max-w-[220px]">
+                {activeVoiceLabel}
+              </span>
+            )}
+          </div>
+          <p className="font-medium text-[var(--ink)] leading-relaxed break-words">
+            {activeChunkText}
+          </p>
+        </section>
+      )}
 
       {everydayMode && (
         <section className="rounded-xl border border-teal-500/35 bg-teal-500/[0.08] p-3 space-y-1.5 text-[11.5px] shadow-[var(--sh-sm)]">

@@ -84,7 +84,8 @@ function clampPct(value: number): number {
 }
 
 function csvEscape(value: string | number | null | undefined): string {
-  const s = String(value ?? "");
+  const raw = String(value ?? "");
+  const s = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   if (/[",\n\r]/.test(s)) {
     return `"${s.replace(/"/g, '""')}"`;
   }

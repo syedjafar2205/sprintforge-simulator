@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, FolderKanban, GraduationCap, HelpCircle, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, Sparkles, Terminal, Trophy, Users, Workflow, Wrench, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, Download, FolderKanban, GraduationCap, HelpCircle, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, Sparkles, Terminal, Trophy, Users, Workflow, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import {
   IDLE_HEARTBEAT_INTERVAL_MS,
@@ -16,7 +16,8 @@ import { ContactFormClient } from "../landing/ContactFormClient";
 import { BackButton } from "./BackButton";
 import { ExploreMenu } from "./ExploreMenu";
 import { PricingPlansSection } from "./PricingPlansSection";
-import { RoleLoopGuideAgent } from "./RoleLoopGuideAgent";
+import { PWA_INSTALL_TRIGGER_EVENT } from "./PwaInstallPrompt";
+import { HELP_COPILOT_TOGGLE_EVENT, RoleLoopGuideAgent } from "./RoleLoopGuideAgent";
 import { RoleLoopBrand } from "./RoleLoopLogo";
 import { RoleLoopIsoIcon, type IsoIconName } from "./RoleLoopIsoIcon";
 import { ProjectProductLogo } from "./ProjectProductLogo";
@@ -250,6 +251,21 @@ function SidebarNavLinks({
   );
 }
 
+function ScrollToTopOnRouteChange() {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const key = `${pathname}?${searchParams.toString()}`;
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [key]);
+
+  return null;
+}
+
 function getFallbackRouteForPath(pathname: string): string {
   if (pathname.startsWith("/flow") || pathname.startsWith("/tools")) {
     return "/workspace";
@@ -275,7 +291,16 @@ export function AppShell({
     readCachedUserAfterHydration()
   );
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [isStandaloneApp, setIsStandaloneApp] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const standalone =
+      window.matchMedia?.("(display-mode: standalone)")?.matches ||
+      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+    setIsStandaloneApp(Boolean(standalone));
+  }, []);
   const [moreToolsOpen, setMoreToolsOpen] = useState<boolean>(() => {
     if (!appShellMountedOnce || typeof window === "undefined") return false;
     try {
@@ -987,6 +1012,9 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex overflow-x-clip">
+      <Suspense fallback={null}>
+        <ScrollToTopOnRouteChange />
+      </Suspense>
       {/* Desktop Midnight Indigo Sidebar */}
       {!sidebarHidden && (
         <aside
@@ -1098,6 +1126,26 @@ export function AppShell({
               )
             )}
             {headerRight}
+            {!isStandaloneApp && (
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new Event(PWA_INSTALL_TRIGGER_EVENT))}
+                className="btn press lg:hidden !h-8 sm:!h-10 !px-2 sm:!px-2.5 shrink-0"
+                aria-label="Install RoleLoop App"
+                title="Install RoleLoop App to Home Screen"
+              >
+                <Download className="h-4 w-4 text-[var(--accent)] shrink-0" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new Event(HELP_COPILOT_TOGGLE_EVENT))}
+              className="btn press lg:hidden !h-8 sm:!h-10 !px-2 sm:!px-2.5 shrink-0"
+              aria-label="Ask RoleLoop Help Guide"
+              title="Ask RoleLoop AI Copilot"
+            >
+              <Sparkles className="h-4 w-4 text-[var(--accent)] shrink-0" />
+            </button>
             <button
               type="button"
               onClick={() => void handleToggleNotif()}
@@ -1163,6 +1211,25 @@ export function AppShell({
           className="rl-mobile-tabbar fixed bottom-0 left-0 right-0 z-[50] lg:hidden print:hidden border-t border-[var(--line-mid)] shadow-[0_-4px_20px_rgba(22,24,46,0.08)]"
         >
           <div className="grid grid-cols-5 h-[62px] max-w-lg mx-auto px-1">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open navigation"
+              className={`rl-mobile-tab-item flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 px-1 cursor-pointer ${
+                mobileOpen
+                  ? "text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold"
+                  : "text-[var(--ink-3)] font-semibold"
+              }`}
+            >
+              <span
+                className={`flex items-center justify-center rounded-full px-3 py-0.5 transition-colors ${
+                  mobileOpen ? "bg-[#4F46E5]/12 dark:bg-[#6366F1]/22" : "bg-transparent"
+                }`}
+              >
+                <Menu className="h-[19px] w-[19px]" />
+              </span>
+              <span className="text-[10.5px] leading-none tracking-tight">Menu</span>
+            </button>
             {[
               {
                 href: !isProLocked || starterVisualAllowed ? "/learn" : "/pricing?upgrade=pro",
@@ -1193,6 +1260,7 @@ export function AppShell({
                 key={tab.label}
                 href={tab.href}
                 onClick={() => {
+                  window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
                   const targetPath = tab.href.split("?")[0];
                   if (targetPath !== pathname) {
                     setNavigating(true);
@@ -1217,25 +1285,6 @@ export function AppShell({
                 <span className="text-[10.5px] leading-none tracking-tight">{tab.label}</span>
               </Link>
             ))}
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Open navigation"
-              className={`rl-mobile-tab-item flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 px-1 cursor-pointer ${
-                mobileOpen
-                  ? "text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold"
-                  : "text-[var(--ink-3)] font-semibold"
-              }`}
-            >
-              <span
-                className={`flex items-center justify-center rounded-full px-3 py-0.5 transition-colors ${
-                  mobileOpen ? "bg-[#4F46E5]/12 dark:bg-[#6366F1]/22" : "bg-transparent"
-                }`}
-              >
-                <Menu className="h-[19px] w-[19px]" />
-              </span>
-              <span className="text-[10.5px] leading-none tracking-tight">Menu</span>
-            </button>
           </div>
         </nav>
       </div>
@@ -1400,6 +1449,7 @@ export function AppShell({
           isPro: !isProLocked,
         }}
         hideFloatingTrigger={mobileOpen}
+        hideFloatingOnMobile
         onOpenSupport={() => setHelpModalOpen(true)}
         onOpenPricing={() => void openUpgradeModal()}
       />

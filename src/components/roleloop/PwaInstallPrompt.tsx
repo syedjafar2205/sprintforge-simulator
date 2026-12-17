@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Download, Share, Smartphone, X } from "lucide-react";
 
 interface BeforeInstallPromptEvent extends Event {
@@ -8,12 +8,15 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
+export const PWA_INSTALL_TRIGGER_EVENT = "roleloop:trigger-pwa-install";
+
 const DISMISS_STORAGE_KEY = "roleloop_pwa_prompt_dismissed_at";
 const DISMISS_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 export function PwaInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
+  const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
   const [platformMode, setPlatformMode] = useState<"android" | "ios" | null>(null);
   const [visible, setVisible] = useState(false);
   const [installing, setInstalling] = useState(false);
@@ -25,21 +28,6 @@ export function PwaInstallPrompt() {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
     }
 
-    const standalone =
-      window.matchMedia?.("(display-mode: standalone)")?.matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-    if (standalone) return;
-
-    try {
-      const dismissedRaw = localStorage.getItem(DISMISS_STORAGE_KEY);
-      const dismissedAt = dismissedRaw ? Number(dismissedRaw) : 0;
-      if (Number.isFinite(dismissedAt) && Date.now() - dismissedAt < DISMISS_TTL_MS) {
-        return;
-      }
-    } catch {
-      // ignore storage errors
-    }
-
     const ua = window.navigator.userAgent || "";
     const isIos =
       /iPhone|iPad|iPod/i.test(ua) ||
@@ -47,43 +35,72 @@ export function PwaInstallPrompt() {
     const isAndroid = /Android/i.test(ua);
     const isDesktopOs = /Windows NT|Win32|Win64|WOW64|X11|Linux x86_64|CrOS/i.test(ua);
 
-    // Strictly target Android & iOS mobile/tablet devices only — never Windows/macOS/Linux desktops
-    if ((!isAndroid && !isIos) || (isDesktopOs && !isAndroid && !isIos)) {
-      return;
-    }
-
     const onBeforeInstall = (e: Event) => {
-      if (!isAndroid) return;
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
-      setPlatformMode("android");
+      const promptEv = e as BeforeInstallPromptEvent;
+      deferredPromptRef.current = promptEv;
+      setDeferredPrompt(promptEv);
+      if (isAndroid) {
+        setPlatformMode("android");
+        setVisible(true);
+      }
+    };
+
+    const onInstalled = () => {
+      setVisible(false);
+      deferredPromptRef.current = null;
+      setDeferredPrompt(null);
+    };
+
+    const onManualTrigger = () => {
+      if (deferredPromptRef.current) {
+        void deferredPromptRef.current.prompt().catch(() => {
+          setPlatformMode(isIos ? "ios" : "android");
+          setVisible(true);
+        });
+        return;
+      }
+      setPlatformMode(isIos ? "ios" : "android");
       setVisible(true);
     };
 
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onInstalled);
+    window.addEventListener(PWA_INSTALL_TRIGGER_EVENT, onManualTrigger);
 
-    let fallbackTimer: number | null = null;
-    if (isIos) {
-      fallbackTimer = window.setTimeout(() => {
-        setPlatformMode("ios");
-        setVisible(true);
-      }, 1500);
-    } else if (isAndroid) {
-      fallbackTimer = window.setTimeout(() => {
-        setPlatformMode((prev) => prev ?? "android");
-        setVisible(true);
-      }, 2200);
+    const standalone =
+      window.matchMedia?.("(display-mode: standalone)")?.matches ||
+      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+    let dismissedRecently = false;
+    try {
+      const dismissedRaw = localStorage.getItem(DISMISS_STORAGE_KEY);
+      const dismissedAt = dismissedRaw ? Number(dismissedRaw) : 0;
+      if (Number.isFinite(dismissedAt) && Date.now() - dismissedAt < DISMISS_TTL_MS) {
+        dismissedRecently = true;
+      }
+    } catch {
+      // ignore storage errors
     }
 
-    const onInstalled = () => {
-      setVisible(false);
-      setDeferredPrompt(null);
-    };
-    window.addEventListener("appinstalled", onInstalled);
+    let fallbackTimer: number | null = null;
+    if (!standalone && !dismissedRecently && (isAndroid || isIos) && !(isDesktopOs && !isAndroid && !isIos)) {
+      if (isIos) {
+        fallbackTimer = window.setTimeout(() => {
+          setPlatformMode("ios");
+          setVisible(true);
+        }, 1500);
+      } else if (isAndroid) {
+        fallbackTimer = window.setTimeout(() => {
+          setPlatformMode((prev) => prev ?? "android");
+          setVisible(true);
+        }, 2200);
+      }
+    }
 
     return () => {
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
       window.removeEventListener("appinstalled", onInstalled);
+      window.removeEventListener(PWA_INSTALL_TRIGGER_EVENT, onManualTrigger);
       if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
     };
   }, []);

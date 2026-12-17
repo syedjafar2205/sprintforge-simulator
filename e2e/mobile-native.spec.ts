@@ -129,10 +129,36 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
     expect(box!.y + box!.height).toBeLessThanOrEqual(804);
   }
 
-  // Verify bottom tab bar Menu opens the native drawer & closes cleanly
-  await page.locator('nav[aria-label="Mobile app navigation"]').getByRole("button", { name: /Open navigation/i }).click();
+  // Verify bottom tab bar has Menu on the far left, opens native drawer & closes cleanly
+  const mobileTabBar = page.locator('nav[aria-label="Mobile app navigation"]');
+  const firstTabText = await mobileTabBar.locator("a, button").first().innerText();
+  expect(firstTabText.trim()).toBe("Menu");
+  await mobileTabBar.getByRole("button", { name: /Open navigation/i }).click();
   await expect(page.getByRole("button", { name: /Close navigation/i })).toBeVisible();
   await page.getByRole("button", { name: /Close navigation/i }).click();
+
+  // Verify top-right header has Install App + AI Help before Notifications bell on mobile
+  const installBtn = page.locator("header").getByRole("button", { name: /Install RoleLoop App/i });
+  const helpBtn = page.locator("header").getByRole("button", { name: /Ask RoleLoop Help Guide/i });
+  const bellBtn = page.locator("header").getByRole("button", { name: /Notifications/i });
+  await expect(installBtn).toBeVisible();
+  await expect(helpBtn).toBeVisible();
+  await expect(bellBtn).toBeVisible();
+  const helpBox = await helpBtn.boundingBox();
+  const bellBox = await bellBtn.boundingBox();
+  expect(helpBox).not.toBeNull();
+  expect(bellBox).not.toBeNull();
+  expect(helpBox!.x).toBeLessThan(bellBox!.x);
+
+  // Verify switching tabs via bottom bar resets scroll position to the very top
+  await page.goto("/workspace?tab=roadmap", { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(350);
+  await page.evaluate(() => window.scrollTo(0, 500));
+  await mobileTabBar.getByRole("link", { name: /^Learn$/i }).click();
+  await page.waitForURL(/\/learn/);
+  await page.waitForTimeout(250);
+  const scrollAfterNav = await page.evaluate(() => window.scrollY);
+  expect(scrollAfterNav).toBe(0);
 
   // 3. Spot-check iPhone Portrait 375x812 on key dense screens (IDE, Workflows, Qualifier, Portfolio)
   await page.setViewportSize({ width: 375, height: 812 });

@@ -50,6 +50,8 @@ interface FloatingPos {
   bottom: number;
 }
 
+export const HELP_COPILOT_TOGGLE_EVENT = "roleloop:toggle-help-copilot";
+
 const DEFAULT_POS: FloatingPos = { right: 16, bottom: 16 };
 const THREADS_STORAGE_KEY = "roleloop_guide_threads_v1";
 
@@ -103,11 +105,13 @@ export function RoleLoopGuideAgent({
   onOpenSupport,
   onOpenPricing,
   hideFloatingTrigger = false,
+  hideFloatingOnMobile = false,
 }: {
   userContext?: HelpUserContext;
   onOpenSupport: () => void;
   onOpenPricing: () => void;
   hideFloatingTrigger?: boolean;
+  hideFloatingOnMobile?: boolean;
 }) {
   const pathname = usePathname() || "/";
   const [open, setOpen] = useState(false);
@@ -212,6 +216,12 @@ export function RoleLoopGuideAgent({
       // ignore storage errors
     }
   }, [threads]);
+
+  useEffect(() => {
+    const onToggle = () => setOpen((prev) => !prev);
+    window.addEventListener(HELP_COPILOT_TOGGLE_EVENT, onToggle);
+    return () => window.removeEventListener(HELP_COPILOT_TOGGLE_EVENT, onToggle);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -769,10 +779,10 @@ export function RoleLoopGuideAgent({
         </div>
       )}
 
-      {/* Draggable / Floating AI Popup Trigger (hidden when mobile nav drawer is open or tight dialog placement hides it) */}
+      {/* Draggable / Floating AI Popup Trigger (hidden when mobile nav drawer is open, docked in mobile top bar, or tight dialog placement hides it) */}
       {!hideFloatingTrigger && !(open && placement.hideTriggerWhileOpen) && (
         <div
-          className="fixed z-[45] print:hidden select-none"
+          className={`fixed z-[45] print:hidden select-none ${hideFloatingOnMobile ? "hidden lg:block" : ""}`}
           style={{
             right: `${pos.right}px`,
             bottom: `calc(${viewport.width < 1024 ? Math.max(pos.bottom, 74) : pos.bottom}px + env(safe-area-inset-bottom, 0px))`,

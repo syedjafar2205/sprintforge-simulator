@@ -32,9 +32,10 @@ import {
   X,
 } from "lucide-react";
 import { RoleLoopBrand, RoleLoopLogo } from "../roleloop/RoleLoopLogo";
+import { RoleLoopIsoIcon, type IsoIconName } from "../roleloop/RoleLoopIsoIcon";
 import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
-import { RoleLoopSticker, type RoleLoopStickerName } from "../roleloop/RoleLoopSticker";
 import { RoleLoopSocialLinks } from "./RoleLoopSocialLinks";
+import { LaunchIsoInteractiveStudio, LaunchIsoStepArt } from "./LaunchIsoIllustrations";
 import { Button, Label, Mark, ThemeToggle } from "../roleloop/ui";
 
 export interface OpenAuthModalOptions {
@@ -887,6 +888,11 @@ export function LaunchExperience({
           </div>
         </section>
 
+        {/* Section 2.5: Interactive Cel-Shaded 3D Isometric Live Preview Studio */}
+        <LaunchIsoInteractiveStudio
+          onStartFree={() => onOpenAuth({ portal: "student", studentTab: "register" })}
+        />
+
         {/* Section 3: Centered Highlight Statement + 50/50 Workflow Graphic + 4 Step Cards */}
         <section
           id="workflow"
@@ -919,22 +925,27 @@ export function LaunchExperience({
                   {[
                     {
                       name: "Sprint Board",
+                      iso: "tool_sprint" as IsoIconName,
                       cls: "bg-[#EEF2FF] text-[#3730A3] border-[#4F46E5]/25 dark:bg-[#312E81]/60 dark:text-[#C7D2FE] dark:border-[#6366F1]/40",
                     },
                     {
                       name: "Code & PR Lab",
+                      iso: "tool_pr" as IsoIconName,
                       cls: "bg-[#ECFDF5] text-[#047857] border-[#10B981]/25 dark:bg-[#064E3B]/55 dark:text-[#A7F3D0] dark:border-[#34D399]/35",
                     },
                     {
                       name: "SQL Studio",
+                      iso: "tool_db" as IsoIconName,
                       cls: "bg-[#ECFEFF] text-[#0E7490] border-[#06B6D4]/25 dark:bg-[#164E63]/55 dark:text-[#A5F3FC] dark:border-[#22D3EE]/35",
                     },
                     {
                       name: "Design Specs",
+                      iso: "tool_ui" as IsoIconName,
                       cls: "bg-[#F5F3FF] text-[#5B21B6] border-[#7C3AED]/25 dark:bg-[#4C1D95]/55 dark:text-[#DDD6FE] dark:border-[#8B5CF6]/40",
                     },
                     {
                       name: "Error Monitor",
+                      iso: "tool_bug" as IsoIconName,
                       cls: "bg-[#FEF2F2] text-[#B91C1C] border-[#EF4444]/25 dark:bg-[#7F1D1D]/55 dark:text-[#FECACA] dark:border-[#F87171]/35",
                     },
                   ].map((tool, i) => (
@@ -943,6 +954,7 @@ export function LaunchExperience({
                       className={`rl-float-slow inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold shadow-[var(--sh-sm)] ${tool.cls}`}
                       style={{ animationDelay: `${i * 0.25}s` }}
                     >
+                      <RoleLoopIsoIcon name={tool.iso} size={16} />
                       {tool.name}
                     </span>
                   ))}
@@ -981,7 +993,7 @@ export function LaunchExperience({
                   {
                     step: "01",
                     title: "Plan & Spec",
-                    sticker: "kanban-move" as RoleLoopStickerName,
+                    art: "plan" as const,
                     badgeCls:
                       "bg-[#EEF2FF] text-[#3730A3] border-[#4F46E5]/25 dark:bg-[#312E81]/60 dark:text-[#C7D2FE] dark:border-[#6366F1]/40",
                     desc: "Read acceptance criteria on Sprint Board, review responsive spacing in Design Specs, and lock edge cases.",
@@ -989,7 +1001,7 @@ export function LaunchExperience({
                   {
                     step: "02",
                     title: "Code & Pull Requests",
-                    sticker: "terminal-cursor" as RoleLoopStickerName,
+                    art: "code" as const,
                     badgeCls:
                       "bg-[#ECFDF5] text-[#047857] border-[#10B981]/25 dark:bg-[#064E3B]/55 dark:text-[#A7F3D0] dark:border-[#34D399]/35",
                     desc: "Implement logic in Python, Java, or TypeScript, run SQL queries, and complete Code & PR Lab reviews.",
@@ -997,7 +1009,7 @@ export function LaunchExperience({
                   {
                     step: "03",
                     title: "Code Audit & CI Gate",
-                    sticker: "step-progress" as RoleLoopStickerName,
+                    art: "audit" as const,
                     badgeCls:
                       "bg-[#F5F3FF] text-[#5B21B6] border-[#7C3AED]/25 dark:bg-[#4C1D95]/55 dark:text-[#DDD6FE] dark:border-[#8B5CF6]/40",
                     desc: "Validate boundary failures, pass automated security checks, and resolve Error Monitor alerts.",
@@ -1005,7 +1017,7 @@ export function LaunchExperience({
                   {
                     step: "04",
                     title: "Verified Portfolio Proof",
-                    sticker: "certificate-earned" as RoleLoopStickerName,
+                    art: "proof" as const,
                     badgeCls:
                       "bg-[#EFF6FF] text-[#1D4ED8] border-[#3B82F6]/25 dark:bg-[#1E3A8A]/50 dark:text-[#BFDBFE] dark:border-[#60A5FA]/35",
                     desc: "Export realistic ATS resume bullets backed by shipped deliverables and verified portfolio links.",
@@ -1021,7 +1033,7 @@ export function LaunchExperience({
                       >
                         STEP {card.step}
                       </span>
-                      <RoleLoopSticker name={card.sticker} size={52} framed />
+                      <LaunchIsoStepArt kind={card.art} size={54} />
                     </div>
                     <h3 className="text-base font-extrabold text-[var(--ink)]">{card.title}</h3>
                     <p className="text-xs sm:text-[13px] text-[var(--ink-2)] leading-relaxed">
@@ -1045,7 +1057,7 @@ export function LaunchExperience({
                   </span>
                   <Cpu className="h-5 w-5 text-[#A78BFA]" />
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-2 pb-1 sm:pb-0">
                   {ROLE_CONTEXT_PILLS.map((role) => {
                     const active = role.id === currentRolePill.id;
                     return (
@@ -1053,7 +1065,7 @@ export function LaunchExperience({
                         key={role.id}
                         type="button"
                         onClick={() => setActiveRolePillId(role.id)}
-                        className={`rounded-[var(--r-sm)] border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer ${
+                        className={`shrink-0 whitespace-nowrap min-h-[38px] sm:min-h-0 rounded-[var(--r-sm)] border px-3.5 py-2 text-xs font-bold transition-colors cursor-pointer ${
                           active
                             ? "border-[#818CF8] bg-[#4F46E5]/40 text-white shadow-sm"
                             : "border-white/15 bg-white/[0.06] text-indigo-100/80 hover:border-white/35 hover:text-white"
@@ -1103,7 +1115,7 @@ export function LaunchExperience({
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-2 pb-1 sm:pb-0">
               {TRACK_PREVIEWS.map((track) => {
                 const active = track.id === currentTrack.id;
                 return (
@@ -1111,7 +1123,7 @@ export function LaunchExperience({
                     key={track.id}
                     type="button"
                     onClick={() => setActiveTrackId(track.id)}
-                    className={`rounded-[var(--r)] border px-4 py-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
+                    className={`shrink-0 whitespace-nowrap min-h-[40px] sm:min-h-0 rounded-[var(--r)] border px-4 py-2 text-xs sm:text-sm font-bold transition-colors cursor-pointer ${
                       active
                         ? "border-[#4F46E5] bg-[#4F46E5] text-white shadow-[var(--sh-sm)]"
                         : "border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink-2)] hover:border-[#4F46E5]/40 hover:text-[var(--ink)]"
@@ -1621,7 +1633,7 @@ export function LaunchExperience({
             </p>
           </div>
 
-          <div className="mt-4 pt-5 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-3 text-xs font-semibold text-[var(--ink-3)]">
+          <div className="mt-4 pt-5 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:pb-0 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-3 text-xs font-semibold text-[var(--ink-3)]">
             <div className="flex flex-wrap items-center gap-4">
               <span>&copy; 2026 RoleLoop. All rights reserved.</span>
               <Link href="/about" className="hover:underline">
@@ -1734,6 +1746,26 @@ export function LaunchExperience({
           </div>
         </div>
       )}
+      {/* Native Mobile App Sticky Bottom Launch CTA Bar */}
+      <div className="rl-mobile-tabbar fixed bottom-0 left-0 right-0 z-40 lg:hidden print:hidden border-t border-[var(--line-mid)] px-3 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom,0px))] shadow-[0_-4px_20px_rgba(22,24,46,0.08)]">
+        <div className="flex items-center gap-2 max-w-lg mx-auto">
+          <button
+            type="button"
+            onClick={() => onOpenAuth({ portal: "student", studentTab: "login" })}
+            className="btn press min-h-[42px] px-4 text-xs font-extrabold shrink-0"
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
+            className="btn press btn-primary flex-1 min-h-[42px] text-xs font-extrabold shadow-md shadow-[#4F46E5]/20"
+          >
+            Start Free on Day 1
+            <ArrowRight className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

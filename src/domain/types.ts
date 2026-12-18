@@ -505,6 +505,16 @@ export interface StudentToolWorkspace {
   passedPhaseIds?: string[];
   bugReviewIds?: string[];
   bugFixSolvedIds?: string[];
+  recentLearning?: Array<{
+    id: string;
+    kind: string;
+    title: string;
+    subtitle: string;
+    href: string;
+    percent: number;
+    progressLabel: string;
+    updatedAt: number;
+  }>;
   gitMergeSolvedIds?: string[];
   missedReviewTopicIds?: string[];
   playgroundSnippets?: SavedPlaygroundSnippet[];

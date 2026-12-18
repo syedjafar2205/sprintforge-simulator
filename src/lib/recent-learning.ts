@@ -127,6 +127,61 @@ export function upsertRecentLearning(
     .slice(0, MAX_RECENT_LEARNING);
 }
 
+let syncTimer: ReturnType<typeof setTimeout> | null = null;
+let lastSyncedSignature = "";
+
+function scheduleRecentLearningServerSync(items: RecentLearningItem[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (!window.localStorage.getItem("roleloop_user")) return;
+  } catch {
+    return;
+  }
+  const sig = items.map((i) => `${i.id}:${i.percent}:${i.title}`).join("|");
+  if (sig === lastSyncedSignature) return;
+  if (syncTimer) clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => {
+    syncTimer = null;
+    lastSyncedSignature = sig;
+    void fetch("/api/tools/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "save_state",
+        patch: { recentLearning: items },
+      }),
+    }).catch(() => {});
+  }, 1500);
+}
+
+export function mergeAndStoreServerRecentLearning(
+  serverItems: unknown,
+  scope?: string
+): RecentLearningItem[] {
+  if (typeof window === "undefined" || !Array.isArray(serverItems)) {
+    return readRecentLearning(scope);
+  }
+  const local = readRecentLearning(scope);
+  const byId = new Map<string, RecentLearningItem>();
+  for (const item of [...serverItems.map(sanitizeItem), ...local]) {
+    if (!item) continue;
+    const prev = byId.get(item.id);
+    if (!prev || item.updatedAt > prev.updatedAt) {
+      byId.set(item.id, item);
+    }
+  }
+  const merged = Array.from(byId.values())
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, MAX_RECENT_LEARNING);
+  try {
+    window.localStorage.setItem(resolveStorageKey(scope), JSON.stringify(merged));
+    window.dispatchEvent(new Event(RECENT_LEARNING_UPDATED_EVENT));
+  } catch {
+    // ignore storage errors
+  }
+  return merged;
+}
+
 export function recordRecentLearning(
   item: Omit<RecentLearningItem, "updatedAt"> & { updatedAt?: number },
   scope?: string
@@ -141,6 +196,7 @@ export function recordRecentLearning(
   } catch {
     // ignore storage quota errors
   }
+  scheduleRecentLearningServerSync(next);
   return next;
 }
 

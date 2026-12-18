@@ -174,7 +174,9 @@ export async function POST(request: Request) {
       (k) =>
         k !== "playgroundSnippets" &&
         k !== "masteredTopicIds" &&
-        k !== "wrongAnswerQueue"
+        k !== "wrongAnswerQueue" &&
+        k !== "bugFixSolvedIds" &&
+        k !== "recentLearning"
     );
     if (hasProOnlyFields) {
       const proErr = enforceStudentPlanAccess(session, "pro_tools");
@@ -282,6 +284,50 @@ export async function POST(request: Request) {
             .filter(Boolean)
         )
       ).slice(0, 30);
+    }
+    if (Array.isArray(patch.recentLearning)) {
+      const allowedKinds = new Set([
+        "visual_track",
+        "ai_academy",
+        "workspace_project",
+        "bug_drill",
+        "coding_arena",
+        "qualifier",
+        "interviews",
+      ]);
+      const seenIds = new Set<string>();
+      const cleanRecent: NonNullable<StudentToolWorkspace["recentLearning"]> = [];
+      for (const raw of patch.recentLearning.slice(0, 10)) {
+        if (!raw || typeof raw !== "object") continue;
+        const r = raw as Record<string, unknown>;
+        const id = sanitizeText(String(r.id ?? ""), 80);
+        const kind = typeof r.kind === "string" && allowedKinds.has(r.kind) ? r.kind : "";
+        const href = typeof r.href === "string" ? r.href.trim().slice(0, 180) : "";
+        if (!id || !kind || seenIds.has(id) || !href.startsWith("/") || href.startsWith("//")) {
+          continue;
+        }
+        seenIds.add(id);
+        const pct =
+          typeof r.percent === "number" && Number.isFinite(r.percent)
+            ? Math.max(0, Math.min(100, Math.round(r.percent)))
+            : 0;
+        const updatedAt =
+          typeof r.updatedAt === "number" && Number.isFinite(r.updatedAt)
+            ? Math.max(0, Math.floor(r.updatedAt))
+            : Date.now();
+        cleanRecent.push({
+          id,
+          kind,
+          title: sanitizeText(String(r.title ?? "Learning Item"), 90),
+          subtitle: sanitizeText(String(r.subtitle ?? ""), 100),
+          href,
+          percent: pct,
+          progressLabel: sanitizeText(String(r.progressLabel ?? `${pct}%`), 48),
+          updatedAt,
+        });
+        if (cleanRecent.length >= 5) break;
+      }
+      sanitizedPatch.recentLearning = cleanRecent;
     }
     if (Array.isArray(patch.gitMergeSolvedIds)) {
       sanitizedPatch.gitMergeSolvedIds = Array.from(

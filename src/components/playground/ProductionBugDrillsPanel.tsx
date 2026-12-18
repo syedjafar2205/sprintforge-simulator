@@ -1,19 +1,21 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
   Bug,
+  Check,
   CheckCircle2,
   Lightbulb,
   Loader2,
   Play,
   RotateCcw,
+  Share2,
   Terminal,
   XCircle,
 } from "lucide-react";
 import {
-  evaluateProductionBugDrill,
+  evaluateProductionBugDrillAsync,
   PRODUCTION_BUG_DRILLS,
   type BugDrillEvaluation,
   type BugDrillLanguage,
@@ -43,6 +45,37 @@ export function ProductionBugDrillsPanel() {
   const [evaluation, setEvaluation] = useState<BugDrillEvaluation | null>(null);
   const [runningTests, setRunningTests] = useState(false);
   const [showHint, setShowHint] = useState(false);
+  const [sharedOk, setSharedOk] = useState(false);
+
+  // Hydrate solved Bug Drills from Postgres so laptop & phone stay in sync
+  useEffect(() => {
+    let active = true;
+    try {
+      if (!window.localStorage.getItem("roleloop_user")) return;
+    } catch {
+      return;
+    }
+    void fetch("/api/tools/state", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { workspace?: { bugFixSolvedIds?: string[] } } | null) => {
+        if (!active || !data?.workspace?.bugFixSolvedIds) return;
+        const remoteIds = data.workspace.bugFixSolvedIds.filter((x): x is string => typeof x === "string");
+        if (remoteIds.length === 0) return;
+        setSolvedIds((prev) => {
+          const merged = Array.from(new Set([...prev, ...remoteIds]));
+          try {
+            window.localStorage.setItem(SOLVED_STORAGE_KEY, JSON.stringify(merged));
+          } catch {
+            // ignore storage errors
+          }
+          return merged;
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredDrills = useMemo(() => {
     if (langFilter === "all") return PRODUCTION_BUG_DRILLS;
@@ -80,10 +113,10 @@ export function ProductionBugDrillsPanel() {
     }
   }
 
-  function handleRunRegressionTests() {
+  async function handleRunRegressionTests() {
     setRunningTests(true);
-    window.setTimeout(() => {
-      const result = evaluateProductionBugDrill(activeDrill.id, currentCode);
+    try {
+      const result = await evaluateProductionBugDrillAsync(activeDrill.id, currentCode);
       setEvaluation(result);
       let nextSolved = solvedIds;
       if (result.passedAll && !solvedIds.includes(activeDrill.id)) {
@@ -94,6 +127,14 @@ export function ProductionBugDrillsPanel() {
         } catch {
           // ignore storage errors
         }
+        void fetch("/api/tools/state", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "save_state",
+            patch: { bugFixSolvedIds: nextSolved },
+          }),
+        }).catch(() => {});
       }
       recordRecentLearning({
         id: "lab:bug_drills",
@@ -104,8 +145,27 @@ export function ProductionBugDrillsPanel() {
         percent: clampRealPercent(nextSolved.length, PRODUCTION_BUG_DRILLS.length),
         progressLabel: `${nextSolved.length}/${PRODUCTION_BUG_DRILLS.length} solved`,
       });
+    } finally {
       setRunningTests(false);
-    }, 90);
+    }
+  }
+
+  async function handleShareSolved() {
+    const shareText = `Resolved real production bug ${activeDrill.ticketKey} (${activeDrill.language.toUpperCase()}): "${activeDrill.title}" on RoleLoop — ${solvedIds.length}/${PRODUCTION_BUG_DRILLS.length} incidents fixed. https://www.roleloop.in/playground?lab=bug_drills`;
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({
+          title: `RoleLoop ${activeDrill.ticketKey} Resolved`,
+          text: shareText,
+        });
+      } else {
+        await navigator.clipboard.writeText(shareText);
+      }
+      setSharedOk(true);
+      window.setTimeout(() => setSharedOk(false), 2000);
+    } catch {
+      // ignore cancelled share
+    }
   }
 
   function handleReset() {
@@ -348,10 +408,20 @@ export function ProductionBugDrillsPanel() {
                 </ul>
 
                 {evaluation.passedAll && (
-                  <p className="text-[11.5px] text-[var(--ink-2)] border-t border-[var(--line-soft)] pt-2">
-                    <strong className="text-[var(--ink)]">Post-Mortem Takeaway:</strong>{" "}
-                    {activeDrill.rootCauseSummary}
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line-soft)] pt-2">
+                    <p className="text-[11.5px] text-[var(--ink-2)] flex-1 min-w-[200px]">
+                      <strong className="text-[var(--ink)]">Post-Mortem Takeaway:</strong>{" "}
+                      {activeDrill.rootCauseSummary}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void handleShareSolved()}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-[var(--surface)] hover:bg-emerald-500/10 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300 cursor-pointer shrink-0"
+                    >
+                      {sharedOk ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
+                      {sharedOk ? "Copied!" : "Share Fix"}
+                    </button>
+                  </div>
                 )}
               </div>
             )}

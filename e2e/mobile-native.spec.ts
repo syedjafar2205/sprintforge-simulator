@@ -129,12 +129,18 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
     expect(box!.y + box!.height).toBeLessThanOrEqual(804);
   }
 
-  // Verify bottom tab bar has Menu on the far left, opens native drawer & closes cleanly
+  // Verify bottom tab bar has Menu on the far left, opens native drawer, Hide/Show section arrow works & closes cleanly
   const mobileTabBar = page.locator('nav[aria-label="Mobile app navigation"]');
   const firstTabText = await mobileTabBar.locator("a, button").first().innerText();
   expect(firstTabText.trim()).toBe("Menu");
   await mobileTabBar.getByRole("button", { name: /Open navigation/i }).click();
   await expect(page.getByRole("button", { name: /Close navigation/i })).toBeVisible();
+  const hideLearnBtn = page.getByRole("button", { name: /Hide Learn section/i });
+  await expect(hideLearnBtn).toBeVisible();
+  await hideLearnBtn.click();
+  await expect(page.getByRole("button", { name: /Show Learn section/i })).toBeVisible();
+  await page.getByRole("button", { name: /Show Learn section/i }).click();
+  await expect(page.getByRole("button", { name: /Hide Learn section/i })).toBeVisible();
   await page.getByRole("button", { name: /Close navigation/i }).click();
 
   // Verify top-right header has Install App + AI Help before Notifications bell on mobile

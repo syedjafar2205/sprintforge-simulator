@@ -52,7 +52,13 @@ import type {
 } from "../../domain/visual-syllabus/types";
 import { AppShell } from "../roleloop/AppShell";
 import { ContinueLearningShelf } from "../roleloop/ContinueLearningShelf";
-import { clampRealPercent, recordRecentLearning } from "../../lib/recent-learning";
+import {
+  clampRealPercent,
+  mergeAndStoreServerRecentLearning,
+  recordRecentLearning,
+} from "../../lib/recent-learning";
+import { computeEvidenceSkillMatrix } from "../../domain/skill-matrix";
+import { computeWeeklyRoleMilestones } from "../../domain/weekly-milestones";
 import {
   LEARN_WALKTHROUGH_STEPS,
   LobbyTourButton,
@@ -218,6 +224,9 @@ export function VisualStudioShell({
   const [planAllowed, setPlanAllowed] = useState(true);
   const [fullHubAllowed, setFullHubAllowed] = useState(true);
   const [completedIds, setCompletedIds] = useState<string[]>([]);
+  const [cloudBugSolvedCount, setCloudBugSolvedCount] = useState(0);
+  const [cloudOaPassedCount, setCloudOaPassedCount] = useState(0);
+  const [cloudSprintDaysCount, setCloudSprintDaysCount] = useState(0);
   const [learnReady, setLearnReady] = useState(false);
   const [learnPageMode, setLearnPageMode] = useState<"lesson" | "quiz">("lesson");
   const [dailyPlanExpanded, setDailyPlanExpanded] = useState(false);
@@ -300,6 +309,35 @@ export function VisualStudioShell({
   }, [completedIds]);
 
   const activeTrack = loadedTracks[trackId] ?? null;
+  const weeklyMilestones = useMemo(
+    () =>
+      computeWeeklyRoleMilestones({
+        masteredLessonsCount: completedIds.length,
+        bugDrillsSolvedCount: cloudBugSolvedCount,
+        completedSprintDaysCount: cloudSprintDaysCount,
+        codingOrQuizCount: cloudOaPassedCount + (completedIds.length > 0 ? 1 : 0),
+      }),
+    [completedIds.length, cloudBugSolvedCount, cloudSprintDaysCount, cloudOaPassedCount]
+  );
+
+  const skillFocus = useMemo(
+    () =>
+      computeEvidenceSkillMatrix({
+        masteredTopicIds: completedIds,
+        oaPassedCount: cloudOaPassedCount,
+        independentSolves: 0,
+        dailyDeliverablesCount: cloudSprintDaysCount,
+        completedSubtasksCount: 0,
+        bugDrillsSolvedCount: cloudBugSolvedCount,
+        rolesCoveredCount: cloudSprintDaysCount > 0 ? 1 : 0,
+        qualifierQualifiedCount: 0,
+        interviewAverageScore: 0,
+        publishedWorkflowsCount: 0,
+        hasQualityGatePass: false,
+      }).nextRecommendedSkill,
+    [completedIds, cloudOaPassedCount, cloudSprintDaysCount, cloudBugSolvedCount]
+  );
+
   const activeModule = activeTrack
     ? (activeTrack.modules[moduleIdx] ?? activeTrack.modules[0])
     : undefined;
@@ -338,8 +376,18 @@ export function VisualStudioShell({
     ])
       .then(
         ([dailyData, toolState]: [
-          { user?: User } | null,
-          { workspace?: { masteredTopicIds?: string[] } } | null,
+          {
+            user?: User;
+            dailyState?: { completedTasks?: unknown[] };
+          } | null,
+          {
+            workspace?: {
+              masteredTopicIds?: string[];
+              bugFixSolvedIds?: string[];
+              oaResults?: unknown[];
+              recentLearning?: unknown[];
+            };
+          } | null,
         ]) => {
           if (!active) return;
           const uid = dailyData?.user?.id || "anon";
@@ -349,6 +397,20 @@ export function VisualStudioShell({
             const ps = getUserPlanStatus(dailyData.user);
             setPlanAllowed(ps.canUseVisualHub || ps.canUseStarterVisualTrack);
             setFullHubAllowed(ps.canUseVisualHub);
+          }
+          setCloudSprintDaysCount(
+            Array.isArray(dailyData?.dailyState?.completedTasks)
+              ? dailyData!.dailyState!.completedTasks!.length
+              : 0
+          );
+          if (Array.isArray(toolState?.workspace?.bugFixSolvedIds)) {
+            setCloudBugSolvedCount(toolState!.workspace!.bugFixSolvedIds!.length);
+          }
+          if (Array.isArray(toolState?.workspace?.oaResults)) {
+            setCloudOaPassedCount(toolState!.workspace!.oaResults!.length);
+          }
+          if (Array.isArray(toolState?.workspace?.recentLearning)) {
+            mergeAndStoreServerRecentLearning(toolState!.workspace!.recentLearning!, uid);
           }
 
           let localIds: string[] = [];
@@ -1131,6 +1193,15 @@ export function VisualStudioShell({
               <span className="text-xs font-extrabold text-[var(--ink)] truncate">
                 {dailyDoneCount}/{dailyPlan.tasks.length} Done
               </span>
+              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums shrink-0">
+                Week {weeklyMilestones.completedCount}/{weeklyMilestones.totalCount}
+              </span>
+              <Link
+                href={skillFocus.practiceHref}
+                className="hidden md:inline-flex items-center gap-1 rounded-full border border-[#4F46E5]/30 bg-[#4F46E5]/8 px-2 py-0.5 text-[10.5px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] no-underline hover:bg-[#4F46E5]/15 shrink-0"
+              >
+                Next Skill: {skillFocus.label} →
+              </Link>
               <span className="hidden sm:inline text-[11px] font-semibold text-[var(--ink-2)] truncate">
                 · Target: {dailyPlan.pack.shortLabel} ({dailyPlan.pack.dailyFocusLabel})
               </span>
@@ -1158,6 +1229,32 @@ export function VisualStudioShell({
 
           {dailyPlanExpanded && (
             <div className="mt-2.5 pt-2.5 border-t border-[var(--line-soft)] space-y-2.5">
+              {/* Honest Auto-Checked Weekly Milestones */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                {weeklyMilestones.items.map((m) => (
+                  <Link
+                    key={m.id}
+                    href={m.href}
+                    className={`rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px] font-bold no-underline transition-colors ${
+                      m.done
+                        ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+                        : "border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink)] hover:border-[#4F46E5]/40"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <CheckCircle2
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                          m.done ? "text-emerald-600" : "text-[var(--ink-4)]"
+                        }`}
+                      />
+                      <span className="truncate">{m.label}</span>
+                    </span>
+                    <span className="font-mono text-[10px] shrink-0 tabular-nums">
+                      {m.current}/{m.target}
+                    </span>
+                  </Link>
+                ))}
+              </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-[11px] font-extrabold text-[var(--ink-2)] uppercase tracking-wider font-mono">
                   Pick Target Role Pack

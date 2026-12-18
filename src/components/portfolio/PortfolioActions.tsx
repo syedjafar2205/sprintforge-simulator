@@ -1,7 +1,11 @@
 "use client";
 
 import React, { useState } from "react";
-import { Award, Check, Download, FileText, Share2 } from "lucide-react";
+import { Award, Check, Download, FileText, Link2, Loader2, Share2 } from "lucide-react";
+import {
+  buildAuthenticProjectBundle,
+  downloadAuthenticProjectZip,
+} from "../../lib/project-code-export";
 import {
   buildLinkedInShareUrl,
   buildPortfolioShareUrl,
@@ -63,6 +67,8 @@ export function PortfolioActions({
   tone?: "default" | "hero";
 }) {
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+  const [exportingZip, setExportingZip] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
   const [tourOpen, setTourOpen, closeTour] = useFirstTimeScreenTour(
@@ -82,6 +88,46 @@ export function PortfolioActions({
       setTimeout(() => setCopiedUrl(false), 2200);
     } catch {
       // ignore clipboard errors
+    }
+  }
+
+  async function handleCopyInviteUrl() {
+    const safeUser = encodeURIComponent((username || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40));
+    const origin =
+      typeof window !== "undefined" ? window.location.origin : "https://www.roleloop.in";
+    const inviteUrl = `${origin}/?ref=${safeUser}`;
+    try {
+      await navigator.clipboard.writeText(inviteUrl);
+      setCopiedInvite(true);
+      setTimeout(() => setCopiedInvite(false), 2200);
+    } catch {
+      // ignore clipboard errors
+    }
+  }
+
+  async function handleExportProjectZip() {
+    if (!deliverables || deliverables.length === 0) return;
+    setExportingZip(true);
+    try {
+      const bundle = buildAuthenticProjectBundle({
+        studentName: studentName || username,
+        githubUsername: username,
+        projectNumber: Math.max(1, completedProjectsCount ?? 1),
+        projectName: projectTitle || "RoleLoop Engineering Project",
+        projectDomain: "Software Engineering",
+        roleName: deliverables[0]?.roleName || "Software Engineer",
+        stackLabel: techStack?.join(", ") || "Full-Stack",
+        completedTasks: deliverables.map((d, idx) => ({
+          calendarDay: d.day ?? idx + 1,
+          roleName: d.roleName || "Software Engineer",
+          title: d.taskTitle || `Verified Task ${idx + 1}`,
+          submissionNotes: d.notes ?? null,
+          score: d.score ?? null,
+        })),
+      });
+      await downloadAuthenticProjectZip(bundle);
+    } finally {
+      setExportingZip(false);
     }
   }
 
@@ -232,6 +278,55 @@ export function PortfolioActions({
         <Share2 className={`h-3.5 w-3.5 ${isHero ? "text-indigo-200" : ""}`} />
         Share on LinkedIn
       </a>
+      {deliverables && deliverables.length > 0 &&
+        (isHero ? (
+          <button
+            type="button"
+            disabled={exportingZip}
+            className={heroGlassBtn}
+            onClick={() => void handleExportProjectZip()}
+          >
+            {exportingZip ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-200" />
+            ) : (
+              <Download className="h-3.5 w-3.5 text-indigo-200" />
+            )}
+            {exportingZip ? "Zipping…" : "Export Code (.zip)"}
+          </button>
+        ) : (
+          <Button
+            size="sm"
+            disabled={exportingZip}
+            className="justify-center"
+            onClick={() => void handleExportProjectZip()}
+          >
+            {exportingZip ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            {exportingZip ? "Zipping…" : "Export Code (.zip)"}
+          </Button>
+        ))}
+      {isHero ? (
+        <button
+          type="button"
+          className={heroGlassBtn}
+          onClick={() => void handleCopyInviteUrl()}
+        >
+          {copiedInvite ? (
+            <Check className="h-3.5 w-3.5 text-emerald-300" />
+          ) : (
+            <Link2 className="h-3.5 w-3.5 text-indigo-200" />
+          )}
+          {copiedInvite ? "Invite Link Copied!" : "Invite Friends"}
+        </button>
+      ) : (
+        <Button size="sm" className="justify-center" onClick={() => void handleCopyInviteUrl()}>
+          {copiedInvite ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
+          {copiedInvite ? "Invite Link Copied!" : "Invite Friends"}
+        </Button>
+      )}
 
       <LobbyWalkthrough
         steps={PORTFOLIO_WALKTHROUGH_STEPS}

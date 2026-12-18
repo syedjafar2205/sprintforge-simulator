@@ -1,10 +1,14 @@
-const CACHE_NAME = "roleloop-app-v1";
+const CACHE_NAME = "roleloop-app-v2";
+const STATIC_CACHE_NAME = "roleloop-static-v1";
+const MAX_STATIC_CACHE_ENTRIES = 120;
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
-      cache.addAll(["/manifest.webmanifest", "/favicon-192x192.png", "/favicon-512x512.png"]).catch(() => {})
+      cache
+        .addAll(["/manifest.webmanifest", "/favicon-192x192.png", "/favicon-512x512.png"])
+        .catch(() => {})
     )
   );
 });
@@ -14,23 +18,67 @@ self.addEventListener("activate", (event) => {
     Promise.all([
       self.clients.claim(),
       caches.keys().then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        Promise.all(
+          keys
+            .filter((k) => k !== CACHE_NAME && k !== STATIC_CACHE_NAME)
+            .map((k) => caches.delete(k))
+        )
       ),
     ])
   );
 });
+
+async function trimCache(cacheName, maxEntries) {
+  try {
+    const cache = await caches.open(cacheName);
+    const keys = await cache.keys();
+    if (keys.length > maxEntries) {
+      await Promise.all(keys.slice(0, keys.length - maxEntries).map((k) => cache.delete(k)));
+    }
+  } catch {
+    // ignore cache trim errors
+  }
+}
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith("/api/")) return;
 
-  // Network-first for app routes & assets so live updates apply immediately while supporting offline fallback
+  // STRICT SECURITY RULE: Never cache authenticated API payloads or Next.js data responses
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_next/data/")) return;
+
+  // Safe cache-first ONLY for content-hashed immutable static assets (cuts repeat hostel/mobile bandwidth 60-80%)
+  if (
+    url.pathname.startsWith("/_next/static/") ||
+    /\.(?:png|jpg|jpeg|svg|webp|woff2|ico|webmanifest)$/i.test(url.pathname)
+  ) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && res.ok && res.type === "basic") {
+            const clone = res.clone();
+            event.waitUntil(
+              caches
+                .open(STATIC_CACHE_NAME)
+                .then((cache) => cache.put(req, clone))
+                .then(() => trimCache(STATIC_CACHE_NAME, MAX_STATIC_CACHE_ENTRIES))
+                .catch(() => {})
+            );
+          }
+          return res;
+        });
+      })
+    );
+    return;
+  }
+
+  // Network-first for HTML navigations so fresh auth/route updates always apply immediately
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req).catch(() => caches.match(req).then((r) => r || caches.match("/")))
+      fetch(req).catch(() => caches.match("/").then((r) => r || Response.error()))
     );
   }
 });

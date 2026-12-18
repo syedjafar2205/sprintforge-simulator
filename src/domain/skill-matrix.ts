@@ -15,6 +15,7 @@ export interface EvidenceSkillMatrixInput {
   independentSolves: number;
   dailyDeliverablesCount: number;
   completedSubtasksCount: number;
+  bugDrillsSolvedCount?: number;
   rolesCoveredCount: number;
   qualifierQualifiedCount: number;
   interviewAverageScore: number;
@@ -112,14 +113,18 @@ export function computeEvidenceSkillMatrix(
       id: "production-debugging",
       label: "Production Debugging",
       level:
-        input.completedSubtasksCount >= 3 || (input.dailyDeliverablesCount >= 2 && input.oaPassedCount >= 2)
+        (input.bugDrillsSolvedCount ?? 0) >= 3 ||
+        input.completedSubtasksCount >= 3 ||
+        (input.dailyDeliverablesCount >= 2 && input.oaPassedCount >= 2)
           ? "verified"
-          : input.completedSubtasksCount >= 1 || input.dailyDeliverablesCount >= 1
+          : (input.bugDrillsSolvedCount ?? 0) >= 1 ||
+              input.completedSubtasksCount >= 1 ||
+              input.dailyDeliverablesCount >= 1
             ? "practicing"
             : "not_started",
       evidenceSummary:
-        input.completedSubtasksCount > 0
-          ? `${input.completedSubtasksCount} engineering subtasks & bug fixes verified`
+        (input.bugDrillsSolvedCount ?? 0) > 0 || input.completedSubtasksCount > 0
+          ? `${input.bugDrillsSolvedCount ?? 0} bug drill(s) fixed · ${input.completedSubtasksCount} subtask(s) verified`
           : "Solve real production incident tickets in Bug Drills",
       practiceHref: "/playground?lab=bug_drills",
       practiceLabel: "Open Bug Drills",

@@ -291,6 +291,7 @@ export default async function PortfolioPage({
               independentSolves: portfolio.interviewBankStats.independentSolves,
               dailyDeliverablesCount: portfolio.dailyDeliverables.length,
               completedSubtasksCount: portfolio.completedSubtasks.length,
+              bugDrillsSolvedCount: portfolio.bugFixSolvedIds?.length ?? 0,
               rolesCoveredCount: portfolio.rolesCoveredCount,
               qualifierQualifiedCount: portfolio.qualifierQualifiedCount,
               interviewAverageScore: portfolio.interviewAverageScore ?? 0,

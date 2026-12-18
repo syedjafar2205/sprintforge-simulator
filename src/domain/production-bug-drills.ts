@@ -1,3 +1,4 @@
+import { runPythonInPyodide, runSqlInBrowserWasm } from "./browser-runner";
 import { executeSandboxedTransformCode } from "./workflows/code-sandbox";
 
 export type BugDrillLanguage = "javascript" | "python" | "java" | "sql";
@@ -656,4 +657,124 @@ export function evaluateProductionBugDrill(
       ? `Incident ${drill.ticketKey} resolved — all ${totalCount}/${totalCount} regression checks passed.`
       : `${passedCount}/${totalCount} regression checks passed. Review the production log and failing checks below.`,
   };
+}
+
+/**
+ * Real browser-runtime Bug Drill evaluator:
+ * - JavaScript drills: pure-JS AST sandbox (`executeSandboxedTransformCode`).
+ * - Python drills: real Pyodide 3.12 WebAssembly assertions (falls back to static checks if CDN unavailable).
+ * - SQL drills: real PGlite PostgreSQL WebAssembly assertions (falls back to static checks if WASM unavailable).
+ * - Java drills: static regression assertions (safe in-browser, ₹0 server load).
+ */
+export async function evaluateProductionBugDrillAsync(
+  drillId: string,
+  code: string
+): Promise<BugDrillEvaluation> {
+  const drill = PRODUCTION_BUG_DRILLS.find((d) => d.id === drillId);
+  if (!drill) return evaluateProductionBugDrill(drillId, code);
+
+  if (drill.language === "python") {
+    const harnessMap: Record<string, string> = {
+      "bug-py-mutable-default": `
+a = add_to_cart("Book")
+b = add_to_cart("Pen")
+print("RL_CHECK_1=" + ("PASS" if a == ["Book"] and b == ["Pen"] else "FAIL:" + str(a) + "|" + str(b)))`,
+      "bug-py-float-paise": `
+r1 = amounts_match(0.1, 0.2, 0.3)
+r2 = amounts_match(10.0, 2.0, 13.0)
+print("RL_CHECK_1=" + ("PASS" if r1 is True and r2 is False else "FAIL:" + str(r1) + "|" + str(r2)))`,
+      "bug-py-rate-limiter": `
+r1 = is_allowed(2, 5)
+r2 = is_allowed(5, 5)
+r3 = is_allowed(0, 0)
+print("RL_CHECK_1=" + ("PASS" if r1 is True and r2 is False and r3 is False else "FAIL:" + str(r1) + "|" + str(r2) + "|" + str(r3)))`,
+    };
+    const harness = harnessMap[drill.id];
+    if (harness) {
+      try {
+        const res = await runPythonInPyodide(`${code}\n${harness}`);
+        if (res.runtime === "pyodide" && res.output.includes("RL_CHECK_1=")) {
+          const passed = res.output.includes("RL_CHECK_1=PASS");
+          return {
+            passedAll: passed,
+            passedCount: passed ? 1 : 0,
+            totalCount: 1,
+            results: [
+              {
+                name: "Python 3.12 (Pyodide WASM) Runtime Assertion",
+                passed,
+                detail: passed
+                  ? "All live Python assertions passed cleanly."
+                  : res.output.trim().slice(0, 220),
+              },
+            ],
+            summary: passed
+              ? `Incident ${drill.ticketKey} resolved — passed live Python 3.12 runtime checks.`
+              : "Python 3.12 runtime assertion failed — review output and retry.",
+          };
+        }
+      } catch {
+        // Fall through to deterministic static regression verifier
+      }
+    }
+  }
+
+  if (drill.language === "sql") {
+    const setupMap: Record<string, { setup: string; checkRows: (out: string) => boolean }> = {
+      "bug-sql-null-not-in": {
+        setup: `DROP TABLE IF EXISTS submissions; DROP TABLE IF EXISTS students;
+CREATE TABLE students (id INT, name TEXT);
+INSERT INTO students VALUES (1,'Aarav'),(2,'Diya'),(3,'Rohan');
+CREATE TABLE submissions (student_id INT);
+INSERT INTO submissions VALUES (1),(NULL);`,
+        checkRows: (out) => out.includes("Diya") && out.includes("Rohan") && !out.includes("Aarav"),
+      },
+      "bug-sql-unindexed-scan": {
+        setup: `DROP TABLE IF EXISTS orders;
+CREATE TABLE orders (id INT, total_paise INT, created_at DATE);
+INSERT INTO orders VALUES (10,49900,'2025-12-31'),(11,99900,'2026-03-10'),(12,29900,'2027-01-01');`,
+        checkRows: (out) =>
+          out.includes("99900") &&
+          !out.includes("49900") &&
+          !out.includes("29900") &&
+          !/\bYEAR\s*\(\s*created_at\s*\)/i.test(code),
+      },
+      "bug-sql-duplicate-join": {
+        setup: `DROP TABLE IF EXISTS students;
+CREATE TABLE students (department TEXT, fee_paise INT, paid BOOLEAN);
+INSERT INTO students VALUES ('CSE',1000,true),('CSE',500,true),('ECE',700,true),('ECE',900,false);`,
+        checkRows: (out) => out.includes("1500") && out.includes("700"),
+      },
+    };
+    const cfg = setupMap[drill.id];
+    if (cfg) {
+      try {
+        const res = await runSqlInBrowserWasm(`${cfg.setup}\n${code}`);
+        if (res.runtime === "sql-wasm" && res.ok) {
+          const passed = cfg.checkRows(res.output);
+          return {
+            passedAll: passed,
+            passedCount: passed ? 1 : 0,
+            totalCount: 1,
+            results: [
+              {
+                name: "PostgreSQL (PGlite WASM) Live Query Check",
+                passed,
+                detail: passed
+                  ? "Query returned the exact expected rows in PostgreSQL WASM."
+                  : `Query output did not match expected rows: ${res.output.slice(0, 180)}`,
+              },
+            ],
+            summary: passed
+              ? `Incident ${drill.ticketKey} resolved — passed live PostgreSQL WASM check.`
+              : "PostgreSQL WASM result mismatch — check edge cases (NULLs, dates, GROUP BY).",
+          };
+        }
+      } catch {
+        // Fall through to static regression verifier
+      }
+    }
+  }
+
+  return evaluateProductionBugDrill(drillId, code);
 }

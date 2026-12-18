@@ -3861,6 +3861,7 @@ function buildSamplePriyaStrictPortfolio(state: StoreState) {
       "sd-01-caching",
       "be-01-rest",
     ],
+    bugFixSolvedIds: [],
     qualifierAttemptedCount: 2,
     qualifierQualifiedCount: 2,
     atsScore: computeVerifiedAtsScore({
@@ -4022,6 +4023,7 @@ export function getPortfolioByUsername(githubUsername: string) {
     interviewBankStats,
     latestQualityReport,
     masteredTopicIds,
+    bugFixSolvedIds: toolWs?.bugFixSolvedIds ?? [],
     qualifierAttemptedCount,
     qualifierQualifiedCount,
     atsScore,

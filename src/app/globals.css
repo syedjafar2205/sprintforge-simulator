@@ -241,18 +241,18 @@ html[data-theme=dark] .card-accent {
 
 /* Native iOS / Android frosted bottom tab bar */
 .rl-mobile-tabbar {
-  background-color: rgba(232, 236, 248, 0.96);
-  border-top: 1px solid rgba(27, 27, 75, 0.14);
-  box-shadow: 0 -6px 20px rgba(22, 24, 46, 0.1);
+  background-color: rgba(218, 224, 242, 0.97);
+  border-top: 1px solid rgba(27, 27, 75, 0.18);
+  box-shadow: 0 -6px 20px rgba(22, 24, 46, 0.12);
   -webkit-backdrop-filter: saturate(180%) blur(18px);
   backdrop-filter: saturate(180%) blur(18px);
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
 html[data-theme="dark"] .rl-mobile-tabbar {
-  background-color: rgba(17, 19, 38, 0.96);
-  border-top: 1px solid rgba(129, 140, 248, 0.24);
-  box-shadow: 0 -6px 22px rgba(0, 0, 0, 0.42);
+  background-color: rgba(12, 14, 29, 0.97);
+  border-top: 1px solid rgba(129, 140, 248, 0.28);
+  box-shadow: 0 -6px 22px rgba(0, 0, 0, 0.48);
 }
 
 .rl-mobile-tab-item {

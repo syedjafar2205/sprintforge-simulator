@@ -55,15 +55,35 @@ describe("Skill Matrix Bug Drill integration", () => {
   });
 });
 
-describe("Service Worker static caching security contract", () => {
-  it("caches immutable /_next/static/ assets while strictly bypassing /api/ and /_next/data/", () => {
+describe("Service Worker static caching & PWA manifest security contract", () => {
+  it("caches immutable /_next/static/ assets and /offline.html while strictly bypassing /api/ and /_next/data/", () => {
     const swPath = path.resolve(__dirname, "../../public/sw.js");
     const swSource = fs.readFileSync(swPath, "utf8");
     expect(swSource).toContain('url.pathname.startsWith("/api/")');
     expect(swSource).toContain('url.pathname.startsWith("/_next/data/")');
     expect(swSource).toContain('url.pathname.startsWith("/_next/static/")');
+    expect(swSource).toContain('OFFLINE_URL = "/offline.html"');
+    expect(swSource).toContain("caches.match(OFFLINE_URL)");
     expect(swSource).toContain("MAX_STATIC_CACHE_ENTRIES");
     expect(swSource).toContain('res.type === "basic"');
     expect(swSource).toContain("caches.delete(k)");
+  });
+
+  it("declares valid iOS/Android PWA manifest with separate any and maskable icons and zero external URLs", () => {
+    const manifestPath = path.resolve(__dirname, "../../public/manifest.webmanifest");
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8")) as {
+      display: string;
+      start_url: string;
+      scope: string;
+      icons: Array<{ src: string; purpose?: string }>;
+    };
+    expect(manifest.display).toBe("standalone");
+    expect(manifest.start_url.startsWith("/")).toBe(true);
+    expect(manifest.scope).toBe("/");
+    expect(manifest.icons.every((i) => i.src.startsWith("/"))).toBe(true);
+    expect(manifest.icons.some((i) => i.purpose === "any")).toBe(true);
+    expect(manifest.icons.some((i) => i.purpose === "maskable")).toBe(true);
+    expect(manifest.icons.some((i) => i.purpose === "any maskable")).toBe(false);
+    expect(fs.existsSync(path.resolve(__dirname, "../../public/offline.html"))).toBe(true);
   });
 });

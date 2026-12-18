@@ -6,7 +6,10 @@
  */
 const PRESERVED_LOCAL_STORAGE_KEYS = new Set<string>([
   "roleloop_theme",
+  "roleloop-theme",
   "roleloop_pwa_dismissed",
+  "roleloop_pwa_prompt_dismissed_permanent",
+  "roleloop_pwa_prompt_dismissed_at",
   "roleloop_pwa_installed",
   "roleloop_audio_voice",
   "roleloop_ide_font_idx",

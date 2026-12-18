@@ -1,5 +1,6 @@
-const CACHE_NAME = "roleloop-app-v2";
+const CACHE_NAME = "roleloop-app-v3";
 const STATIC_CACHE_NAME = "roleloop-static-v1";
+const OFFLINE_URL = "/offline.html";
 const MAX_STATIC_CACHE_ENTRIES = 120;
 
 self.addEventListener("install", (event) => {
@@ -7,7 +8,12 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) =>
       cache
-        .addAll(["/manifest.webmanifest", "/favicon-192x192.png", "/favicon-512x512.png"])
+        .addAll([
+          OFFLINE_URL,
+          "/manifest.webmanifest",
+          "/favicon-192x192.png",
+          "/favicon-512x512.png",
+        ])
         .catch(() => {})
     )
   );
@@ -75,10 +81,13 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first for HTML navigations so fresh auth/route updates always apply immediately
+  // Network-first for HTML navigations so fresh auth/route updates always apply immediately;
+  // serve static zero-PII /offline.html when offline in installed iOS/Android app mode
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req).catch(() => caches.match("/").then((r) => r || Response.error()))
+      fetch(req).catch(() =>
+        caches.match(OFFLINE_URL).then((r) => r || Response.error())
+      )
     );
   }
 });

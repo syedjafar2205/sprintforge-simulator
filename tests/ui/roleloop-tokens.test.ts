@@ -130,7 +130,8 @@ describe("RoleLoop design system tokens", () => {
     expect(fs.existsSync(path.join(rootDir, "public/manifest.webmanifest"))).toBe(true);
     expect(svg).toContain('<rect width="256" height="256" fill="#fadd7c"/>');
     const manifestRaw = fs.readFileSync(path.join(rootDir, "public/manifest.webmanifest"), "utf8");
-    expect(manifestRaw).toContain("any maskable");
+    expect(manifestRaw).toContain('"purpose": "any"');
+    expect(manifestRaw).toContain('"purpose": "maskable"');
 
     const layoutRaw = fs.readFileSync(path.join(rootDir, "src/app/layout.tsx"), "utf8");
     expect(layoutRaw).toContain("https://www.roleloop.in");

@@ -40,7 +40,8 @@ describe("clearAllClientSessionData (shared-device mobile/lab logout)", () => {
     window.localStorage.setItem("roleloop_idb_mirror_task1", "console.log('secret')");
     window.localStorage.setItem("roleloop_qualifier_draft", "{}");
     window.localStorage.setItem("roleloop_theme", "dark");
-    window.localStorage.setItem("roleloop_pwa_dismissed", "1");
+    window.localStorage.setItem("roleloop-theme", "dark");
+    window.localStorage.setItem("roleloop_pwa_prompt_dismissed_permanent", "1");
     window.sessionStorage.setItem("roleloop_temp_token", "abc");
 
     clearAllClientSessionData();
@@ -50,7 +51,8 @@ describe("clearAllClientSessionData (shared-device mobile/lab logout)", () => {
     expect(window.localStorage.getItem("roleloop_idb_mirror_task1")).toBeNull();
     expect(window.localStorage.getItem("roleloop_qualifier_draft")).toBeNull();
     expect(window.localStorage.getItem("roleloop_theme")).toBe("dark");
-    expect(window.localStorage.getItem("roleloop_pwa_dismissed")).toBe("1");
+    expect(window.localStorage.getItem("roleloop-theme")).toBe("dark");
+    expect(window.localStorage.getItem("roleloop_pwa_prompt_dismissed_permanent")).toBe("1");
     expect(window.sessionStorage.length).toBe(0);
     expect(window.indexedDB.deleteDatabase).toHaveBeenCalledWith("roleloop_ide_offline_v1");
   });

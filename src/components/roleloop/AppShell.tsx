@@ -425,6 +425,7 @@ export function AppShell({
   const [navigating, setNavigating] = useState(false);
   const [pendingNavHref, setPendingNavHref] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [networkState, setNetworkState] = useState<"online" | "offline" | "reconnected">("online");
   const [signingOut, setSigningOut] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -573,6 +574,31 @@ export function AppShell({
       window.removeEventListener("roleloop:action-pulse", onActionPulse);
       if (showTimer) clearTimeout(showTimer);
       if (pulseTimer) clearTimeout(pulseTimer);
+    };
+  }, []);
+
+  // Native mobile/web connectivity banner (only visible while offline or briefly after reconnecting)
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let resetTimer: ReturnType<typeof setTimeout> | null = null;
+    if (navigator.onLine === false) {
+      setNetworkState("offline");
+    }
+    const onOffline = () => {
+      if (resetTimer) clearTimeout(resetTimer);
+      setNetworkState("offline");
+    };
+    const onOnline = () => {
+      setNetworkState("reconnected");
+      if (resetTimer) clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => setNetworkState("online"), 2200);
+    };
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    return () => {
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+      if (resetTimer) clearTimeout(resetTimer);
     };
   }, []);
 
@@ -1262,6 +1288,20 @@ export function AppShell({
             className="fixed top-0 left-0 right-0 z-[95] h-[2.5px] bg-[#4F46E5]/15 overflow-hidden pointer-events-none"
           >
             <div className="h-full w-1/2 bg-gradient-to-r from-[#4F46E5] via-[#7C3AED] to-[#06B6D4] animate-pulse rounded-r-full" />
+          </div>
+        )}
+        {networkState !== "online" && (
+          <div
+            aria-live="polite"
+            className={`print:hidden px-3 py-1.5 text-center text-[11.5px] font-bold pt-[max(0.375rem,env(safe-area-inset-top,0px))] ${
+              networkState === "offline"
+                ? "bg-amber-500 text-[#111]"
+                : "bg-emerald-600 text-white"
+            }`}
+          >
+            {networkState === "offline"
+              ? "Offline — changes will save once you reconnect"
+              : "Back online"}
           </div>
         )}
         {/* Sticky Responsive Header (56px content + safe-area-inset-top across Mobile, Tablet & Desktop) */}

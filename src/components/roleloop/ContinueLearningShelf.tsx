@@ -131,33 +131,23 @@ export function ContinueLearningShelf({
       <Link
         href={top.href}
         onClick={() => handleTap(top.id, top.href)}
-        className={`block rounded-[9px] border border-white/15 bg-white/[0.06] hover:bg-white/[0.11] p-2 no-underline transition-colors ${className}`}
+        title={`Resume: ${top.title} (${top.percent}%)`}
+        className={`flex shrink-0 items-center justify-between gap-2 rounded-[8px] border border-white/15 bg-white/[0.06] hover:bg-white/[0.11] px-2.5 py-1.5 no-underline transition-colors ${className}`}
       >
-        <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-1 font-mono text-[9.5px] font-bold uppercase tracking-wider text-indigo-200">
-            <PlayCircle className="h-3 w-3 shrink-0" />
-            Resume
-          </span>
-          <span className="font-mono text-[10px] font-extrabold text-emerald-300 tabular-nums">
-            {top.percent}%
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5 mt-1 min-w-0">
+        <span className="flex items-center gap-1.5 min-w-0 flex-1">
           {pendingId === top.id ? (
             <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-indigo-200" />
           ) : (
             <Icon className="h-3.5 w-3.5 shrink-0 text-indigo-200" />
           )}
-          <span className="text-[11.5px] font-bold text-white truncate">
+          <span className="text-[11px] font-bold text-white truncate">
             {top.title}
           </span>
-        </div>
-        <div className="mt-1.5 h-1 w-full rounded-full bg-white/15 overflow-hidden">
-          <div
-            className="h-full rounded-full bg-emerald-400 transition-all duration-300"
-            style={{ width: `${Math.max(4, top.percent)}%` }}
-          />
-        </div>
+        </span>
+        <span className="inline-flex items-center gap-1 shrink-0 font-mono text-[10px] font-extrabold text-emerald-300 tabular-nums">
+          {top.percent}%
+          <PlayCircle className="h-3 w-3 shrink-0" />
+        </span>
       </Link>
     );
   }

@@ -264,22 +264,91 @@ function SidebarNavLinks({
     { label: "Get Hired", icon: Briefcase, links: hiredLinks },
   ];
 
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("roleloop_sidebar_collapsed_sections");
+      const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        setCollapsedGroups(parsed as Record<string, boolean>);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  function toggleGroup(label: string) {
+    setCollapsedGroups((prev) => {
+      const next = { ...prev, [label]: !prev[label] };
+      try {
+        window.localStorage.setItem(
+          "roleloop_sidebar_collapsed_sections",
+          JSON.stringify(next)
+        );
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }
+
   return (
     <div className="flex flex-col gap-1.5">
       {groups.map((grp) => {
         const GroupIcon = grp.icon;
+        const isCollapsed = Boolean(collapsedGroups[grp.label]);
+        const hasActiveLink = grp.links.some((item) =>
+          item.href === "/"
+            ? pathname === "/"
+            : item.href === "/workspace?tab=roadmap"
+              ? pathname === "/workspace" && tabParam === "roadmap"
+              : item.href === "/workspace"
+                ? pathname === "/workspace" && tabParam !== "roadmap"
+                : pathname.startsWith(item.href)
+        );
         return (
           <div
             key={grp.label}
             className="rounded-[9px] border border-white/12 bg-white/[0.04] p-1.5 space-y-0.5"
           >
-            <div className="px-2 py-1 flex items-center gap-1.5 rounded-[6px] bg-white/[0.07] border border-white/10 shrink-0">
-              <GroupIcon className="h-3 w-3 text-[#A5B4FC] shrink-0" />
-              <span className="text-[10px] font-extrabold text-white/95 tracking-wide uppercase">
-                {grp.label}
+            <button
+              type="button"
+              onClick={() => toggleGroup(grp.label)}
+              aria-expanded={!isCollapsed}
+              aria-label={`${isCollapsed ? "Show" : "Hide"} ${grp.label} section`}
+              className="w-full px-2 py-1 flex items-center justify-between gap-1.5 rounded-[6px] bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 shrink-0 cursor-pointer transition-colors"
+            >
+              <span className="flex items-center gap-1.5 min-w-0">
+                <GroupIcon className="h-3 w-3 text-[#A5B4FC] shrink-0" />
+                <span className="text-[10px] font-extrabold text-white/95 tracking-wide uppercase">
+                  {grp.label}
+                </span>
+                {isCollapsed && hasActiveLink && (
+                  <span
+                    className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0"
+                    aria-hidden="true"
+                  />
+                )}
               </span>
-            </div>
-            <div className="flex flex-col gap-0.5">{grp.links.map(renderLink)}</div>
+              <span className="flex items-center gap-1 shrink-0">
+                {isCollapsed && (
+                  <span className="rounded bg-white/12 px-1 py-0.5 font-mono text-[9px] font-bold text-indigo-200 leading-none tabular-nums">
+                    {grp.links.length}
+                  </span>
+                )}
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-white/80 transition-transform duration-200 ${
+                    isCollapsed ? "-rotate-90" : "rotate-0"
+                  }`}
+                />
+              </span>
+            </button>
+            {!isCollapsed && (
+              <div className="flex flex-col gap-0.5 pt-0.5">
+                {grp.links.map(renderLink)}
+              </div>
+            )}
           </div>
         );
       })}
@@ -974,7 +1043,7 @@ export function AppShell({
           onClick={toggleDesktopSidebar}
           className="hidden lg:inline-flex items-center justify-center h-7 w-7 rounded-[7px] border border-white/15 bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer shrink-0"
           aria-label="Hide menu"
-          title="Hide menu"
+          title="Hide sidebar"
         >
           <PanelLeftClose className="h-3.5 w-3.5" />
         </button>
@@ -1006,7 +1075,7 @@ export function AppShell({
               <Link
                 href="/workspace"
                 onClick={() => setMobileOpen(false)}
-                className="block shrink-0 rounded-[9px] border border-[#818CF8]/35 bg-gradient-to-br from-[#4F46E5]/30 via-white/[0.07] to-transparent px-2.5 py-2 space-y-1 hover:border-[#A5B4FC]/60 transition-colors no-underline group"
+                className="block shrink-0 rounded-[9px] border border-[#818CF8]/35 bg-gradient-to-br from-[#4F46E5]/30 via-white/[0.07] to-transparent px-2.5 py-1.5 space-y-0.5 hover:border-[#A5B4FC]/60 transition-colors no-underline group"
               >
                 <div className="flex items-center justify-between gap-1.5">
                   <span className="inline-flex items-center gap-1 font-mono text-[9px] font-extrabold uppercase tracking-wider text-[#C7D2FE]">

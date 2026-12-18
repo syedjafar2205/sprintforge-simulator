@@ -10,6 +10,7 @@ const PRESERVED_LOCAL_STORAGE_KEYS = new Set<string>([
   "roleloop_pwa_installed",
   "roleloop_audio_voice",
   "roleloop_ide_font_idx",
+  "roleloop_sidebar_collapsed_sections",
 ]);
 
 /**

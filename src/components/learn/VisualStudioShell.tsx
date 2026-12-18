@@ -51,6 +51,8 @@ import type {
   VisualTrackId,
 } from "../../domain/visual-syllabus/types";
 import { AppShell } from "../roleloop/AppShell";
+import { ContinueLearningShelf } from "../roleloop/ContinueLearningShelf";
+import { clampRealPercent, recordRecentLearning } from "../../lib/recent-learning";
 import {
   LEARN_WALKTHROUGH_STEPS,
   LobbyTourButton,
@@ -600,6 +602,25 @@ export function VisualStudioShell({
     []
   );
 
+  // Track real progress for the Netflix/Udemy Continue Learning shelf (Recent 5)
+  useEffect(() => {
+    if (!activeLesson || !activeTrack) return;
+    const allLessons = activeTrack.modules.flatMap((m) => m.lessons);
+    const totalCount = allLessons.length;
+    if (totalCount === 0) return;
+    const doneInTrack = allLessons.filter((l) => completedIds.includes(l.id)).length;
+    const percent = clampRealPercent(doneInTrack, totalCount);
+    recordRecentLearning({
+      id: `track:${trackId}`,
+      kind: "visual_track",
+      title: `${TRACK_SHORT_LABELS[trackId]} · ${activeLesson.title}`,
+      subtitle: activeModule ? `Module ${activeModule.moduleNumber} · ${activeModule.title}` : `${TRACK_SHORT_LABELS[trackId]} Visual Track`,
+      href: `/learn?track=${encodeURIComponent(trackId)}`,
+      percent,
+      progressLabel: `${doneInTrack}/${totalCount} lessons`,
+    });
+  }, [activeLesson, activeModule, activeTrack, completedIds, trackId]);
+
   const handleSelectLesson = useCallback(
     (mIdx: number, lIdx: number) => {
       setModuleIdx(mIdx);
@@ -941,7 +962,11 @@ export function VisualStudioShell({
                     }`}
                   >
                     <span className={`inline-flex h-5 w-5 items-center justify-center rounded-md shrink-0 shadow-2xs ${TRACK_BADGE_COLORS[meta.id]}`}>
-                      <Icon className="h-3 w-3" />
+                      {loadingTrackId === meta.id ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Icon className="h-3 w-3" />
+                      )}
                     </span>
                     <span>{TRACK_SHORT_LABELS[meta.id]}</span>
                     {isLocked && <Lock className="h-2.5 w-2.5 opacity-75 shrink-0" />}
@@ -1092,6 +1117,9 @@ export function VisualStudioShell({
             </div>
           </div>
         </div>
+
+        {/* Minimal Netflix/Udemy Continue Learning Shelf (Last 5 with Real %) */}
+        <ContinueLearningShelf />
 
         {/* Slim Collapsible Today's 45-Min Study Plan + Target Role Pack (Zero Clutter) */}
         <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)]">

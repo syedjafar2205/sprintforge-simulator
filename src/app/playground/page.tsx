@@ -13,6 +13,7 @@ import {
   Copy,
   Eye,
   ListTree,
+  Loader2,
   Lock,
   Pause,
   Play,
@@ -310,6 +311,7 @@ export default function ZeroInstallPlaygroundPage() {
     }
     return "code";
   });
+  const [switchingLabId, setSwitchingLabId] = useState<string | null>(null);
   const [catalogSearch, setCatalogSearch] = useState("");
   const [showAllCatalog, setShowAllCatalog] = useState(false);
   const [oaChallenges, setOaChallenges] = useState<PublicOaChallenge[]>([FALLBACK_OA_CHALLENGE]);
@@ -842,13 +844,20 @@ export default function ZeroInstallPlaygroundPage() {
                 type="button"
                 role="tab"
                 aria-selected={playgroundLabMode === m.id}
-                onClick={() => setPlaygroundLabMode(m.id)}
-                className={`min-h-[38px] sm:min-h-0 sm:h-8 px-3 rounded-lg text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                onClick={() => {
+                  if (playgroundLabMode === m.id) return;
+                  setSwitchingLabId(m.id);
+                  setPlaygroundLabMode(m.id);
+                  window.dispatchEvent(new Event("roleloop:action-pulse"));
+                  window.setTimeout(() => setSwitchingLabId(null), 260);
+                }}
+                className={`min-h-[38px] sm:min-h-0 sm:h-8 px-3 rounded-lg inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                   playgroundLabMode === m.id
                     ? "bg-[var(--accent)] text-white"
                     : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                 }`}
               >
+                {switchingLabId === m.id && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
                 {m.label}
               </button>
             ))}

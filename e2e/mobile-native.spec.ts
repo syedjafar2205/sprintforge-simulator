@@ -156,9 +156,14 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
   await page.evaluate(() => window.scrollTo(0, 500));
   await mobileTabBar.getByRole("link", { name: /^Learn$/i }).click();
   await page.waitForURL(/\/learn/);
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(400);
   const scrollAfterNav = await page.evaluate(() => window.scrollY);
   expect(scrollAfterNav).toBe(0);
+
+  // Verify Netflix/Udemy Continue Learning (Recent 5) shelf renders cleanly on mobile /learn
+  const continueShelf = page.locator('section[aria-label="Continue Learning — Recent 5"]');
+  await expect(continueShelf).toBeVisible();
+  await assertZeroHorizontalOverflow(page, "360px /learn with Continue Learning shelf");
 
   // 3. Verify mobile-native viewport meta contract & code editor soft line-wrapping on iPhone 375x812
   await page.setViewportSize({ width: 375, height: 812 });

@@ -6,6 +6,7 @@ import { AppShell } from "../../components/roleloop/AppShell";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { getUserPlanStatus } from "../../domain/plans";
+import { clampRealPercent, recordRecentLearning } from "../../lib/recent-learning";
 import type { User } from "../../domain/types";
 
 const AiAcademyView = dynamic(
@@ -102,6 +103,19 @@ export default function AiAcademyPage() {
             : [];
           const merged = Array.from(new Set([...localIds, ...cloudIds]));
           setMasteredTopicIds(merged);
+          const aiDone = merged.filter((id) => /^(ai-|agent|llm|rag)/i.test(id)).length;
+          recordRecentLearning(
+            {
+              id: "academy:ai",
+              kind: "ai_academy",
+              title: "AI & Agentic AI Academy",
+              subtitle: "82 visual lessons & 25 hands-on AI Labs",
+              href: "/ai-academy",
+              percent: clampRealPercent(aiDone, 82),
+              progressLabel: `${aiDone}/82 lessons`,
+            },
+            uid
+          );
         }
       )
       .finally(() => setReady(true));

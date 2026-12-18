@@ -15,6 +15,7 @@ import {
 import type { AppNotification, User } from "../../domain/types";
 import { clearAllClientSessionData } from "@/lib/client-logout-cleanup";
 import { BackButton } from "./BackButton";
+import { ContinueLearningShelf } from "./ContinueLearningShelf";
 import { ExploreMenu } from "./ExploreMenu";
 import { PWA_INSTALL_TRIGGER_EVENT } from "./PwaInstallPrompt";
 import { RoleLoopBrand } from "./RoleLoopLogo";
@@ -113,9 +114,11 @@ interface NavItem {
 
 function SidebarNavLinks({
   navItems,
+  pendingHref,
   onNavigate,
 }: {
   navItems: NavItem[];
+  pendingHref?: string | null;
   moreOpen?: boolean;
   onToggleMore?: () => void;
   onNavigate: (href: string) => void;
@@ -189,6 +192,7 @@ function SidebarNavLinks({
             ? pathname === "/workspace" && tabParam !== "roadmap"
             : pathname.startsWith(item.href);
     const isNew = newHrefs.has(item.href);
+    const isPending = pendingHref === item.href;
     const ItemIcon = item.icon;
     return (
       <Link
@@ -202,7 +206,13 @@ function SidebarNavLinks({
         }`}
       >
         <span className="min-w-0 flex-1 flex items-center gap-2">
-          {item.isoIcon ? (
+          {isPending ? (
+            <Loader2
+              className={`h-4 w-4 shrink-0 animate-spin ${
+                isActive ? "text-[#4F46E5]" : "text-indigo-200"
+              }`}
+            />
+          ) : item.isoIcon ? (
             <RoleLoopIsoIcon name={item.isoIcon} size={18} />
           ) : (
             <ItemIcon
@@ -212,7 +222,7 @@ function SidebarNavLinks({
             />
           )}
           <span className="truncate">{item.label}</span>
-          {isNew && !isActive && (
+          {isNew && !isActive && !isPending && (
             <span className="rounded bg-[#7C3AED] px-1.5 py-0.5 text-[9.5px] font-bold text-white leading-none shrink-0">
               New
             </span>
@@ -230,7 +240,15 @@ function SidebarNavLinks({
             </span>
           )}
         </span>
-        {isActive && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#1B1B4B]" />}
+        {isPending ? (
+          <Loader2
+            className={`h-3.5 w-3.5 shrink-0 animate-spin ${
+              isActive ? "text-[#4F46E5]" : "text-white/80"
+            }`}
+          />
+        ) : (
+          isActive && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#1B1B4B]" />
+        )}
       </Link>
     );
   };
@@ -336,6 +354,9 @@ export function AppShell({
     }
   });
   const [navigating, setNavigating] = useState(false);
+  const [pendingNavHref, setPendingNavHref] = useState<string | null>(null);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
@@ -428,9 +449,68 @@ export function AppShell({
     });
   }
 
+  // Subtle global in-flight micro-loader: any real API request or tab action shows a 2px progress bar + tiny header spinner
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let inFlight = 0;
+    let showTimer: ReturnType<typeof setTimeout> | null = null;
+    let pulseTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const scheduleShow = () => {
+      if (showTimer) return;
+      showTimer = setTimeout(() => {
+        showTimer = null;
+        if (inFlight > 0) setActionBusy(true);
+      }, 60);
+    };
+
+    const maybeHide = () => {
+      if (inFlight <= 0) {
+        inFlight = 0;
+        if (showTimer) {
+          clearTimeout(showTimer);
+          showTimer = null;
+        }
+        setActionBusy(false);
+      }
+    };
+
+    const nativeFetch = window.fetch.bind(window);
+    const trackedFetch: typeof window.fetch = async (...args) => {
+      inFlight += 1;
+      scheduleShow();
+      try {
+        return await nativeFetch(...args);
+      } finally {
+        inFlight = Math.max(0, inFlight - 1);
+        maybeHide();
+      }
+    };
+    window.fetch = trackedFetch;
+
+    const onActionPulse = () => {
+      setActionBusy(true);
+      if (pulseTimer) clearTimeout(pulseTimer);
+      pulseTimer = setTimeout(() => {
+        if (inFlight === 0) setActionBusy(false);
+      }, 320);
+    };
+    window.addEventListener("roleloop:action-pulse", onActionPulse);
+
+    return () => {
+      if (window.fetch === trackedFetch) {
+        window.fetch = nativeFetch;
+      }
+      window.removeEventListener("roleloop:action-pulse", onActionPulse);
+      if (showTimer) clearTimeout(showTimer);
+      if (pulseTimer) clearTimeout(pulseTimer);
+    };
+  }, []);
+
   useEffect(() => {
     appShellMountedOnce = true;
     setNavigating(false);
+    setPendingNavHref(null);
     let cancelled = false;
     const syncSavedUser = () => {
       if (currentUser) {
@@ -557,6 +637,7 @@ export function AppShell({
   }
 
   async function handleUniversalSignOut() {
+    setSigningOut(true);
     authVerifyCache = null;
     clearAllClientSessionData();
     window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
@@ -959,6 +1040,23 @@ export function AppShell({
             );
           })()}
 
+          <ContinueLearningShelf
+            variant="compact"
+            onNavigate={(href) => {
+              setMobileOpen(false);
+              const targetPath = href.split("?")[0];
+              if (targetPath !== pathname) {
+                setPendingNavHref(href);
+                setNavigating(true);
+                triggerScreenLoad();
+                setTimeout(() => {
+                  setNavigating(false);
+                  setPendingNavHref(null);
+                }, 900);
+              }
+            }}
+          />
+
           <nav
             data-tour="tour-sidebar-nav"
             className="flex-1 flex flex-col min-h-0"
@@ -967,6 +1065,7 @@ export function AppShell({
             <Suspense fallback={null}>
               <SidebarNavLinks
                 navItems={navItems}
+                pendingHref={pendingNavHref}
                 moreOpen={moreToolsOpen}
                 onToggleMore={toggleMoreTools}
                 onNavigate={(href) => {
@@ -978,9 +1077,13 @@ export function AppShell({
                   }
                   const targetPath = href.split("?")[0];
                   if (targetPath !== pathname) {
+                    setPendingNavHref(href);
                     setNavigating(true);
                     triggerScreenLoad();
-                    setTimeout(() => setNavigating(false), 600);
+                    setTimeout(() => {
+                      setNavigating(false);
+                      setPendingNavHref(null);
+                    }, 900);
                   }
                 }}
               />
@@ -993,7 +1096,17 @@ export function AppShell({
       <div className="shrink-0 border-t border-white/15 bg-[var(--sidebar-bg)] p-2 space-y-1.5">
         <Link
           href="/pricing"
-          onClick={() => setMobileOpen(false)}
+          onClick={() => {
+            setMobileOpen(false);
+            if (!pathname.startsWith("/pricing")) {
+              setPendingNavHref("/pricing");
+              setNavigating(true);
+              setTimeout(() => {
+                setNavigating(false);
+                setPendingNavHref(null);
+              }, 900);
+            }
+          }}
           className={`w-full flex items-center justify-between gap-2 rounded-[8px] border px-2.5 py-1.5 text-left transition-colors no-underline ${
             pathname.startsWith("/pricing")
               ? "border-white bg-white text-[#1B1B4B] font-extrabold"
@@ -1001,7 +1114,11 @@ export function AppShell({
           }`}
         >
           <span className="flex items-center gap-2 min-w-0">
-            <Sparkles className="h-4 w-4 shrink-0 text-amber-300" />
+            {pendingNavHref === "/pricing" ? (
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-amber-300" />
+            ) : (
+              <Sparkles className="h-4 w-4 shrink-0 text-amber-300" />
+            )}
             <span className="truncate text-[13px]">Plan &amp; Billing</span>
           </span>
           <span
@@ -1019,13 +1136,18 @@ export function AppShell({
         {pathname !== "/" && (
           <button
             type="button"
+            disabled={signingOut}
             onClick={() => void handleUniversalSignOut()}
             aria-label="Log Out"
-            className="w-full flex items-center justify-between gap-2 rounded-[8px] border border-white/15 bg-white/[0.06] hover:bg-rose-500/20 hover:border-rose-400/40 px-2.5 py-1.5 text-white/90 hover:text-white text-[13px] font-bold transition-colors cursor-pointer"
+            className="w-full flex items-center justify-between gap-2 rounded-[8px] border border-white/15 bg-white/[0.06] hover:bg-rose-500/20 hover:border-rose-400/40 px-2.5 py-1.5 text-white/90 hover:text-white text-[13px] font-bold transition-colors cursor-pointer disabled:opacity-60"
           >
             <span className="flex items-center gap-2 min-w-0">
-              <LogOut className="h-4 w-4 shrink-0" />
-              <span className="truncate">Log Out</span>
+              {signingOut ? (
+                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+              ) : (
+                <LogOut className="h-4 w-4 shrink-0" />
+              )}
+              <span className="truncate">{signingOut ? "Logging Out…" : "Log Out"}</span>
             </span>
           </button>
         )}
@@ -1057,7 +1179,7 @@ export function AppShell({
             className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="rl-drawer-enter relative z-10 w-[min(308px,86vw)] h-dvh border-r border-white/10 bg-[var(--sidebar-bg)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] shadow-2xl">
+          <aside className="rl-drawer-enter relative z-10 w-[min(308px,86vw)] h-dvh overscroll-contain border-r border-white/10 bg-[var(--sidebar-bg)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] shadow-2xl">
             {sidebarContent}
           </aside>
         </div>
@@ -1065,8 +1187,13 @@ export function AppShell({
 
       {/* Main Content Area */}
       <div className="flex-1 min-w-0 flex flex-col relative">
-        {navigating && (
-          <div className="fixed top-0 left-0 right-0 z-50 h-1 bg-[var(--accent)] animate-pulse" />
+        {(navigating || actionBusy) && (
+          <div
+            aria-hidden="true"
+            className="fixed top-0 left-0 right-0 z-[95] h-[2.5px] bg-[#4F46E5]/15 overflow-hidden pointer-events-none"
+          >
+            <div className="h-full w-1/2 bg-gradient-to-r from-[#4F46E5] via-[#7C3AED] to-[#06B6D4] animate-pulse rounded-r-full" />
+          </div>
         )}
         {/* Sticky Responsive Header (56px content + safe-area-inset-top across Mobile, Tablet & Desktop) */}
         <header
@@ -1112,10 +1239,16 @@ export function AppShell({
                 {activeRoleLabel}
               </Mark>
             )}
-            {navigating && (
-              <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[var(--accent)] shrink-0">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span className="hidden sm:inline">Loading...</span>
+            {(navigating || actionBusy) && (
+              <span
+                role="status"
+                aria-label="Loading"
+                className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--accent)] shrink-0"
+              >
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                <span className="hidden sm:inline">
+                  {navigating ? "Loading..." : "Syncing..."}
+                </span>
               </span>
             )}
           </div>
@@ -1278,7 +1411,9 @@ export function AppShell({
                 isoIcon: "qualifier" as IsoIconName,
                 active: pathname.startsWith("/qualifier") || pathname.startsWith("/interviews"),
               },
-            ].map((tab) => (
+            ].map((tab) => {
+              const isTabPending = pendingNavHref === tab.href;
+              return (
               <Link
                 key={tab.label}
                 href={tab.href}
@@ -1287,28 +1422,39 @@ export function AppShell({
                   window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
                   const targetPath = tab.href.split("?")[0];
                   if (targetPath !== pathname) {
+                    setPendingNavHref(tab.href);
                     setNavigating(true);
                     triggerScreenLoad();
-                    setTimeout(() => setNavigating(false), 600);
+                    setTimeout(() => {
+                      setNavigating(false);
+                      setPendingNavHref(null);
+                    }, 900);
                   }
                 }}
                 aria-current={tab.active ? "page" : undefined}
                 className={`rl-mobile-tab-item flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 px-1 no-underline ${
-                  tab.active
+                  tab.active || isTabPending
                     ? "text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold"
                     : "text-[var(--ink-3)] font-semibold"
                 }`}
               >
                 <span
                   className={`flex items-center justify-center rounded-full px-3 py-0.5 transition-colors ${
-                    tab.active ? "bg-[#4F46E5]/12 dark:bg-[#6366F1]/22" : "bg-transparent"
+                    tab.active || isTabPending
+                      ? "bg-[#4F46E5]/12 dark:bg-[#6366F1]/22"
+                      : "bg-transparent"
                   }`}
                 >
-                  <RoleLoopIsoIcon name={tab.isoIcon} size={20} />
+                  {isTabPending ? (
+                    <Loader2 className="h-[19px] w-[19px] animate-spin text-[#4F46E5] dark:text-[#A5B4FC]" />
+                  ) : (
+                    <RoleLoopIsoIcon name={tab.isoIcon} size={20} />
+                  )}
                 </span>
                 <span className="text-[10.5px] leading-none tracking-tight">{tab.label}</span>
               </Link>
-            ))}
+              );
+            })}
           </div>
         </nav>
       </div>

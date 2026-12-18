@@ -24,6 +24,7 @@ import {
   buildAuthenticProjectBundle,
   downloadAuthenticProjectZip,
 } from "../../lib/project-code-export";
+import { clampRealPercent, recordRecentLearning } from "../../lib/recent-learning";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { RoleLoopIsoIcon, getRoleIsoIconName } from "../../components/roleloop/RoleLoopIsoIcon";
 import { ProjectProductLogo } from "../../components/roleloop/ProjectProductLogo";
@@ -240,7 +241,25 @@ function StrictRoleDailyWorkspaceContent() {
   const [notes, setNotes] = useState("");
   const [pastedChars, setPastedChars] = useState(0);
   const [typedChars, setTypedChars] = useState(0);
+  const [exportingZip, setExportingZip] = useState(false);
   const prevIdeCodeLenRef = useRef(0);
+
+  useEffect(() => {
+    if (!data) return;
+    const pNum = data.progress.projectNumber;
+    const done = data.dailyState.completedTasks.length;
+    const total = Math.max(14, done);
+    const pName = data.projectTrack?.name?.split(":")[0] || `Project ${pNum}`;
+    recordRecentLearning({
+      id: `project:${pNum}`,
+      kind: "workspace_project",
+      title: `Project ${pNum} · ${pName}`,
+      subtitle: `${ROLE_CATALOG[data.progress.roleId]?.name ?? "Engineer"} · Day ${data.dailyState.currentCalendarDay}`,
+      href: "/workspace",
+      percent: clampRealPercent(done, total),
+      progressLabel: `${done}/${total} days`,
+    });
+  }, [data]);
 
   useEffect(() => {
     prevIdeCodeLenRef.current = 0;
@@ -1168,13 +1187,13 @@ function StrictRoleDailyWorkspaceContent() {
 
               <button
                 type="button"
-                disabled={dailyState.completedTasks.length === 0}
+                disabled={dailyState.completedTasks.length === 0 || exportingZip}
                 title={
                   dailyState.completedTasks.length === 0
                     ? "Complete & pass at least 1 sprint task to export your authentic code"
                     : `Export your ${dailyState.completedTasks.length} verified task(s) as a GitHub-ready ZIP`
                 }
-                onClick={() => {
+                onClick={async () => {
                   const bundle = buildAuthenticProjectBundle({
                     studentName: data.user.name,
                     githubUsername: data.user.githubUsername,
@@ -1209,12 +1228,21 @@ function StrictRoleDailyWorkspaceContent() {
                     setBannerMsg(bundle.reason ?? "Complete at least 1 task before exporting.");
                     return;
                   }
-                  void downloadAuthenticProjectZip(bundle);
+                  setExportingZip(true);
+                  try {
+                    await downloadAuthenticProjectZip(bundle);
+                  } finally {
+                    setExportingZip(false);
+                  }
                 }}
                 className="min-h-[38px] sm:min-h-0 sm:h-7 px-2.5 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)] hover:text-[var(--accent)] inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
               >
-                <Download className="h-3.5 w-3.5 shrink-0" />
-                <span>Export My Code</span>
+                {exportingZip ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Download className="h-3.5 w-3.5 shrink-0" />
+                )}
+                <span>{exportingZip ? "Zipping…" : "Export My Code"}</span>
               </button>
               </div>
             </div>

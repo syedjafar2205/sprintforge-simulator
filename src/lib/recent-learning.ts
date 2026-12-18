@@ -1,0 +1,158 @@
+"use client";
+
+export type RecentLearningKind =
+  | "visual_track"
+  | "ai_academy"
+  | "workspace_project"
+  | "bug_drill"
+  | "coding_arena"
+  | "qualifier"
+  | "interviews";
+
+export interface RecentLearningItem {
+  /** Stable dedup key, e.g. "track:sql", "project:1", "bug:bug-coupon-zero" */
+  id: string;
+  kind: RecentLearningKind;
+  title: string;
+  subtitle: string;
+  href: string;
+  /** Strictly real integer 0..100 computed from actual completed/total work */
+  percent: number;
+  /** Human-readable proof line, e.g. "12/57 lessons" or "3/14 days" */
+  progressLabel: string;
+  updatedAt: number;
+}
+
+export const MAX_RECENT_LEARNING = 5;
+export const RECENT_LEARNING_UPDATED_EVENT = "roleloop:recent-learning-updated";
+
+function resolveStorageKey(scope?: string): string {
+  const safeScope = (scope || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "");
+  if (safeScope) {
+    return `roleloop_recent_learning_${safeScope}`;
+  }
+  if (typeof window !== "undefined") {
+    try {
+      const rawUser = window.localStorage.getItem("roleloop_user");
+      if (rawUser) {
+        const parsed = JSON.parse(rawUser) as { id?: string; email?: string };
+        const userKey = (parsed.id || parsed.email || "")
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9_-]/g, "");
+        if (userKey) return `roleloop_recent_learning_${userKey}`;
+      }
+    } catch {
+      // fall through to default key
+    }
+  }
+  return "roleloop_recent_learning_default";
+}
+
+export function clampRealPercent(completed: number, total: number): number {
+  if (!Number.isFinite(completed) || !Number.isFinite(total) || total <= 0) {
+    return 0;
+  }
+  return Math.max(0, Math.min(100, Math.round((Math.max(0, completed) / total) * 100)));
+}
+
+function isSafeInternalHref(href: string): boolean {
+  return typeof href === "string" && href.startsWith("/") && !href.startsWith("//");
+}
+
+function sanitizeItem(raw: unknown): RecentLearningItem | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (
+    typeof r.id !== "string" ||
+    typeof r.kind !== "string" ||
+    typeof r.title !== "string" ||
+    typeof r.subtitle !== "string" ||
+    typeof r.href !== "string" ||
+    !isSafeInternalHref(r.href)
+  ) {
+    return null;
+  }
+  const pct =
+    typeof r.percent === "number" && Number.isFinite(r.percent)
+      ? Math.max(0, Math.min(100, Math.round(r.percent)))
+      : 0;
+  const updatedAt =
+    typeof r.updatedAt === "number" && Number.isFinite(r.updatedAt)
+      ? r.updatedAt
+      : Date.now();
+  return {
+    id: r.id.slice(0, 80),
+    kind: r.kind as RecentLearningKind,
+    title: r.title.trim().slice(0, 90),
+    subtitle: r.subtitle.trim().slice(0, 100),
+    href: r.href.slice(0, 180),
+    percent: pct,
+    progressLabel:
+      typeof r.progressLabel === "string" ? r.progressLabel.slice(0, 48) : `${pct}%`,
+    updatedAt,
+  };
+}
+
+export function readRecentLearning(scope?: string): RecentLearningItem[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const key = resolveStorageKey(scope);
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .map(sanitizeItem)
+      .filter((x): x is RecentLearningItem => x !== null)
+      .sort((a, b) => b.updatedAt - a.updatedAt)
+      .slice(0, MAX_RECENT_LEARNING);
+  } catch {
+    return [];
+  }
+}
+
+export function upsertRecentLearning(
+  current: RecentLearningItem[],
+  incoming: Omit<RecentLearningItem, "updatedAt"> & { updatedAt?: number }
+): RecentLearningItem[] {
+  const safe = sanitizeItem({
+    ...incoming,
+    updatedAt: incoming.updatedAt ?? Date.now(),
+  });
+  if (!safe) return current.slice(0, MAX_RECENT_LEARNING);
+  const filtered = current.filter((item) => item.id !== safe.id);
+  return [safe, ...filtered]
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .slice(0, MAX_RECENT_LEARNING);
+}
+
+export function recordRecentLearning(
+  item: Omit<RecentLearningItem, "updatedAt"> & { updatedAt?: number },
+  scope?: string
+): RecentLearningItem[] {
+  if (typeof window === "undefined") return [];
+  const key = resolveStorageKey(scope);
+  const existing = readRecentLearning(scope);
+  const next = upsertRecentLearning(existing, item);
+  try {
+    window.localStorage.setItem(key, JSON.stringify(next));
+    window.dispatchEvent(new Event(RECENT_LEARNING_UPDATED_EVENT));
+  } catch {
+    // ignore storage quota errors
+  }
+  return next;
+}
+
+export function formatRelativeResumeTime(timestamp: number, now = Date.now()): string {
+  const diffSec = Math.max(0, Math.floor((now - timestamp) / 1000));
+  if (diffSec < 60) return "Just now";
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDays = Math.floor(diffHr / 24);
+  if (diffDays === 1) return "Yesterday";
+  if (diffDays < 30) return `${diffDays}d ago`;
+  return "Earlier";
+}

@@ -6,6 +6,7 @@ import {
   Bug,
   CheckCircle2,
   Lightbulb,
+  Loader2,
   Play,
   RotateCcw,
   Terminal,
@@ -17,6 +18,7 @@ import {
   type BugDrillEvaluation,
   type BugDrillLanguage,
 } from "../../domain/production-bug-drills";
+import { clampRealPercent, recordRecentLearning } from "../../lib/recent-learning";
 import { CodeEditorBox } from "../roleloop/CodeEditorBox";
 import { Button, Card, Mark } from "../roleloop/ui";
 
@@ -39,6 +41,7 @@ export function ProductionBugDrillsPanel() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [solvedIds, setSolvedIds] = useState<string[]>(() => loadSolvedIds());
   const [evaluation, setEvaluation] = useState<BugDrillEvaluation | null>(null);
+  const [runningTests, setRunningTests] = useState(false);
   const [showHint, setShowHint] = useState(false);
 
   const filteredDrills = useMemo(() => {
@@ -60,20 +63,49 @@ export function ProductionBugDrillsPanel() {
     setSelectedId(id);
     setEvaluation(null);
     setShowHint(false);
+    const chosen = PRODUCTION_BUG_DRILLS.find((d) => d.id === id);
+    if (chosen) {
+      recordRecentLearning({
+        id: "lab:bug_drills",
+        kind: "bug_drill",
+        title: `${chosen.ticketKey} · ${chosen.title}`,
+        subtitle: `${chosen.language.toUpperCase()} Production Incident`,
+        href: "/playground?lab=bug_drills",
+        percent: clampRealPercent(solvedIds.length, PRODUCTION_BUG_DRILLS.length),
+        progressLabel: `${solvedIds.length}/${PRODUCTION_BUG_DRILLS.length} solved`,
+      });
+    }
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("roleloop:action-pulse"));
+    }
   }
 
   function handleRunRegressionTests() {
-    const result = evaluateProductionBugDrill(activeDrill.id, currentCode);
-    setEvaluation(result);
-    if (result.passedAll && !solvedIds.includes(activeDrill.id)) {
-      const next = [...solvedIds, activeDrill.id];
-      setSolvedIds(next);
-      try {
-        window.localStorage.setItem(SOLVED_STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // ignore storage errors
+    setRunningTests(true);
+    window.setTimeout(() => {
+      const result = evaluateProductionBugDrill(activeDrill.id, currentCode);
+      setEvaluation(result);
+      let nextSolved = solvedIds;
+      if (result.passedAll && !solvedIds.includes(activeDrill.id)) {
+        nextSolved = [...solvedIds, activeDrill.id];
+        setSolvedIds(nextSolved);
+        try {
+          window.localStorage.setItem(SOLVED_STORAGE_KEY, JSON.stringify(nextSolved));
+        } catch {
+          // ignore storage errors
+        }
       }
-    }
+      recordRecentLearning({
+        id: "lab:bug_drills",
+        kind: "bug_drill",
+        title: `${activeDrill.ticketKey} · ${activeDrill.title}`,
+        subtitle: `${activeDrill.language.toUpperCase()} Production Incident`,
+        href: "/playground?lab=bug_drills",
+        percent: clampRealPercent(nextSolved.length, PRODUCTION_BUG_DRILLS.length),
+        progressLabel: `${nextSolved.length}/${PRODUCTION_BUG_DRILLS.length} solved`,
+      });
+      setRunningTests(false);
+    }, 90);
   }
 
   function handleReset() {
@@ -260,11 +292,16 @@ export function ProductionBugDrillsPanel() {
               <Button
                 type="button"
                 variant="primary"
+                disabled={runningTests}
                 onClick={handleRunRegressionTests}
                 className="flex-1 sm:flex-none"
               >
-                <Play className="h-3.5 w-3.5" />
-                Run Regression Tests
+                {runningTests ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Play className="h-3.5 w-3.5" />
+                )}
+                {runningTests ? "Running Tests…" : "Run Regression Tests"}
               </Button>
               <Button type="button" onClick={handleReset}>
                 <RotateCcw className="h-3.5 w-3.5" />

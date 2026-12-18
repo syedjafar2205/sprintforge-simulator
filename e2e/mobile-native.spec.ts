@@ -210,6 +210,7 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
 
   // 4. Spot-check iPhone Portrait 375x812 & 390x844 on dense screens + public/institute routes
   for (const route of [
+    "/playground?lab=bug_drills",
     "/workspace",
     "/challenges",
     "/workflows",

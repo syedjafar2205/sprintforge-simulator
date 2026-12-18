@@ -2,12 +2,14 @@ import React from "react";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { ShieldCheck, Lock, CheckCircle2 } from "lucide-react";
+import { EvidenceSkillMatrix } from "../../../components/portfolio/EvidenceSkillMatrix";
 import { JdMatcherPanel } from "../../../components/portfolio/JdMatcherPanel";
 import { PortfolioActions } from "../../../components/portfolio/PortfolioActions";
 import { PortfolioInteractiveHub } from "../../../components/portfolio/PortfolioInteractiveHub";
 import { PortfolioShell } from "../../../components/portfolio/PortfolioShell";
 import { getUserPlanStatus } from "../../../domain/plans";
 import { verifySessionToken } from "../../../domain/security";
+import { computeEvidenceSkillMatrix } from "../../../domain/skill-matrix";
 import { buildPortfolioResumeBullets } from "../../../domain/portfolio-export";
 import { getDetailedProjectSpec } from "../../../domain/projects-100";
 import { OA_CHALLENGES } from "../../../domain/oa-judge";
@@ -282,6 +284,22 @@ export default async function PortfolioPage({
         </section>
 
         <div data-tour="pf-proof" className="space-y-5">
+          <EvidenceSkillMatrix
+            matrix={computeEvidenceSkillMatrix({
+              masteredTopicIds: portfolio.masteredTopicIds,
+              oaPassedCount: portfolio.oaPassedCount,
+              independentSolves: portfolio.interviewBankStats.independentSolves,
+              dailyDeliverablesCount: portfolio.dailyDeliverables.length,
+              completedSubtasksCount: portfolio.completedSubtasks.length,
+              rolesCoveredCount: portfolio.rolesCoveredCount,
+              qualifierQualifiedCount: portfolio.qualifierQualifiedCount,
+              interviewAverageScore: portfolio.interviewAverageScore ?? 0,
+              publishedWorkflowsCount: publishedDemos.length,
+              hasQualityGatePass:
+                portfolio.latestQualityReport?.status === "Passed",
+            })}
+          />
+
           <PortfolioInteractiveHub
             studentName={portfolio.user.name}
             githubUsername={portfolio.user.githubUsername}

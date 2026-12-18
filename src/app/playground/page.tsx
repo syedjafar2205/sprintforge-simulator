@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
   BookmarkPlus,
@@ -25,6 +26,14 @@ import { AppShell } from "../../components/roleloop/AppShell";
 import { CodeEditorBox } from "../../components/roleloop/CodeEditorBox";
 import { GitLinuxLabPanel } from "../../components/playground/GitLinuxLabPanel";
 import { SystemDesignSimPanel } from "../../components/playground/SystemDesignSimPanel";
+
+const ProductionBugDrillsPanel = dynamic(
+  () =>
+    import("../../components/playground/ProductionBugDrillsPanel").then(
+      (m) => m.ProductionBugDrillsPanel
+    ),
+  { ssr: false }
+);
 import { LanguageIconBar, type LangIconId } from "../../components/roleloop/LanguageIconBar";
 import {
   LobbyTourButton,
@@ -291,7 +300,16 @@ export default function ZeroInstallPlaygroundPage() {
   const [snippetTitle, setSnippetTitle] = useState("");
   const [savedSnippets, setSavedSnippets] = useState<SavedSnippet[]>([]);
   const [oaMode, setOaMode] = useState(false);
-  const [playgroundLabMode, setPlaygroundLabMode] = useState<"code" | "git_linux" | "sysdesign">("code");
+  const [playgroundLabMode, setPlaygroundLabMode] = useState<
+    "code" | "bug_drills" | "git_linux" | "sysdesign"
+  >(() => {
+    if (typeof window === "undefined") return "code";
+    const tab = new URLSearchParams(window.location.search).get("lab");
+    if (tab === "bug_drills" || tab === "git_linux" || tab === "sysdesign") {
+      return tab;
+    }
+    return "code";
+  });
   const [catalogSearch, setCatalogSearch] = useState("");
   const [showAllCatalog, setShowAllCatalog] = useState(false);
   const [oaChallenges, setOaChallenges] = useState<PublicOaChallenge[]>([FALLBACK_OA_CHALLENGE]);
@@ -814,6 +832,7 @@ export default function ZeroInstallPlaygroundPage() {
             {(
               [
                 { id: "code", label: "Code Debugger" },
+                { id: "bug_drills", label: "Bug Drills" },
                 { id: "git_linux", label: "Git & Linux Lab" },
                 { id: "sysdesign", label: "System Design Sim" },
               ] as const
@@ -842,7 +861,9 @@ export default function ZeroInstallPlaygroundPage() {
           </Link>
         </div>
 
-        {playgroundLabMode === "git_linux" ? (
+        {playgroundLabMode === "bug_drills" ? (
+          <ProductionBugDrillsPanel />
+        ) : playgroundLabMode === "git_linux" ? (
           <GitLinuxLabPanel />
         ) : playgroundLabMode === "sysdesign" ? (
           <SystemDesignSimPanel />

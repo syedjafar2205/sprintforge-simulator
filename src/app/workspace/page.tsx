@@ -10,6 +10,7 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
+  Download,
   Lightbulb,
   Loader2,
   Lock,
@@ -19,6 +20,10 @@ import {
   Sparkles,
   Wand2,
 } from "lucide-react";
+import {
+  buildAuthenticProjectBundle,
+  downloadAuthenticProjectZip,
+} from "../../lib/project-code-export";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { RoleLoopIsoIcon, getRoleIsoIconName } from "../../components/roleloop/RoleLoopIsoIcon";
 import { ProjectProductLogo } from "../../components/roleloop/ProjectProductLogo";
@@ -1123,6 +1128,7 @@ function StrictRoleDailyWorkspaceContent() {
                       : `${roleDef.name} · Day ${selectedTask?.calendarDay ?? dailyState.currentCalendarDay}`}
                 </Mark>
               </div>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
               {availableStacks.length > 1 ? (
                 <div
                   role="group"
@@ -1159,6 +1165,58 @@ function StrictRoleDailyWorkspaceContent() {
                   {availableStacks[0].label}
                 </span>
               ) : null}
+
+              <button
+                type="button"
+                disabled={dailyState.completedTasks.length === 0}
+                title={
+                  dailyState.completedTasks.length === 0
+                    ? "Complete & pass at least 1 sprint task to export your authentic code"
+                    : `Export your ${dailyState.completedTasks.length} verified task(s) as a GitHub-ready ZIP`
+                }
+                onClick={() => {
+                  const bundle = buildAuthenticProjectBundle({
+                    studentName: data.user.name,
+                    githubUsername: data.user.githubUsername,
+                    projectNumber: progress.projectNumber,
+                    projectName: projectTrack.name,
+                    projectDomain: projectTrack.domain,
+                    roleName: roleDef.name,
+                    stackLabel:
+                      availableStacks.find((s) => s.id === effectiveStackLanguage)?.label ??
+                      effectiveStackLanguage ??
+                      "Full-Stack",
+                    completedTasks: dailyState.completedTasks.map((t) => {
+                      const payload = t.submittedPayload ?? {};
+                      const submissionNotes =
+                        typeof payload.notes === "string"
+                          ? payload.notes
+                          : typeof payload.code === "string"
+                            ? payload.code
+                            : null;
+                      const score =
+                        typeof payload.score === "number" ? payload.score : null;
+                      return {
+                        calendarDay: t.calendarDay,
+                        roleName: roleDef.name,
+                        title: t.title,
+                        submissionNotes,
+                        score,
+                      };
+                    }),
+                  });
+                  if (!bundle.canExport) {
+                    setBannerMsg(bundle.reason ?? "Complete at least 1 task before exporting.");
+                    return;
+                  }
+                  void downloadAuthenticProjectZip(bundle);
+                }}
+                className="min-h-[38px] sm:min-h-0 sm:h-7 px-2.5 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)] hover:text-[var(--accent)] inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed shrink-0"
+              >
+                <Download className="h-3.5 w-3.5 shrink-0" />
+                <span>Export My Code</span>
+              </button>
+              </div>
             </div>
 
             {bannerMsg && (

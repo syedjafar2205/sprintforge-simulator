@@ -491,7 +491,9 @@ function HomePageContent() {
       <>
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(websiteJsonLd).replace(/</g, "\\u003c"),
+          }}
         />
         <main className="min-h-dvh bg-[var(--paper)] text-[var(--ink)]" aria-busy="true" />
       </>
@@ -503,7 +505,9 @@ function HomePageContent() {
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteJsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(websiteJsonLd).replace(/</g, "\\u003c"),
+        }}
       />
       <LaunchExperience
         onOpenAuth={handleOpenAuthModal}

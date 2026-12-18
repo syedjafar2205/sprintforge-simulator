@@ -1028,18 +1028,43 @@ ${PREVIEW_CSP_META}
   </div>
   <div id="root" class="rl-preview-box"></div>
   <script>
-    const src = ${JSON.stringify(trimmed)};
-    const previewLabel = ${JSON.stringify(resolvedPreviewLabel)};
+    const src = ${JSON.stringify(trimmed).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029")};
+    const previewLabel = ${JSON.stringify(resolvedPreviewLabel).replace(/</g, "\\u003c").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029")};
     function renderState(stockVal) {
       const root = document.getElementById("root");
+      if (!root) return;
+      root.textContent = "";
       const handlesZero = /<=\\s*0|===\\s*0|out of stock|disabled/i.test(src);
       const hasBtn = /<button/i.test(src);
       if (stockVal <= 0 && handlesZero) {
-        root.innerHTML = '<span role="status" class="badge-error">Out of Stock (stock=' + stockVal + ')</span>' +
-          '<button type="button" disabled>Notify When Available</button>';
+        const badge = document.createElement("span");
+        badge.setAttribute("role", "status");
+        badge.className = "badge-error";
+        badge.textContent = "Out of Stock (stock=" + stockVal + ")";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.disabled = true;
+        btn.textContent = "Notify When Available";
+        root.appendChild(badge);
+        root.appendChild(btn);
       } else {
-        root.innerHTML = '<div style="font-weight:800">' + previewLabel + ' Preview (stock=' + stockVal + ')</div>' +
-          (hasBtn ? '<button type="button" onclick="this.textContent=\\'Verified ✓\\'">Save / Add Action</button>' : '<p>Component rendered cleanly.</p>');
+        const title = document.createElement("div");
+        title.style.fontWeight = "800";
+        title.textContent = previewLabel + " Preview (stock=" + stockVal + ")";
+        root.appendChild(title);
+        if (hasBtn) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = "Save / Add Action";
+          btn.addEventListener("click", function () {
+            btn.textContent = "Verified ✓";
+          });
+          root.appendChild(btn);
+        } else {
+          const p = document.createElement("p");
+          p.textContent = "Component rendered cleanly.";
+          root.appendChild(p);
+        }
       }
     }
     renderState(5);

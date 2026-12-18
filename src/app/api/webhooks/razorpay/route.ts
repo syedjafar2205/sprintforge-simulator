@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { verifyRazorpayWebhookSignature } from "../../../../domain/payment-gateway";
 import { resolveProDurationDaysFromAmountPaise } from "../../../../domain/plans";
-import { claimProcessedPaymentInPostgres } from "../../../../repositories/pg-adapter";
+import { claimPaymentAndActivateUserAtomically } from "../../../../repositories/pg-adapter";
+import { getOrCreateRequestId, logStructuredEvent } from "../../../../lib/logger";
 import {
   activateStudentProSubscription,
   flushPendingPgWrites,
@@ -120,29 +121,60 @@ export async function POST(request: Request) {
           )
         : undefined);
 
+    const requestId = getOrCreateRequestId(request);
+    const durationDays = resolveProDurationDaysFromAmountPaise(payment.amount);
     if (
       resolvedStudent &&
       process.env.DATABASE_URL &&
       !process.env.VITEST
     ) {
-      const pgClaim = await claimProcessedPaymentInPostgres({
+      const nowMs = Date.now();
+      const prevEndMs = resolvedStudent.proExpiresAt ? Date.parse(resolvedStudent.proExpiresAt) : NaN;
+      const baseMs = Number.isFinite(prevEndMs) && prevEndMs > nowMs ? prevEndMs : nowMs;
+      const candidateUser = {
+        ...resolvedStudent,
+        planTier: "pro" as const,
+        planSelectionPending: false,
+        proActivatedAt: new Date(nowMs).toISOString(),
+        proExpiresAt: new Date(baseMs + durationDays * 86_400_000).toISOString(),
+        razorpayOrderId: orderId || "webhook-order",
+        razorpayPaymentId: paymentId,
+      };
+      const atomic = await claimPaymentAndActivateUserAtomically({
         paymentId,
         orderId: orderId || "webhook-order",
         userId: resolvedStudent.id,
         amountPaise: payment.amount,
+        updatedUser: candidateUser,
       });
-      if (!pgClaim) {
+      if (!atomic) {
+        logStructuredEvent({
+          level: "error",
+          event: "webhook.razorpay_atomic_claim_unavailable",
+          requestId,
+          route: "/api/webhooks/razorpay",
+          status: 503,
+          meta: { userId: resolvedStudent.id, durationDays },
+        });
         return NextResponse.json(
-          { error: "Payment ledger temporarily unavailable." },
+          { error: "Payment ledger temporarily unavailable.", requestId },
           { status: 503 }
         );
       }
-      if (!pgClaim.claimed) {
-        if (pgClaim.alreadyProcessed && pgClaim.existingUserId === resolvedStudent.id) {
-          return NextResponse.json({ ok: true, idempotent: true });
-        }
+      if (atomic.status === "already_processed") {
+        return NextResponse.json({ ok: true, idempotent: true });
+      }
+      if (atomic.status === "claimed_by_other") {
+        logStructuredEvent({
+          level: "warn",
+          event: "webhook.razorpay_replay_rejected",
+          requestId,
+          route: "/api/webhooks/razorpay",
+          status: 409,
+          meta: { userId: resolvedStudent.id },
+        });
         return NextResponse.json(
-          { error: "Payment ID already claimed by a different account." },
+          { error: "Payment ID already claimed by a different account.", requestId },
           { status: 409 }
         );
       }
@@ -153,13 +185,30 @@ export async function POST(request: Request) {
       email,
       razorpayOrderId: orderId || "webhook-order",
       razorpayPaymentId: paymentId,
-      durationDays: resolveProDurationDaysFromAmountPaise(payment.amount),
+      durationDays,
     });
     await flushPendingPgWrites();
+    logStructuredEvent({
+      level: "info",
+      event: "webhook.razorpay_activated",
+      requestId,
+      route: "/api/webhooks/razorpay",
+      status: 200,
+      meta: { durationDays },
+    });
     return NextResponse.json({ ok: true });
-  } catch {
+  } catch (err) {
+    const requestId = getOrCreateRequestId(request);
+    logStructuredEvent({
+      level: "error",
+      event: "webhook.razorpay_processing_error",
+      requestId,
+      route: "/api/webhooks/razorpay",
+      status: 400,
+      meta: { err },
+    });
     return NextResponse.json(
-      { error: "Webhook processing error" },
+      { error: "Webhook processing error", requestId },
       { status: 400 }
     );
   }

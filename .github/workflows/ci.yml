@@ -16,6 +16,16 @@ jobs:
           node-version: "22"
           cache: "npm"
       - run: npm ci
+      - name: Scan tracked files for leaked secrets
+        run: |
+          if git grep -nE "rzp_live_[A-Za-z0-9]{12,}|BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|gsk_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}" -- . ':!*.test.ts' ':!*.spec.ts' ':!.github/workflows/ci.yml'; then
+            echo "::error::Potential leaked credential detected in tracked files."
+            exit 1
+          fi
+          echo "Secret scan passed."
+      - name: Production dependency audit (report high/critical advisories)
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run build

@@ -1,0 +1,21 @@
+# RoleLoop Security & OWASP ASVS Verification Summary
+
+This document maps RoleLoop's implemented controls, automated test evidence, and tracked follow-up items against OWASP ASVS verification areas.
+
+## Verified Controls (Automated Evidence)
+
+| ASVS Area | Control Implemented | Test / File Evidence |
+|---|---|---|
+| **V2 Authentication** | `scrypt` password hashing with 16-byte random salt & timing-safe verify; AES-256-GCM `HttpOnly` `SameSite=Lax` `Secure` session cookies (15m TTL); Google/GitHub OAuth with CSRF `state`; account-typed 6-digit email OTPs (`password_reset_student` vs `password_reset_institute`); global + per-IP Super-Admin lockout; deleted-session rejection on refresh; full client storage/IDB wipe on logout. | `src/domain/security.ts`, `src/app/api/auth/route.ts`, `src/lib/client-logout-cleanup.ts`, `tests/security/password-and-auth-security.test.ts`, `tests/security/audit-regressions.test.ts` |
+| **V4 Access Control** | Deny-by-default middleware + route-level role/tenant checks; `403` for student sprint closure & cross-tenant access; server-derived `actorRole` on subtask fallbacks; onboarding lock (`409` after `profileCompleted=true`); Postgres campus seat-limit enforcement; atomic Razorpay claim + Pro activation (`BEGIN`/`COMMIT`/`ROLLBACK`) with same-user replay idempotency. | `src/middleware.ts`, `src/repositories/pg-adapter.ts`, `src/lib/razorpay-checkout-handlers.ts`, `src/app/api/webhooks/razorpay/route.ts`, `tests/security/plan-gate-and-public-routes.test.ts`, `tests/security/audit-regressions.test.ts` |
+| **V5 Validation & Sanitization** | Bounded JSON parsing; parameterized SQL (`$1..$N`); `isSafeHttpsUrl` on user/portfolio URLs; CSV formula neutralization; ZIP-slip & size/count caps; JSON-LD `<` escaping; sandboxed iframe previews with `sandbox="allow-scripts"` + `base-uri 'none'; form-action 'none'`; ReDoS alternation guard in workflow code sandbox. | `src/domain/workflows/code-sandbox.ts`, `src/lib/ide-storage.ts`, `src/domain/browser-runner.ts`, `tests/security/browser-preview-xss.test.ts` |
+| **V7 Error Handling & Logging** | Safe JSON errors with no browser stack traces; branded `error.tsx` & `global-error.tsx`; `X-Request-Id` propagation; structured JSON logger (`src/lib/logger.ts`) with recursive credential/token redaction. | `src/lib/logger.ts`, `src/middleware.ts`, `src/app/error.tsx`, `src/app/global-error.tsx` |
+| **V13 API & SSRF** | Distributed Postgres-backed rate limiting (`sf_rate_limits`) with `Retry-After` headers on `429`; CSRF same-origin validation; timing-safe HMAC verification on GitHub, Razorpay, and workflow webhooks; server-signed `X-RoleLoop-UI-Token` for hosted forms/chat/widget; SSRF guard blocking private, loopback, metadata, NAT64, IPv4-compatible IPv6 (`::/96`), `100::/64`, `2002::/16`, and `2001:db8::/32`. | `src/domain/workflows/expressions.ts`, `src/domain/workflows/public-ui-token.ts`, `src/app/api/webhooks/workflows/[pathToken]/route.ts`, `tests/security/api-hardening.test.ts` |
+| **V14 Config & Supply Chain** | Strict headers (`HSTS`, `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`, `Permissions-Policy`, `CSP` including `/offline.html`); `productionBrowserSourceMaps: false`; CI secret-pattern scan; weekly Dependabot; `npm audit` report in CI. | `next.config.ts`, `.github/workflows/ci.yml`, `.github/dependabot.yml` |
+
+## Tracked Follow-Up Items (Documented Exceptions)
+1. **Next.js 15 `postcss` advisories (2 advisories: 1 moderate, 1 high):** Fix requires major upgrade to `next@16.x`; scheduled for dedicated staging test rather than an unverified overnight upgrade. Runtime user CSS is never compiled through Next's PostCSS.
+2. **Off-main-thread browser code runners & SRI:** Moving Pyodide, `sql.js`, `code-runner.ts`, and `step-debugger.ts` into opaque-origin sandboxed iframes/workers will allow removing `'unsafe-eval'` from main CSP and pinning SRI hashes.
+3. **Strict TLS (`PGSSL_CA_CERT`) for remote Postgres:** Confirm CA cert configuration on managed Postgres before switching default from permissive local/dev fallback.
+4. **Optional MFA:** Add TOTP MFA for `superadmin` and `institute` admin logins when requested by enterprise campuses.
+5. **Operational hygiene:** Ensure `ROLELOOP_E2E_LOCAL_MAILBOX` is never set in production/preview environments.

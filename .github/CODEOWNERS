@@ -1,0 +1,6 @@
+# Default owner for RoleLoop production code, security, and CI reviews
+* @syedjafar2205
+/src/app/api/ @syedjafar2205
+/src/domain/security.ts @syedjafar2205
+/src/repositories/pg-adapter.ts @syedjafar2205
+/.github/ @syedjafar2205

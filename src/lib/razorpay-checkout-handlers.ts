@@ -33,10 +33,11 @@ import {
 } from "../repositories/store";
 import { checkDistributedRateLimit } from "../repositories/auth-state";
 import {
-  claimProcessedPaymentInPostgres,
+  claimPaymentAndActivateUserAtomically,
   getRazorpayOrderFromPostgres,
   recordRazorpayOrderInPostgres,
 } from "../repositories/pg-adapter";
+import { getOrCreateRequestId, logStructuredEvent } from "./logger";
 
 export const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, max-age=0",
@@ -290,36 +291,66 @@ export async function handleVerifyPaymentRequest(
     );
   }
 
+  const requestId = getOrCreateRequestId(request);
+  const durationDays = resolveProDurationDaysFromAmountPaise(recordedAmount);
   let alreadyProcessedForSameUser = false;
   if (usingRemotePg) {
-    const pgClaim = await claimProcessedPaymentInPostgres({
+    const nowMs = Date.now();
+    const prevEndMs = student.proExpiresAt ? Date.parse(student.proExpiresAt) : NaN;
+    const baseMs = Number.isFinite(prevEndMs) && prevEndMs > nowMs ? prevEndMs : nowMs;
+    const candidateUser: User = {
+      ...student,
+      planTier: "pro",
+      planSelectionPending: false,
+      proActivatedAt: new Date(nowMs).toISOString(),
+      proExpiresAt: new Date(baseMs + durationDays * 86_400_000).toISOString(),
+      razorpayOrderId: orderId,
+      razorpayPaymentId: paymentId,
+    };
+    const atomic = await claimPaymentAndActivateUserAtomically({
       paymentId,
       orderId,
       userId: student.id,
       amountPaise: recordedAmount ?? requiredProPaise,
+      updatedUser: candidateUser,
     });
-    if (!pgClaim) {
+    if (!atomic) {
+      logStructuredEvent({
+        level: "error",
+        event: "payment.atomic_claim_unavailable",
+        requestId,
+        route: "/api/verify-payment",
+        status: 503,
+        meta: { userId: student.id, durationDays },
+      });
       return NextResponse.json(
-        { error: "Payment verification storage unavailable. Please retry shortly." },
+        { error: "Payment verification storage unavailable. Please retry shortly.", requestId },
         { status: 503, headers: NO_STORE_HEADERS }
       );
     }
-    if (!pgClaim.claimed) {
-      if (pgClaim.alreadyProcessed && pgClaim.existingUserId === student.id) {
-        alreadyProcessedForSameUser = true;
-      } else {
-        return NextResponse.json(
-          {
-            error:
-              "Payment replay detected: this Razorpay payment ID has already been claimed by another account.",
-          },
-          { status: 409, headers: NO_STORE_HEADERS }
-        );
-      }
+    if (atomic.status === "claimed_by_other") {
+      logStructuredEvent({
+        level: "warn",
+        event: "payment.replay_rejected",
+        requestId,
+        route: "/api/verify-payment",
+        status: 409,
+        meta: { userId: student.id },
+      });
+      return NextResponse.json(
+        {
+          error:
+            "Payment replay detected: this Razorpay payment ID has already been claimed by another account.",
+          requestId,
+        },
+        { status: 409, headers: NO_STORE_HEADERS }
+      );
+    }
+    if (atomic.status === "already_processed") {
+      alreadyProcessedForSameUser = true;
     }
   }
 
-  const durationDays = resolveProDurationDaysFromAmountPaise(recordedAmount);
   let upgraded: User;
   if (alreadyProcessedForSameUser) {
     upgraded = student;

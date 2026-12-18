@@ -38,10 +38,25 @@ function isShareableAssetPath(pathname: string): boolean {
   );
 }
 
+function resolveRequestId(request: NextRequest): string {
+  const incoming = request.headers.get("x-request-id")?.trim();
+  if (incoming && /^[a-zA-Z0-9._-]{6,64}$/.test(incoming)) {
+    return incoming;
+  }
+  if (typeof globalThis.crypto?.randomUUID === "function") {
+    return globalThis.crypto.randomUUID();
+  }
+  return `rl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
 function applySecurityHeaders(
   response: NextResponse,
-  pathname = "/"
+  pathname = "/",
+  requestId?: string
 ): NextResponse {
+  if (requestId) {
+    response.headers.set("X-Request-Id", requestId);
+  }
   response.headers.set(
     "Strict-Transport-Security",
     "max-age=63072000; includeSubDomains; preload"
@@ -126,6 +141,7 @@ function isPublicApi(pathname: string, method: string): boolean {
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+  const requestId = resolveRequestId(request);
   const ip =
     request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
@@ -141,10 +157,11 @@ export async function middleware(request: NextRequest) {
     ) {
       return applySecurityHeaders(
         NextResponse.json(
-          { error: "Cross-site state-changing request blocked (CSRF protection)." },
+          { error: "Cross-site state-changing request blocked (CSRF protection).", requestId },
           { status: 403 }
         ),
-        pathname
+        pathname,
+        requestId
       );
     }
     const limit =
@@ -154,10 +171,11 @@ export async function middleware(request: NextRequest) {
     if (!checkRateLimit(`api:${pathname === "/api/auth" ? "auth" : "gen"}:${ip}`, limit, 60_000)) {
       return applySecurityHeaders(
         NextResponse.json(
-          { error: "Too many requests. Please wait a minute and try again." },
-          { status: 429 }
+          { error: "Too many requests. Please wait a minute and try again.", requestId },
+          { status: 429, headers: { "Retry-After": "60" } }
         ),
-        pathname
+        pathname,
+        requestId
       );
     }
 
@@ -192,7 +210,13 @@ export async function middleware(request: NextRequest) {
       }
     }
 
-    return applySecurityHeaders(NextResponse.next(), pathname);
+    const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-request-id", requestId);
+  return applySecurityHeaders(
+    NextResponse.next({ request: { headers: requestHeaders } }),
+    pathname,
+    requestId
+  );
   }
 
   // Page routes: enforce mandatory login on all non-public URLs
@@ -266,7 +290,13 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  return applySecurityHeaders(NextResponse.next(), pathname);
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set("x-request-id", requestId);
+  return applySecurityHeaders(
+    NextResponse.next({ request: { headers: requestHeaders } }),
+    pathname,
+    requestId
+  );
 }
 
 export const config = {

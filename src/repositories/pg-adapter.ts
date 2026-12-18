@@ -369,8 +369,14 @@ async function ensureTables(pool: Pool): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_sf_subtasks_story ON sf_subtasks(story_id);
         CREATE INDEX IF NOT EXISTS idx_sf_subtasks_assignee ON sf_subtasks(assignee_id);
         CREATE INDEX IF NOT EXISTS idx_sf_artifacts_subtask ON sf_artifacts(subtask_id);
+        CREATE TABLE IF NOT EXISTS sf_schema_migrations (
+          version TEXT PRIMARY KEY,
+          description TEXT NOT NULL,
+          applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
         CREATE INDEX IF NOT EXISTS idx_sf_artifacts_submitted_by ON sf_artifacts(submitted_by);`
       );
+      await runVersionedMigrations(pool);
       await applyOneTimeDbEpochReset(pool);
       await backfillScopedLookupColumns(pool);
       // Non-destructive cleanup of retired demo accounts (keeps all real student rows)
@@ -2239,6 +2245,120 @@ export async function getRazorpayOrderFromPostgres(
     return { userId: dec.userId, amountPaise: dec.amountPaise };
   } catch {
     return null;
+  }
+}
+
+export interface VersionedSchemaMigration {
+  version: string;
+  description: string;
+  /** Strictly additive SQL statements (expand-only, safe for rolling deployments). */
+  sql: string;
+}
+
+export const VERSIONED_SCHEMA_MIGRATIONS: readonly VersionedSchemaMigration[] = [
+  {
+    version: "2026_12_001_baseline_indexes",
+    description: "Ensure processed payment & rate-limit lookup indexes exist",
+    sql: `
+      CREATE INDEX IF NOT EXISTS idx_sf_processed_payments_user ON sf_processed_payments(user_id, created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_sf_rate_limits_reset ON sf_rate_limits(reset_at);
+    `,
+  },
+];
+
+async function runVersionedMigrations(pool: Pool): Promise<void> {
+  for (const mig of VERSIONED_SCHEMA_MIGRATIONS) {
+    const existing = await pool.query<{ version: string }>(
+      `SELECT version FROM sf_schema_migrations WHERE version = $1 LIMIT 1`,
+      [mig.version]
+    );
+    if (existing.rows.length > 0) continue;
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query(mig.sql);
+      await client.query(
+        `INSERT INTO sf_schema_migrations (version, description)
+         VALUES ($1, $2)
+         ON CONFLICT (version) DO NOTHING`,
+        [mig.version, mig.description]
+      );
+      await client.query("COMMIT");
+    } catch (err) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+}
+
+export async function claimPaymentAndActivateUserAtomically(input: {
+  paymentId: string;
+  orderId: string;
+  userId: string;
+  amountPaise: number;
+  updatedUser: User;
+}): Promise<
+  | { status: "activated" }
+  | { status: "already_processed"; existingUserId: string }
+  | { status: "claimed_by_other"; existingUserId?: string }
+  | null
+> {
+  const pool = getPool();
+  if (!pool || !input.paymentId || !input.userId) return null;
+  await ensureTables(pool);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const inserted = await client.query<{ payment_id: string }>(
+      `INSERT INTO sf_processed_payments (payment_id, order_id, user_id, amount_paise)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (payment_id) DO NOTHING
+       RETURNING payment_id`,
+      [input.paymentId, input.orderId || "webhook-order", input.userId, input.amountPaise]
+    );
+    if (inserted.rows.length === 0) {
+      const existing = await client.query<{ user_id: string }>(
+        `SELECT user_id FROM sf_processed_payments WHERE payment_id = $1 LIMIT 1`,
+        [input.paymentId]
+      );
+      const ownerId = existing.rows[0]?.user_id;
+      await client.query("ROLLBACK").catch(() => {});
+      if (ownerId === input.userId) {
+        return { status: "already_processed", existingUserId: ownerId };
+      }
+      return { status: "claimed_by_other", existingUserId: ownerId };
+    }
+
+    const cols = resolveUserLookupCols(input.updatedUser);
+    await client.query(
+      `INSERT INTO sf_users (id, email, github_username, institution_id, college_name, data, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6::jsonb, NOW())
+       ON CONFLICT (id) DO UPDATE SET
+         email = EXCLUDED.email,
+         github_username = EXCLUDED.github_username,
+         institution_id = EXCLUDED.institution_id,
+         college_name = EXCLUDED.college_name,
+         data = EXCLUDED.data,
+         updated_at = NOW()`,
+      [
+        input.updatedUser.id,
+        hashEmailLookup(input.updatedUser.email),
+        cols.githubUsername,
+        cols.institutionId,
+        cols.collegeName,
+        JSON.stringify(encryptAtRest(input.updatedUser)),
+      ]
+    );
+    await client.query("COMMIT");
+    getHashCache().set(`user:${input.updatedUser.id}`, hashPersistedPayload(input.updatedUser));
+    return { status: "activated" };
+  } catch {
+    await client.query("ROLLBACK").catch(() => {});
+    return null;
+  } finally {
+    client.release();
   }
 }
 

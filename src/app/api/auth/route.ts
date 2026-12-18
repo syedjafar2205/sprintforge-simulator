@@ -292,7 +292,7 @@ export async function POST(request: Request) {
     ) {
       return NextResponse.json(
         { error: "Too many login attempts from network. Please wait 1 minute." },
-        { status: 429 }
+        { status: 429, headers: { "Retry-After": "60" } }
       );
     }
 
@@ -317,7 +317,7 @@ export async function POST(request: Request) {
     ) {
       return NextResponse.json(
         { error: "Too many attempts for this account. Please wait 1 minute." },
-        { status: 429 }
+        { status: 429, headers: { "Retry-After": "60" } }
       );
     }
 
@@ -331,7 +331,7 @@ export async function POST(request: Request) {
       if (!globalRateAllowed || (await isPersistedAccountLocked(lockKey))) {
         const lockRes = NextResponse.json(
           { error: "Super-Admin temporarily locked after repeated failed attempts. Wait 5 minutes." },
-          { status: 429 }
+          { status: 429, headers: { "Retry-After": "300" } }
         );
         lockRes.cookies.delete("roleloop_session");
         return lockRes;
@@ -374,7 +374,7 @@ export async function POST(request: Request) {
       if (!(await checkDistributedRateLimit(otpEmailKey, 3, 5 * 60_000))) {
         return NextResponse.json(
           { error: "Too many password reset requests for this email. Wait 5 minutes." },
-          { status: 429 }
+          { status: 429, headers: { "Retry-After": "300" } }
         );
       }
       const accType = body.accountType === "institute" ? "institute" : "student";
@@ -452,7 +452,7 @@ export async function POST(request: Request) {
       ) {
         return NextResponse.json(
           { error: "Too many reset verification attempts. Wait 5 minutes." },
-          { status: 429 }
+          { status: 429, headers: { "Retry-After": "300" } }
         );
       }
       if (!isStrongPassword(body.newPassword)) {

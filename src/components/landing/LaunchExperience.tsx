@@ -34,6 +34,11 @@ import {
 import { RoleLoopBrand, RoleLoopLogo } from "../roleloop/RoleLoopLogo";
 import { RoleLoopIsoIcon, type IsoIconName } from "../roleloop/RoleLoopIsoIcon";
 import { PWA_INSTALL_TRIGGER_EVENT } from "../roleloop/PwaInstallPrompt";
+import {
+  checkPwaInstalledAsync,
+  isPwaInstalledSync,
+  PWA_INSTALLED_EVENT,
+} from "@/lib/pwa-install-state";
 import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
 import { RoleLoopSocialLinks } from "./RoleLoopSocialLinks";
 import { LaunchIsoInteractiveStudio, LaunchIsoStepArt } from "./LaunchIsoIllustrations";
@@ -149,6 +154,22 @@ export function LaunchExperience({
 }: LaunchExperienceProps) {
   const [openMenu, setOpenMenu] = useState<"platform" | "resources" | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isAppInstalled, setIsAppInstalled] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setIsAppInstalled(isPwaInstalledSync());
+    void checkPwaInstalledAsync().then((installed) => {
+      if (installed) setIsAppInstalled(true);
+    });
+    const onInstalled = () => setIsAppInstalled(true);
+    window.addEventListener(PWA_INSTALLED_EVENT, onInstalled);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener(PWA_INSTALLED_EVENT, onInstalled);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
+  }, []);
   const [demoVideoOpen, setDemoVideoOpen] = useState(false);
   const [heroControlsVisible, setHeroControlsVisible] = useState(false);
   const [heroVideoPlaying, setHeroVideoPlaying] = useState(true);
@@ -583,15 +604,17 @@ export function LaunchExperience({
 
           {/* Right Action Cluster (~18% enlarged on sm+, compact on 360px mobile) */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => window.dispatchEvent(new Event(PWA_INSTALL_TRIGGER_EVENT))}
-              aria-label="Install RoleLoop App"
-              title="Install RoleLoop App to Home Screen"
-              className="btn press lg:hidden !h-10 !w-10 !p-0 !rounded-full shrink-0"
-            >
-              <Download className="h-4 w-4 text-[var(--accent)]" />
-            </button>
+            {!isAppInstalled && (
+              <button
+                type="button"
+                onClick={() => window.dispatchEvent(new Event(PWA_INSTALL_TRIGGER_EVENT))}
+                aria-label="Install RoleLoop App"
+                title="Install RoleLoop App to Home Screen"
+                className="btn press lg:hidden !h-10 !w-10 !p-0 !rounded-full shrink-0"
+              >
+                <Download className="h-4 w-4 text-[var(--accent)]" />
+              </button>
+            )}
             <Button
               type="button"
               variant="primary"

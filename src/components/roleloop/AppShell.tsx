@@ -18,6 +18,11 @@ import { BackButton } from "./BackButton";
 import { ContinueLearningShelf } from "./ContinueLearningShelf";
 import { ExploreMenu } from "./ExploreMenu";
 import { PWA_INSTALL_TRIGGER_EVENT } from "./PwaInstallPrompt";
+import {
+  checkPwaInstalledAsync,
+  isPwaInstalledSync,
+  PWA_INSTALLED_EVENT,
+} from "@/lib/pwa-install-state";
 import { RoleLoopBrand } from "./RoleLoopLogo";
 import { RoleLoopIsoIcon, type IsoIconName } from "./RoleLoopIsoIcon";
 import { ProjectProductLogo } from "./ProjectProductLogo";
@@ -401,10 +406,17 @@ export function AppShell({
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const standalone =
-      window.matchMedia?.("(display-mode: standalone)")?.matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-    setIsStandaloneApp(Boolean(standalone));
+    setIsStandaloneApp(isPwaInstalledSync());
+    void checkPwaInstalledAsync().then((installed) => {
+      if (installed) setIsStandaloneApp(true);
+    });
+    const onInstalled = () => setIsStandaloneApp(true);
+    window.addEventListener(PWA_INSTALLED_EVENT, onInstalled);
+    window.addEventListener("appinstalled", onInstalled);
+    return () => {
+      window.removeEventListener(PWA_INSTALLED_EVENT, onInstalled);
+      window.removeEventListener("appinstalled", onInstalled);
+    };
   }, []);
   const [moreToolsOpen, setMoreToolsOpen] = useState<boolean>(() => {
     if (!appShellMountedOnce || typeof window === "undefined") return false;
@@ -1480,15 +1492,24 @@ export function AppShell({
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Open navigation"
-              className={`rl-mobile-tab-item flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 px-1 cursor-pointer ${
+              aria-pressed={mobileOpen}
+              className={`rl-mobile-tab-item relative flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 px-1 cursor-pointer transition-colors ${
                 mobileOpen
-                  ? "text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold"
+                  ? "text-[#1B1B4B] dark:text-white font-black"
                   : "text-[var(--ink-3)] font-semibold"
               }`}
             >
+              {mobileOpen && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 left-1/2 -translate-x-1/2 h-[2.5px] w-7 rounded-full bg-[#1B1B4B] dark:bg-[#818CF8]"
+                />
+              )}
               <span
-                className={`flex items-center justify-center rounded-full px-3 py-0.5 transition-colors ${
-                  mobileOpen ? "bg-[#4F46E5]/12 dark:bg-[#6366F1]/22" : "bg-transparent"
+                className={`flex items-center justify-center rounded-full px-3 py-1 transition-all ${
+                  mobileOpen
+                    ? "bg-[#1B1B4B] text-white dark:bg-[#4F46E5] dark:text-white shadow-sm"
+                    : "bg-transparent"
                 }`}
               >
                 <Menu className="h-[19px] w-[19px]" />
@@ -1541,21 +1562,27 @@ export function AppShell({
                   }
                 }}
                 aria-current={tab.active ? "page" : undefined}
-                className={`rl-mobile-tab-item flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 px-1 no-underline ${
+                className={`rl-mobile-tab-item relative flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 px-1 no-underline transition-colors ${
                   tab.active || isTabPending
-                    ? "text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold"
+                    ? "text-[#1B1B4B] dark:text-white font-black"
                     : "text-[var(--ink-3)] font-semibold"
                 }`}
               >
+                {(tab.active || isTabPending) && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0 left-1/2 -translate-x-1/2 h-[2.5px] w-7 rounded-full bg-[#1B1B4B] dark:bg-[#818CF8]"
+                  />
+                )}
                 <span
-                  className={`flex items-center justify-center rounded-full px-3 py-0.5 transition-colors ${
+                  className={`flex items-center justify-center rounded-full px-3 py-1 transition-all ${
                     tab.active || isTabPending
-                      ? "bg-[#4F46E5]/12 dark:bg-[#6366F1]/22"
+                      ? "bg-[#1B1B4B] text-white dark:bg-[#4F46E5] dark:text-white shadow-sm"
                       : "bg-transparent"
                   }`}
                 >
                   {isTabPending ? (
-                    <Loader2 className="h-[19px] w-[19px] animate-spin text-[#4F46E5] dark:text-[#A5B4FC]" />
+                    <Loader2 className="h-[19px] w-[19px] animate-spin text-white" />
                   ) : (
                     <RoleLoopIsoIcon name={tab.isoIcon} size={20} />
                   )}

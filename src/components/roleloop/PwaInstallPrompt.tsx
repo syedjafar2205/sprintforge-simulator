@@ -2,7 +2,12 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Download, Monitor, Share, Smartphone, X } from "lucide-react";
+import { CheckCircle2, Download, Monitor, Share, Smartphone, X } from "lucide-react";
+import {
+  checkPwaInstalledAsync,
+  isPwaInstalledSync,
+  markPwaInstalled,
+} from "../../lib/pwa-install-state";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -28,7 +33,7 @@ export function PwaInstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] =
     useState<BeforeInstallPromptEvent | null>(null);
   const deferredPromptRef = useRef<BeforeInstallPromptEvent | null>(null);
-  const [platformMode, setPlatformMode] = useState<"android" | "ios" | "desktop" | null>(null);
+  const [platformMode, setPlatformMode] = useState<"android" | "ios" | "desktop" | "installed" | null>(null);
   const [visible, setVisible] = useState(false);
   const [installing, setInstalling] = useState(false);
 
@@ -65,14 +70,15 @@ export function PwaInstallPrompt() {
       setVisible(false);
       deferredPromptRef.current = null;
       setDeferredPrompt(null);
-      try {
-        localStorage.setItem("roleloop_pwa_installed", "1");
-      } catch {
-        // ignore storage errors
-      }
+      markPwaInstalled();
     };
 
     const onManualTrigger = () => {
+      if (isPwaInstalledSync()) {
+        setPlatformMode("installed");
+        setVisible(true);
+        return;
+      }
       if (deferredPromptRef.current) {
         void deferredPromptRef.current.prompt().catch(() => {
           setPlatformMode(isIos ? "ios" : isAndroid ? "android" : "desktop");
@@ -100,9 +106,7 @@ export function PwaInstallPrompt() {
     if (typeof window === "undefined" || pathname !== "/") return;
 
     const { isIos, isAndroid, isDesktopOs } = detectClientPlatform();
-    const standalone =
-      window.matchMedia?.("(display-mode: standalone)")?.matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+    const standalone = isPwaInstalledSync();
 
     let dismissedPermanently = false;
     try {
@@ -122,19 +126,27 @@ export function PwaInstallPrompt() {
       return;
     }
 
-    const fallbackTimer = window.setTimeout(
-      () => {
-        if (isIos) {
-          setPlatformMode("ios");
-        } else {
-          setPlatformMode((prev) => prev ?? "android");
-        }
-        setVisible(true);
-      },
-      isIos ? 1500 : 2200
-    );
+    let cancelled = false;
+    let fallbackTimer: number | null = null;
+    void checkPwaInstalledAsync().then((alreadyInstalled) => {
+      if (cancelled || alreadyInstalled) return;
+      fallbackTimer = window.setTimeout(
+        () => {
+          if (isIos) {
+            setPlatformMode("ios");
+          } else {
+            setPlatformMode((prev) => prev ?? "android");
+          }
+          setVisible(true);
+        },
+        isIos ? 1500 : 2200
+      );
+    });
 
-    return () => window.clearTimeout(fallbackTimer);
+    return () => {
+      cancelled = true;
+      if (fallbackTimer !== null) window.clearTimeout(fallbackTimer);
+    };
   }, [pathname]);
 
   function dismissPrompt() {
@@ -155,6 +167,7 @@ export function PwaInstallPrompt() {
       if (choice.outcome === "accepted") {
         setVisible(false);
         setDeferredPrompt(null);
+        markPwaInstalled();
       }
     } finally {
       setInstalling(false);
@@ -172,7 +185,9 @@ export function PwaInstallPrompt() {
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex items-start gap-2.5 min-w-0">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111]">
-            {platformMode === "desktop" ? (
+            {platformMode === "installed" ? (
+              <CheckCircle2 className="h-4 w-4 text-emerald-700" />
+            ) : platformMode === "desktop" ? (
               <Monitor className="h-4 w-4" />
             ) : (
               <Smartphone className="h-4 w-4" />
@@ -180,11 +195,17 @@ export function PwaInstallPrompt() {
           </span>
           <div className="min-w-0 space-y-1">
             <p className="text-xs font-black text-[var(--ink)] leading-tight">
-              {platformMode === "desktop"
-                ? "Install RoleLoop Desktop App"
-                : "Get the RoleLoop Mobile App"}
+              {platformMode === "installed"
+                ? "App Already Installed ✓"
+                : platformMode === "desktop"
+                  ? "Install RoleLoop Desktop App"
+                  : "Get the RoleLoop Mobile App"}
             </p>
-            {platformMode === "ios" ? (
+            {platformMode === "installed" ? (
+              <p className="text-[11px] font-semibold text-[var(--ink-2)] leading-snug">
+                RoleLoop is already installed on your device. Launch it anytime from your Home Screen.
+              </p>
+            ) : platformMode === "ios" ? (
               <p className="text-[11px] font-semibold text-[var(--ink-2)] leading-snug">
                 Tap <Share className="inline h-3 w-3 mx-0.5 text-[var(--accent)]" />{" "}
                 <strong>Share</strong> in Safari, then choose{" "}

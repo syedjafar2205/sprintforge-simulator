@@ -156,6 +156,24 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
   expect(bellBox).not.toBeNull();
   expect(helpBox!.x).toBeLessThan(bellBox!.x);
 
+  // Verify active bottom tab has crisp dark pill state
+  await page.goto("/learn", { waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(300);
+  const learnTabPillBg = await mobileTabBar
+    .getByRole("link", { name: /^Learn$/i })
+    .locator("span")
+    .nth(1)
+    .evaluate((el) => window.getComputedStyle(el).backgroundColor);
+  expect(learnTabPillBg).toBe("rgb(27, 27, 75)");
+
+  // Verify Install button hides immediately when app is already installed
+  await page.evaluate(() => {
+    window.localStorage.setItem("roleloop_pwa_installed", "1");
+    window.dispatchEvent(new Event("roleloop:pwa-installed"));
+  });
+  await expect(installBtn).toHaveCount(0);
+  await page.evaluate(() => window.localStorage.removeItem("roleloop_pwa_installed"));
+
   // Verify switching tabs via bottom bar resets scroll position to the very top
   await page.goto("/workspace?tab=roadmap", { waitUntil: "domcontentloaded" });
   await page.waitForTimeout(350);

@@ -16,7 +16,7 @@ import { Loader2 } from "lucide-react";
 import { RouteHistoryTracker } from "./BackButton";
 import { SessionGuard } from "./SessionGuard";
 
-const GATE_SAFETY_TIMEOUT_MS = 8000;
+const GATE_SAFETY_TIMEOUT_MS = 3500;
 
 export function shouldResetPendingGatesOnRouteChange(args: {
   nextPathname: string;
@@ -124,7 +124,7 @@ export function ScreenLoaderProvider({
       navSafetyTimerRef.current = setTimeout(() => {
         setNavigatingHold(false);
         setOverrideLabel(undefined);
-      }, 2500);
+      }, 1200);
       gateSafetyTimerRef.current = setTimeout(() => {
         setPendingGates({});
       }, GATE_SAFETY_TIMEOUT_MS);

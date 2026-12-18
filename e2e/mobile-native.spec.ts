@@ -170,11 +170,11 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
   expect(viewportMeta).toContain("interactive-widget=resizes-content");
   expect(viewportMeta).not.toMatch(/user-scalable\s*=\s*no|maximum-scale\s*=\s*1(\b|$)/i);
 
-  // Type a 180-char single line of code into Playground editor — must soft-wrap with ZERO horizontal scroll & >= 16px font
+  // Type a 180-char Line 1 + Line 2 into Playground editor — must soft-wrap with ZERO horizontal scroll, crisp 12.5px font, and genuine synced line numbers
   const codeTa = page.locator("textarea.rl-code-textarea").first();
   await expect(codeTa).toBeVisible();
   const longLine =
-    "const mobileWrappedResult = calculateStudentPlacementReadinessScore({ sql: 95, dsa: 92, systemDesign: 88, mockInterviews: 90, projectsCompleted: 12 }); console.log(mobileWrappedResult);";
+    "const mobileWrappedResult = calculateStudentPlacementReadinessScore({ sql: 95, dsa: 92, systemDesign: 88, mockInterviews: 90, projectsCompleted: 12 }); console.log(mobileWrappedResult);\nconst lineTwo = true;";
   await codeTa.fill(longLine);
   await page.waitForTimeout(150);
   const editorMetrics = await codeTa.evaluate((el) => {
@@ -189,11 +189,23 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
   });
   expect(editorMetrics.wrapAttr).toBe("soft");
   expect(editorMetrics.whiteSpace).toContain("pre-wrap");
-  expect(editorMetrics.fontSize).toBeGreaterThanOrEqual(16);
+  expect(editorMetrics.fontSize).toBeGreaterThanOrEqual(11);
+  expect(editorMetrics.fontSize).toBeLessThanOrEqual(14);
   expect(
     editorMetrics.scrollWidth,
     `Mobile code editor should soft-wrap without horizontal scroll (scrollWidth=${editorMetrics.scrollWidth}, clientWidth=${editorMetrics.clientWidth})`
   ).toBeLessThanOrEqual(editorMetrics.clientWidth + 2);
+
+  // Genuine line numbers 1 & 2 must be visible on mobile and Line 2's number must sit cleanly below wrapped Line 1
+  const line1Num = page.locator('[data-line-number="1"]').first();
+  const line2Num = page.locator('[data-line-number="2"]').first();
+  await expect(line1Num).toBeVisible();
+  await expect(line2Num).toBeVisible();
+  const l1Box = await line1Num.boundingBox();
+  const l2Box = await line2Num.boundingBox();
+  expect(l1Box && l2Box).toBeTruthy();
+  expect(l2Box!.y).toBeGreaterThan(l1Box!.y + 25);
+
   await assertZeroHorizontalOverflow(page, "375px /playground after long code line");
 
   // 4. Spot-check iPhone Portrait 375x812 & 390x844 on dense screens + public/institute routes

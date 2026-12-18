@@ -38,6 +38,14 @@ const MOBILE_QUICK_KEYS: Array<{ label: string; snippet: string; offset?: number
   { label: "->", snippet: "->", aria: "Insert arrow" },
 ];
 
+const IDE_FONT_PRESETS = [
+  { key: "sm", label: "Compact", px: 11.5, lh: 18 },
+  { key: "md", label: "Standard", px: 12.5, lh: 20 },
+  { key: "lg", label: "Comfort", px: 14, lh: 22 },
+] as const;
+
+const IDE_FONT_STORAGE_KEY = "roleloop_ide_font_idx";
+
 export interface CodeEditorBoxProps {
   id?: string;
   value: string;
@@ -77,10 +85,42 @@ export function CodeEditorBox({
   className = "",
 }: CodeEditorBoxProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const gutterRef = useRef<HTMLDivElement | null>(null);
   const highlightRef = useRef<HTMLPreElement | null>(null);
   const lastPasteTsRef = useRef<number>(0);
   const [copied, setCopied] = useState(false);
+  const [activeLineIdx, setActiveLineIdx] = useState<number>(0);
+  const [fontIdx, setFontIdx] = useState<number>(() => {
+    if (typeof window === "undefined") return 1;
+    try {
+      const saved = Number(window.localStorage.getItem(IDE_FONT_STORAGE_KEY));
+      if (saved >= 0 && saved < IDE_FONT_PRESETS.length) return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 1;
+  });
+
+  const fontPreset = IDE_FONT_PRESETS[fontIdx] ?? IDE_FONT_PRESETS[1];
+
+  function updateFontIdx(delta: number) {
+    setFontIdx((prev) => {
+      const next = Math.max(0, Math.min(IDE_FONT_PRESETS.length - 1, prev + delta));
+      try {
+        window.localStorage.setItem(IDE_FONT_STORAGE_KEY, String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }
+
+  function updateActiveLine(el: HTMLTextAreaElement | null) {
+    if (!el) return;
+    const pos = el.selectionStart ?? 0;
+    const before = el.value.slice(0, pos);
+    const lineNum = before.split("\n").length - 1;
+    setActiveLineIdx(lineNum);
+  }
 
   const detectedLang = useMemo(
     () => detectLanguageFromCode(value || "", language),
@@ -93,7 +133,7 @@ export function CodeEditorBox({
 
   const codeLines = useMemo(() => (value || "").replace(/\r\n/g, "\n").split("\n"), [value]);
 
-  const lineCount = useMemo(
+  const displayLineCount = useMemo(
     () => Math.max(rows, codeLines.length),
     [codeLines.length, rows]
   );
@@ -106,9 +146,6 @@ export function CodeEditorBox({
   function syncScroll() {
     const ta = textareaRef.current;
     if (!ta) return;
-    if (gutterRef.current) {
-      gutterRef.current.scrollTop = ta.scrollTop;
-    }
     if (highlightRef.current) {
       highlightRef.current.scrollTop = ta.scrollTop;
       highlightRef.current.scrollLeft = ta.scrollLeft;
@@ -195,69 +232,127 @@ export function CodeEditorBox({
               {badgeLabel}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={() => void handleCopy()}
-            aria-label={copied ? "Code copied" : "Copy code"}
-            className="inline-flex items-center gap-1 rounded-[6px] border border-[#3B3E58] bg-[#25273A] hover:bg-[#2F324A] active:scale-[0.98] px-2.5 py-0.5 text-[11px] font-semibold text-[#E2E8F0] transition-colors cursor-pointer shrink-0"
-          >
-            {copied ? (
-              <>
-                <Check className="h-3 w-3 text-[#86EFAC]" />
-                <span>Copied</span>
-              </>
-            ) : (
-              <>
-                <Copy className="h-3 w-3 text-[#94A3B8]" />
-                <span>Copy</span>
-              </>
-            )}
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <div
+              className="inline-flex items-center rounded-[6px] border border-[#3B3E58] bg-[#25273A] overflow-hidden"
+              role="group"
+              aria-label="Code font size"
+            >
+              <button
+                type="button"
+                onClick={() => updateFontIdx(-1)}
+                disabled={fontIdx <= 0}
+                aria-label="Decrease code font size"
+                className="px-1.5 py-0.5 text-[10.5px] font-bold text-[#CBD5E1] hover:bg-[#2F324A] disabled:opacity-35 cursor-pointer"
+              >
+                A-
+              </button>
+              <span className="h-3 w-px bg-[#3B3E58]" aria-hidden="true" />
+              <button
+                type="button"
+                onClick={() => updateFontIdx(1)}
+                disabled={fontIdx >= IDE_FONT_PRESETS.length - 1}
+                aria-label="Increase code font size"
+                className="px-1.5 py-0.5 text-[10.5px] font-bold text-[#CBD5E1] hover:bg-[#2F324A] disabled:opacity-35 cursor-pointer"
+              >
+                A+
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleCopy()}
+              aria-label={copied ? "Code copied" : "Copy code"}
+              className="inline-flex items-center gap-1 rounded-[6px] border border-[#3B3E58] bg-[#25273A] hover:bg-[#2F324A] active:scale-[0.98] px-2.5 py-0.5 text-[11px] font-semibold text-[#E2E8F0] transition-colors cursor-pointer shrink-0"
+            >
+              {copied ? (
+                <>
+                  <Check className="h-3 w-3 text-[#86EFAC]" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-3 w-3 text-[#94A3B8]" />
+                  <span>Copy</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
       )}
 
-      <div className="flex w-full min-w-0 flex-1 relative">
+      <div className="flex w-full min-w-0 flex-1 relative bg-[#1A1B26]">
+        {/* Continuous VS Code-style dark line-number gutter backdrop */}
         <div
-          ref={gutterRef}
           aria-hidden="true"
-          className="hidden md:block select-none shrink-0 bg-[#161722] text-[#565F89] border-r border-[#2E3044] py-3 px-2 text-right text-xs leading-6 sm:text-[11px] sm:leading-6 overflow-hidden tabular-nums"
-          style={{ minWidth: "2.45rem" }}
-        >
-          {Array.from({ length: lineCount }, (_, idx) => (
-            <div key={idx} className="h-6 leading-6">{idx + 1}</div>
-          ))}
-        </div>
-        <div className="relative flex-1 min-w-0 bg-[#1A1B26]">
+          className="pointer-events-none absolute inset-y-0 left-0 w-[2.45rem] bg-[#161722] border-r border-[#2E3044] z-0"
+        />
+        <div className="relative flex-1 min-w-0">
           <pre
             ref={highlightRef}
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 m-0 py-3 px-2.5 sm:px-3 text-base leading-6 sm:text-xs sm:leading-6 font-mono whitespace-pre-wrap break-words [overflow-wrap:anywhere] [tab-size:2] overflow-hidden md:whitespace-pre"
+            style={{
+              fontSize: `${fontPreset.px}px`,
+              lineHeight: `${fontPreset.lh}px`,
+            }}
+            className="rl-code-pre pointer-events-none absolute inset-0 z-[1] m-0 py-3 pl-[2.95rem] pr-2.5 sm:pr-3 font-mono whitespace-pre-wrap break-words [overflow-wrap:anywhere] [tab-size:2] overflow-hidden md:whitespace-pre"
           >
-            {highlightedLines.map((tokens, idx) => (
-              <div key={idx} className="min-h-6">
-                {tokens.length === 0 ? (
-                  " "
-                ) : (
-                  tokens.map((tok, tIdx) => (
-                    <span
-                      key={tIdx}
-                      style={{
-                        color: SYNTAX_TOKEN_COLORS[tok.type],
-                        fontStyle: "normal",
-                      }}
-                    >
-                      {tok.value}
-                    </span>
-                  ))
-                )}
-              </div>
-            ))}
+            {Array.from({ length: displayLineCount }, (_, idx) => {
+              const tokens = highlightedLines[idx];
+              const isActive = idx === activeLineIdx;
+              return (
+                <div
+                  key={idx}
+                  style={{ minHeight: `${fontPreset.lh}px` }}
+                  className={`relative ${
+                    isActive ? "bg-[#6366F1]/12 rounded-r-[3px]" : ""
+                  }`}
+                >
+                  <span
+                    data-line-number={idx + 1}
+                    style={{
+                      left: "-2.95rem",
+                      width: "2.45rem",
+                      paddingRight: "0.45rem",
+                      fontSize: "10.5px",
+                      lineHeight: `${fontPreset.lh}px`,
+                      color: isActive ? "#A5B4FC" : "#565F89",
+                      fontWeight: isActive ? 700 : 500,
+                    }}
+                    className="pointer-events-none select-none absolute top-0 text-right tabular-nums"
+                  >
+                    {idx + 1}
+                  </span>
+                  {!tokens || tokens.length === 0 ? (
+                    " "
+                  ) : (
+                    tokens.map((tok, tIdx) => (
+                      <span
+                        key={tIdx}
+                        style={{
+                          color: SYNTAX_TOKEN_COLORS[tok.type],
+                          fontStyle: "normal",
+                        }}
+                      >
+                        {tok.value}
+                      </span>
+                    ))
+                  )}
+                </div>
+              );
+            })}
           </pre>
           <textarea
             id={id}
             ref={textareaRef}
             rows={rows}
             value={value}
+            style={{
+              fontSize: `${fontPreset.px}px`,
+              lineHeight: `${fontPreset.lh}px`,
+            }}
+            onClick={(e) => updateActiveLine(e.currentTarget)}
+            onKeyUp={(e) => updateActiveLine(e.currentTarget)}
+            onSelect={(e) => updateActiveLine(e.currentTarget)}
             onBeforeInput={(e) => {
               const native = e.nativeEvent as InputEvent;
               if (
@@ -288,6 +383,7 @@ export function CodeEditorBox({
                 onPasteChars?.(diff);
               }
               onChange(nextVal);
+              updateActiveLine(e.currentTarget);
             }}
             onPaste={(e) => {
               if (disablePaste) {
@@ -309,7 +405,7 @@ export function CodeEditorBox({
             autoCapitalize="none"
             autoCorrect="off"
             wrap="soft"
-            className="rl-code-textarea rl-code-scroll relative z-10 block w-full min-w-0 bg-transparent text-transparent caret-[#FDE047] selection:bg-[#3554F5]/40 placeholder:text-[#565F89] py-3 px-2.5 sm:px-3 text-base leading-6 sm:text-xs sm:leading-6 font-mono whitespace-pre-wrap break-words [overflow-wrap:anywhere] [tab-size:2] overflow-x-hidden md:whitespace-pre md:overflow-x-auto overflow-y-auto focus:outline-none resize-y"
+            className="rl-code-textarea rl-code-scroll relative z-10 block w-full min-w-0 bg-transparent text-transparent caret-[#FDE047] selection:bg-[#3554F5]/40 placeholder:text-[#565F89] py-3 pl-[2.95rem] pr-2.5 sm:pr-3 font-mono whitespace-pre-wrap break-words [overflow-wrap:anywhere] [tab-size:2] overflow-x-hidden md:whitespace-pre md:overflow-x-auto overflow-y-auto focus:outline-none resize-y"
           />
         </div>
       </div>

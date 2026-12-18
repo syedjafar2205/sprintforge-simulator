@@ -1,6 +1,7 @@
 "use client";
 
 import React, { Suspense, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, Download, FolderKanban, GraduationCap, HelpCircle, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, Sparkles, Terminal, Trophy, Users, Workflow, Wrench, X } from "lucide-react";
@@ -13,12 +14,9 @@ import {
 } from "../../domain/session-idle";
 import type { AppNotification, User } from "../../domain/types";
 import { clearAllClientSessionData } from "@/lib/client-logout-cleanup";
-import { ContactFormClient } from "../landing/ContactFormClient";
 import { BackButton } from "./BackButton";
 import { ExploreMenu } from "./ExploreMenu";
-import { PricingPlansSection } from "./PricingPlansSection";
 import { PWA_INSTALL_TRIGGER_EVENT } from "./PwaInstallPrompt";
-import { HELP_COPILOT_TOGGLE_EVENT, RoleLoopGuideAgent } from "./RoleLoopGuideAgent";
 import { RoleLoopBrand } from "./RoleLoopLogo";
 import { RoleLoopIsoIcon, type IsoIconName } from "./RoleLoopIsoIcon";
 import { ProjectProductLogo } from "./ProjectProductLogo";
@@ -27,6 +25,25 @@ import { SESSION_AUTH_EVENT } from "./SessionGuard";
 import { useDialogFocusTrap } from "./useDialogFocusTrap";
 import { RoleLoopSticker } from "./RoleLoopSticker";
 import { ThemeToggle, Label, Mark } from "./ui";
+
+const HELP_COPILOT_TOGGLE_EVENT = "roleloop:toggle-help-copilot";
+
+const ContactFormClient = dynamic(
+  () => import("../landing/ContactFormClient").then((m) => m.ContactFormClient),
+  { ssr: false }
+);
+const PricingPlansSection = dynamic(
+  () => import("./PricingPlansSection").then((m) => m.PricingPlansSection),
+  { ssr: false }
+);
+const RoleLoopGuideAgent = dynamic(
+  () => import("./RoleLoopGuideAgent").then((m) => m.RoleLoopGuideAgent),
+  { ssr: false }
+);
+
+const AUTH_CACHE_TTL_MS = 45_000;
+const NOTIFS_CACHE_TTL_MS = 45_000;
+let authVerifyCache: { ts: number; user: User | null } | null = null;
 
 function getMainProjectName(raw: string): string {
   const strippedPrefix = raw.replace(/^Project\s+\d+\/\d+\s*[·\-]\s*/i, "").trim();
@@ -435,50 +452,62 @@ export function AppShell({
       }
     };
     syncSavedUser();
-    window.addEventListener(SESSION_AUTH_EVENT, syncSavedUser);
-
-    if (!currentUser) {
-      void fetch("/api/auth", { cache: "no-store" })
-        .then((r) => (r.ok ? r.json() : null))
-        .then(
-          (
-            authData: {
-              authenticated?: boolean;
-              type?: string;
-              user?: User;
-            } | null
-          ) => {
-            if (cancelled || !authData) return;
-            if (authData.authenticated && authData.type === "student" && authData.user) {
-              setSavedUser(authData.user);
-              try {
-                localStorage.setItem("roleloop_user", JSON.stringify(authData.user));
-              } catch {
-                // ignore storage errors
-              }
-            } else if (authData.authenticated === false) {
-              try {
-                localStorage.removeItem("roleloop_user");
-              } catch {
-                // ignore storage errors
-              }
-              setSavedUser(null);
-            }
-          }
-        )
-        .catch(() => {});
-    }
+    const handleAuthEvent = () => {
+      authVerifyCache = null;
+      syncSavedUser();
+    };
+    window.addEventListener(SESSION_AUTH_EVENT, handleAuthEvent);
 
     const nowMs = Date.now();
+    if (!currentUser) {
+      const hasFreshAuthCache =
+        authVerifyCache !== null && nowMs - authVerifyCache.ts < AUTH_CACHE_TTL_MS;
+      if (hasFreshAuthCache && authVerifyCache) {
+        setSavedUser(authVerifyCache.user);
+      } else {
+        void fetch("/api/auth", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then(
+            (
+              authData: {
+                authenticated?: boolean;
+                type?: string;
+                user?: User;
+              } | null
+            ) => {
+              if (cancelled || !authData) return;
+              if (authData.authenticated && authData.type === "student" && authData.user) {
+                authVerifyCache = { ts: Date.now(), user: authData.user };
+                setSavedUser(authData.user);
+                try {
+                  localStorage.setItem("roleloop_user", JSON.stringify(authData.user));
+                } catch {
+                  // ignore storage errors
+                }
+              } else if (authData.authenticated === false) {
+                authVerifyCache = { ts: Date.now(), user: null };
+                try {
+                  localStorage.removeItem("roleloop_user");
+                } catch {
+                  // ignore storage errors
+                }
+                setSavedUser(null);
+              }
+            }
+          )
+          .catch(() => {});
+      }
+    }
+
     try {
       const cachedRaw = window.sessionStorage.getItem("roleloop_notifs_cache");
       if (cachedRaw) {
         const parsed = JSON.parse(cachedRaw) as { ts: number; items: AppNotification[] };
-        if (nowMs - parsed.ts < 15_000) {
+        if (nowMs - parsed.ts < NOTIFS_CACHE_TTL_MS) {
           setNotifications(parsed.items ?? []);
           return () => {
             cancelled = true;
-            window.removeEventListener(SESSION_AUTH_EVENT, syncSavedUser);
+            window.removeEventListener(SESSION_AUTH_EVENT, handleAuthEvent);
           };
         }
       }
@@ -505,7 +534,7 @@ export function AppShell({
       .catch(() => {});
     return () => {
       cancelled = true;
-      window.removeEventListener(SESSION_AUTH_EVENT, syncSavedUser);
+      window.removeEventListener(SESSION_AUTH_EVENT, handleAuthEvent);
     };
   }, [pathname, currentUser]);
 
@@ -528,6 +557,7 @@ export function AppShell({
   }
 
   async function handleUniversalSignOut() {
+    authVerifyCache = null;
     clearAllClientSessionData();
     window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
     await fetch("/api/auth", {
@@ -1252,6 +1282,7 @@ export function AppShell({
               <Link
                 key={tab.label}
                 href={tab.href}
+                prefetch={true}
                 onClick={() => {
                   window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
                   const targetPath = tab.href.split("?")[0];

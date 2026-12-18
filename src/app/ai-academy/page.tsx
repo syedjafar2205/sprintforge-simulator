@@ -1,12 +1,28 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { AiAcademyView } from "../../components/ai-academy/AiAcademyView";
+import dynamic from "next/dynamic";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { getUserPlanStatus } from "../../domain/plans";
 import type { User } from "../../domain/types";
+
+const AiAcademyView = dynamic(
+  () => import("../../components/ai-academy/AiAcademyView").then((m) => m.AiAcademyView),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="p-4 sm:p-6 space-y-4" aria-busy="true">
+        <div className="h-24 rounded-2xl bg-[var(--paper-2)] animate-pulse" />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="h-56 rounded-2xl bg-[var(--surface)] border border-[var(--line-soft)] animate-pulse" />
+          <div className="h-56 rounded-2xl bg-[var(--surface)] border border-[var(--line-soft)] animate-pulse" />
+        </div>
+      </div>
+    ),
+  }
+);
 
 export default function AiAcademyPage() {
   const [academyUser, setAcademyUser] = useState<User | null>(() => {

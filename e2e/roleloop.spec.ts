@@ -258,7 +258,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.getByLabel("Full Name").fill("Aarav Mehta");
   await page.getByLabel(/College \/ University Name/i).fill("VIT Vellore");
   await page.getByRole("button", { name: /^2026$/i }).click();
-  await page.getByRole("button", { name: /Save Profile & Choose Plan/i }).click();
+  await page.getByRole("button", { name: /^Start Learning$/i }).click();
   await page.waitForURL(/\/learn/);
   await page.goto("/workspace");
   await page.waitForURL(/\/workspace/);
@@ -888,10 +888,11 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /Individual \/ Solo/i }).click();
   await page.getByLabel("Full Name").fill("Riya Nair");
   await page.getByLabel(/College \/ University Name/i).fill("VIT Vellore");
+  await page.getByRole("button", { name: /Customize branch, role & password/i }).click();
   await page.getByRole("button", { name: /30 Days/i }).click();
   await page.getByRole("button", { name: /Fullstack \/ Backend Track/i }).click();
   await page.getByRole("button", { name: /^2026$/i }).click();
-  await page.getByRole("button", { name: /Save Profile & Choose Plan/i }).click();
+  await page.getByRole("button", { name: /^Start Learning$/i }).click();
 
   await page.waitForURL(/\/learn/);
   await page.goto("/workspace");
@@ -1084,7 +1085,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /Individual \/ Solo/i }).click();
   await page.getByLabel("Full Name").fill("Neha Sharma");
   await page.getByLabel(/College \/ University Name/i).fill("SRM Institute");
-  await page.getByRole("button", { name: /Save Profile & Choose Plan/i }).click();
+  await page.getByRole("button", { name: /^Start Learning$/i }).click();
   await page.waitForURL(/\/learn/);
   await expect(page.locator("body")).not.toContainText(/Shared Wi-Fi Limit Reached on This IP|Free Limit Exceeded/i);
   await expect(page.locator("header")).toContainText(/5d Trial|Switch to Pro|Pro/i);

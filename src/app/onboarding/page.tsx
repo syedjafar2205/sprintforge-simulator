@@ -3,16 +3,26 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Building2, Loader2, LogOut, Sparkles, UserCheck } from "lucide-react";
+import {
+  ArrowRight,
+  Building2,
+  Check,
+  ChevronDown,
+  Loader2,
+  LogOut,
+  SlidersHorizontal,
+  Sparkles,
+  UserCheck,
+} from "lucide-react";
 import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
 import { RoleLoopSticker } from "../../components/roleloop/RoleLoopSticker";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
-import { clearAllClientSessionData } from "../../lib/client-logout-cleanup";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/roleloop/ui";
 import { getUserPlanStatus } from "../../domain/plans";
 import { CAREER_TRACKS } from "../../domain/progression";
 import { BTECH_COURSES, DEGREE_COURSES } from "../../domain/college-programs";
+import { clearAllClientSessionData } from "../../lib/client-logout-cleanup";
 import type { CareerTrackId, User } from "../../domain/types";
 
 const BTECH_DEPT_OPTIONS = [...BTECH_COURSES.slice(0, 6), "Other"] as const;
@@ -23,7 +33,7 @@ export default function OnboardingPage() {
   const router = useRouter();
   const [loaded, setLoaded] = useState(false);
   const [skillLevel, setSkillLevel] = useState<"zero" | "basics">("zero");
-  const [joiningMode, setJoiningMode] = useState<"campus" | "solo">("campus");
+  const [joiningMode, setJoiningMode] = useState<"campus" | "solo">("solo");
   const [programTrack, setProgramTrack] = useState<"btech" | "degree">("btech");
   const [name, setName] = useState("");
   const [institutionCode, setInstitutionCode] = useState("");
@@ -37,10 +47,11 @@ export default function OnboardingPage() {
   const [userEmail, setUserEmail] = useState("");
   const [needsPassword, setNeedsPassword] = useState(false);
   const [roleloopPassword, setRoleloopPassword] = useState("");
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useScreenReady(loaded, "Loading your 10-second onboarding...");
+  useScreenReady(loaded, "Loading your 10-second setup...");
 
   useEffect(() => {
     let cancelled = false;
@@ -233,11 +244,15 @@ export default function OnboardingPage() {
     return <div className="min-h-dvh bg-[var(--paper)]" aria-hidden="true" />;
   }
 
+  const activeTrackLabel = CAREER_TRACKS[careerTrack]?.label ?? "Fullstack / Backend";
+  const paceLabel =
+    placementTimeline === "30d" ? "30d" : placementTimeline === "6m" ? "6m" : "90d";
+
   return (
     <div className="min-h-dvh bg-[var(--paper)] flex flex-col">
-      <header className="w-full max-w-4xl mx-auto px-4 sm:px-6 pb-4 pt-[max(1rem,env(safe-area-inset-top,0px))] flex items-center justify-between gap-3">
-        <Link href="/" className="inline-flex items-center">
-          <RoleLoopBrand size={26} />
+      <header className="w-full max-w-3xl mx-auto px-4 sm:px-6 pb-2.5 pt-[max(0.75rem,env(safe-area-inset-top,0px))] flex items-center justify-between gap-3">
+        <Link href="/" className="inline-flex items-center shrink-0">
+          <RoleLoopBrand size={25} />
         </Link>
         <div className="flex items-center gap-2">
           <ThemeToggle />
@@ -245,7 +260,7 @@ export default function OnboardingPage() {
             size="sm"
             variant="default"
             onClick={() => void handleSignOut()}
-            className="min-h-[40px] sm:min-h-0"
+            className="min-h-[38px] sm:min-h-0"
           >
             <LogOut className="h-3.5 w-3.5" />
             Sign out
@@ -253,374 +268,477 @@ export default function OnboardingPage() {
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-4 pb-[max(3rem,env(safe-area-inset-bottom,0px))] pt-2">
-        <Card className="w-full max-w-xl p-4 sm:p-8 bg-[var(--surface)] space-y-5">
+      <main className="flex-1 flex items-start sm:items-center justify-center px-3 sm:px-6 pt-1 sm:pt-2 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:pb-10">
+        <Card className="w-full max-w-[540px] p-4 sm:p-6 bg-[var(--surface)] space-y-4">
+          {/* Compact Greeting */}
           <div className="flex items-start justify-between gap-3">
-            <div className="space-y-1.5 min-w-0 flex-1">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Mark color={joiningMode === "campus" ? "mint" : "yellow"}>
-                  {joiningMode === "campus"
-                    ? "Quick Setup · 10 Seconds"
-                    : "Step 1 of 2 · 10-Second Setup"}
+            <div className="space-y-1 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Mark color={joiningMode === "campus" ? "mint" : "yellow"} className="!text-[10.5px]">
+                  <Sparkles className="h-3 w-3 mr-1 inline" />
+                  10-Second Setup
                 </Mark>
                 {userEmail && (
-                  <span className="text-[11px] font-bold text-[var(--ink-3)] truncate max-w-full">
+                  <span className="text-[11px] font-bold text-[var(--ink-3)] truncate max-w-[220px] sm:max-w-[280px]">
                     {userEmail}
                   </span>
                 )}
               </div>
-              <h1 className="headline text-2xl sm:text-3xl tracking-tight text-[var(--ink)]">
-                Finish your engineer profile
+              <h1 className="headline text-xl sm:text-2xl tracking-tight text-[var(--ink)]">
+                Almost ready to start
               </h1>
-              <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
-                Tell us your college track and year so RoleLoop can assign your squad and starter project.
+              <p className="text-xs font-medium text-[var(--ink-2)]">
+                Just 3 quick taps — you can change everything anytime.
               </p>
             </div>
-            <RoleLoopSticker name="welcome-wave" size={60} framed className="hidden sm:inline-flex" />
+            <RoleLoopSticker
+              name="welcome-wave"
+              size={48}
+              framed
+              className="hidden sm:inline-flex shrink-0"
+            />
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <form id="onboarding-form" onSubmit={handleSubmit} className="space-y-3.5">
+            {/* 1. Joining Mode (defaults to Solo so students without a code aren't confused) */}
             <div className="space-y-1.5">
-              <Label>Current Coding Experience</Label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setSkillLevel("zero")}
-                  className={`p-3 rounded-[var(--r)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
-                    skillLevel === "zero"
-                      ? "bg-[var(--acid)]/45 shadow-[var(--sh-sm)]"
-                      : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
-                  }`}
-                >
-                  <span className="block text-xs font-black text-[var(--ink)]">
-                    Starting from Zero
-                  </span>
-                  <span className="block text-[11px] font-semibold text-[var(--ink-2)] mt-0.5">
-                    Guided visual lessons + step-by-step Day 1 tour
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSkillLevel("basics")}
-                  className={`p-3 rounded-[var(--r)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
-                    skillLevel === "basics"
-                      ? "bg-[var(--blue)]/35 shadow-[var(--sh-sm)]"
-                      : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
-                  }`}
-                >
-                  <span className="block text-xs font-black text-[var(--ink)]">
-                    Know Basics / Placement Prep
-                  </span>
-                  <span className="block text-[11px] font-semibold text-[var(--ink-2)] mt-0.5">
-                    Full sprint workspace + faster coding tracks
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setJoiningMode("campus");
-                  setError(null);
-                }}
-                className={`p-3 rounded-[var(--r)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
-                  joiningMode === "campus"
-                    ? "bg-[var(--mint)]/40 shadow-[var(--sh-sm)]"
-                    : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
-                }`}
-              >
-                <span className="flex items-center gap-1.5 text-xs font-black text-[var(--ink)]">
-                  <Building2 className="h-3.5 w-3.5" />
-                  Campus Student (Code)
-                </span>
-                <span className="block text-[11px] font-semibold text-[var(--ink-2)] mt-0.5">
-                  Instant squad + Campus License
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setJoiningMode("solo");
-                  setError(null);
-                }}
-                className={`p-3 rounded-[var(--r)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
-                  joiningMode === "solo"
-                    ? "border-[var(--accent)] bg-[var(--accent-soft)] shadow-[var(--sh-sm)]"
-                    : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
-                }`}
-              >
-                <span className="flex items-center gap-1.5 text-xs font-black text-[var(--ink)]">
-                  <UserCheck className="h-3.5 w-3.5" />
-                  Individual / Solo
-                </span>
-                <span className="block text-[11px] font-semibold text-[var(--ink-2)] mt-0.5">
-                  5-day Free Starter opens right away
-                </span>
-              </button>
-            </div>
-
-            <div className="space-y-1">
-              <Label htmlFor="onb-name">Full Name</Label>
-              <Input
-                id="onb-name"
-                placeholder="Priya Sharma"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-              />
-            </div>
-
-            {joiningMode === "campus" ? (
-              <div className="space-y-1">
-                <Label htmlFor="onb-campus-code">Campus Code</Label>
-                <Input
-                  id="onb-campus-code"
-                  placeholder="VIT-2026"
-                  value={institutionCode}
-                  onChange={(e) => setInstitutionCode(e.target.value.toUpperCase())}
-                  required
-                />
-                <p className="text-[11px] font-semibold text-[var(--ink-2)]">
-                  Covered by your institution license — skips pricing and sends you straight to Workspace.
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-1">
-                <Label htmlFor="onb-college">College / University Name</Label>
-                <Input
-                  id="onb-college"
-                  placeholder="e.g. BMSCE Bangalore or Self-Taught"
-                  value={college}
-                  onChange={(e) => setCollege(e.target.value)}
-                />
-              </div>
-            )}
-
-            <div className="space-y-1.5">
-              <Label>Program Type (B.Tech 4-Year vs Degree 3-Year)</Label>
+              <Label>How are you joining?</Label>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
+                  aria-pressed={joiningMode === "solo"}
                   onClick={() => {
-                    setProgramTrack("btech");
-                    setSelectedDeptPill("CSE");
+                    setJoiningMode("solo");
+                    setError(null);
                   }}
-                  className={`min-h-[44px] rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-3 py-2 text-left transition-colors cursor-pointer ${
-                    programTrack === "btech"
-                      ? "bg-[#4F46E5] text-white"
-                      : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
+                  className={`relative p-2.5 sm:p-3 rounded-[var(--r)] border-2 text-left transition-all cursor-pointer min-h-[56px] ${
+                    joiningMode === "solo"
+                      ? "border-[var(--accent)] bg-[var(--accent-soft)] shadow-[var(--sh-sm)]"
+                      : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
                   }`}
                 >
-                  <span className="block text-xs font-black">B.Tech / B.E.</span>
-                  <span className="block text-[10px] font-semibold opacity-85">
-                    4 Years · CSE, AI, EEE, ECE
+                  <span className="flex items-center justify-between gap-1">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--ink)]">
+                      <UserCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                      <span className="truncate">Individual / Solo</span>
+                    </span>
+                    {joiningMode === "solo" && (
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className="block text-[10.5px] font-semibold text-[var(--ink-2)] mt-0.5 leading-tight">
+                    5-day Free Starter
                   </span>
                 </button>
+
                 <button
                   type="button"
+                  aria-pressed={joiningMode === "campus"}
                   onClick={() => {
-                    setProgramTrack("degree");
-                    setSelectedDeptPill("BCA");
+                    setJoiningMode("campus");
+                    setError(null);
                   }}
-                  className={`min-h-[44px] rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-3 py-2 text-left transition-colors cursor-pointer ${
-                    programTrack === "degree"
-                      ? "bg-[#4F46E5] text-white"
-                      : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
+                  className={`relative p-2.5 sm:p-3 rounded-[var(--r)] border-2 text-left transition-all cursor-pointer min-h-[56px] ${
+                    joiningMode === "campus"
+                      ? "border-[var(--ink)] bg-[var(--mint)]/45 shadow-[var(--sh-sm)]"
+                      : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
                   }`}
                 >
-                  <span className="block text-xs font-black">Degree (UG)</span>
-                  <span className="block text-[10px] font-semibold opacity-85">
-                    3 Years · BCA, B.Sc, B.Com Comp
+                  <span className="flex items-center justify-between gap-1">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--ink)]">
+                      <Building2 className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">Campus Student (Code)</span>
+                    </span>
+                    {joiningMode === "campus" && (
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[var(--ink)]" aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className="block text-[10.5px] font-semibold text-[var(--ink-2)] mt-0.5 leading-tight">
+                    College license
                   </span>
                 </button>
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <Label>
-                {programTrack === "degree"
-                  ? "3-Year Degree Course / Stream"
-                  : "4-Year B.Tech Department / Branch"}
-              </Label>
-              <div className="flex flex-wrap gap-1.5">
-                {(programTrack === "degree" ? DEGREE_DEPT_OPTIONS : BTECH_DEPT_OPTIONS).map(
-                  (dept) => (
-                    <button
-                      key={dept}
-                      type="button"
-                      onClick={() => setSelectedDeptPill(dept)}
-                      className={`min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-xs font-extrabold transition-colors cursor-pointer ${
-                        selectedDeptPill === dept
-                          ? "bg-[var(--ink)] text-[var(--surface)]"
-                          : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
-                      }`}
-                    >
-                      {dept}
-                    </button>
-                  )
-                )}
+            {/* Side-by-side compact Name + College/Code */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="space-y-1">
+                <Label htmlFor="onb-name">Full Name</Label>
+                <Input
+                  id="onb-name"
+                  placeholder="Priya Sharma"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="!h-10 !text-sm"
+                  required
+                />
               </div>
-              {selectedDeptPill === "Other" && (
-                <div className="pt-1">
+
+              {joiningMode === "campus" ? (
+                <div className="space-y-1">
+                  <Label htmlFor="onb-campus-code">Campus Code</Label>
                   <Input
-                    aria-label="Custom Department"
-                    placeholder="Enter branch (e.g. Data Science)"
-                    value={customDept}
-                    onChange={(e) => setCustomDept(e.target.value)}
+                    id="onb-campus-code"
+                    placeholder="e.g. VIT-2026"
+                    value={institutionCode}
+                    onChange={(e) => setInstitutionCode(e.target.value.toUpperCase())}
+                    className="!h-10 !text-sm font-mono tracking-wide"
+                    required
+                  />
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  <Label htmlFor="onb-college">College / University Name</Label>
+                  <Input
+                    id="onb-college"
+                    placeholder="Optional (e.g. BMSCE)"
+                    value={college}
+                    onChange={(e) => setCollege(e.target.value)}
+                    className="!h-10 !text-sm"
                   />
                 </div>
               )}
             </div>
 
-            {/* Adaptive Onboarding Q1 & Q2: Placement Timeline + Target Role */}
-            <div className="space-y-1.5">
-              <Label>Placement Timeline (Sets your 15-Min Daily Path)</Label>
-              <div className="grid grid-cols-3 gap-1.5">
-                {([
-                  { id: "30d", label: "30 Days", hint: "Urgent Prep" },
-                  { id: "90d", label: "90 Days", hint: "Balanced Plan" },
-                  { id: "6m", label: "6 Months", hint: "Deep Mastery" },
-                ] as const).map((tl) => (
-                  <button
-                    key={tl.id}
-                    type="button"
-                    onClick={() => setPlacementTimeline(tl.id)}
-                    className={`p-2 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
-                      placementTimeline === tl.id
-                        ? "bg-[var(--ink)] text-[var(--surface)]"
-                        : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
-                    }`}
-                  >
-                    <span className="block text-xs font-black">{tl.label}</span>
-                    <span className="block text-[10px] opacity-80">{tl.hint}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
+            {joiningMode === "campus" && (
+              <p className="-mt-1.5 text-[11px] font-semibold text-[var(--ink-2)]">
+                Covered by your college license — skips pricing and opens Workspace directly.
+              </p>
+            )}
 
+            {/* 2. Graduation Year — single crisp 5-pill row on both 360px mobile & desktop */}
             <div className="space-y-1.5">
-              <Label>Target Role Focus</Label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                {(Object.values(CAREER_TRACKS)).map((trk) => {
-                  const selected = careerTrack === trk.id;
+              <Label>Graduation Year</Label>
+              <div className="grid grid-cols-5 gap-1.5">
+                {GRADUATION_YEARS.map((yr) => {
+                  const active = graduationYear === yr;
                   return (
                     <button
-                      key={trk.id}
+                      key={yr}
                       type="button"
-                      onClick={() => setCareerTrack(trk.id)}
-                      className={`p-2.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
-                        selected
-                          ? "bg-[var(--accent)]/15 border-[var(--accent)] shadow-[var(--sh-sm)]"
-                          : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
+                      aria-pressed={active}
+                      onClick={() => setGraduationYear(yr)}
+                      className={`h-10 rounded-[var(--r-sm)] border-2 text-xs font-extrabold transition-colors cursor-pointer ${
+                        active
+                          ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)] shadow-[var(--sh-sm)]"
+                          : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[var(--ink)]"
                       }`}
                     >
-                      <span className="block text-xs font-black text-[var(--ink)]">
-                        {trk.label}
-                      </span>
-                      <span className="block text-[10.5px] font-semibold text-[var(--ink-2)] leading-snug mt-0.5">
-                        {trk.summary}
-                      </span>
+                      {yr}
                     </button>
                   );
                 })}
               </div>
             </div>
 
+            {/* 3. Experience Level — 2 crisp compact cards */}
             <div className="space-y-1.5">
-              <Label>Graduation Year</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {GRADUATION_YEARS.map((yr) => (
-                  <button
-                    key={yr}
-                    type="button"
-                    onClick={() => setGraduationYear(yr)}
-                    className={`min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-xs font-extrabold transition-colors cursor-pointer ${
-                      graduationYear === yr
-                        ? "bg-[var(--ink)] text-[var(--surface)]"
-                        : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
-                    }`}
-                  >
-                    {yr}
-                  </button>
-                ))}
+              <Label>Where are you starting?</Label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  aria-pressed={skillLevel === "zero"}
+                  onClick={() => setSkillLevel("zero")}
+                  className={`p-2.5 sm:p-3 rounded-[var(--r)] border-2 text-left transition-all cursor-pointer min-h-[58px] ${
+                    skillLevel === "zero"
+                      ? "border-[var(--ink)] bg-[var(--acid)]/50 shadow-[var(--sh-sm)]"
+                      : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
+                  }`}
+                >
+                  <span className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-black text-[var(--ink)] leading-tight">
+                      Starting from Zero
+                    </span>
+                    {skillLevel === "zero" && (
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[var(--ink)]" aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className="block text-[10.5px] font-semibold text-[var(--ink-2)] mt-0.5 leading-tight">
+                    Visual lessons from scratch
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  aria-pressed={skillLevel === "basics"}
+                  onClick={() => setSkillLevel("basics")}
+                  className={`p-2.5 sm:p-3 rounded-[var(--r)] border-2 text-left transition-all cursor-pointer min-h-[58px] ${
+                    skillLevel === "basics"
+                      ? "border-[var(--accent)] bg-[var(--accent-soft)] shadow-[var(--sh-sm)]"
+                      : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
+                  }`}
+                >
+                  <span className="flex items-center justify-between gap-1">
+                    <span className="text-xs font-black text-[var(--ink)] leading-tight">
+                      Know Basics
+                    </span>
+                    {skillLevel === "basics" && (
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+                    )}
+                  </span>
+                  <span className="block text-[10.5px] font-semibold text-[var(--ink-2)] mt-0.5 leading-tight">
+                    Projects &amp; placement prep
+                  </span>
+                </button>
               </div>
-              <p className="text-[11px] font-semibold text-[var(--ink-2)] rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1.5 flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
-                {graduationYear <= 2027
-                  ? "3rd/4th Year Placement Mode: Unlocks optional 5-Q Diagnostic Skip in Workspace."
-                  : "1st/2nd Year Foundation Mode: Calm guided progression starting at Project 1."}
-              </p>
             </div>
 
-            <div className="space-y-1">
-              <Label htmlFor="onb-gh">RoleLoop Username (GitHub optional)</Label>
-              <Input
-                id="onb-gh"
-                placeholder="priya_dev (auto-created if empty)"
-                value={githubUsername}
-                onChange={(e) => setGithubUsername(e.target.value)}
-              />
-              <p className="text-[11px] text-[var(--ink-3)] font-medium">
-                No GitHub account needed — used only for your RoleLoop portfolio link.
-              </p>
-            </div>
-
-            {needsPassword && (
-              <div className="space-y-1 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3">
-                <Label htmlFor="onb-password">
-                  RoleLoop Login Password (Optional · Set to also log in with {userEmail || "email"} + password)
-                </Label>
-                <Input
-                  id="onb-password"
-                  type="password"
-                  autoComplete="off"
-                  data-lpignore="true"
-                  data-form-type="other"
-                  placeholder="Create password (optional)"
-                  value={roleloopPassword}
-                  onChange={(e) => setRoleloopPassword(e.target.value)}
+            {/* Optional Advanced Preferences — collapsed by default so 90% finish in < 8 seconds */}
+            <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)]/70">
+              <button
+                type="button"
+                aria-expanded={showMoreOptions}
+                onClick={() => setShowMoreOptions((v) => !v)}
+                className="w-full min-h-[42px] px-3 py-2 flex items-center justify-between gap-2 text-left text-xs font-extrabold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer transition-colors"
+              >
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                  <span className="truncate">
+                    Customize branch, role &amp; password
+                  </span>
+                  <span className="hidden sm:inline text-[10.5px] font-semibold text-[var(--ink-3)] truncate">
+                    ({effectiveDepartment} · {paceLabel})
+                  </span>
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 transition-transform duration-150 ${
+                    showMoreOptions ? "rotate-180" : ""
+                  }`}
                 />
-                <p className="text-[11px] font-semibold text-[var(--ink-2)]">
-                  Never enter your personal Gmail password here — set a separate RoleLoop password if you want direct email login alongside Google Sign-In.
-                </p>
-              </div>
-            )}
+              </button>
+
+              {showMoreOptions && (
+                <div className="px-3 pb-3 pt-2 border-t border-[var(--line-mid)] space-y-3">
+                  {/* Program & Branch */}
+                  <div className="space-y-1.5">
+                    <Label>Program &amp; Branch</Label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        aria-pressed={programTrack === "btech"}
+                        onClick={() => {
+                          setProgramTrack("btech");
+                          setSelectedDeptPill("CSE");
+                        }}
+                        className={`min-h-[38px] rounded-[var(--r-sm)] border-2 px-2.5 py-1.5 text-left text-[11px] font-black cursor-pointer transition-colors ${
+                          programTrack === "btech"
+                            ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+                            : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)]"
+                        }`}
+                      >
+                        B.Tech / B.E. · 4 Yr
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={programTrack === "degree"}
+                        onClick={() => {
+                          setProgramTrack("degree");
+                          setSelectedDeptPill("BCA");
+                        }}
+                        className={`min-h-[38px] rounded-[var(--r-sm)] border-2 px-2.5 py-1.5 text-left text-[11px] font-black cursor-pointer transition-colors ${
+                          programTrack === "degree"
+                            ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+                            : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)]"
+                        }`}
+                      >
+                        Degree (UG) · 3 Yr
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {(programTrack === "degree" ? DEGREE_DEPT_OPTIONS : BTECH_DEPT_OPTIONS).map(
+                        (dept) => (
+                          <button
+                            key={dept}
+                            type="button"
+                            aria-pressed={selectedDeptPill === dept}
+                            onClick={() => setSelectedDeptPill(dept)}
+                            className={`min-h-[34px] px-2.5 py-1 rounded-[var(--r-sm)] border text-[11px] font-extrabold cursor-pointer transition-colors ${
+                              selectedDeptPill === dept
+                                ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
+                                : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)]"
+                            }`}
+                          >
+                            {dept}
+                          </button>
+                        )
+                      )}
+                    </div>
+                    {selectedDeptPill === "Other" && (
+                      <Input
+                        aria-label="Custom Department"
+                        placeholder="Enter branch (e.g. Data Science)"
+                        value={customDept}
+                        onChange={(e) => setCustomDept(e.target.value)}
+                        className="!h-9 !text-xs"
+                      />
+                    )}
+                  </div>
+
+                  {/* Daily Pace */}
+                  <div className="space-y-1.5">
+                    <Label>Placement Timeline</Label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {([
+                        { id: "30d", label: "30 Days" },
+                        { id: "90d", label: "90 Days" },
+                        { id: "6m", label: "6 Months" },
+                      ] as const).map((tl) => {
+                        const active = placementTimeline === tl.id;
+                        return (
+                          <button
+                            key={tl.id}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setPlacementTimeline(tl.id)}
+                            className={`min-h-[36px] rounded-[var(--r-sm)] border text-[11px] font-extrabold cursor-pointer transition-colors ${
+                              active
+                                ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
+                                : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)]"
+                            }`}
+                          >
+                            {tl.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Target Role Focus — compact pill grid with clear Check indicator */}
+                  <div className="space-y-1.5">
+                    <Label>Target Role Focus</Label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {Object.values(CAREER_TRACKS).map((trk) => {
+                        const selected = careerTrack === trk.id;
+                        return (
+                          <button
+                            key={trk.id}
+                            type="button"
+                            aria-pressed={selected}
+                            onClick={() => setCareerTrack(trk.id)}
+                            className={`inline-flex items-center gap-1 min-h-[34px] px-2.5 py-1 rounded-[var(--r-sm)] border text-[11px] font-extrabold cursor-pointer transition-colors ${
+                              selected
+                                ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+                                : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)]"
+                            }`}
+                          >
+                            {selected && <Check className="h-3 w-3 shrink-0" aria-hidden="true" />}
+                            {trk.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="text-[10.5px] font-medium text-[var(--ink-3)]">
+                      Selected: {activeTrackLabel} — changeable anytime in Workspace.
+                    </p>
+                  </div>
+
+                  {/* Auto-generated username */}
+                  <div className="space-y-1">
+                    <Label htmlFor="onb-gh">Portfolio Username (optional)</Label>
+                    <Input
+                      id="onb-gh"
+                      placeholder="Auto-created from your email"
+                      value={githubUsername}
+                      onChange={(e) => setGithubUsername(e.target.value)}
+                      className="!h-9 !text-xs"
+                    />
+                  </div>
+
+                  {/* Optional separate RoleLoop password for OAuth users */}
+                  {needsPassword && (
+                    <div className="space-y-1">
+                      <Label htmlFor="onb-password">
+                        Set RoleLoop Password (optional)
+                      </Label>
+                      <Input
+                        id="onb-password"
+                        type="password"
+                        autoComplete="new-password"
+                        data-lpignore="true"
+                        placeholder="Only if you want email + password login too"
+                        value={roleloopPassword}
+                        onChange={(e) => setRoleloopPassword(e.target.value)}
+                        className="!h-9 !text-xs"
+                      />
+                      <p className="text-[10.5px] text-[var(--ink-3)] font-medium">
+                        Separate from your Gmail password. You can always keep using Google Sign-In.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
 
             {error && (
-              <p className="text-xs font-bold text-[var(--danger)]">{error}</p>
+              <p
+                role="alert"
+                className="rounded-[var(--r-sm)] border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3 py-2 text-xs font-bold text-[var(--danger)]"
+              >
+                {error}
+              </p>
             )}
 
-            <Button
-              type="submit"
-              variant="accent"
-              accentColor="blue"
-              size="lg"
-              disabled={busy}
-              className="w-full justify-center whitespace-normal text-center"
-            >
-              {busy ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Setting up your squad...
-                </>
-              ) : joiningMode === "campus" ? (
-                <>
-                  Join Campus Squad &amp; Enter Workspace
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              ) : (
-                <>
-                  Save Profile &amp; Choose Plan
-                  <ArrowRight className="h-4 w-4" />
-                </>
-              )}
-            </Button>
+            {/* Desktop / Tablet inline CTA */}
+            <div className="hidden sm:block pt-0.5">
+              <Button
+                type="submit"
+                variant="accent"
+                accentColor="blue"
+                size="lg"
+                disabled={busy}
+                className="w-full justify-center"
+              >
+                {busy ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Setting up your workspace...
+                  </>
+                ) : joiningMode === "campus" ? (
+                  <>
+                    Join Campus &amp; Start
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                ) : (
+                  <>
+                    Start Learning
+                    <ArrowRight className="h-4 w-4" />
+                  </>
+                )}
+              </Button>
+            </div>
           </form>
         </Card>
       </main>
+
+      {/* Mobile sticky thumb-friendly CTA bar */}
+      <div className="sm:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-md px-4 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] shadow-[0_-6px_20px_rgba(22,24,46,0.08)]">
+        <Button
+          type="submit"
+          form="onboarding-form"
+          variant="accent"
+          accentColor="blue"
+          size="lg"
+          disabled={busy}
+          className="w-full justify-center !min-h-[46px]"
+        >
+          {busy ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Setting up...
+            </>
+          ) : joiningMode === "campus" ? (
+            <>
+              Join Campus &amp; Start
+              <ArrowRight className="h-4 w-4" />
+            </>
+          ) : (
+            <>
+              Start Learning
+              <ArrowRight className="h-4 w-4" />
+            </>
+          )}
+        </Button>
+      </div>
     </div>
   );
 }

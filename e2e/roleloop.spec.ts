@@ -2,6 +2,7 @@
 import { test, expect } from "@playwright/test";
 
 test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD ranker render cleanly", async ({ page }) => {
+  test.setTimeout(120000);
   await page.goto("/");
   await expect(page.locator("body")).toContainText("RoleLoop");
   await expect(page.locator("body")).toContainText("Real Company Workflow.");

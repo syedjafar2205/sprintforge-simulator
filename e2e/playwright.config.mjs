@@ -1,6 +1,7 @@
 export default {
   testDir: ".",
   testMatch: /.*\.spec\.ts/,
+  workers: 2,
   timeout: 60000,
   expect: {
     timeout: 15000,

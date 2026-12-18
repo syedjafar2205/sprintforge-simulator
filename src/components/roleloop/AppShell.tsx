@@ -1243,7 +1243,7 @@ export function AppShell({
 
       {/* Mobile & Tablet Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-[70] flex lg:hidden">
+        <div className="fixed inset-0 z-[115] flex lg:hidden">
           <div
             className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
             onClick={() => setMobileOpen(false)}
@@ -1310,8 +1310,8 @@ export function AppShell({
             )}
             {(navigating || actionBusy) && (
               <span
-                role="status"
-                aria-label="Loading"
+                aria-hidden="true"
+                data-inline-spinner="true"
                 className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--accent)] shrink-0"
               >
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />

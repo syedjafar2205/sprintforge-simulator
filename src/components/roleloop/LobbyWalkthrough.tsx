@@ -434,14 +434,14 @@ export function LobbyWalkthrough({
             position: "fixed",
             left: "12px",
             right: "12px",
-            top: "64px",
+            top: "calc(64px + env(safe-area-inset-top, 0px))",
             zIndex: 96,
           }
         : {
             position: "fixed",
             left: "12px",
             right: "12px",
-            bottom: "12px",
+            bottom: "calc(72px + env(safe-area-inset-bottom, 0px))",
             zIndex: 96,
           };
     }

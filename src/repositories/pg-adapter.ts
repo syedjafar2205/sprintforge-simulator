@@ -2247,7 +2247,11 @@ export async function claimProcessedPaymentInPostgres(input: {
   orderId: string;
   userId: string;
   amountPaise: number;
-}): Promise<{ claimed: boolean; existingUserId?: string } | null> {
+}): Promise<{
+  claimed: boolean;
+  alreadyProcessed?: boolean;
+  existingUserId?: string;
+} | null> {
   const pool = getPool();
   if (!pool || !input.paymentId || !input.userId) return null;
   try {
@@ -2268,7 +2272,7 @@ export async function claimProcessedPaymentInPostgres(input: {
     );
     const ownerId = existing.rows[0]?.user_id;
     if (ownerId === input.userId) {
-      return { claimed: true, existingUserId: ownerId };
+      return { claimed: false, alreadyProcessed: true, existingUserId: ownerId };
     }
     return { claimed: false, existingUserId: ownerId };
   } catch {

@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { ServerlessWorkflowQueueAdapter } from "../../../../../domain/workflows/engine";
+import { verifyWorkflowUiToken } from "../../../../../domain/workflows/public-ui-token";
 import { checkDistributedRateLimit } from "../../../../../repositories/auth-state";
 import {
   getWorkflowWithActiveVersion,
@@ -11,48 +12,9 @@ import {
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, X-RoleLoop-Signature, X-RoleLoop-Source",
+  "Access-Control-Allow-Headers":
+    "Content-Type, X-RoleLoop-Signature, X-RoleLoop-Source, X-RoleLoop-UI-Token",
 };
-
-function isSameOriginRequest(request: Request): boolean {
-  const secFetchSite = request.headers.get("sec-fetch-site")?.trim().toLowerCase();
-  if (secFetchSite === "same-origin") {
-    return true;
-  }
-
-  let reqHost = "";
-  try {
-    const reqUrl = new URL(request.url);
-    reqHost = (
-      request.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
-      request.headers.get("host")?.trim() ||
-      reqUrl.host
-    ).toLowerCase();
-  } catch {
-    return false;
-  }
-  if (!reqHost) return false;
-
-  const origin = request.headers.get("origin")?.trim();
-  if (origin) {
-    try {
-      return new URL(origin).host.toLowerCase() === reqHost;
-    } catch {
-      return false;
-    }
-  }
-
-  const referer = request.headers.get("referer")?.trim();
-  if (referer) {
-    try {
-      return new URL(referer).host.toLowerCase() === reqHost;
-    } catch {
-      return false;
-    }
-  }
-
-  return false;
-}
 
 async function handleIncomingWebhook(
   request: Request,
@@ -82,29 +44,40 @@ async function handleIncomingWebhook(
     );
   }
 
+  if (method === "POST") {
+    const contentLengthHeader = Number(request.headers.get("content-length") ?? "0");
+    if (Number.isFinite(contentLengthHeader) && contentLengthHeader > 262_144) {
+      return NextResponse.json(
+        { error: "Webhook payload exceeds 256 KB limit." },
+        { status: 413, headers: CORS_HEADERS }
+      );
+    }
+  }
   const rawText = method === "POST" ? await request.text() : "";
-  if (rawText.length > 262_144) {
-    return NextResponse.json({ error: "Webhook payload exceeds 256 KB limit." }, { status: 413 });
+  if (Buffer.byteLength(rawText, "utf8") > 262_144) {
+    return NextResponse.json(
+      { error: "Webhook payload exceeds 256 KB limit." },
+      { status: 413, headers: CORS_HEADERS }
+    );
   }
 
   // Enforce HMAC verification whenever hmacSecret is configured on the webhook,
-  // except for legitimate same-origin public hosted-form / live-chat / embed-widget UI submissions
-  // targeting a workflow with an enabled trigger_webhook or trigger_form node.
+  // except for requests bearing a cryptographically signed, short-lived server UI token
+  // minted by /forms/[pathToken], /chat/[pathToken], or /api/workflows/widget/[pathToken].
   const sigHeader = request.headers.get("x-roleloop-signature")?.trim();
-  const sourceHeader = request.headers.get("x-roleloop-source")?.trim().toLowerCase() ?? "";
+  const uiTokenHeader = request.headers.get("x-roleloop-ui-token")?.trim();
   const hasEnabledWebhookTrigger = loaded.version.nodes.some(
     (n) => n.kind === "trigger_webhook" && !n.disabled
   );
   const hasEnabledFormTrigger = loaded.version.nodes.some(
     (n) => n.kind === "trigger_form" && !n.disabled
   );
-  const sameOrigin = isSameOriginRequest(request);
+  const verifiedUiPurpose = verifyWorkflowUiToken(uiTokenHeader, pathToken);
   const isHostedFormCall =
-    sourceHeader === "hosted-form" && hasEnabledFormTrigger && sameOrigin;
+    verifiedUiPurpose === "hosted-form" && hasEnabledFormTrigger;
   const isPublicChatWidgetCall =
-    (sourceHeader === "public-chat" || sourceHeader === "embed-widget") &&
-    (hasEnabledWebhookTrigger || hasEnabledFormTrigger) &&
-    sameOrigin;
+    (verifiedUiPurpose === "public-chat" || verifiedUiPurpose === "embed-widget") &&
+    (hasEnabledWebhookTrigger || hasEnabledFormTrigger);
 
   if (hmacSecret) {
     if (sigHeader) {

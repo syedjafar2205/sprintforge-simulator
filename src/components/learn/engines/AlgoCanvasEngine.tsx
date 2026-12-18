@@ -1030,7 +1030,7 @@ export function AlgoCanvasEngine({
           ref={stageWrapperRef}
           className={
             isFullscreen
-              ? "fixed inset-0 z-50 flex flex-col bg-[var(--paper)] p-4 sm:p-6 overflow-auto h-dvh overscroll-contain pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
+              ? "fixed inset-0 z-[90] flex flex-col bg-[var(--paper)] p-4 sm:p-6 overflow-auto h-dvh overscroll-contain pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)]"
               : "rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] shadow-[var(--sh)] overflow-hidden"
           }
         >

@@ -147,8 +147,8 @@ export async function POST(
 
     if (body.action === "trigger_fallback") {
       const safeActorRole =
-        body.actorRole === "mentor" || body.actorRole === "quorum"
-          ? body.actorRole
+        session.type === "institute" || session.type === "superadmin"
+          ? "mentor"
           : "scrum_master";
       const res = triggerSubtaskFallback(
         id,

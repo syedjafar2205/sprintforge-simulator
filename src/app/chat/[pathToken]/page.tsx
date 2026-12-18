@@ -1,6 +1,7 @@
 import React from "react";
 import { notFound } from "next/navigation";
 import { LiveAgentChatView } from "../../../components/workflows/LiveAgentChatView";
+import { issueWorkflowUiToken } from "../../../domain/workflows/public-ui-token";
 import { lookupPublishedFormByPathToken } from "../../../repositories/workflow-store";
 
 export const dynamic = "force-dynamic";
@@ -22,9 +23,12 @@ export default async function PublicWorkflowChatPage({
   const isWhatsAppDefault =
     sp.mode === "whatsapp" || /whatsapp/i.test(loaded.workflow.name);
 
+  const uiToken = issueWorkflowUiToken(pathToken, "public-chat");
+
   return (
     <LiveAgentChatView
       pathToken={pathToken}
+      uiToken={uiToken}
       workflowName={loaded.workflow.name}
       workflowDescription={loaded.workflow.description}
       defaultMode={isWhatsAppDefault ? "whatsapp" : "chatgpt"}

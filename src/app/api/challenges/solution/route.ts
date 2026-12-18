@@ -12,6 +12,7 @@ import {
 import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import {
   ensurePostgresSeededOnce,
+  flushPendingPgWrites,
   getStudentToolWorkspace,
   hydrateStudentWorkspaceFromPostgres,
   listUsers,
@@ -89,6 +90,7 @@ export async function POST(request: Request) {
         [qId]: { ...attempt, solutionViewed: true },
       },
     });
+    await flushPendingPgWrites();
   }
 
   return NextResponse.json({

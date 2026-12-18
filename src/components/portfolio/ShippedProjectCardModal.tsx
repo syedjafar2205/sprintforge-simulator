@@ -89,7 +89,7 @@ export function ShippedProjectCardModal({
       role="dialog"
       aria-modal="true"
       aria-label={`Project ${projectNumber} Shipped`}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-3 sm:p-4"
+      className="fixed inset-0 z-[115] flex items-center justify-center bg-black/55 p-3 sm:p-4"
       onClick={onClose}
     >
       <div

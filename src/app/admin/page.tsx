@@ -23,6 +23,7 @@ import { BackButton } from "../../components/roleloop/BackButton";
 import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
 import { useScreenReady, useScreenTransition } from "../../components/roleloop/ScreenLoader";
 import { Button, Card, Input, Label, Mark } from "../../components/roleloop/ui";
+import { clearAllClientSessionData } from "../../lib/client-logout-cleanup";
 
 interface AdminInstitutionRow {
   id: string;
@@ -511,6 +512,7 @@ export default function SuperAdminPage() {
   }
 
   async function handleLogout() {
+    clearAllClientSessionData();
     await fetch("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

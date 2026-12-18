@@ -51,6 +51,7 @@ function assertSafeRegexPattern(pattern: string): void {
   }
   let groupDepth = 0;
   const groupHasQuantifier: boolean[] = [];
+  const groupHasAlternation: boolean[] = [];
   let inCharClass = false;
   for (let i = 0; i < pattern.length; i += 1) {
     const ch = pattern[i];
@@ -70,14 +71,23 @@ function assertSafeRegexPattern(pattern: string): void {
     if (ch === "(") {
       groupDepth += 1;
       groupHasQuantifier.push(false);
+      groupHasAlternation.push(false);
+    } else if (ch === "|") {
+      if (groupHasAlternation.length > 0) {
+        groupHasAlternation[groupHasAlternation.length - 1] = true;
+      }
     } else if (ch === ")") {
       if (groupDepth > 0) {
         const hadQuant = groupHasQuantifier.pop() ?? false;
+        const hadAlt = groupHasAlternation.pop() ?? false;
         groupDepth -= 1;
         const nextCh = pattern[i + 1];
         const isQuantified = nextCh === "+" || nextCh === "*" || nextCh === "{";
         if (hadQuant && isQuantified) {
           throw new Error("Unsafe regular expression: nested quantifiers in group are not permitted.");
+        }
+        if (hadAlt && isQuantified) {
+          throw new Error("Unsafe regular expression: quantified alternation group is not permitted.");
         }
         if ((hadQuant || isQuantified) && groupHasQuantifier.length > 0) {
           groupHasQuantifier[groupHasQuantifier.length - 1] = true;

@@ -72,8 +72,8 @@ export async function POST(request: Request) {
 
     const payment = parsed.payload?.payment?.entity;
     const order = parsed.payload?.order?.entity;
-    const paymentId = payment?.id ?? "";
-    const orderId = payment?.order_id ?? order?.id ?? "";
+    const paymentId = (payment?.id ?? "").trim();
+    const orderId = (payment?.order_id ?? order?.id ?? "").trim();
     const userId = payment?.notes?.userId ?? order?.notes?.userId;
     const email = payment?.notes?.email ?? order?.notes?.email ?? payment?.email;
 
@@ -81,9 +81,24 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, skipped: "no_customer_ref" });
     }
 
-    if (typeof payment?.amount === "number" && payment.amount < 19900) {
+    if (!paymentId) {
       return NextResponse.json(
-        { error: "Webhook payment amount below required RoleLoop Pro price." },
+        { error: "Webhook payload missing payment id." },
+        { status: 400 }
+      );
+    }
+
+    if (typeof payment?.amount !== "number" || !Number.isFinite(payment.amount) || payment.amount < 19900) {
+      return NextResponse.json(
+        { error: "Webhook payment amount missing or below required RoleLoop Pro price." },
+        { status: 400 }
+      );
+    }
+
+    const currency = (payment as { currency?: string } | undefined)?.currency;
+    if (currency !== undefined && String(currency).toUpperCase() !== "INR") {
+      return NextResponse.json(
+        { error: "Webhook payment currency must be INR." },
         { status: 400 }
       );
     }
@@ -106,7 +121,6 @@ export async function POST(request: Request) {
         : undefined);
 
     if (
-      paymentId &&
       resolvedStudent &&
       process.env.DATABASE_URL &&
       !process.env.VITEST
@@ -115,9 +129,18 @@ export async function POST(request: Request) {
         paymentId,
         orderId: orderId || "webhook-order",
         userId: resolvedStudent.id,
-        amountPaise: Number(payment?.amount ?? 19900),
+        amountPaise: payment.amount,
       });
-      if (pgClaim && !pgClaim.claimed) {
+      if (!pgClaim) {
+        return NextResponse.json(
+          { error: "Payment ledger temporarily unavailable." },
+          { status: 503 }
+        );
+      }
+      if (!pgClaim.claimed) {
+        if (pgClaim.alreadyProcessed && pgClaim.existingUserId === resolvedStudent.id) {
+          return NextResponse.json({ ok: true, idempotent: true });
+        }
         return NextResponse.json(
           { error: "Payment ID already claimed by a different account." },
           { status: 409 }
@@ -129,8 +152,8 @@ export async function POST(request: Request) {
       userId,
       email,
       razorpayOrderId: orderId || "webhook-order",
-      razorpayPaymentId: paymentId || `wh-${Date.now()}`,
-      durationDays: resolveProDurationDaysFromAmountPaise(payment?.amount),
+      razorpayPaymentId: paymentId,
+      durationDays: resolveProDurationDaysFromAmountPaise(payment.amount),
     });
     await flushPendingPgWrites();
     return NextResponse.json({ ok: true });

@@ -260,18 +260,21 @@ export async function handleVerifyPaymentRequest(
   }
 
   const requiredProPaise = PRICING_PLANS.pro.priceInr * 100;
+  const usingRemotePg = Boolean(process.env.DATABASE_URL && !process.env.VITEST);
   let recordedAmount = getRecordedRazorpayOrderAmount(orderId);
   let orderOwnerId = getRecordedRazorpayOrderOwner(orderId);
-  if (
-    (recordedAmount === undefined || !orderOwnerId) &&
-    process.env.DATABASE_URL &&
-    !process.env.VITEST
-  ) {
+  if ((recordedAmount === undefined || !orderOwnerId) && usingRemotePg) {
     const remoteOrder = await getRazorpayOrderFromPostgres(orderId);
     if (remoteOrder) {
       recordedAmount = recordedAmount ?? remoteOrder.amountPaise;
       orderOwnerId = orderOwnerId ?? remoteOrder.userId;
     }
+  }
+  if (usingRemotePg && (recordedAmount === undefined || !orderOwnerId)) {
+    return NextResponse.json(
+      { error: "Unable to verify order record right now. Please retry shortly." },
+      { status: 503, headers: NO_STORE_HEADERS }
+    );
   }
   if (recordedAmount !== undefined && recordedAmount < requiredProPaise) {
     return NextResponse.json(
@@ -287,46 +290,61 @@ export async function handleVerifyPaymentRequest(
     );
   }
 
-  if (process.env.DATABASE_URL && !process.env.VITEST) {
+  let alreadyProcessedForSameUser = false;
+  if (usingRemotePg) {
     const pgClaim = await claimProcessedPaymentInPostgres({
       paymentId,
       orderId,
       userId: student.id,
       amountPaise: recordedAmount ?? requiredProPaise,
     });
-    if (pgClaim && !pgClaim.claimed) {
+    if (!pgClaim) {
       return NextResponse.json(
-        {
-          error:
-            "Payment replay detected: this Razorpay payment ID has already been claimed by another account.",
-        },
-        { status: 409, headers: NO_STORE_HEADERS }
+        { error: "Payment verification storage unavailable. Please retry shortly." },
+        { status: 503, headers: NO_STORE_HEADERS }
       );
+    }
+    if (!pgClaim.claimed) {
+      if (pgClaim.alreadyProcessed && pgClaim.existingUserId === student.id) {
+        alreadyProcessedForSameUser = true;
+      } else {
+        return NextResponse.json(
+          {
+            error:
+              "Payment replay detected: this Razorpay payment ID has already been claimed by another account.",
+          },
+          { status: 409, headers: NO_STORE_HEADERS }
+        );
+      }
     }
   }
 
   const durationDays = resolveProDurationDaysFromAmountPaise(recordedAmount);
   let upgraded: User;
-  try {
-    upgraded = activateStudentProSubscription({
-      userId: student.id,
-      email: student.email,
-      razorpayOrderId: orderId,
-      razorpayPaymentId: paymentId,
-      durationDays,
-    });
-  } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Payment could not be applied.";
-    if (/replay|already been claimed/i.test(message)) {
-      return NextResponse.json(
-        { error: message },
-        { status: 409, headers: NO_STORE_HEADERS }
-      );
+  if (alreadyProcessedForSameUser) {
+    upgraded = student;
+  } else {
+    try {
+      upgraded = activateStudentProSubscription({
+        userId: student.id,
+        email: student.email,
+        razorpayOrderId: orderId,
+        razorpayPaymentId: paymentId,
+        durationDays,
+      });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Payment could not be applied.";
+      if (/replay|already been claimed/i.test(message)) {
+        return NextResponse.json(
+          { error: message },
+          { status: 409, headers: NO_STORE_HEADERS }
+        );
+      }
+      throw err;
     }
-    throw err;
+    await flushPendingPgWrites();
   }
-  await flushPendingPgWrites();
   const planClaim = getStudentSessionPlanClaim(upgraded);
   const res = NextResponse.json(
     {

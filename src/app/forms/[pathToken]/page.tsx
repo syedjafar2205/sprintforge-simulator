@@ -1,6 +1,7 @@
 import React from "react";
 import { notFound } from "next/navigation";
 import { HostedFormView } from "../../../components/workflows/HostedFormView";
+import { issueWorkflowUiToken } from "../../../domain/workflows/public-ui-token";
 import { lookupPublishedFormByPathToken } from "../../../repositories/workflow-store";
 
 export const dynamic = "force-dynamic";
@@ -26,9 +27,12 @@ export default async function PublicWorkflowFormPage({
           { name: "message", label: "Details", type: "textarea" as const, required: true },
         ];
 
+  const uiToken = issueWorkflowUiToken(pathToken, "hosted-form");
+
   return (
     <HostedFormView
       pathToken={pathToken}
+      uiToken={uiToken}
       workflowName={loaded.workflow.name}
       formTitle={cfg.formTitle || loaded.workflow.name}
       formDescription={

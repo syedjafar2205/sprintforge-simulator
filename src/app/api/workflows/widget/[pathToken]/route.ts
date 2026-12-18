@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { issueWorkflowUiToken } from "../../../../../domain/workflows/public-ui-token";
 import {
   getWorkflowWithActiveVersion,
   lookupWebhookByPathToken,
@@ -32,6 +33,7 @@ export async function GET(
   const originLiteral = JSON.stringify(reqUrl.origin);
   const tokenLiteral = JSON.stringify(pathToken);
   const titleLiteral = JSON.stringify(loaded.workflow.name || "AI Assistant");
+  const uiTokenLiteral = JSON.stringify(issueWorkflowUiToken(pathToken, "embed-widget"));
 
   const js = `(function(){
   if (typeof window === "undefined" || window.__rlWidgetLoaded_${JSON.stringify(pathToken).replace(/[^a-zA-Z0-9_]/g, "_")}) return;
@@ -39,6 +41,7 @@ export async function GET(
   var ORIGIN = ${originLiteral};
   var TOKEN = ${tokenLiteral};
   var TITLE = ${titleLiteral};
+  var UI_TOKEN = ${uiTokenLiteral};
   var CHAT_URL = ORIGIN + "/chat/" + encodeURIComponent(TOKEN);
   var HOOK_URL = ORIGIN + "/api/webhooks/workflows/" + encodeURIComponent(TOKEN);
   var SESSION_KEY = "rl_chat_sid_" + TOKEN;
@@ -172,7 +175,8 @@ export async function GET(
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "X-RoleLoop-Source": "embed-widget"
+        "X-RoleLoop-Source": "embed-widget",
+        "X-RoleLoop-UI-Token": UI_TOKEN
       },
       body: JSON.stringify({
         chatSessionId: sessionId,

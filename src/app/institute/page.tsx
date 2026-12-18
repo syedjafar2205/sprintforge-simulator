@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { BackButton } from "../../components/roleloop/BackButton";
 import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
+import { clearAllClientSessionData } from "../../lib/client-logout-cleanup";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/roleloop/ui";
 import {
@@ -342,7 +343,7 @@ export default function InstituteDashboardPage() {
           signal: opts?.signal,
         });
         if (res.status === 401 || res.status === 403) {
-          localStorage.removeItem("roleloop_institute");
+          clearAllClientSessionData();
           router.replace("/?login=required");
           return;
         }
@@ -414,7 +415,7 @@ export default function InstituteDashboardPage() {
   }, [institutionId, loadCohortHeatmapRows]);
 
   function handleSignOut() {
-    localStorage.removeItem("roleloop_institute");
+    clearAllClientSessionData();
     void fetch("/api/auth", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

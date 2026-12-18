@@ -52,6 +52,7 @@ import {
   submitInstituteApplication,
   validateStudentRegistrationEligibility,
 } from "../../../repositories/store";
+import { countStudentsByInstitutionFromPostgres } from "../../../repositories/pg-adapter";
 
 function isLocalhostRequest(request: Request): boolean {
   try {
@@ -246,8 +247,22 @@ export async function POST(request: Request) {
           await ensurePostgresSeededOnce();
           user = listUsers().find((u) => u.id === session.id) ?? null;
         }
-        if (user) {
-          studentPlanClaim = getStudentSessionPlanClaim(user);
+        if (!user) {
+          const res = NextResponse.json({ error: "Account not found" }, { status: 401 });
+          res.cookies.delete("roleloop_session");
+          return res;
+        }
+        studentPlanClaim = getStudentSessionPlanClaim(user);
+      } else if (session.type === "institute") {
+        await hydrateInstitutionOnlyFromPostgres(session.id);
+        const inst = listInstitutions().find((i) => i.id === session.id);
+        if (!inst) {
+          await ensurePostgresSeededOnce();
+          if (!listInstitutions().some((i) => i.id === session.id)) {
+            const res = NextResponse.json({ error: "Institution not found" }, { status: 401 });
+            res.cookies.delete("roleloop_session");
+            return res;
+          }
         }
       }
       const res = NextResponse.json({ ok: true });
@@ -308,9 +323,14 @@ export async function POST(request: Request) {
 
     if (body.action === "login_superadmin") {
       const lockKey = `superadmin:${ip}`;
-      if (await isPersistedAccountLocked(lockKey)) {
+      const globalRateAllowed = await checkDistributedRateLimit(
+        "superadmin:global",
+        20,
+        5 * 60_000
+      );
+      if (!globalRateAllowed || (await isPersistedAccountLocked(lockKey))) {
         const lockRes = NextResponse.json(
-          { error: "Super-Admin temporarily locked after 5 failed attempts. Wait 5 minutes." },
+          { error: "Super-Admin temporarily locked after repeated failed attempts. Wait 5 minutes." },
           { status: 429 }
         );
         lockRes.cookies.delete("roleloop_session");
@@ -366,7 +386,11 @@ export async function POST(request: Request) {
       }
 
       if (isEmailDeliveryConfigured()) {
-        const otp = await issuePersistedOtp(cleanEmail, "password_reset");
+        const resetOtpPurpose =
+          accType === "institute"
+            ? "password_reset_institute"
+            : "password_reset_student";
+        const otp = await issuePersistedOtp(cleanEmail, resetOtpPurpose);
         const sent = await sendRoleLoopEmail({
           to: cleanEmail,
           subject: "RoleLoop Password Reset Code",
@@ -444,10 +468,14 @@ export async function POST(request: Request) {
       } else {
         await hydrateStoreFromPostgres();
       }
+      const resetOtpPurpose =
+        accType === "institute"
+          ? "password_reset_institute"
+          : "password_reset_student";
       const validOtp = await verifyAndConsumePersistedOtp(
         cleanResetEmail,
         body.otp,
-        "password_reset"
+        resetOtpPurpose
       );
       if (!validOtp) {
         return NextResponse.json(
@@ -725,23 +753,49 @@ export async function POST(request: Request) {
 
       await ensurePostgresSeededOnce();
       await hydrateStudentWorkspaceFromPostgres(session.id);
+      let precomputedUsedSeats: number | undefined;
       if (body.joiningMode === "campus" && body.institutionCode?.trim()) {
-        await hydrateInstitutionOnlyFromPostgres(body.institutionCode.trim());
+        const code = body.institutionCode.trim();
+        await hydrateInstitutionOnlyFromPostgres(code);
+        const matchedInst = listInstitutions().find(
+          (inst) =>
+            inst.code.toUpperCase() === code.toUpperCase() &&
+            inst.code !== "OPEN-COHORT"
+        );
+        if (matchedInst && process.env.DATABASE_URL && !process.env.VITEST) {
+          const remoteCount = await countStudentsByInstitutionFromPostgres(
+            matchedInst.id,
+            matchedInst.name
+          );
+          if (typeof remoteCount === "number") {
+            precomputedUsedSeats = remoteCount;
+          }
+        }
       }
 
-      const onboardingResult = completeStudentOnboarding(session.id, {
-        name: body.name,
-        joiningMode: body.joiningMode,
-        institutionCode: body.institutionCode,
-        college: body.college,
-        department: body.department,
-        graduationYear: Number(body.graduationYear) || 2027,
-        githubUsername: body.githubUsername,
-        careerTrack: body.careerTrack,
-        skillLevel: body.skillLevel,
-        placementTimeline: body.placementTimeline,
-        password: body.password,
-      });
+      let onboardingResult: ReturnType<typeof completeStudentOnboarding>;
+      try {
+        onboardingResult = completeStudentOnboarding(session.id, {
+          name: body.name,
+          joiningMode: body.joiningMode,
+          institutionCode: body.institutionCode,
+          college: body.college,
+          department: body.department,
+          graduationYear: Number(body.graduationYear) || 2027,
+          githubUsername: body.githubUsername,
+          careerTrack: body.careerTrack,
+          skillLevel: body.skillLevel,
+          placementTimeline: body.placementTimeline,
+          password: body.password,
+          precomputedUsedSeats,
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Onboarding failed.";
+        return NextResponse.json(
+          { error: msg },
+          { status: /already been completed/i.test(msg) ? 409 : 400 }
+        );
+      }
       await flushPendingPgWrites();
 
       const res = NextResponse.json({

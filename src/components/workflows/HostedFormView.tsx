@@ -14,12 +14,14 @@ export interface HostedFormField {
 
 export function HostedFormView({
   pathToken,
+  uiToken,
   workflowName,
   formTitle,
   formDescription,
   fields,
 }: {
   pathToken: string;
+  uiToken?: string;
   workflowName: string;
   formTitle: string;
   formDescription: string;
@@ -39,12 +41,14 @@ export function HostedFormView({
     setSubmitting(true);
     setSubmitted(null);
     try {
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        "X-RoleLoop-Source": "hosted-form",
+      };
+      if (uiToken) headers["X-RoleLoop-UI-Token"] = uiToken;
       const res = await fetch(`/api/webhooks/workflows/${encodeURIComponent(pathToken)}`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-RoleLoop-Source": "hosted-form",
-        },
+        headers,
         body: JSON.stringify({
           ...values,
           formTitle,

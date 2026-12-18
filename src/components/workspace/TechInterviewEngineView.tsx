@@ -119,7 +119,7 @@ export function TechInterviewEngineView({
               <BookOpen className="h-3 w-3" />
               Revise {blueprint.label} Track
             </Link>
-            <Link href="/playground?tab=interview60" className="btn press !h-7 text-[11px]">
+            <Link href="/challenges" className="btn press !h-7 text-[11px]">
               <Code2 className="h-3 w-3" />
               Practice 60 Coding Qs
             </Link>
@@ -168,7 +168,7 @@ export function TechInterviewEngineView({
                   </p>
                   {round.linkedQuestionIds && (
                     <Link
-                      href="/playground?tab=interview60"
+                      href="/challenges"
                       className="inline-block underline font-mono font-bold text-[var(--ink)]"
                     >
                       Open Linked Coding Qs ({round.linkedQuestionIds.join(", ")}) →

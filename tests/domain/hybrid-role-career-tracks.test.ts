@@ -112,14 +112,15 @@ describe("Best Hybrid Career Track & Role Switching Model", () => {
   });
 
   it("persists chosen careerTrack in onboarding and allows Pro users to switch projects 1..100 & roles seamlessly", async () => {
-    const reg = registerStudent({
-      name: "Kiran Rao",
+    const { upsertOAuthStudent } = await import("../../src/repositories/store");
+    const regUser = upsertOAuthStudent({
+      provider: "google",
+      oauthId: `g-track-${Date.now()}`,
       email: `kiran_track_${Date.now()}@testmail.in`,
-      password: "Password123",
-      graduationYear: 2026,
-      isIndividualLearner: true,
+      name: "Kiran Rao",
+      emailVerified: true,
     });
-    const onb = completeStudentOnboarding(reg.user.id, {
+    const onb = completeStudentOnboarding(regUser.id, {
       name: "Kiran Rao",
       joiningMode: "solo",
       college: "BMSCE",
@@ -130,11 +131,11 @@ describe("Best Hybrid Career Track & Role Switching Model", () => {
     expect(onb.user.careerTrack).toBe("data_ai");
 
     // Pro student switching role & jumping directly to Project 12 from 100-Project Roadmap
-    await grantProAccessByEmail({ email: reg.user.email!, durationDays: 30 });
-    const wsRole = switchSandboxRole(reg.user.id, "backend");
+    await grantProAccessByEmail({ email: regUser.email!, durationDays: 30 });
+    const wsRole = switchSandboxRole(regUser.id, "backend");
     expect(wsRole.progress.roleId).toBe("backend");
 
-    const wsProj = selectStudentProject(reg.user.id, 12);
+    const wsProj = selectStudentProject(regUser.id, 12);
     expect(wsProj.progress.projectNumber).toBe(12);
     expect(wsProj.progress.sprintNumber).toBe(1);
     expect(wsProj.projectTrack.name.length).toBeGreaterThan(3);

@@ -207,9 +207,7 @@ export function SessionGuard() {
               if (cancelled || !serverAuthenticatedRef.current) return;
               if (!d?.authenticated) {
                 serverAuthenticatedRef.current = false;
-                localStorage.removeItem("roleloop_user");
-                localStorage.removeItem("roleloop_institute");
-                localStorage.removeItem(LAST_ACTIVE_KEY);
+                clearAllClientSessionData();
                 window.dispatchEvent(new Event(SESSION_INVALIDATED_EVENT));
               }
             })

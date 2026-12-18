@@ -51,7 +51,7 @@ function getSessionSecret(): string {
   return "roleloop-local-session-secret";
 }
 
-function getDataEncryptionSecret(): string {
+export function getDataEncryptionSecret(): string {
   return process.env.DATA_ENCRYPTION_KEY?.trim() || getSessionSecret();
 }
 
@@ -356,7 +356,11 @@ export function getFailedLoginCount(email: string): number {
   return failedLoginBuckets.get(email.trim().toLowerCase())?.failures ?? 0;
 }
 
-export type OtpPurpose = "register_verify" | "password_reset";
+export type OtpPurpose =
+  | "register_verify"
+  | "password_reset"
+  | "password_reset_student"
+  | "password_reset_institute";
 
 const scopedOtpBuckets = new Map<
   string,

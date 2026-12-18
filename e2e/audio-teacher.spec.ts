@@ -194,9 +194,13 @@ test("Indian English Audio Teacher loads voices asynchronously, prevents stutter
   await page.getByRole("button", { name: /Save Profile & Choose Plan/i }).click();
   await page.waitForURL(/\/learn/);
 
-  // Dismiss Learn walkthrough if shown
+  // Dismiss Learn walkthrough if shown (waitFor respects timeout, unlike isVisible)
   const tour = page.getByRole("dialog", { name: /Visual Learning Hub Walkthrough/i });
-  if (await tour.isVisible({ timeout: 2500 }).catch(() => false)) {
+  const tourAppeared = await tour
+    .waitFor({ state: "visible", timeout: 2500 })
+    .then(() => true)
+    .catch(() => false);
+  if (tourAppeared) {
     await tour.getByRole("button", { name: /^Skip Tour$/i }).click();
   }
 

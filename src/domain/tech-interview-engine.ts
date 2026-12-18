@@ -59,7 +59,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 15,
           modelTakeaway:
             "Check `need = target - nums[i]` in HashMap for O(n) lookup, and guard DB decrements atomically inside `UPDATE ... WHERE stock > 0`.",
-          remedialLearnHref: "/playground?tab=interview60",
+          remedialLearnHref: "/challenges",
           linkedQuestionIds: ["iq-java-01", "iq-sql-18"],
         },
         {
@@ -110,7 +110,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 18,
           modelTakeaway:
             "Always `lock.unlock()` in `finally`; save business entity + `OutboxEvent` inside one `@Transactional` DB commit rather than calling Kafka synchronously.",
-          remedialLearnHref: "/playground?tab=interview60",
+          remedialLearnHref: "/challenges",
           linkedQuestionIds: ["iq-java-03", "iq-java-19"],
         },
         {
@@ -169,7 +169,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 15,
           modelTakeaway:
             "Split structured logs cleanly with bounded splits and evict expired deque timestamps strictly in amortized O(1).",
-          remedialLearnHref: "/playground?tab=interview60",
+          remedialLearnHref: "/challenges",
           linkedQuestionIds: ["iq-py-09", "iq-py-13"],
         },
         {
@@ -220,7 +220,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 16,
           modelTakeaway:
             "Refresh keys cleanly on BOTH gets and updates, evicting head (`popitem(last=False)`) only when exceeding capacity > 0.",
-          remedialLearnHref: "/playground?tab=interview60",
+          remedialLearnHref: "/challenges",
           linkedQuestionIds: ["iq-py-15", "iq-py-20"],
         },
         {
@@ -330,7 +330,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 16,
           modelTakeaway:
             "Use keyset cursor `(created_at, id)` queries cleanly instead of high-OFFSET scans, paired with stale-while-revalidate caching.",
-          remedialLearnHref: "/playground?tab=interview60",
+          remedialLearnHref: "/challenges",
           linkedQuestionIds: ["iq-py-05", "iq-sql-14"],
         },
         {
@@ -389,7 +389,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 15,
           modelTakeaway:
             "`LEFT JOIN ... WHERE right.id IS NULL` isolates missing children cleanly; `HAVING COUNT(*) > 1` catches duplicates after grouping.",
-          remedialLearnHref: "/playground?tab=interview60",
+          remedialLearnHref: "/challenges",
           linkedQuestionIds: ["iq-sql-02", "iq-sql-03"],
         },
         {
@@ -440,7 +440,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 16,
           modelTakeaway:
             "Postgres row-level write lock ensures the predicate re-evaluates on latest committed state cleanly without race conditions.",
-          remedialLearnHref: "/playground?tab=interview60",
+          remedialLearnHref: "/challenges",
           linkedQuestionIds: ["iq-sql-09", "iq-sql-18"],
         },
         {
@@ -499,7 +499,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 15,
           modelTakeaway:
             "Use bounded exponential backoff + jitter and structured JSON logs grouped by correlation/service keys.",
-          remedialLearnHref: "/playground?tab=interview60",
+          remedialLearnHref: "/challenges",
           linkedQuestionIds: ["iq-py-13", "iq-py-14"],
         },
         {
@@ -550,7 +550,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 16,
           modelTakeaway:
             "Kahn's BFS catches circular DAG steps statically; P99 latency SLIs expose tail pain hidden by smooth averages.",
-          remedialLearnHref: "/playground?tab=interview60",
+          remedialLearnHref: "/challenges",
           linkedQuestionIds: ["iq-py-18", "iq-py-13"],
         },
         {

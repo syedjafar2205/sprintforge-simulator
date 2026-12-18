@@ -33,6 +33,16 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      {
+        source: "/offline.html",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value:
+              "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+          },
+        ],
+      },
     ];
   },
 };

@@ -556,7 +556,7 @@ export function RecruiterShortlistClient({
       </main>
 
       {selectedCandidate && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <Card className="max-w-md w-full p-5 space-y-4">
             <div className="flex items-center justify-between">
               <div>

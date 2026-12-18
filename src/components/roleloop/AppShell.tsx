@@ -440,6 +440,7 @@ export function AppShell({
   const [networkState, setNetworkState] = useState<"online" | "offline" | "reconnected">("online");
   const [signingOut, setSigningOut] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [exploreOpen, setExploreOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [upgradePricingCtx, setUpgradePricingCtx] = useState<{
@@ -1318,7 +1319,7 @@ export function AppShell({
         )}
         {/* Sticky Responsive Header (56px content + safe-area-inset-top across Mobile, Tablet & Desktop) */}
         <header
-          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-md px-2.5 sm:px-6 min-h-[calc(56px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)]"
+          className={`sticky top-0 ${notifOpen || exploreOpen ? "z-[60]" : "z-40"} print:hidden flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-md px-2.5 sm:px-6 min-h-[calc(56px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)]`}
         >
           <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
             {sidebarHidden && (
@@ -1353,6 +1354,7 @@ export function AppShell({
                 portfolioHref={
                   isProLocked ? "/portfolio/priya_strict" : `/portfolio/${effectivePortfolioUsername}`
                 }
+                onOpenChange={setExploreOpen}
               />
             </div>
             {activeRoleLabel && (

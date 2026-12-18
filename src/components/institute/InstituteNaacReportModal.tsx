@@ -46,17 +46,31 @@ export function InstituteNaacReportModal({
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
+  const printCleanupRef = React.useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      printCleanupRef.current?.();
+      printCleanupRef.current = null;
+    };
+  }, []);
+
   if (!open) return null;
 
   function handlePrintReport() {
+    printCleanupRef.current?.();
     document.body.setAttribute("data-print-naac", "1");
+    let timerId = 0;
     const cleanup = () => {
+      window.clearTimeout(timerId);
       document.body.removeAttribute("data-print-naac");
       window.removeEventListener("afterprint", cleanup);
+      printCleanupRef.current = null;
     };
+    printCleanupRef.current = cleanup;
     window.addEventListener("afterprint", cleanup);
     window.print();
-    window.setTimeout(cleanup, 1500);
+    timerId = window.setTimeout(cleanup, 1500);
   }
 
   const activePct =

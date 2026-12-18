@@ -28,12 +28,13 @@ export default function RoleRotationPage() {
 
   useScreenReady(rolesLoaded, "Loading squad role matrix...");
 
-  async function loadData() {
+  async function loadData(isCancelled?: () => boolean) {
     try {
       const [res, authRes] = await Promise.all([
         fetch(`/api/groups?groupId=${encodeURIComponent(groupId)}`),
         fetch("/api/auth", { cache: "no-store" }),
       ]);
+      if (isCancelled?.()) return;
       if (res.status === 401 || res.status === 403) {
         window.location.href = "/?login=required";
         return;
@@ -41,8 +42,10 @@ export default function RoleRotationPage() {
       const authJson = authRes.ok
         ? ((await authRes.json()) as { user?: User })
         : null;
+      if (isCancelled?.()) return;
       if (res.ok) {
         const json = (await res.json()) as WorkspacePayload;
+        if (isCancelled?.()) return;
         setData(json);
         setSelectedUserId((prev) => {
           if (prev) return prev;
@@ -52,12 +55,16 @@ export default function RoleRotationPage() {
         });
       }
     } finally {
-      setRolesLoaded(true);
+      if (!isCancelled?.()) setRolesLoaded(true);
     }
   }
 
   useEffect(() => {
-    void loadData();
+    let cancelled = false;
+    void loadData(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
   }, [groupId]);
 
   const students = useMemo(

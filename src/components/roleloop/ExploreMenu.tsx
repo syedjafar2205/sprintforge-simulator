@@ -113,10 +113,20 @@ const PILLARS: Array<{
   },
 ];
 
-export function ExploreMenu({ portfolioHref }: { portfolioHref?: string }) {
+export function ExploreMenu({
+  portfolioHref,
+  onOpenChange,
+}: {
+  portfolioHref?: string;
+  onOpenChange?: (open: boolean) => void;
+}) {
   const [open, setOpen] = useState(false);
   const [activePillar, setActivePillar] = useState<PillarId>("learn");
   const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    onOpenChange?.(open);
+  }, [open, onOpenChange]);
 
   useEffect(() => {
     if (!open) return;

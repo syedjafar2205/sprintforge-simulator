@@ -3931,7 +3931,8 @@ export function getPortfolioByUsername(githubUsername: string) {
         roleColor: ROLE_CATALOG[t.roleId].color,
         status: t.status,
         prUrl:
-          typeof coreItem?.submittedPayload?.prUrl === "string"
+          typeof coreItem?.submittedPayload?.prUrl === "string" &&
+          isSafeHttpsUrl(coreItem.submittedPayload.prUrl)
             ? coreItem.submittedPayload.prUrl
             : undefined,
         starSummary:
@@ -4448,9 +4449,11 @@ export function activateStudentProSubscription(input: {
         "Payment replay detected: this Razorpay payment ID has already been claimed by another account."
       );
     }
-    if (!processed.includes(cleanPaymentId)) {
-      state.processedPaymentIds = [...processed.slice(-400), cleanPaymentId];
+    // Same-user duplicate payment replay: return current account idempotently without extending expiry.
+    if (processed.includes(cleanPaymentId) && user.razorpayPaymentId === cleanPaymentId) {
+      return user;
     }
+    state.processedPaymentIds = [...processed.slice(-400), cleanPaymentId];
   }
 
   const nowMs = Date.now();
@@ -5236,6 +5239,7 @@ export function completeStudentOnboarding(
     skillLevel?: "zero" | "basics";
     placementTimeline?: "30d" | "90d" | "6m";
     password?: string;
+    precomputedUsedSeats?: number;
   }
 ): { user: User; redirectTo: string } {
   const state = getState();
@@ -5244,6 +5248,9 @@ export function completeStudentOnboarding(
   );
   if (!user) {
     throw new Error("Student account not found.");
+  }
+  if (user.profileCompleted === true) {
+    throw new Error("Onboarding has already been completed for this account.");
   }
 
   const cleanName = sanitizeText(input.name ?? "", 80);
@@ -5328,12 +5335,15 @@ export function completeStudentOnboarding(
     }
 
     const maxSeats = institution.seatLimit ?? 500;
-    const usedSeats = state.users.filter(
-      (u) =>
-        u.id !== user.id &&
-        u.userType === "student" &&
-        u.institutionId === institution.id
-    ).length;
+    const usedSeats =
+      typeof input.precomputedUsedSeats === "number"
+        ? input.precomputedUsedSeats
+        : state.users.filter(
+            (u) =>
+              u.id !== user.id &&
+              u.userType === "student" &&
+              u.institutionId === institution.id
+          ).length;
     if (usedSeats >= maxSeats) {
       throw new Error(
         `Seat limit (${maxSeats}) reached for ${institution.name}. Ask your placement cell to upgrade seats.`

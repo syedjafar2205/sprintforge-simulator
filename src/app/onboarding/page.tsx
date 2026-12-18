@@ -8,6 +8,7 @@ import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
 import { RoleLoopSticker } from "../../components/roleloop/RoleLoopSticker";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
+import { clearAllClientSessionData } from "../../lib/client-logout-cleanup";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/roleloop/ui";
 import { getUserPlanStatus } from "../../domain/plans";
 import { CAREER_TRACKS } from "../../domain/progression";
@@ -218,12 +219,7 @@ export default function OnboardingPage() {
   }
 
   async function handleSignOut() {
-    try {
-      localStorage.removeItem("roleloop_user");
-      localStorage.removeItem("roleloop_last_active");
-    } catch {
-      // ignore storage errors
-    }
+    clearAllClientSessionData();
     window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
     await fetch("/api/auth", {
       method: "POST",

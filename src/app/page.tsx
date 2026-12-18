@@ -528,7 +528,7 @@ function HomePageContent() {
             role="dialog"
             aria-modal="true"
             aria-label="RoleLoop Account Access"
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-2.5 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]"
+            className="fixed inset-0 z-[90] flex items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-2.5 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]"
             onClick={(e) => {
               if (e.target === e.currentTarget) closeAuthModal();
             }}
@@ -1046,7 +1046,7 @@ function HomePageContent() {
               role="dialog"
               aria-modal="true"
               aria-label="RoleLoop Pricing Plans"
-              className="fixed inset-0 z-50 flex items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-2.5 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]"
+              className="fixed inset-0 z-[90] flex items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-2.5 sm:p-4 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))]"
               onClick={(e) => {
                 if (e.target === e.currentTarget) setPricingModalOpen(false);
               }}

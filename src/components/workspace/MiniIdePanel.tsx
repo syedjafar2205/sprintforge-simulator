@@ -229,8 +229,17 @@ export function MiniIdePanel({
   const [guidedBlanks, setGuidedBlanks] = useState<GuidedBlankItem[] | null>(null);
   const [revealedClues, setRevealedClues] = useState<Record<string, boolean>>({});
   const dragResizeRef = useRef<{ startY: number; startH: number } | null>(null);
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = null;
+    };
+  }, []);
 
   function handleOutputDragStart(clientY: number) {
+    dragCleanupRef.current?.();
     dragResizeRef.current = { startY: clientY, startH: outputHeight };
     const onMove = (e: MouseEvent | TouchEvent) => {
       if (!dragResizeRef.current) return;
@@ -246,7 +255,9 @@ export function MiniIdePanel({
       window.removeEventListener("mouseup", onUp);
       window.removeEventListener("touchmove", onMove);
       window.removeEventListener("touchend", onUp);
+      dragCleanupRef.current = null;
     };
+    dragCleanupRef.current = onUp;
     window.addEventListener("mousemove", onMove);
     window.addEventListener("mouseup", onUp);
     window.addEventListener("touchmove", onMove, { passive: false });

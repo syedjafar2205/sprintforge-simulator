@@ -44,11 +44,13 @@ function makeThreadId(): string {
 
 export function LiveAgentChatView({
   pathToken,
+  uiToken,
   workflowName,
   workflowDescription,
   defaultMode = "chatgpt",
 }: {
   pathToken: string;
+  uiToken?: string;
   workflowName: string;
   workflowDescription?: string;
   defaultMode?: "chatgpt" | "whatsapp";
@@ -91,12 +93,14 @@ export function LiveAgentChatView({
       const cleanName = senderName.trim() || "Student";
       const activeKey = chatMode === "whatsapp" ? `${cleanPhone}:${sessionId}` : sessionId;
 
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+        "X-RoleLoop-Source": "public-chat",
+      };
+      if (uiToken) headers["X-RoleLoop-UI-Token"] = uiToken;
       const res = await fetch(`/api/webhooks/workflows/${encodeURIComponent(pathToken)}`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "X-RoleLoop-Source": "public-chat",
-        },
+        headers,
         body: JSON.stringify({
           chatSessionId: activeKey,
           userId: activeKey,

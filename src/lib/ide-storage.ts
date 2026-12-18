@@ -118,20 +118,60 @@ export async function loadIdeDraftOffline(
   return null;
 }
 
+const MAX_ZIP_FILES = 250;
+const MAX_ZIP_TOTAL_BYTES = 12 * 1024 * 1024;
+const FORBIDDEN_ZIP_SEGMENTS = new Set(["..", "__proto__", "constructor", "prototype"]);
+
+function sanitizeZipEntryPath(rawPath: string): string | null {
+  const normalized = rawPath.replace(/\\/g, "/").replace(/^\/+/, "").trim();
+  if (!normalized || normalized.includes("\0") || /^[a-zA-Z]:/.test(normalized)) {
+    return null;
+  }
+  const segments = normalized.split("/").filter(Boolean);
+  if (segments.length === 0) return null;
+  for (const seg of segments) {
+    if (seg === "." || FORBIDDEN_ZIP_SEGMENTS.has(seg.toLowerCase())) {
+      return null;
+    }
+  }
+  return segments.join("/");
+}
+
+function sanitizeZipDownloadName(rawName: string): string {
+  const stripped = rawName.trim().replace(/\.zip$/i, "");
+  const slug = stripped
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 80);
+  return `${slug || "roleloop-workspace"}.zip`;
+}
+
 export async function downloadWorkspaceAsZip(
   zipName: string,
   files: ProjectRepoFile[]
 ): Promise<void> {
+  if (files.length > MAX_ZIP_FILES) {
+    throw new Error(`Too many files to export (max ${MAX_ZIP_FILES}).`);
+  }
   const JSZip = (await import("jszip")).default;
   const zip = new JSZip();
+  let totalBytes = 0;
   for (const file of files) {
-    zip.file(file.path, file.content);
+    const safePath = sanitizeZipEntryPath(file.path);
+    if (!safePath) continue;
+    const content = typeof file.content === "string" ? file.content : "";
+    totalBytes += content.length;
+    if (totalBytes > MAX_ZIP_TOTAL_BYTES) {
+      throw new Error("Workspace export exceeds maximum allowed size (12 MB).");
+    }
+    zip.file(safePath, content);
   }
   const blob = await zip.generateAsync({ type: "blob" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = zipName.endsWith(".zip") ? zipName : `${zipName}.zip`;
+  a.download = sanitizeZipDownloadName(zipName);
   document.body.appendChild(a);
   a.click();
   a.remove();

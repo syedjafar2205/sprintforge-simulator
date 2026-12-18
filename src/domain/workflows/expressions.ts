@@ -167,14 +167,27 @@ function isPrivateOrReservedIpv6(rawIp: string): boolean {
   // Unspecified & loopback
   if (ip === "::" || ip === "::1") return true;
 
-  // IPv4-mapped / IPv4-compatible / NAT64 IPv6 addresses
+  // IPv4-mapped / IPv4-compatible / NAT64 / 6to4 / documentation / discard IPv6 addresses
   if (
     ip.startsWith("::ffff:") ||
     ip.startsWith("0:0:0:0:0:ffff:") ||
     ip.startsWith("0000:0000:0000:0000:0000:ffff:") ||
-    ip.startsWith("64:ff9b:")
+    ip.startsWith("64:ff9b:") ||
+    ip.startsWith("100::") ||
+    ip.startsWith("0100:") ||
+    ip.startsWith("2002:") ||
+    ip.startsWith("2001:db8:") ||
+    ip.startsWith("2001:0db8:")
   ) {
     return true;
+  }
+
+  // Block deprecated IPv4-compatible addresses (::/96, e.g. ::7f00:1, ::a9fe:a9fe, ::127.0.0.1)
+  if (ip.startsWith("::")) {
+    const tail = ip.slice(2);
+    if (!tail || !tail.includes(":") || /^[0-9a-f]{1,4}:[0-9a-f]{1,4}$/.test(tail)) {
+      return true;
+    }
   }
 
   // Check if all groups are zero or loopback (0:0:...:0 or 0:0:...:1)

@@ -196,8 +196,16 @@ describe("Milestone B reliability, auth gates, idle session & support mailbox ro
     const unauthRes = await postAuth(unauthReq);
     expect(unauthRes.status).toBe(401);
 
+    const { upsertOAuthStudent } = await import("../../src/repositories/store");
+    const student = upsertOAuthStudent({
+      provider: "google",
+      oauthId: "g-refresh-test",
+      email: "refresh.test@vit.ac.in",
+      name: "Refresh Test",
+      emailVerified: true,
+    });
     const token = signSessionToken(
-      { id: "u-fe-1", type: "student", planState: "free" },
+      { id: student.id, type: "student", planState: "free" },
       SESSION_COOKIE_TTL_MS
     );
     const refreshReq = new NextRequest("https://www.roleloop.in/api/auth", {
@@ -217,6 +225,6 @@ describe("Milestone B reliability, auth gates, idle session & support mailbox ro
     expect(setCookie).toContain(`Max-Age=${15 * 60}`);
     const match = setCookie.match(/roleloop_session=([^;]+)/);
     expect(match?.[1]).toBeTruthy();
-    expect(verifySessionToken(decodeURIComponent(match![1]!))?.id).toBe("u-fe-1");
+    expect(verifySessionToken(decodeURIComponent(match![1]!))?.id).toBe(student.id);
   });
 });

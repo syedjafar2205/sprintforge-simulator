@@ -62,24 +62,30 @@ function SprintWorkspaceContent() {
   const [retroImprove, setRetroImprove] = useState("");
   const [demoSaved, setDemoSaved] = useState(false);
 
-  const loadWorkspace = useCallback(async () => {
+  const loadWorkspace = useCallback(async (isCancelled?: () => boolean) => {
     try {
       const res = await fetch(`/api/sprints?groupId=${encodeURIComponent(groupId)}`);
+      if (isCancelled?.()) return;
       if (res.status === 401 || res.status === 403) {
         window.location.href = "/?login=required";
         return;
       }
       if (res.ok) {
         const json = (await res.json()) as WorkspaceData;
+        if (isCancelled?.()) return;
         setData(json);
       }
     } finally {
-      setBoardLoaded(true);
+      if (!isCancelled?.()) setBoardLoaded(true);
     }
   }, [groupId]);
 
   useEffect(() => {
-    void loadWorkspace();
+    let cancelled = false;
+    void loadWorkspace(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
   }, [loadWorkspace]);
 
   const roleDef = ROLE_CATALOG[selectedRole];

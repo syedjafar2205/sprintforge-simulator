@@ -3,9 +3,15 @@ export const MAX_SANDBOX_CODE_CHARS = 32_768;
 const WORKER_SANDBOX_LOCKDOWN = `
 const __rlPost = self.postMessage.bind(self);
 for (const __api of ["fetch", "XMLHttpRequest", "WebSocket", "EventSource", "importScripts", "indexedDB", "caches", "BroadcastChannel", "open"]) {
-  try {
-    Object.defineProperty(self, __api, { value: undefined, writable: false, configurable: false });
-  } catch {}
+  let __target = self;
+  while (__target && __target !== Object.prototype) {
+    try {
+      if (__api in __target) {
+        Object.defineProperty(__target, __api, { value: undefined, writable: false, configurable: false });
+      }
+    } catch {}
+    __target = Object.getPrototypeOf(__target);
+  }
 }
 `;
 
@@ -958,7 +964,7 @@ export async function runSqlInBrowserWasm(sql: string): Promise<BrowserRunResult
  * Builds a self-contained HTML srcdoc for instant zero-install UI preview inside
  * a sandboxed iframe (<iframe sandbox="allow-scripts" />).
  */
-const PREVIEW_CSP_META = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;" />`;
+const PREVIEW_CSP_META = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none';" />`;
 
 export function buildUiPreviewSrcdoc(source: string, previewTitle?: string): string {
   const trimmed = source.trim().slice(0, MAX_SANDBOX_CODE_CHARS);

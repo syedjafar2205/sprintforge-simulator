@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { parseBoundedJson, sanitizeText } from "../../../../domain/security";
+import { assertSafePublicTargetUrl } from "../../../../domain/workflows/expressions";
 import type { WorkflowProviderId } from "../../../../domain/workflows/types";
 import { authorizeWorkflowTenant } from "../../../../lib/workflow-auth";
 import {
@@ -51,13 +52,32 @@ export async function POST(request: Request) {
     );
   }
 
+  let safeBaseUrl: string | undefined;
+  if (parsed.data.baseUrl && parsed.data.baseUrl.trim()) {
+    const rawBaseUrl = sanitizeText(parsed.data.baseUrl, 240);
+    try {
+      const checked = assertSafePublicTargetUrl(rawBaseUrl);
+      safeBaseUrl = checked.toString();
+    } catch (err) {
+      return NextResponse.json(
+        {
+          error:
+            err instanceof Error
+              ? err.message
+              : "Invalid or unsafe credential base URL.",
+        },
+        { status: 400 }
+      );
+    }
+  }
+
   const credential = await upsertCredentialForTenant({
     tenantId: auth.tenantId,
     createdBy: auth.actorId,
     name: sanitizeText(parsed.data.name || `${provider.toUpperCase()} Key`, 60),
     provider,
     secretValue,
-    baseUrl: parsed.data.baseUrl ? sanitizeText(parsed.data.baseUrl, 240) : undefined,
+    baseUrl: safeBaseUrl,
   });
 
   return NextResponse.json({ ok: true, credential });

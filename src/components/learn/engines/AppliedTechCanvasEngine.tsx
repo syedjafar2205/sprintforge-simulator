@@ -828,7 +828,7 @@ export function AppliedTechCanvasEngine({
             ref={stageWrapperRef}
             className={
               isFullscreen
-                ? "fixed inset-0 z-50 flex h-dvh flex-col bg-[var(--paper)] p-3 sm:p-5 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] overflow-auto overscroll-contain"
+                ? "fixed inset-0 z-[90] flex h-dvh flex-col bg-[var(--paper)] p-3 sm:p-5 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] overflow-auto overscroll-contain"
                 : "rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] shadow-[var(--sh)] overflow-hidden"
             }
           >

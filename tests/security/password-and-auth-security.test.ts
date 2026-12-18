@@ -214,7 +214,7 @@ describe("Exhaustive Password, Auth & Session Security Suite", () => {
     );
     expect(crossPurposeReset.status).toBe(400);
 
-    const realResetOtp = await issuePersistedOtp(email, "password_reset");
+    const realResetOtp = await issuePersistedOtp(email, "password_reset_student");
     const okReset = await postAuth(
       jsonPost("http://localhost/api/auth", {
         action: "forgot_password_confirm",

@@ -1713,7 +1713,7 @@ export function LaunchExperience({
               setDemoVideoOpen(false);
             }
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-6"
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-6"
         >
           <div className="w-full max-w-4xl max-h-[94dvh] flex flex-col rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] shadow-[var(--sh-xl)] overflow-hidden">
             <div className="flex items-center justify-between gap-3 border-b border-[var(--line-mid)] bg-[var(--surface)] px-3 sm:px-4 py-2.5 shrink-0">

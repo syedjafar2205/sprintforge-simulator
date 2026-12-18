@@ -118,6 +118,12 @@ export async function POST(request: Request) {
     if (body.action !== "close") {
       return NextResponse.json({ error: "Invalid action" }, { status: 400 });
     }
+    if (session.type !== "institute" && session.type !== "superadmin") {
+      return NextResponse.json(
+        { error: "Only an Institute Admin or Mentor can close the active sprint." },
+        { status: 403 }
+      );
+    }
     const result = closeActiveSprint(body.groupId);
     await flushPendingPgWrites();
     return NextResponse.json(result);

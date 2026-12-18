@@ -1,7 +1,7 @@
 import { buildUiPreviewSrcdoc } from "./browser-runner";
 import type { ProjectRepoFile, WorkspaceTemplate } from "./types";
 
-const PREVIEW_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;" />`;
+const PREVIEW_CSP = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none';" />`;
 
 /**
  * Self-contained micro-React runtime (no external CDN needed, works offline under strict CSP).

@@ -499,7 +499,7 @@ function CompanyToolsContent() {
         <div
           className={
             isFullscreen
-              ? "fixed inset-0 z-50 h-dvh pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] flex flex-col bg-[var(--paper)] overflow-hidden"
+              ? "fixed inset-0 z-[90] h-dvh pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] flex flex-col bg-[var(--paper)] overflow-hidden"
               : "space-y-4"
           }
         >

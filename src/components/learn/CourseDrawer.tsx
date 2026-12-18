@@ -64,7 +64,7 @@ export function CourseDrawer({
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex"
+      className="fixed inset-0 z-[115] flex"
       role="dialog"
       aria-modal="true"
       aria-label="Course modules drawer"

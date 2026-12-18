@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Play, RotateCcw, Sparkles, Terminal, Trash2, X } from "lucide-react";
 import {
   runJavaInSandbox,
@@ -54,6 +55,7 @@ export function LiveSandboxDrawer({
     fallbackNote?: string;
   } | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const outputRef = useRef<HTMLDivElement | null>(null);
 
   useDialogFocusTrap(open, dialogRef, undefined, onClose);
 
@@ -61,7 +63,13 @@ export function LiveSandboxDrawer({
     setResult(null);
   }, [lang, lessonTitle, defaultCode]);
 
-  if (!open) return null;
+  useEffect(() => {
+    if (result && outputRef.current) {
+      outputRef.current.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }, [result]);
+
+  if (!open || typeof document === "undefined") return null;
 
   async function executeCode(targetLang: SandboxLang, sourceCode: string) {
     setRunning(true);
@@ -166,11 +174,11 @@ export function LiveSandboxDrawer({
     void executeCode("python", pythonEquivalentCode);
   }
 
-  return (
+  return createPortal(
     <div
       ref={dialogRef}
       tabIndex={-1}
-      className="fixed inset-0 z-50 flex justify-end"
+      className="fixed inset-0 z-[115] flex justify-end"
       role="dialog"
       aria-modal="true"
       aria-label="Live browser code and SQL sandbox"
@@ -210,7 +218,7 @@ export function LiveSandboxDrawer({
           </Button>
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-3">
+        <div className="flex-1 overflow-y-auto overscroll-contain p-4 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] space-y-3">
           {/* Language Switcher */}
           {/* Active Language Header & Reset (locked to lesson language so code always matches runner) */}
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -336,7 +344,10 @@ export function LiveSandboxDrawer({
 
           {/* Output Console */}
           {result && (
-            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper)] p-3 space-y-2">
+            <div
+              ref={outputRef}
+              className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper)] p-3 space-y-2 scroll-mb-6"
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
                   <Mark color={result.ok ? "acid" : "coral"} className="!text-[10px]">
@@ -353,13 +364,14 @@ export function LiveSandboxDrawer({
                   {result.fallbackNote}
                 </p>
               )}
-              <pre className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[#1B1B1A] text-[#F5F2EA] p-3 text-xs font-mono overflow-x-auto max-h-64 whitespace-pre-wrap break-words">
+              <pre className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[#1B1B1A] text-[#F5F2EA] p-3 text-xs font-mono overflow-x-hidden overflow-y-auto max-h-[50dvh] sm:max-h-72 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                 {result.output}
               </pre>
             </div>
           )}
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body
   );
 }

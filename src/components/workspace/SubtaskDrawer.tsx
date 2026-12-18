@@ -192,7 +192,7 @@ export function SubtaskDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/40">
+    <div className="fixed inset-0 z-[115] flex justify-end bg-black/40">
       <div className="h-dvh w-full max-w-lg overflow-y-auto overscroll-contain border-l-2 border-[var(--ink)] bg-[var(--paper)] px-5 pt-[max(1.25rem,env(safe-area-inset-top,0px))] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] space-y-5">
         <div className="flex items-start justify-between gap-3">
           <div className="space-y-1.5">

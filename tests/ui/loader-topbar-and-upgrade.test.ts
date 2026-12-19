@@ -171,7 +171,8 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(onboardingSrc).toContain("Starting from Zero");
     expect(onboardingSrc).toContain("Know Basics");
     expect(onboardingSrc).toContain("Portfolio Username (optional)");
-    expect(onboardingSrc).toContain("Customize branch, role &amp; password");
+    expect(onboardingSrc).toContain("Customize branch &amp; role");
+    expect(onboardingSrc).not.toContain("Customize branch, role &amp; password");
 
     expect(appShellSrc).not.toContain("Simple View");
     expect(appShellSrc).not.toContain("Full Company View");

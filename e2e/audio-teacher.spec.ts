@@ -173,7 +173,7 @@ test("Indian English Audio Teacher loads voices asynchronously, prevents stutter
   // Register student and navigate cleanly into /learn
   const email = `audio_teacher_${Date.now()}@testmail.in`;
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
+  await page.locator("header").getByRole("button", { name: /^Sign Up \/ Sign In$/i }).click();
   await page.getByRole("button", { name: /^Sign up$/i }).click();
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill("Audio@Pass99");

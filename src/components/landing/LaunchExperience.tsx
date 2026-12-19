@@ -390,7 +390,7 @@ export function LaunchExperience({
                 onClick={() =>
                   setOpenMenu((prev) => (prev === "platform" ? null : "platform"))
                 }
-                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 lg:px-4 py-2 transition-colors ${
                   openMenu === "platform"
                     ? "bg-[var(--surface)] border border-[var(--line-mid)] shadow-[var(--sh-sm)] text-[var(--accent)]"
                     : "border border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]/80"
@@ -482,7 +482,7 @@ export function LaunchExperience({
                 onClick={() =>
                   setOpenMenu((prev) => (prev === "resources" ? null : "resources"))
                 }
-                className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 transition-colors ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 lg:px-4 py-2 transition-colors ${
                   openMenu === "resources"
                     ? "bg-[var(--surface)] border border-[var(--line-mid)] shadow-[var(--sh-sm)] text-[var(--accent)]"
                     : "border border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]/80"
@@ -596,14 +596,14 @@ export function LaunchExperience({
                 setOpenMenu(null);
                 onOpenPricing();
               }}
-              className="inline-flex items-center rounded-full px-4 py-2 border border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]/80 transition-colors"
+              className="inline-flex items-center rounded-full px-2.5 lg:px-4 py-2 border border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]/80 transition-colors"
             >
               <FlipNavLabel text="Pricing" />
             </button>
           </nav>
 
           {/* Right Action Cluster (~18% enlarged on sm+, compact on 360px mobile) */}
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
             {!isAppInstalled && (
               <button
                 type="button"
@@ -619,11 +619,13 @@ export function LaunchExperience({
               type="button"
               variant="primary"
               size="md"
+              aria-label="Sign Up / Sign In"
               onClick={() => onOpenAuth({ portal: "student", studentTab: "login" })}
-              className="!h-10 sm:!h-11 !px-3 sm:!px-5 text-xs sm:text-sm !rounded-full whitespace-nowrap"
+              className="!h-10 sm:!h-11 !px-2.5 md:!px-3.5 lg:!px-5 text-[11px] sm:text-xs lg:text-sm !rounded-full whitespace-nowrap"
             >
-              Sign In
-              <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
+              <span className="hidden sm:inline">Sign Up / Sign In</span>
+              <span className="sm:hidden">Sign Up / In</span>
+              <ArrowRight className="hidden lg:inline h-4 w-4" />
             </Button>
             <ThemeToggle className="!h-10 sm:!h-11 !px-2 sm:!px-3.5 text-xs sm:text-sm !rounded-full" />
             <button
@@ -674,7 +676,7 @@ export function LaunchExperience({
                 }}
                 className="btn btn-primary press !h-10 text-sm justify-center !border-transparent"
               >
-                Sign In
+                Sign Up / Sign In
               </button>
             </div>
           </div>

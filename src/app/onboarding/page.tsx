@@ -483,6 +483,28 @@ export default function OnboardingPage() {
               </div>
             </div>
 
+            {/* Optional separate RoleLoop password for OAuth users (shown directly outside customizer) */}
+            {needsPassword && (
+              <div className="space-y-1">
+                <Label htmlFor="onb-password">
+                  Set RoleLoop Password (optional)
+                </Label>
+                <Input
+                  id="onb-password"
+                  type="password"
+                  autoComplete="new-password"
+                  data-lpignore="true"
+                  placeholder="Only if you want email + password login too"
+                  value={roleloopPassword}
+                  onChange={(e) => setRoleloopPassword(e.target.value)}
+                  className="!h-10 !text-sm"
+                />
+                <p className="text-[10.5px] text-[var(--ink-3)] font-medium">
+                  Separate from your Gmail password. You can always keep using Google Sign-In.
+                </p>
+              </div>
+            )}
+
             {/* Optional Advanced Preferences — collapsed by default so 90% finish in < 8 seconds */}
             <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)]/70">
               <button
@@ -494,7 +516,7 @@ export default function OnboardingPage() {
                 <span className="inline-flex items-center gap-1.5 min-w-0">
                   <SlidersHorizontal className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
                   <span className="truncate">
-                    Customize branch, role &amp; password
+                    Customize branch &amp; role
                   </span>
                   <span className="hidden sm:inline text-[10.5px] font-semibold text-[var(--ink-3)] truncate">
                     ({effectiveDepartment} · {paceLabel})
@@ -643,28 +665,6 @@ export default function OnboardingPage() {
                       className="!h-9 !text-xs"
                     />
                   </div>
-
-                  {/* Optional separate RoleLoop password for OAuth users */}
-                  {needsPassword && (
-                    <div className="space-y-1">
-                      <Label htmlFor="onb-password">
-                        Set RoleLoop Password (optional)
-                      </Label>
-                      <Input
-                        id="onb-password"
-                        type="password"
-                        autoComplete="new-password"
-                        data-lpignore="true"
-                        placeholder="Only if you want email + password login too"
-                        value={roleloopPassword}
-                        onChange={(e) => setRoleloopPassword(e.target.value)}
-                        className="!h-9 !text-xs"
-                      />
-                      <p className="text-[10.5px] text-[var(--ink-3)] font-medium">
-                        Separate from your Gmail password. You can always keep using Google Sign-In.
-                      </p>
-                    </div>
-                  )}
                 </div>
               )}
             </div>

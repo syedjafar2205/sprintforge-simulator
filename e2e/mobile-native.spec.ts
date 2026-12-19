@@ -46,7 +46,7 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
   // Register a student & grant Pro so every authenticated Pro screen is audited at 360x800
   const email = `mobile_pro_${Date.now()}@testmail.in`;
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
+  await page.locator("header").getByRole("button", { name: /^Sign Up \/ Sign In$/i }).click();
   await page.getByRole("button", { name: /^Sign up$/i }).click();
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill("Mobile@Pass99");
@@ -84,7 +84,7 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
   // Refresh session so student cookie/localStorage reflects Pro
   await page.request.post("/api/auth", { data: { action: "logout" } });
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
+  await page.locator("header").getByRole("button", { name: /^Sign Up \/ Sign In$/i }).click();
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill("Mobile@Pass99");
   await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();

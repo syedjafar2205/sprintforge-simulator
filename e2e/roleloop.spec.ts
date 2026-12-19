@@ -13,7 +13,7 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(page.locator("body")).not.toContainText("Pricing (₹199/mo)");
 
   // Sign In popup blurs the background cleanly, prevents dual outer scrollbars & keeps Institute aligned cleanly
-  await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
+  await page.locator("header").getByRole("button", { name: /^Sign Up \/ Sign In$/i }).click();
   const authDialog = page.getByRole("dialog", { name: /RoleLoop Account Access/i });
   await expect(authDialog).toBeVisible();
   await expect(authDialog).toHaveClass(/backdrop-blur/);
@@ -237,7 +237,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
 
   // Interactive Demo and Demo Password must stay completely absent from Landing & Sign In
   await expect(page.getByRole("button", { name: /Try Interactive Demo/i })).toHaveCount(0);
-  await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
+  await page.locator("header").getByRole("button", { name: /^Sign Up \/ Sign In$/i }).click();
   await expect(page.getByRole("button", { name: /Evaluator \/ Admin Demo/i })).toHaveCount(0);
 
   // Register a real student via OTP + Individual Solo onboarding (starts Free Starter)
@@ -303,7 +303,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   // Sign out & sign back in so the student session refreshes to Pro
   await page.getByRole("button", { name: /^Log Out$/i }).first().click();
   await expect(page).toHaveURL("/");
-  await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
+  await page.locator("header").getByRole("button", { name: /^Sign Up \/ Sign In$/i }).click();
   await page.getByLabel("Email", { exact: true }).fill(proEmail);
   await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
   await expect(page.getByRole("button", { name: /^Show password$/i })).toBeVisible();
@@ -835,7 +835,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.context().clearCookies();
   await page.goto("/");
   await expect(page.locator("body")).toContainText("Real Company Workflow.");
-  await page.getByRole("button", { name: /^Sign In$/i }).first().click();
+  await page.getByRole("button", { name: /^Sign Up \/ Sign In$/i }).first().click();
   await expect(page.getByRole("dialog", { name: /RoleLoop Account Access/i })).toBeVisible();
   await expect(page.locator("body")).toContainText(/Student sign in|Sign in to RoleLoop/i);
 
@@ -861,7 +861,7 @@ test("Student email OTP verification registration and password-only login work e
   });
   const testEmail = `riya_e2e_${Date.now()}@testmail.in`;
   await page.goto("/");
-  await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
+  await page.locator("header").getByRole("button", { name: /^Sign Up \/ Sign In$/i }).click();
   await expect(page.getByRole("dialog", { name: /RoleLoop Account Access/i })).toBeVisible();
   await page.getByRole("button", { name: /^Sign up$/i }).click();
   await expect(page.getByRole("button", { name: /Continue with GitHub/i })).toHaveCount(0);
@@ -888,7 +888,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /Individual \/ Solo/i }).click();
   await page.getByLabel("Full Name").fill("Riya Nair");
   await page.getByLabel(/College \/ University Name/i).fill("VIT Vellore");
-  await page.getByRole("button", { name: /Customize branch, role & password/i }).click();
+  await page.getByRole("button", { name: /Customize branch & role/i }).click();
   await page.getByRole("button", { name: /30 Days/i }).click();
   await page.getByRole("button", { name: /Fullstack \/ Backend Track/i }).click();
   await page.getByRole("button", { name: /^2026$/i }).click();
@@ -1070,7 +1070,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /^Log Out$/i }).first().click();
   await expect(page).toHaveURL("/");
   const secondEmail = `neha_ip_e2e_${Date.now()}@testmail.in`;
-  await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
+  await page.locator("header").getByRole("button", { name: /^Sign Up \/ Sign In$/i }).click();
   await page.getByRole("button", { name: /^Sign up$/i }).click();
   await page.getByLabel("Email", { exact: true }).fill(secondEmail);
   await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
@@ -1093,7 +1093,7 @@ test("Student email OTP verification registration and password-only login work e
 
   // Trying a wrong/different password for first student MUST fail & stay unauthenticated!
   await expect(page).toHaveURL("/");
-  await page.locator("header").getByRole("button", { name: /^Sign In$/i }).click();
+  await page.locator("header").getByRole("button", { name: /^Sign Up \/ Sign In$/i }).click();
   await page.getByLabel("Email", { exact: true }).fill(testEmail);
   await page.getByLabel("Password", { exact: true }).fill("Wrong@Different99");
   await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();

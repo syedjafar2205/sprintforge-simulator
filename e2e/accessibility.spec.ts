@@ -20,7 +20,7 @@ test("Keyboard accessibility, screen-reader labels & X-Request-Id health check",
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/", { waitUntil: "domcontentloaded" });
 
-  const signInBtn = page.locator("header").getByRole("button", { name: /^Sign In$/i });
+  const signInBtn = page.locator("header").getByRole("button", { name: /^Sign Up \/ Sign In$/i });
   await expect(signInBtn).toBeVisible();
   await signInBtn.focus();
   await page.keyboard.press("Enter");
@@ -66,7 +66,7 @@ test("Keyboard accessibility, screen-reader labels & X-Request-Id health check",
   await expect(campusBtn).toHaveAttribute("aria-pressed", "false");
 
   const customizeBtn = page.getByRole("button", {
-    name: /Customize branch, role & password/i,
+    name: /Customize branch & role/i,
   });
   await expect(customizeBtn).toHaveAttribute("aria-expanded", "false");
   await customizeBtn.focus();

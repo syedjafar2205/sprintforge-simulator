@@ -371,7 +371,6 @@ export function normalizeForSpeech(raw: string): string {
     .replace(/\[\s*\]/g, " empty list ")
     .replace(/\{\s*\}/g, " empty object ")
     .replace(/\b([a-zA-Z_][a-zA-Z0-9_]*)\[([^\[\]]{1,24})\]/g, "$1 of $2")
-    .replace(/[\[\]{}<>]/g, " ")
     // Currency & compute units before numeric/operator transforms
     .replace(/₹\s*([\d,]+(?:\.\d+)?)/g, "$1 rupees")
     .replace(/\bRs\.?\s*([\d,]+(?:\.\d+)?)/gi, "$1 rupees")
@@ -385,18 +384,21 @@ export function normalizeForSpeech(raw: string): string {
     .replace(/\bkey\s*(?:->|=>|→|[-–])\s*value\b/gi, "key to value")
     .replace(/->|=>|→/g, " leads to ")
     .replace(/<-|←/g, " comes from ")
-    // Comparison operators & bare equals
+    // Comparison operators & bare equals (before stripping angle brackets!)
     .replace(/!==|!=/g, " is not equal to ")
     .replace(/===|==/g, " equals ")
     .replace(/>=/g, " is greater than or equal to ")
     .replace(/<=/g, " is less than or equal to ")
     .replace(/\s=\s/g, " equals ")
     .replace(/\s&\s/g, " and ")
+    // Strip remaining syntax brackets only after arrows & comparison operators are normalized
+    .replace(/[\[\]{}<>]/g, " ")
     // Big-O complexity notation
     .replace(/\bO\(1\)/g, "constant time")
     .replace(/\bO\(log\s*[nNkK]\)/g, "logarithmic time")
     .replace(/\bO\([nN]\s*log\s*[nNkK]\)/g, "n log n time")
-    .replace(/\bO\(n\^2(?:\s*log\s*n)?\)/gi, "quadratic time")
+    .replace(/\bO\(n\^2\s*log\s*n\)/gi, "n squared log n time")
+    .replace(/\bO\(n\^2\)/gi, "quadratic time")
     .replace(/\bO\(2\^n\)/gi, "exponential time")
     .replace(/\bO\(V\s*\+\s*E\)/g, "order of V plus E time")
     .replace(/\bO\(([nN])\s*\*\s*([mMVkK])\)/g, "$1 times $2 time")

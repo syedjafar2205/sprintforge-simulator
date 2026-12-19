@@ -64,7 +64,7 @@ const SKILL_RULES: Array<{
   },
   {
     skill: "DSA & Problem Solving",
-    pattern: /\b(dsa|data\s*structures|algorithms|Coding Arena|binary\s*search|dynamic\s*programming)\b/i,
+    pattern: /\b(dsa|data\s*structures|algorithms|leetcode|binary\s*search|dynamic\s*programming)\b/i,
     actionTitle: "Must-Do 75 Placement Coding Ladder",
     actionSubtitle: "Solve curated Easy -> Medium -> Hard problems with live test cases.",
     href: "/challenges",

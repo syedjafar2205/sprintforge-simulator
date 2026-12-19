@@ -122,8 +122,10 @@ function buildJsJudgeLoop(casesPayload: string, missingSolveMsg: string): string
   return `  const __cases = ${casesPayload};
   const __truncate = (val) => {
     try {
+      if (val === undefined) return "undefined";
       const s = typeof val === "string" ? val : JSON.stringify(val);
-      return s && s.length > 90 ? s.slice(0, 87) + "..." : (s || "undefined");
+      if (s === undefined) return "undefined";
+      return s.length > 90 ? s.slice(0, 87) + "..." : s;
     } catch {
       return String(val);
     }
@@ -189,6 +191,63 @@ function buildJsJudgeLoop(casesPayload: string, missingSolveMsg: string): string
   }));`;
 }
 
+function rewriteJavaSizeCalls(js: string): string {
+  let out = "";
+  let i = 0;
+  let quote: string | null = null;
+  while (i < js.length) {
+    const ch = js[i];
+    if (quote) {
+      out += ch;
+      if (ch === "\\" && i + 1 < js.length) {
+        out += js[i + 1];
+        i += 2;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      i++;
+      continue;
+    }
+    if (ch === "/" && js[i + 1] === "/") {
+      const end = js.indexOf("\n", i);
+      if (end === -1) {
+        out += js.slice(i);
+        break;
+      }
+      out += js.slice(i, end);
+      i = end;
+      continue;
+    }
+    if (ch === "/" && js[i + 1] === "*") {
+      const end = js.indexOf("*/", i + 2);
+      if (end === -1) {
+        out += js.slice(i);
+        break;
+      }
+      out += js.slice(i, end + 2);
+      i = end + 2;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      out += ch;
+      i++;
+      continue;
+    }
+    if (ch === ".") {
+      const match = js.slice(i).match(/^\.size\s*\(\s*\)/);
+      if (match) {
+        out += ".__size()";
+        i += match[0].length;
+        continue;
+      }
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
 export function buildOaJudgeScript(
   challenge: PublicOaChallenge,
   studentCode: string
@@ -207,10 +266,11 @@ export function buildOaJudgeScript(
     if (!prep.ok) {
       return `console.log("__OA_RESULT__:" + JSON.stringify({ passed: 0, total: ${challenge.cases.length}, allPassed: false, firstFailure: ${JSON.stringify(prep.error)} }));`;
     }
+    const javaJs = rewriteJavaSizeCalls(prep.js);
     return `
 ;(function() {
   const Arrays = {
-    sort: (arr) => Array.isArray(arr) ? arr.sort((a, b) => a - b) : arr,
+    sort: (arr) => Array.isArray(arr) ? arr.sort((a, b) => (typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b)))) : arr,
     toString: (arr) => JSON.stringify(arr),
     fill: (arr, val) => arr.fill(val)
   };
@@ -219,6 +279,7 @@ export function buildOaJudgeScript(
     get(i) { return this[i]; }
     set(i, v) { this[i] = v; return v; }
     size() { return this.length; }
+    __size() { return this.length; }
     isEmpty() { return this.length === 0; }
   }
   class Stack extends Array {
@@ -227,18 +288,23 @@ export function buildOaJudgeScript(
     peek() { return this[this.length - 1]; }
     isEmpty() { return this.length === 0; }
     size() { return this.length; }
+    __size() { return this.length; }
   }
   class HashMap extends Map {
     put(k, v) { this.set(k, v); return v; }
     containsKey(k) { return this.has(k); }
     getOrDefault(k, d) { return this.has(k) ? this.get(k) : d; }
+    remove(k) { const prev = this.has(k) ? this.get(k) : null; this.delete(k); return prev; }
+    __size() { return this.size; }
   }
   class HashSet extends Set {
     contains(v) { return this.has(v); }
+    remove(v) { return this.delete(v); }
+    __size() { return this.size; }
   }
   const Integer = { parseInt: (s) => parseInt(s, 10), toString: (n) => String(n), MAX_VALUE: 2147483647, MIN_VALUE: -2147483648 };
   const StringHelper = String;
-  ${prep.js}
+  ${javaJs}
 ${buildJsJudgeLoop(casesPayload, "Write a static solve(...) method inside class Solution.")}
 })();`;
   }

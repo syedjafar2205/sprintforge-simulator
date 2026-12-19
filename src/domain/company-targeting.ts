@@ -56,7 +56,7 @@ const TOP_PRODUCT_KEYWORDS = [
   "task scheduler", "minimum window substring", "largest rectangle", "histogram", "dijkstra",
   "shortest path", "trie", "prefix autocomplete", "disjoint set", "union-find", "clusters",
   "binary search tree", "level order", "level-order", "house robber", "min cost climbing",
-  "climbing stairs", "jump game", "unique paths", "decode ways", "reverse polish", "palindrom",
+  "climbing stairs", "jump game", "unique paths", "decode ways", "reverse polish", "palindrome", "palindromic",
   "three sum", "container with most water", "minimum size subarray", "character replacement",
   "contiguous array", "daily temperatures", "next greater", "rotated sorted", "peak index",
   "peak element", "koko", "balanced bracket", "valid parentheses", "monotonic", "min-heap",
@@ -77,7 +77,7 @@ const UNICORN_KEYWORDS = [
   "fencing", "api", "pagination", "ttl", "groupingby", "stream", "optional", "record dto",
   "comparator", "exception", "ledger", "quota", "correlation", "threadlocal", "rag",
   "chunked document", "exponential backoff", "webhook", "saas", "mrr", "trial conversion", "sla",
-  "telemetry", "sessions", "invoice", "subscription", "idfw", "idor", "explain", "index",
+  "telemetry", "sessions", "invoice", "subscription", "idor", "explain", "index",
   "transactional", "migration", "anti-join", "left join", "window function", "rank", "scheduler",
   "feature flag", "fan-out", "bulkhead limiter", "time-series", "checksum", "allocator",
   "engine", "simulator", "audit", "reconciliation", "kafka", "queue",
@@ -101,8 +101,20 @@ function haystack(q: InterviewBankQuestion): string {
   return `${q.title} ${q.companyPattern} ${q.realTimeContext}`.toLowerCase();
 }
 
+const keywordRegexCache = new Map<string, RegExp>();
+
+function hasKeyword(hay: string, kw: string): boolean {
+  let re = keywordRegexCache.get(kw);
+  if (!re) {
+    const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    re = new RegExp(`(?:^|[^a-z0-9])${escaped}(?=$|[^a-z0-9])`, "i");
+    keywordRegexCache.set(kw, re);
+  }
+  return re.test(hay);
+}
+
 function matchesAny(hay: string, keywords: string[]): boolean {
-  return keywords.some((kw) => hay.includes(kw));
+  return keywords.some((kw) => hasKeyword(hay, kw));
 }
 
 /** Classify a real bank question into one or more safe company-target categories. */
@@ -197,7 +209,7 @@ function topicScore(q: InterviewBankQuestion, priorityTopics: string[]): number 
   const hay = haystack(q);
   let score = 0;
   for (const kw of priorityTopics) {
-    if (hay.includes(kw)) score += 1;
+    if (hasKeyword(hay, kw)) score += 1;
   }
   return score;
 }

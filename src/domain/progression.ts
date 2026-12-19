@@ -508,8 +508,7 @@ export function deriveProjectLanguages(params: {
   // Foundation Project #1 (Free) & #2 & #4 support all 4 core app/data languages so Free & Foundation learners have clean choices
   if (projectNumber === 1 || projectNumber === 2 || projectNumber === 4) {
     const base: PreferredProjectLanguage[] = ["javascript", "python", "java", "sql"];
-    const primary: PreferredProjectLanguage = projectNumber === 2 ? "java" : "javascript";
-    return { languages: base, primaryLanguage: primary };
+    return { languages: base, primaryLanguage: "javascript" };
   }
 
   const langs = new Set<PreferredProjectLanguage>();
@@ -567,7 +566,7 @@ export function deriveProjectLanguages(params: {
 
   // Cloud & DevOps detection
   if (
-    /\b(sre|ci|ci\/cd|ci gate|observability|canary|load shedding|circuit breaker|multi-region|disaster recovery|incident|telemetry|zero downtime|zero-downtime|edge cache|edge security|supply chain|sbom|appsec|zero trust|rate limiting|ai gateway|workers|docker|devops|chaos|slo|mcp security|healthops|streaming)\b/i.test(
+    /\b(sre|ci|ci\/cd|ci gate|observability|canary|load shedding|circuit breaker|multi-region|disaster recovery|incident|telemetry|zero downtime|zero-downtime|edge cache|edge security|supply chain|sbom|appsec|zero trust|rate limiting|ai gateway|(?<!web\s)(?<!service\s)workers|docker|devops|chaos|slo|mcp security|healthops|streaming)\b/i.test(
       hay
     )
   ) {
@@ -762,10 +761,21 @@ export function getRoleAwareStackLabel(
   return getLanguageStackLabel(preferredLanguage);
 }
 
+// Canonical track ID aliases so projects-100.ts stays compatible with expected-vault.ts
+// while getProjectTrack() returns the canonical PROJECT_TRACKS id/repoSlug.
+const TRACK_ID_ALIASES: Record<string, string> = {
+  supportai: "ragbot",
+  shieldml: "mlfraud",
+  talentllm: "llmhire",
+};
+
 export function getProjectTrack(projectNumber: number) {
-  const track = PROJECT_TRACKS[(projectNumber - 1) % PROJECT_TRACKS.length];
   const tier = getProjectDifficulty(projectNumber);
   const spec = getDetailedProjectSpec(projectNumber);
+  const canonicalTrackId = TRACK_ID_ALIASES[spec.baseTrackId] ?? spec.baseTrackId;
+  const track =
+    PROJECT_TRACKS.find((t) => t.id === canonicalTrackId) ??
+    PROJECT_TRACKS[(projectNumber - 1) % PROJECT_TRACKS.length];
   const langInfo = deriveProjectLanguages({
     projectNumber,
     name: spec.name,
@@ -948,7 +958,7 @@ const DAILY_FOCUS_TEMPLATES: Record<RoleId, string[]> = {
     "Connect form & page data to the Backend API",
     "Stop bad inputs & lock button during submit",
     "Show helpful retry buttons when server fails",
-    "Fix mobile phone view (375px) with zero cutoffs",
+    "Fix mobile phone view (360px) with zero cutoffs",
     "Open Pull Request & confirm build checks pass",
     "Apply teammate feedback on your Pull Request",
     "Fix visual or interaction bugs found by Testers",
@@ -1032,7 +1042,7 @@ const ROLE_WORK_PLAYBOOK: Record<
     plainActionVerb: "Write clear business rules & edge-case tables so developers never guess",
     negativeExample: "Rule: If cart quantity <= 0 or coupon expired, reject with clear message 'Coupon invalid' and never apply discount.",
     verifyExample: "Checked BRD in Sprint Board against finance tax table: Expected 18% GST rounded to nearest paise -> Verified.",
-    starExample: "Situation: Devs were unsure how coupon rules applied on 0-stock items in ShopFast. Action: Wrote a clear decision table with 3 edge cases in Sprint Board. Result: Zero rework bugs during QA.",
+    starExample: "Situation: Devs were unsure how discount rules applied on invalid or 0-value inputs. Action: Wrote a clear decision table with 3 edge cases in Sprint Board. Result: Zero rework bugs during QA.",
     coreExampleFn: (focus, proj) =>
       `Business Rule for ${proj} (${focus}): 1) Actor: Logged-in user. 2) Happy Path: Valid input saves record cleanly. 3) Edge Rule: Missing/0 input blocks save with clear user message.`,
   },
@@ -1076,7 +1086,7 @@ const ROLE_WORK_PLAYBOOK: Record<
     toolName: "PR Gate & UI Spec",
     plainActionVerb: "Build clean React/UI screens, handle Loading & Error banners safely, and prevent double-clicks",
     negativeExample: "Disable submit button (`disabled={busy}`) during fetch and display backend 400 error message clearly instead of silent failure.",
-    verifyExample: "Tested happy submit (200 OK), invalid input error banner (400), and 375px mobile width with 0 console errors.",
+    verifyExample: "Tested happy submit (200 OK), invalid input error banner (400), and 360px mobile width with 0 console errors.",
     starExample: "Situation: Slow Wi-Fi caused users to click Pay twice. Action: Added pending lock state + accessible error alert in React. Result: Eliminated duplicate requests and broken mobile UI.",
     coreExampleFn: (focus, proj) =>
       `Frontend Component (${proj} · ${focus}): Track loading/error state; validate fields before submit; render accessible error banner on HTTP 400.`,
@@ -1086,9 +1096,9 @@ const ROLE_WORK_PLAYBOOK: Record<
     plainActionVerb: "Write safe server code that checks bad inputs (HTTP 400), protects money/stock, and saves cleanly",
     negativeExample: "Reject `qty <= 0` or missing fields immediately with HTTP 400; use atomic `WHERE stock >= qty` SQL so parallel clicks never oversell.",
     verifyExample: "Expected: 200 OK for valid payload, 400 for qty=0, 404 for unknown ID. Actual: Verified all 3 status codes in API Sandbox.",
-    starExample: "Situation: Checkout crashed 500 on empty input in ShopFast. Action: Added input validation returning clean HTTP 400 + tests. Result: Eliminated 500 crashes completely.",
+    starExample: "Situation: API endpoint crashed 500 on empty input. Action: Added input validation returning clean HTTP 400 + tests. Result: Eliminated 500 crashes completely.",
     coreExampleFn: (focus, proj) =>
-      `export async function handleRequest(input: { qty: number }) { if (!input || input.qty <= 0) return { status: 400, error: "Quantity must be >= 1" }; return { status: 200, ok: true }; } // ${proj}: ${focus}`,
+      `export async function handleRequest(input: { qty: number }) { if (!input || !Number.isInteger(input.qty) || input.qty <= 0) return { status: 400, error: "Quantity must be >= 1" }; return { status: 200, ok: true }; } // ${proj}: ${focus}`,
   },
   data_eng: {
     toolName: "SQL Lab (PostgreSQL Sandbox)",
@@ -1112,10 +1122,10 @@ const ROLE_WORK_PLAYBOOK: Record<
     toolName: "API Sandbox & Sprint Board",
     plainActionVerb: "Try breaking features like a real impatient user (slow 3G, 0/negative values, double-clicks, mobile)",
     negativeExample: "Slow 3G + double click test: clicked Submit twice rapidly -> verified only 1 record saved and second click was locked.",
-    verifyExample: "Tested boundary matrix (empty, 0, -1, huge string, mobile 375px): Expected HTTP 400 + red alert -> Actual: Passed / Bug filed in Sprint Board.",
-    starExample: "Situation: Negative coupon crashed checkout cleanly in staging. Action: Executed 0/-1 boundary & slow-3G checks before launch. Result: Caught P1 crash early before real students hit it.",
+    verifyExample: "Tested boundary matrix (empty, 0, -1, huge string, mobile 360px): Expected HTTP 400 + red alert -> Actual: Passed / Bug filed in Sprint Board.",
+    starExample: "Situation: Negative input triggered a 500 crash in staging. Action: Executed 0/-1 boundary & slow-3G checks before launch. Result: Caught P1 crash early before real users hit it.",
     coreExampleFn: (focus, proj) =>
-      `Manual QA Charter (${proj} · ${focus}): 1) Happy path -> 200 OK. 2) Empty/0/-1 boundary -> clear error, no crash. 3) Mobile 375px & double-tap check.`,
+      `Manual QA Charter (${proj} · ${focus}): 1) Happy path -> 200 OK. 2) Empty/0/-1 boundary -> clear error, no crash. 3) Mobile 360px & double-tap check.`,
   },
   auto_qa: {
     toolName: "PR Gate & CI Suite",
@@ -1192,7 +1202,7 @@ function getLanguageAdaptedRoleContext(
       return {
         toolLabel: "PR Gate & JS/TS Playwright Suite",
         actionVerb: `write JS/TS Playwright automated checks for ${e.uiItem} and ${e.endpoint}`,
-        coreExample: `test("${e.shortName}: ${focus}", async ({ page }) => { await page.getByRole("button", { name: /${e.uiItem}/i }).click(); await expect(page.getByRole("alert")).toBeVisible(); });`,
+        coreExample: `test("${e.shortName}: ${focus}", async ({ page }) => { await page.goto("http://localhost:3000"); await page.getByLabel("${e.field}").fill("0"); await page.getByRole("button", { name: /${e.uiItem}/i }).click(); await expect(page.getByRole("alert")).toBeVisible(); });`,
         negativeExample: `Assert ${e.badValue} triggers HTTP 400 and visible [role="alert"] error on ${e.shortName}.`,
         verifyExample: `Ran JS/TS Playwright suite against ${e.endpoint}: happy + negative assertions green.`,
       };
@@ -1212,7 +1222,7 @@ function getLanguageAdaptedRoleContext(
       return {
         toolLabel: "API Sandbox (Python FastAPI + pytest)",
         actionVerb: `build Python FastAPI ${e.endpoint} handlers that validate ${e.field} (HTTP 400) and persist to ${e.table}`,
-        coreExample: `@router.post("${e.endpoint}", status_code=201)\ndef create_record(${e.field}: int):\n    if ${e.field} <= 0:\n        raise HTTPException(status_code=400, detail="Invalid ${e.field}: blocked ${e.badValue}")\n    return {"ok": True, "table": "${e.table}"}  # ${e.shortName}: ${focus}`,
+        coreExample: `from pydantic import BaseModel\n\nclass RecordPayload(BaseModel):\n    ${e.field}: int\n\n@router.post("${e.endpoint}", status_code=201)\ndef create_record(payload: RecordPayload):\n    if payload.${e.field} <= 0:\n        raise HTTPException(status_code=400, detail="Invalid ${e.field}: blocked ${e.badValue}")\n    return {"ok": True, "table": "${e.table}"}  # ${e.shortName}: ${focus}`,
         negativeExample: `Reject ${e.badValue} via Pydantic / HTTPException(status_code=400) before touching ${e.table}.`,
         verifyExample: `Ran pytest -q and tested ${e.endpoint} 201 + ${e.shortBad} (400) + unknown ID (404).`,
       };
@@ -1221,7 +1231,7 @@ function getLanguageAdaptedRoleContext(
       return {
         toolLabel: "API Sandbox (Java Spring Boot + JUnit 5)",
         actionVerb: `build Java Spring Boot @RestController for ${e.endpoint} with ResponseEntity 400 guards`,
-        coreExample: `@PostMapping("${e.endpoint}")\npublic ResponseEntity<?> create(@RequestBody FeatureReq req) {\n  if (req == null || req.val() <= 0) return ResponseEntity.status(400).body(Map.of("error", "Invalid ${e.field}: ${e.badValue}"));\n  return ResponseEntity.status(201).body(Map.of("ok", true, "table", "${e.table}")); // ${e.shortName}: ${focus}\n}`,
+        coreExample: `@PostMapping("${e.endpoint}")\npublic ResponseEntity<?> create(@RequestBody FeatureReq req) {\n  if (req.val() <= 0) return ResponseEntity.status(400).body(Map.of("error", "Invalid ${e.field}: ${e.badValue}"));\n  return ResponseEntity.status(201).body(Map.of("ok", true, "table", "${e.table}")); // ${e.shortName}: ${focus}\n}`,
         negativeExample: `Return ResponseEntity.status(400) for ${e.badValue}; use parameterized JDBC/JPA on ${e.table}.`,
         verifyExample: `Ran mvn test (JUnit 5) and verified ${e.endpoint} 201 Created, 400 Bad Request, and 404.`,
       };
@@ -1233,7 +1243,7 @@ function getLanguageAdaptedRoleContext(
       return {
         toolLabel: "PR Gate & Python Playwright + pytest Suite",
         actionVerb: `write automated Python + Playwright QA assertions for ${e.endpoint} and ${e.uiItem} (zero app implementation)`,
-        coreExample: `import pytest\nfrom playwright.sync_api import sync_playwright, expect\n\n@pytest.mark.e2e\ndef test_${e.table}_invalid_shows_alert():\n    with sync_playwright() as p:\n        page = p.chromium.launch().new_page()\n        res = page.request.post("http://localhost:3000${e.endpoint}", data={"${e.field}": 0})\n        assert res.status == 400\n        expect(page.get_by_role("alert")).to_be_visible()  # ${e.shortName}: ${focus}`,
+        coreExample: `import pytest\nfrom playwright.sync_api import sync_playwright, expect\n\n@pytest.mark.e2e\ndef test_${e.table}_invalid_shows_alert():\n    with sync_playwright() as p:\n        browser = p.chromium.launch()\n        try:\n            page = browser.new_page()\n            page.goto("http://localhost:3000")\n            res = page.request.post("http://localhost:3000${e.endpoint}", data={"${e.field}": 0})\n            assert res.status == 400\n            page.get_by_role("button", name="${e.uiItem}").click()\n            expect(page.get_by_role("alert")).to_be_visible()  # ${e.shortName}: ${focus}\n        finally:\n            browser.close()`,
         negativeExample: `In Python Playwright + pytest: assert BOTH happy-path 200/201 AND that ${e.badValue} triggers HTTP 400 + visible [role='alert'].`,
         verifyExample: `Ran pytest -v (Python Playwright) in CI: ${e.uiItem} & ${e.endpoint} assertions green.`,
       };
@@ -1242,7 +1252,7 @@ function getLanguageAdaptedRoleContext(
       return {
         toolLabel: "PR Gate & Java Selenium + TestNG Suite",
         actionVerb: `write automated Java + Selenium WebDriver QA assertions for ${e.uiItem} and ${e.endpoint} (zero app implementation)`,
-        coreExample: `@Test\npublic void verifyErrorOnInvalidInput() {\n  WebDriver driver = new ChromeDriver();\n  driver.get("http://localhost:3000");\n  driver.findElement(By.cssSelector("button")).click();\n  String alertText = new WebDriverWait(driver, Duration.ofSeconds(5)).until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[role='alert']"))).getText();\n  Assert.assertEquals(alertText.isEmpty(), false); // ${e.shortName}: ${focus}\n}`,
+        coreExample: `@Test\npublic void verifyErrorOnInvalidInput() {\n  WebDriver driver = new ChromeDriver();\n  try {\n    driver.get("http://localhost:3000");\n    driver.findElement(By.cssSelector("input")).sendKeys("0");\n    driver.findElement(By.cssSelector("button")).click();\n    String alertText = new WebDriverWait(driver, Duration.ofSeconds(5)).until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[role='alert']"))).getText();\n    Assert.assertEquals(alertText.isEmpty(), false); // ${e.shortName}: ${focus}\n  } finally {\n    driver.quit();\n  }\n}`,
         negativeExample: `In Java Selenium + TestNG: assert happy path AND assert visible error alert via WebDriverWait for ${e.badValue}.`,
         verifyExample: `Ran mvn test (Java Selenium + TestNG): ${e.uiItem} positive & negative QA checks green.`,
       };
@@ -1250,7 +1260,7 @@ function getLanguageAdaptedRoleContext(
     return {
       toolLabel: "PR Gate & JS/TS Playwright Suite",
       actionVerb: `write automated JS/TS Playwright QA assertions for ${e.uiItem} and ${e.endpoint}`,
-      coreExample: `test("${e.shortName}: ${focus}", async ({ page }) => {\n  await page.getByRole("button", { name: /${e.uiItem}/i }).click();\n  await expect(page.getByRole("alert")).toBeVisible();\n});`,
+      coreExample: `test("${e.shortName}: ${focus}", async ({ page }) => {\n  await page.goto("http://localhost:3000");\n  await page.getByLabel("${e.field}").fill("0");\n  await page.getByRole("button", { name: /${e.uiItem}/i }).click();\n  await expect(page.getByRole("alert")).toBeVisible();\n});`,
       negativeExample: `In JS/TS Playwright: assert BOTH valid ${e.endpoint} flow AND visible [role="alert"] on ${e.badValue}.`,
       verifyExample: `Ran npx playwright test: ${e.uiItem} happy & negative assertions green.`,
     };
@@ -1282,7 +1292,7 @@ function getLanguageAdaptedRoleContext(
       return {
         toolLabel: "CI Gate (Python ruff + pytest + Docker)",
         actionVerb: `configure Python CI checks (ruff, pytest), ${e.endpoint} health probes, and safe rollbacks`,
-        coreExample: `jobs:\n  verify: steps: [run: "ruff check . && pytest -q", run: "curl -f /api/health"] # ${e.shortName}: ${focus}`,
+        coreExample: `jobs:\n  verify:\n    runs-on: ubuntu-latest\n    steps:\n      - run: ruff check . && pytest -q\n      - run: curl -f http://localhost:3000/api/health # ${e.shortName}: ${focus}`,
         negativeExample: `Block merge if pytest or ruff fails; auto-rollback if /api/health or ${e.endpoint} returns non-200.`,
         verifyExample: `Verified GitHub Actions ruff + pytest + /api/health 200 OK green for ${e.shortName}.`,
       };
@@ -1291,7 +1301,7 @@ function getLanguageAdaptedRoleContext(
       return {
         toolLabel: "CI Gate (Java Maven + JUnit + Docker)",
         actionVerb: `configure Java Maven CI gates (mvn test/package), /api/health probes, and safe rollbacks`,
-        coreExample: `jobs:\n  verify: steps: [run: "mvn test && mvn package -DskipTests", run: "curl -f /api/health"] # ${e.shortName}: ${focus}`,
+        coreExample: `jobs:\n  verify:\n    runs-on: ubuntu-latest\n    steps:\n      - run: mvn test && mvn package -DskipTests\n      - run: curl -f http://localhost:3000/api/health # ${e.shortName}: ${focus}`,
         negativeExample: `Block release if mvn test fails; rollback JVM artifact tag in <60s if /api/health degrades.`,
         verifyExample: `Verified Maven test/package pipeline + /api/health 200 OK green for ${e.shortName}.`,
       };
@@ -1971,13 +1981,13 @@ export function advanceToNextDemoDay(
 
 /**
  * Submits work for today or a missed previous day, evaluates against hidden expected
- * criteria, and advances Sprint (1..5) -> Project (1..100) with auto role switch!
+ * criteria, and advances Sprint (1..5) -> Project (1..125) with auto role switch!
  */
 export function submitStudentDailyWork(
   progress: StudentProgress,
   taskId: string,
   payload: Record<string, unknown>,
-  ciStatus: CiStatus = "not_required",
+  _ciStatus: CiStatus = "not_required",
   todayIsoDate = getRoleloopCalendarDateIso(),
   subItemId?: string
 ): {
@@ -2061,9 +2071,9 @@ export function submitStudentDailyWork(
   let completedProjectsCount = progress.completedProjectsCount;
 
   if (wasExpress || nextSprint > SPRINTS_PER_PROJECT) {
-    completedProjectsCount += 1;
+    completedProjectsCount = Math.min(MAX_PROJECTS, completedProjectsCount + 1);
     nextProject = Math.min(MAX_PROJECTS, progress.projectNumber + 1);
-    nextSprint = 1;
+    nextSprint = progress.projectNumber >= MAX_PROJECTS ? SPRINTS_PER_PROJECT : 1;
   }
 
   const nextPaceMode: PaceMode =

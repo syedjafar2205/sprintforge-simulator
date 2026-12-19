@@ -487,21 +487,56 @@ export async function runHiddenUnitTestsAsync(
 
     if (!handler) return staticResults;
 
+    // Infer the handler's primary validated field (so non-qty domain projects
+    // like question/threshold/tempCelsius/slotId are tested against their real contract).
+    const fieldMatch = code.match(
+      /(?:\(body\s+as\s+Record<[^>]+>\)|body)\??\.([a-zA-Z_][a-zA-Z0-9_]*)/
+    );
+    const customField =
+      fieldMatch && !["id", "itemId", "qty", "trim", "length"].includes(fieldMatch[1])
+        ? fieldMatch[1]
+        : null;
+
+    let validPayload: Record<string, unknown> = { id: "item_101", itemId: "item_101", qty: 2 };
+    let badPayload1: Record<string, unknown> = { id: "", itemId: "", qty: 0 };
+    let badPayload2: Record<string, unknown> = { id: "item_101", itemId: "item_101", qty: 0 };
+
+    if (customField) {
+      if (/typeof\s+val\s*!==\s*["']string["']/.test(code) || /val\.trim\(/.test(code)) {
+        validPayload = { id: "item_101", [customField]: "sample_value" };
+        badPayload1 = { id: "", [customField]: "" };
+        badPayload2 = { id: "item_101", [customField]: "   " };
+      } else if (/val\s*<\s*0\s*\|\|\s*val\s*>\s*1\b/.test(code)) {
+        validPayload = { id: "item_101", [customField]: 0.75 };
+        badPayload1 = { id: "", [customField]: -0.2 };
+        badPayload2 = { id: "item_101", [customField]: 1.5 };
+      } else if (/val\s*<\s*-50\s*\|\|\s*val\s*>\s*100\b/.test(code)) {
+        validPayload = { id: "item_101", [customField]: 22.5 };
+        badPayload1 = { id: "", [customField]: -999 };
+        badPayload2 = { id: "item_101", [customField]: 250 };
+      } else {
+        validPayload = { id: "item_101", [customField]: 2 };
+        badPayload1 = { id: "", [customField]: 0 };
+        badPayload2 = { id: "item_101", [customField]: -1 };
+      }
+    }
+
     const okRes = await handler({
-      json: async () => ({ id: "item_101", itemId: "item_101", qty: 2 }),
+      json: async () => validPayload,
     });
     const badRes = await handler({
-      json: async () => ({ id: "", itemId: "", qty: 0 }),
+      json: async () => badPayload1,
     });
     const zeroQtyRes = await handler({
-      json: async () => ({ id: "item_101", itemId: "item_101", qty: 0 }),
+      json: async () => badPayload2,
     });
 
+    const sampleLabel = customField ? `${customField}: ${JSON.stringify(validPayload[customField])}` : 'id: "item_101", qty: 2';
     return [
       {
         name: "Runtime test: valid POST returns 200/201",
         passed: okRes && (okRes.status === 200 || okRes.status === 201),
-        detail: `POST({ id: "item_101", qty: 2 }) -> HTTP ${okRes?.status ?? "err"}`,
+        detail: `POST({ ${sampleLabel} }) -> HTTP ${okRes?.status ?? "err"}`,
       },
       {
         name: "Runtime test: zero/empty input returns 400",

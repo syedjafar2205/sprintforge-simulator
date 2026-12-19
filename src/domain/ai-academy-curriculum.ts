@@ -732,7 +732,7 @@ export const AI_ACADEMY_MODULES: VisualModule<AppliedVisualLesson>[] = [
             tag: "FLOW",
             title: "2. MCP = Universal USB-C Plug for AI Tools & Data",
             explanation:
-              "Model Context Protocol (MCP) gives AI tools one standard contract (`list_tools`, `call_tool`) so you don't write custom glue code for every app.",
+              "Model Context Protocol (MCP) gives AI tools one standard contract (`tools/list`, `tools/call`) so you don't write custom glue code for every app.",
             code: `mcpClient.listTools() // -> ["search_docs", "run_sql", "check_ci"]`,
             activeLines: [1],
             activePacketLabel: "MCP Standard",
@@ -958,7 +958,7 @@ export const AI_ACADEMY_MODULES: VisualModule<AppliedVisualLesson>[] = [
               st("k", "Idempotency Key", "run_42_step_3", "done"),
               st("db", "Ledger Guard", "Prevents duplicates", "done", "Safe"),
             ],
-            stateInspect: [kv("guarantee", "At-most-once execution", true)],
+            stateInspect: [kv("guarantee", "Effectively-once (at-most-once side effect per key)", true)],
           },
         ]
       ),
@@ -1772,7 +1772,7 @@ export const AI_ACADEMY_MODULES: VisualModule<AppliedVisualLesson>[] = [
             code: `# BAD: f"Time: {now}\\n{4000_tok_rules}" -> 0% cache hit!\n# GOOD: f"{4000_tok_rules}\\nTime: {now}" -> 90% prefix cached!`,
             activeLines: [1, 2],
             activePacketLabel: "KV Prefix Order",
-            telemetry: [tm("Prefix Hit", "92%", "ok"), tm("Input Cost", "-78%", "ok")],
+            telemetry: [tm("Prefix Hit", "92%", "ok"), tm("Input Cost", "-79%", "ok")],
             stages: [
               st("sys", "Static Rules + Tools", "First 3,500 tokens", "done", "90% Off"),
               st("dyn", "User Query + Time", "Placed strictly at end", "active", "Cache Safe"),

@@ -154,7 +154,7 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
     label: "MCP Tool Server (Sub-Node)",
     description: "Connect an HTTPS MCP JSON-RPC tool server dynamically to an AI Agent",
     defaultConfig: {
-      mcpServerUrl: "https://www.roleloop.in/mcp",
+      mcpServerUrl: "https://mcp.example.com/mcp",
     },
   },
   {
@@ -266,7 +266,7 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
     label: "HTTP Request",
     description: "SSRF-guarded GET/POST/PUT/DELETE with optional Vault Bearer/OAuth2 auth",
     defaultConfig: {
-      httpMethod: "GET",
+      httpMethod: "POST",
       httpUrl: "https://www.roleloop.in/api/health",
       httpHeadersJson: JSON.stringify({ "Content-Type": "application/json" }, null, 2),
       httpBodyJson: JSON.stringify(
@@ -283,7 +283,7 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
     description: "Universal connector presets (Team Chat, REST Table, CRM, Issue Tracker)",
     defaultConfig: {
       connectorPreset: "team_chat_webhook",
-      httpMethod: "GET",
+      httpMethod: "POST",
       httpUrl: "https://www.roleloop.in/api/health",
       httpHeadersJson: JSON.stringify({ "Content-Type": "application/json" }, null, 2),
       httpBodyJson: JSON.stringify(
@@ -432,7 +432,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
           memoryKey: "triage-thread",
           memoryWindow: 10,
           structuredJson: true,
-          jsonSchemaHint: '{"priority":"high","summary":"string","reply":"string"}',
+          jsonSchemaHint: '{"priority":"high|normal","summary":"string","reply":"string"}',
           enabledTools: ["roleloop_action"],
         },
       },
@@ -550,6 +550,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
           systemPrompt: "Write a warm 2-sentence acknowledgement summarizing the user's request.",
           userPrompt: "Name: {{trigger.body.name}}\nMessage: {{trigger.body.message}}",
           structuredJson: true,
+          jsonSchemaHint: '{"priority":"high|normal","summary":"string","reply":"string"}',
         },
       },
       {
@@ -560,7 +561,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
         config: {
           emailTo: "{{trigger.body.email}}",
           emailSubject: "We received your RoleLoop request, {{trigger.body.name}}",
-          emailBody: "{{agent_1.output.text}}",
+          emailBody: "{{agent_1.output.object.reply}}",
         },
       },
     ],
@@ -603,8 +604,17 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
         position: { x: 690, y: 170 },
         config: {
           connectorPreset: "team_chat_webhook",
-          httpMethod: "GET",
+          httpMethod: "POST",
           httpUrl: "https://www.roleloop.in/api/health",
+          httpBodyJson: JSON.stringify(
+            {
+              digestTitle: "{{code_1.output.digestTitle}}",
+              cron: "{{code_1.output.cron}}",
+              status: "{{code_1.output.status}}",
+            },
+            null,
+            2
+          ),
         },
       },
     ],
@@ -700,7 +710,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
         kind: "sub_mcp",
         label: "HTTPS MCP Server",
         position: { x: 410, y: 360 },
-        config: { mcpServerUrl: "https://www.roleloop.in/mcp" },
+        config: { mcpServerUrl: "https://mcp.example.com/mcp" },
       },
       {
         id: "out_mcp",
@@ -896,7 +906,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
     name: "Order Status & Refund Triage Agent",
     category: "Support & WhatsApp",
     triggerLabel: "Hosted Web Form",
-    flowPreview: ["Support Form", "Classifier Agent", "Switch Route", "Email / Escalate"],
+    flowPreview: ["Support Form", "Classifier Agent", "Refund?", "Email / Escalate"],
     description:
       "Reads customer support requests, classifies category (refund / delay / general), and routes automatically.",
     tags: ["E-Commerce", "Router", "Support"],
@@ -972,7 +982,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
         config: {
           emailTo: "{{trigger.body.email}}",
           emailSubject: "Update on your support request",
-          emailBody: "{{ord_agent.output.text}}",
+          emailBody: "{{ord_agent.output.object.reply}}",
         },
       },
     ],
@@ -988,7 +998,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
     name: "Appointment Booking Concierge Agent",
     category: "Support & WhatsApp",
     triggerLabel: "Hosted Web Form",
-    flowPreview: ["Booking Form", "Concierge Agent", "Format JSON", "Send Email"],
+    flowPreview: ["Booking Form", "Concierge Agent", "Send Email"],
     description:
       "Turns messy booking messages into structured preferred date/service details and emails a confirmation checklist.",
     tags: ["Booking", "Concierge", "Email"],
@@ -1043,7 +1053,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
         config: {
           emailTo: "{{trigger.body.email}}",
           emailSubject: "Appointment Request Received — {{trigger.body.name}}",
-          emailBody: "{{bk_agent.output.text}}",
+          emailBody: "{{bk_agent.output.object.reply}}",
         },
       },
     ],
@@ -1122,8 +1132,19 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
         position: { x: 990, y: 80 },
         config: {
           connectorPreset: "crm_lead_api",
-          httpMethod: "GET",
+          httpMethod: "POST",
           httpUrl: "https://www.roleloop.in/api/health",
+          httpBodyJson: JSON.stringify(
+            {
+              name: "{{trigger.body.name}}",
+              email: "{{trigger.body.email}}",
+              tier: "{{sl_agent.output.object.tier}}",
+              estimatedSeats: "{{sl_agent.output.object.estimatedSeats}}",
+              reply: "{{sl_agent.output.object.reply}}",
+            },
+            null,
+            2
+          ),
         },
       },
       {
@@ -1134,7 +1155,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
         config: {
           emailTo: "{{trigger.body.email}}",
           emailSubject: "Thanks for contacting us, {{trigger.body.name}}",
-          emailBody: "{{sl_agent.output.text}}",
+          emailBody: "{{sl_agent.output.object.reply}}",
         },
       },
     ],
@@ -1296,7 +1317,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
     name: "Fresher Mock Interview Evaluator Agent",
     category: "Career & Study",
     triggerLabel: "Hosted Web Form",
-    flowPreview: ["Answer Form", "Interviewer AI + Memory", "Needs Practice?", "Note / Feedback"],
+    flowPreview: ["Answer Form", "Interviewer AI + Memory", "Feedback JSON"],
     description:
       "Grades a student's behavioral or technical interview answer, highlights gaps, and provides a 10/10 model answer.",
     tags: ["Interview", "Career", "Coaching"],
@@ -1337,7 +1358,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
           provider: "flash_api",
           model: "roleloop-flash",
           systemPrompt:
-            "Evaluate fresher interview answers constructively using STAR structure. Set priority='high' if answer is too brief and needs follow-up practice; provide an improved sample answer.",
+            "Evaluate fresher interview answers constructively using STAR structure. Set priority='high' if the answer is too brief, score it out of 10, and provide an improved sample answer.",
           userPrompt: "Round: {{trigger.body.name}}\nSubmission: {{trigger.message}}",
           memoryEnabled: true,
           memoryKey: "{{trigger.body.email}}",
@@ -1486,8 +1507,19 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
         position: { x: 990, y: 80 },
         config: {
           connectorPreset: "issue_tracker_rest",
-          httpMethod: "GET",
+          httpMethod: "POST",
           httpUrl: "https://www.roleloop.in/api/health",
+          httpBodyJson: JSON.stringify(
+            {
+              repo: "{{trigger.body.repo}}",
+              title: "{{trigger.body.title}}",
+              priority: "{{bug_agent.output.object.priority}}",
+              module: "{{bug_agent.output.object.module}}",
+              reply: "{{bug_agent.output.object.reply}}",
+            },
+            null,
+            2
+          ),
         },
       },
       {
@@ -1542,7 +1574,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
           provider: "flash_api",
           model: "roleloop-flash",
           systemPrompt:
-            "Convert raw commits into clean customer-facing release notes grouped under New Features and Fixes.",
+            "Convert raw commits into clean customer-facing release notes grouped under New Features, Improvements, and Bug Fixes.",
           userPrompt: "Commits:\n{{trigger.message}}",
           structuredJson: true,
           jsonSchemaHint: '{"releaseNotes":"string","reply":"string"}',
@@ -1622,7 +1654,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
         position: { x: 680, y: 170 },
         config: {
           codeScript:
-            "const reply = String($input.text || '');\nreturn { draft: reply, totalChars: reply.length, withinLimit: reply.length <= 2800 };",
+            "const reply = String(($input.object && $input.object.xPost) || '');\nreturn { draft: reply, totalChars: reply.length, withinLimit: reply.length <= 280 };",
         },
       },
     ],

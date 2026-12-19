@@ -170,14 +170,14 @@ export const PRODUCT_CATALOG_GUIDES: ProductPlainGuide[] = [
     id: "eventpass",
     name: "EventPass Ticketing",
     domain: "High-Traffic Concert & Event Seats",
-    simpleSummary: "A ticket booking system that handles huge opening-minute crowds, locks picked seats for 5 minutes, and issues QR passes.",
+    simpleSummary: "A ticket booking system that handles huge opening-minute crowds, locks picked seats for 10 minutes, and issues QR passes.",
     whoUsesIt: "Event attendees picking seats, QR gate scanners, and event organizers.",
     howItWorks: [
       "Hold chosen seats temporarily while the buyer finishes payment—never double-selling a seat",
       "Stay responsive even when 5,000 fans open the booking page at the exact same second",
       "Verify each QR ticket once cleanly at the entry gate (even offline/slow network)",
     ],
-    basicToAdvancedPath: "Basics: seat list & valid ticket rules -> Growth: 5-minute seat locks & unique QR pass -> Scale: queue/cache under massive rush -> Pro: gate offline fallback & anti-scalper rate guard.",
+    basicToAdvancedPath: "Basics: seat list & valid ticket rules -> Growth: 10-minute seat locks & unique QR pass -> Scale: queue/cache under massive rush -> Pro: gate offline fallback & anti-scalper rate guard.",
   },
 ];
 
@@ -286,13 +286,13 @@ const FLOW_ORDER: FlowRoleSpec[] = [
     toolHref: "/tools?tool=figma",
     receivesFrom: "Product Owner (Step 2): ticket checklist & user journey",
     artifactBuilder: (p, _d, s) =>
-      `Clean Phone (375px), Tablet, and Laptop screen layouts for ${p} Sprint ${s}—showing Loading, Empty, and Error screens clearly.`,
+      `Clean Phone (360px), Tablet, and Laptop screen layouts for ${p} Sprint ${s}—showing Loading, Empty, and Error screens clearly.`,
     handsOffTo: "Solution Designer (Step 5) & Frontend Developer (Step 8)",
     riskIfSkipped: "Pages cut off awkwardly on mobile phones and users don't know if a button actually worked.",
     diagramNodes: ["User Flow", "Phone + Laptop UI", "Loading & Errors"],
     exampleBuilder: (p) => ({
       label: `Screen Design Handoff (${p})`,
-      snippet: `Phone Width: 375px (0 horizontal scroll)\nRequired Screens: Normal view, Loading shimmer, Empty "Nothing here yet" helper, Red Error message.`,
+      snippet: `Phone Width: 360px (0 horizontal scroll)\nRequired Screens: Normal view, Loading shimmer, Empty "Nothing here yet" helper, Red Error message.`,
     }),
   },
   {
@@ -340,7 +340,7 @@ const FLOW_ORDER: FlowRoleSpec[] = [
     diagramNodes: ["Check Input (400)", "Safe DB Update", "Clean JSON Reply"],
     exampleBuilder: () => ({
       label: "Safe Server Validation Pattern",
-      snippet: `if (!Number.isInteger(qty) || qty <= 0) return Response.json({ error: "Enter quantity >= 1" }, { status: 400 });\nconst updated = await pool.query("UPDATE products SET stock = stock - $1 WHERE id = $2 AND stock >= $1", [qty, id]);`,
+      snippet: `if (!Number.isInteger(qty) || qty <= 0) return Response.json({ error: "Enter quantity >= 1" }, { status: 400 });\nconst updated = await pool.query("UPDATE products SET stock = stock - $1 WHERE id = $2 AND stock >= $1", [qty, id]);\nif (updated.rowCount === 0) return Response.json({ error: "Out of stock" }, { status: 409 });`,
     }),
   },
   {
@@ -388,7 +388,7 @@ const FLOW_ORDER: FlowRoleSpec[] = [
     diagramNodes: ["Try Edge Cases", "Mobile + Slow 3G", "Pass or Bug Ticket"],
     exampleBuilder: () => ({
       label: "Simple QA Bug / Pass Check",
-      snippet: `Test: Enter qty = -1 on phone width (375px).\nExpected: Friendly error shown & Pay disabled.\nResult: Passed cleanly (0 overlap, 0 crashes).`,
+      snippet: `Test: Enter qty = -1 on phone width (360px).\nExpected: Friendly error shown & Pay disabled.\nResult: Passed cleanly (0 overlap, 0 crashes).`,
     }),
   },
   {

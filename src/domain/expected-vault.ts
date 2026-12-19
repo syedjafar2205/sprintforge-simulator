@@ -307,15 +307,115 @@ export function getSemanticConceptClustersForRole(
   }
 }
 
+export type DomainFieldType = "int" | "float" | "string" | "temp_celsius";
+
 export interface ProjectDomainEntity {
   shortName: string;
   table: string;
   endpoint: string;
   field: string;
+  fieldType?: DomainFieldType;
   action: string;
   uiItem: string;
   badValue: string;
   shortBad: string;
+}
+
+export function getEntityFieldType(
+  entity: Pick<ProjectDomainEntity, "field" | "fieldType">
+): DomainFieldType {
+  if (entity.fieldType) return entity.fieldType;
+  switch (entity.field) {
+    case "question":
+    case "slotId":
+    case "toolName":
+    case "queryText":
+    case "patientSlotId":
+    case "checkpointId":
+      return "string";
+    case "threshold":
+    case "similarityScore":
+    case "passRate":
+    case "confidence":
+      return "float";
+    case "tempCelsius":
+      return "temp_celsius";
+    default:
+      return "int";
+  }
+}
+
+export function getEntityFieldMeta(
+  entity: Pick<ProjectDomainEntity, "field" | "fieldType">
+) {
+  const fieldType = getEntityFieldType(entity);
+  switch (fieldType) {
+    case "string":
+      return {
+        fieldType,
+        tsType: "string",
+        pyType: "str",
+        sqlType: "TEXT",
+        sqlCheck: (col: string) => `CHECK (length(trim(${col})) > 0)`,
+        sqlValidWhere: (col: string) => `length(trim(${col})) > 0`,
+        sqlInvalidWhere: (col: string) => `TRIM(${col}) = ''`,
+        exampleJson: `"valid_sample"`,
+        invalidJson: `""`,
+        pyGuard: (v: string) => `not isinstance(${v}, str) or not ${v}.strip()`,
+        tsGuard: (v: string) => `typeof ${v} !== "string" || ${v}.trim().length === 0`,
+        badLabel: "blank string",
+      };
+    case "float":
+      return {
+        fieldType,
+        tsType: "number",
+        pyType: "float",
+        sqlType: "DOUBLE PRECISION",
+        sqlCheck: (col: string) => `CHECK (${col} >= 0 AND ${col} <= 1)`,
+        sqlValidWhere: (col: string) => `${col} BETWEEN 0 AND 1`,
+        sqlInvalidWhere: (col: string) => `${col} < 0 OR ${col} > 1`,
+        exampleJson: `0.85`,
+        invalidJson: `-0.1`,
+        pyGuard: (v: string) =>
+          `isinstance(${v}, bool) or not isinstance(${v}, (int, float)) or not math.isfinite(${v}) or not (0.0 <= ${v} <= 1.0)`,
+        tsGuard: (v: string) =>
+          `typeof ${v} !== "number" || !Number.isFinite(${v}) || ${v} < 0 || ${v} > 1`,
+        badLabel: "out-of-range value (must be 0..1)",
+      };
+    case "temp_celsius":
+      return {
+        fieldType,
+        tsType: "number",
+        pyType: "float",
+        sqlType: "DOUBLE PRECISION",
+        sqlCheck: (col: string) => `CHECK (${col} >= -50 AND ${col} <= 100)`,
+        sqlValidWhere: (col: string) => `${col} BETWEEN -50 AND 100`,
+        sqlInvalidWhere: (col: string) => `${col} < -50 OR ${col} > 100`,
+        exampleJson: `4.5`,
+        invalidJson: `-999`,
+        pyGuard: (v: string) =>
+          `isinstance(${v}, bool) or not isinstance(${v}, (int, float)) or not math.isfinite(${v}) or not (-50.0 <= ${v} <= 100.0)`,
+        tsGuard: (v: string) =>
+          `typeof ${v} !== "number" || !Number.isFinite(${v}) || ${v} < -50 || ${v} > 100`,
+        badLabel: "out-of-range tempCelsius (must be -50..100)",
+      };
+    case "int":
+    default:
+      return {
+        fieldType: "int" as const,
+        tsType: "number",
+        pyType: "int",
+        sqlType: "INTEGER",
+        sqlCheck: (col: string) => `CHECK (${col} > 0)`,
+        sqlValidWhere: (col: string) => `${col} > 0`,
+        sqlInvalidWhere: (col: string) => `${col} <= 0`,
+        exampleJson: `2`,
+        invalidJson: `0`,
+        pyGuard: (v: string) => `isinstance(${v}, bool) or not isinstance(${v}, int) or ${v} <= 0`,
+        tsGuard: (v: string) => `typeof ${v} !== "number" || !Number.isInteger(${v}) || ${v} <= 0`,
+        badLabel: "0 or negative integer",
+      };
+  }
 }
 
 const EXACT_PROJECT_ENTITIES: Record<number, ProjectDomainEntity> = {
@@ -344,6 +444,7 @@ const EXACT_PROJECT_ENTITIES: Record<number, ProjectDomainEntity> = {
     table: "policy_citations",
     endpoint: "/api/rag/ask",
     field: "question",
+    fieldType: "string",
     action: "verify policy citation",
     uiItem: "Ask Policy Button",
     badValue: "blank question or ungrounded claim",
@@ -354,6 +455,7 @@ const EXACT_PROJECT_ENTITIES: Record<number, ProjectDomainEntity> = {
     table: "clinic_slots",
     endpoint: "/api/bookings",
     field: "slotId",
+    fieldType: "string",
     action: "book clinic slot",
     uiItem: "Book Slot Button",
     badValue: "double-booked slot or blank phone",
@@ -394,6 +496,7 @@ const EXACT_PROJECT_ENTITIES: Record<number, ProjectDomainEntity> = {
     table: "sensor_alerts",
     endpoint: "/api/coldchain/ping",
     field: "tempCelsius",
+    fieldType: "temp_celsius",
     action: "flag truck cooling drift",
     uiItem: "Acknowledge Alert Button",
     badValue: "missing truckId or >8C breach",
@@ -424,6 +527,7 @@ const EXACT_PROJECT_ENTITIES: Record<number, ProjectDomainEntity> = {
     table: "rag_citations",
     endpoint: "/api/ai/rag",
     field: "threshold",
+    fieldType: "float",
     action: "rank grounded policy chunks",
     uiItem: "Run RAG Search",
     badValue: "empty query or low similarity",
@@ -444,6 +548,7 @@ const EXACT_PROJECT_ENTITIES: Record<number, ProjectDomainEntity> = {
     table: "tool_dispatches",
     endpoint: "/api/ai/tools",
     field: "toolName",
+    fieldType: "string",
     action: "validate tool JSON schema",
     uiItem: "Dispatch Tool Button",
     badValue: "malformed JSON or blocked delete tool",
@@ -474,6 +579,7 @@ const EXACT_PROJECT_ENTITIES: Record<number, ProjectDomainEntity> = {
     table: "semantic_cache",
     endpoint: "/api/ai/cache",
     field: "similarityScore",
+    fieldType: "float",
     action: "serve semantic cache hits",
     uiItem: "Query Cache Button",
     badValue: "empty prompt or stale user key",
@@ -484,6 +590,7 @@ const EXACT_PROJECT_ENTITIES: Record<number, ProjectDomainEntity> = {
     table: "eval_runs",
     endpoint: "/api/ai/evals",
     field: "passRate",
+    fieldType: "float",
     action: "run prompt regression evals",
     uiItem: "Run Eval Gate",
     badValue: "below-threshold score or empty suite",
@@ -494,6 +601,7 @@ const EXACT_PROJECT_ENTITIES: Record<number, ProjectDomainEntity> = {
     table: "triage_routes",
     endpoint: "/api/ai/triage",
     field: "confidence",
+    fieldType: "float",
     action: "route high-risk tickets",
     uiItem: "Route Ticket Button",
     badValue: "missing ticket or low confidence",
@@ -578,6 +686,7 @@ export function getDomainEntity(
       table: "ai_guard_events",
       endpoint: `/api/copilot/p${projectNumber}`,
       field: "queryText",
+      fieldType: "string",
       action: "validate AI guardrail response",
       uiItem: `${shortName} Run`,
       badValue: "blank prompt or unsafe override",
@@ -590,6 +699,7 @@ export function getDomainEntity(
       table: "clinical_records",
       endpoint: `/api/clinic/p${projectNumber}`,
       field: "patientSlotId",
+      fieldType: "string",
       action: "verify safe clinical workflow",
       uiItem: `${shortName} Confirm`,
       badValue: "conflicting slot or missing ID",
@@ -614,6 +724,7 @@ export function getDomainEntity(
       table: "learning_sessions",
       endpoint: `/api/learn/p${projectNumber}`,
       field: "checkpointId",
+      fieldType: "string",
       action: "sync learning checkpoint",
       uiItem: `${shortName} Save`,
       badValue: "empty submission or stale version",
@@ -821,8 +932,9 @@ export function buildPlainEnglishTaskGuide(params: {
         b2 = `Step 2: Block ${e.shortBad} rows via CHECK rules.`;
         b3 = `Step 3: Run parameterized psycopg query with indexes.`;
       } else if (preferredLanguage === "java") {
+        const fm = getEntityFieldMeta(e);
         b1 = `Step 1: Write Java JDBC SQL schema for ${e.table}.`;
-        b2 = `Step 2: Enforce NOT NULL and CHECK (${e.field} > 0).`;
+        b2 = `Step 2: Enforce NOT NULL and ${fm.sqlCheck(e.field)}.`;
         b3 = `Step 3: Verify index speed via EXPLAIN ANALYZE.`;
       } else {
         b1 = `Step 1: Create PostgreSQL table and constraints for ${e.table}.`;
@@ -902,6 +1014,7 @@ export function buildExpectedResultExample(
   preferredLanguage?: PreferredProjectLanguage
 ): string {
   const e = getDomainEntity(projectNumber, trackName);
+  const fm = getEntityFieldMeta(e);
   const langSuffix = preferredLanguage ? ` · ${getLanguageStackLabel(preferredLanguage)}` : "";
   const tag = `Project ${projectNumber} · Sprint ${sprintNumber} · Day ${workingDay} (${focus}${langSuffix})`;
   const isAdvanced = sprintNumber >= 4 || projectNumber >= 41;
@@ -910,16 +1023,26 @@ export function buildExpectedResultExample(
     case "backend": {
       if (preferredLanguage === "python") {
         if (workingDay % 3 === 1) {
-          return `# ${tag}\n# Python FastAPI Backend Handler: validate input (${e.badValue}) before saving to ${e.table}.\nfrom fastapi import APIRouter, HTTPException\nfrom pydantic import BaseModel\n\nrouter = APIRouter()\n\nclass Payload(BaseModel):\n    ${e.field}: int\n\n@router.post("${e.endpoint}", status_code=201)\ndef create_record(payload: Payload):\n    if payload.${e.field} <= 0:\n        raise HTTPException(status_code=400, detail="Invalid ${e.field}: blocked ${e.badValue}")\n    return {"ok": True, "table": "${e.table}", "sprint": ${sprintNumber}}`;
+          const needsMath = fm.fieldType === "float" || fm.fieldType === "temp_celsius";
+          const mathImport = needsMath ? "import math\n" : "";
+          return `# ${tag}\n# Python FastAPI Backend Handler: validate input (${e.badValue}) before saving to ${e.table}.\n${mathImport}from fastapi import APIRouter, HTTPException\nfrom pydantic import BaseModel\n\nrouter = APIRouter()\n\nclass Payload(BaseModel):\n    ${e.field}: ${fm.pyType}\n\n@router.post("${e.endpoint}", status_code=201)\ndef create_record(payload: Payload):\n    if ${fm.pyGuard(`payload.${e.field}`)}:\n        raise HTTPException(status_code=400, detail="Invalid ${e.field}: blocked ${e.badValue}")\n    return {"ok": True, "table": "${e.table}", "sprint": ${sprintNumber}}`;
         }
         if (workingDay % 3 === 2) {
           return `# ${tag}\n# Python FastAPI GET Handler: clamp limit safely (1..50) when reading ${e.table}.\nfrom fastapi import APIRouter, Query\n\nrouter = APIRouter()\n\n@router.get("${e.endpoint}", status_code=200)\ndef list_records(limit: int = Query(default=10)):\n    safe_limit = min(50, max(1, limit))\n    return {"ok": True, "items": [], "limit": safe_limit, "endpoint": "${e.endpoint}"}`;
         }
-        return `# ${tag}\n# Python FastAPI PATCH Handler: reject missing ID with HTTP 400 before updating.\nfrom fastapi import APIRouter, HTTPException\n\nrouter = APIRouter()\n\n@router.patch("${e.endpoint}", status_code=200)\ndef update_record(record_id: str | None = None, version: int = 1):\n    if not record_id:\n        raise HTTPException(status_code=400, detail="Missing record id — cannot update.")\n    return {"ok": True, "id": record_id, "version": version, "updated": True}`;
+        return `# ${tag}\n# Python FastAPI PATCH Handler: validate Pydantic body and reject blank ID with HTTP 400 before updating.\nfrom fastapi import APIRouter, HTTPException\nfrom pydantic import BaseModel\n\nrouter = APIRouter()\n\nclass UpdatePayload(BaseModel):\n    record_id: str | None = None\n    version: int = 1\n\n@router.patch("${e.endpoint}", status_code=200)\ndef update_record(payload: UpdatePayload):\n    record_id = payload.record_id.strip() if isinstance(payload.record_id, str) else ""\n    if not record_id:\n        raise HTTPException(status_code=400, detail="Missing record id — cannot update.")\n    return {"ok": True, "id": record_id, "version": payload.version, "updated": True}`;
       }
       if (preferredLanguage === "java") {
         if (workingDay % 3 === 1) {
-          return `// ${tag}\n// Java Spring Boot Backend Controller: validate input (${e.badValue}) before saving to ${e.table}.\n@RestController\n@RequestMapping("${e.endpoint}")\npublic class FeatureController {\n  @PostMapping\n  public ResponseEntity<?> create(@RequestBody Map<String, Object> body) {\n    int val = body != null && body.get("${e.field}") instanceof Number n ? n.intValue() : 0;\n    if (val <= 0) {\n      return ResponseEntity.status(400).body(Map.of("error", "Invalid ${e.field} (blocked ${e.badValue})"));\n    }\n    return ResponseEntity.status(201).body(Map.of("ok", true, "table", "${e.table}", "sprint", ${sprintNumber}));\n  }\n}`;
+          const javaParseAndGuard =
+            fm.fieldType === "string"
+              ? `Object raw = body != null ? body.get("${e.field}") : null;\n    String val = raw instanceof String s ? s.trim() : "";\n    if (val.isEmpty()) {`
+              : fm.fieldType === "float"
+                ? `Object raw = body != null ? body.get("${e.field}") : null;\n    Double val = raw instanceof Number n && Double.isFinite(n.doubleValue()) ? n.doubleValue() : null;\n    if (val == null || val < 0.0 || val > 1.0) {`
+                : fm.fieldType === "temp_celsius"
+                  ? `Object raw = body != null ? body.get("${e.field}") : null;\n    Double val = raw instanceof Number n && Double.isFinite(n.doubleValue()) ? n.doubleValue() : null;\n    if (val == null || val < -50.0 || val > 100.0) {`
+                  : `Object raw = body != null ? body.get("${e.field}") : null;\n    Integer val = raw instanceof Number n && Double.isFinite(n.doubleValue()) && Math.floor(n.doubleValue()) == n.doubleValue() ? n.intValue() : null;\n    if (val == null || val <= 0) {`;
+          return `// ${tag}\n// Java Spring Boot Backend Controller: validate input (${e.badValue}) before saving to ${e.table}.\n@RestController\n@RequestMapping("${e.endpoint}")\npublic class FeatureController {\n  @PostMapping\n  public ResponseEntity<?> create(@RequestBody Map<String, Object> body) {\n    ${javaParseAndGuard}\n      return ResponseEntity.status(400).body(Map.of("error", "Invalid ${e.field} (blocked ${e.badValue})"));\n    }\n    return ResponseEntity.status(201).body(Map.of("ok", true, "table", "${e.table}", "sprint", ${sprintNumber}));\n  }\n}`;
         }
         if (workingDay % 3 === 2) {
           return `// ${tag}\n// Java Spring Boot GET Endpoint: clamp query limit between 1 and 50.\n@RestController\n@RequestMapping("${e.endpoint}")\npublic class FeatureReadController {\n  @GetMapping\n  public ResponseEntity<?> list(@RequestParam(defaultValue = "10") int limit) {\n    int safeLimit = Math.min(50, Math.max(1, limit));\n    return ResponseEntity.status(200).body(Map.of("ok", true, "limit", safeLimit, "endpoint", "${e.endpoint}"));\n  }\n}`;
@@ -927,72 +1050,77 @@ export function buildExpectedResultExample(
         return `// ${tag}\n// Java Spring Boot PATCH Endpoint: guard missing ID (400) and optimistic version.\n@RestController\n@RequestMapping("${e.endpoint}")\npublic class FeatureUpdateController {\n  @PatchMapping\n  public ResponseEntity<?> update(@RequestBody Map<String, Object> body) {\n    Object id = body != null ? body.get("id") : null;\n    if (id == null || String.valueOf(id).isBlank()) {\n      return ResponseEntity.status(400).body(Map.of("error", "Missing record id — cannot update."));\n    }\n    return ResponseEntity.status(200).body(Map.of("ok", true, "id", id, "updated", true));\n  }\n}`;
       }
       if (preferredLanguage === "sql") {
-        return `// ${tag}\n// Backend Transactional Service + PostgreSQL guard on ${e.table}\nexport async function handleTransaction(input: { ${e.field}: number; userId: string }) {\n  if (!input || input.${e.field} <= 0) {\n    return { status: 400, error: "Blocked ${e.badValue} before SQL transaction." };\n  }\n  // Parameterized SQL: INSERT INTO ${e.table} (user_id, ${e.field}) VALUES ($1, $2) RETURNING id;\n  return { status: 201, ok: true, table: "${e.table}" };\n}`;
+        return `// ${tag}\n// Backend Transactional Service + PostgreSQL guard on ${e.table}\nexport async function handleTransaction(input: { ${e.field}: ${fm.tsType}; userId: string }) {\n  if (!input || ${fm.tsGuard(`input.${e.field}`)}) {\n    return { status: 400, error: "Blocked ${e.badValue} before SQL transaction." };\n  }\n  // Parameterized SQL: INSERT INTO ${e.table} (user_id, ${e.field}) VALUES ($1, $2) RETURNING id;\n  return { status: 201, ok: true, table: "${e.table}" };\n}`;
       }
       if (preferredLanguage === "cloud_devops") {
-        return `// ${tag}\n// Backend Service Handler with /api/health readiness and HTTP 400 input guard\nexport async function POST(req: Request) {\n  const body = await req.json().catch(() => null);\n  const rawVal = body?.${e.field} ?? body?.qty;\n  const val = typeof rawVal === "string" ? (rawVal.trim().length > 0 ? 1 : 0) : Number(rawVal);\n  if (!body || !Number.isFinite(val) || val <= 0) {\n    return Response.json({ error: "Invalid ${e.field} (${e.badValue})" }, { status: 400 });\n  }\n  return Response.json({ ok: true, table: "${e.table}", health: "200 OK" }, { status: 201 });\n}`;
+        return `// ${tag}\n// Backend Service Handler with /api/health readiness and HTTP 400 input guard\nexport async function POST(req: Request) {\n  const body = await req.json().catch(() => null);\n  if (!body || typeof body !== "object" || Array.isArray(body)) {\n    return Response.json({ error: "Invalid JSON object body" }, { status: 400 });\n  }\n  const val = (body as Record<string, unknown>).${e.field};\n  if (${fm.tsGuard("val")}) {\n    return Response.json({ error: "Invalid ${e.field} (${e.badValue})" }, { status: 400 });\n  }\n  return Response.json({ ok: true, table: "${e.table}", health: "200 OK" }, { status: 201 });\n}`;
       }
       if (workingDay % 3 === 1) {
-        return `// ${tag}\n// Goal: Save valid data safely, and stop bad input (${e.badValue}) early.\nexport async function POST(req: Request) {\n  // Step 1: Read the JSON data sent by the user's browser\n  const body = await req.json();\n  const rawVal = body?.${e.field} ?? body?.qty;\n  const val = typeof rawVal === "string" ? (rawVal.trim().length > 0 ? 1 : 0) : Number(rawVal);\n\n  // Step 2: Check for missing, 0, or invalid values BEFORE touching the database\n  if (!body || !Number.isFinite(val) || val <= 0) {\n    return Response.json(\n      { error: "Please send a valid ${e.field} (blocked ${e.badValue})." },\n      { status: 400 } // 400 means 'Bad Input' — safe, friendly rejection!\n    );\n  }\n\n  // Step 3: Everything looks good -> confirm creation cleanly in ${e.table}\n  return Response.json({ ok: true, table: "${e.table}", sprint: ${sprintNumber} }, { status: 201 });\n}`;
+        return `// ${tag}\n// Goal: Save valid data safely, and stop bad input (${e.badValue}) early.\nexport async function POST(req: Request) {\n  // Step 1: Parse the JSON object safely sent by the user's browser\n  const body = await req.json().catch(() => null);\n  if (!body || typeof body !== "object" || Array.isArray(body)) {\n    return Response.json({ error: "Invalid JSON object body." }, { status: 400 });\n  }\n  const val = (body as Record<string, unknown>).${e.field};\n\n  // Step 2: Strictly validate ${e.field} (${fm.fieldType}) BEFORE touching the database\n  if (${fm.tsGuard("val")}) {\n    return Response.json(\n      { error: "Please send a valid ${e.field} (blocked ${e.badValue})." },\n      { status: 400 } // 400 means 'Bad Input' — safe, friendly rejection!\n    );\n  }\n\n  // Step 3: Everything looks good -> confirm creation cleanly in ${e.table}\n  return Response.json({ ok: true, table: "${e.table}", sprint: ${sprintNumber} }, { status: 201 });\n}`;
       }
       if (workingDay % 3 === 2) {
-        return `// ${tag}\n// Goal: Read a safe, limited list of rows from ${e.table} (never freeze the DB with 1M rows!).\nexport async function GET(req: Request) {\n  // Step 1: Read query limit from URL (for example ?limit=10)\n  const url = new URL(req.url);\n\n  // Step 2: Force 'limit' safely between 1 and 50 even if user sends ?limit=99999 or -5\n  const rawLimit = Number(url.searchParams.get("limit") ?? 10);\n  const limit = Math.min(50, Math.max(1, Number.isFinite(rawLimit) ? rawLimit : 10));\n\n  // Step 3: Return clean 200 OK JSON safely from ${e.table}\n  return Response.json(\n    { ok: true, items: [], limit, endpoint: "${e.endpoint}" },\n    { status: 200 }\n  );\n}`;
+        return `// ${tag}\n// Goal: Read a safe, limited list of rows from ${e.table} (never freeze the DB with 1M rows!).\nexport async function GET(req: Request) {\n  // Step 1: Read query limit from URL (for example ?limit=10)\n  const url = new URL(req.url);\n\n  // Step 2: Default empty ?limit= to 10, reject floats/non-integers, and clamp 1..50\n  const limitParam = url.searchParams.get("limit");\n  const parsedLimit = limitParam === null || limitParam.trim() === "" ? 10 : Number(limitParam);\n  if (!Number.isInteger(parsedLimit)) {\n    return Response.json({ error: "limit must be an integer." }, { status: 400 });\n  }\n  const limit = Math.min(50, Math.max(1, parsedLimit));\n\n  // Step 3: Return clean 200 OK JSON safely from ${e.table}\n  return Response.json(\n    { ok: true, items: [], limit, endpoint: "${e.endpoint}" },\n    { status: 200 }\n  );\n}`;
       }
-      return `// ${tag}\n// Goal: Update an existing record safely while checking missing IDs and concurrent edits.\nexport async function PATCH(req: Request) {\n  // Step 1: Parse the incoming record id + optional version number\n  const { id, version } = await req.json();\n\n  // Step 2: If 'id' is empty, stop immediately with HTTP 400 so we never update the wrong row\n  if (!id) {\n    return Response.json({ error: "Missing record id — cannot update." }, { status: 400 });\n  }\n\n  // Step 3: ${isAdvanced ? "Check matching version so two people editing at once don't overwrite each other." : "Confirm clean safe update on the server."}\n  return Response.json({ ok: true, id, version: version ?? 1, updated: true }, { status: 200 });\n}`;
+      return `// ${tag}\n// Goal: Update an existing record safely while checking missing IDs and concurrent edits.\nexport async function PATCH(req: Request) {\n  // Step 1: Parse the incoming JSON object safely\n  const body = await req.json().catch(() => null);\n  if (!body || typeof body !== "object" || Array.isArray(body)) {\n    return Response.json({ error: "Invalid JSON object body." }, { status: 400 });\n  }\n  const id = typeof (body as Record<string, unknown>).id === "string" ? String((body as Record<string, unknown>).id).trim() : "";\n  const rawVersion = (body as Record<string, unknown>).version;\n  const version = typeof rawVersion === "number" && Number.isInteger(rawVersion) && rawVersion >= 1 ? rawVersion : 1;\n\n  // Step 2: If 'id' is empty, stop immediately with HTTP 400 so we never update the wrong row\n  if (!id) {\n    return Response.json({ error: "Missing record id — cannot update." }, { status: 400 });\n  }\n\n  // Step 3: ${isAdvanced ? "Check matching version so two people editing at once don't overwrite each other." : "Confirm clean safe update on the server."}\n  return Response.json({ ok: true, id, version, updated: true }, { status: 200 });\n}`;
     }
     case "frontend": {
       if (workingDay % 2 === 1) {
-        return `// ${tag}\n// Goal: Let the user ${e.action} safely while preventing accidental double-clicks.\nexport function TaskScreen({ initialBusy = false }: { initialBusy?: boolean }) {\n  const [loading, setLoading] = useState(initialBusy); // True while waiting for API\n  const [error, setError] = useState<string | null>(null); // Holds friendly warning message\n\n  async function handleAction() {\n    if (loading) return; // Step 1: Ignore extra fast clicks while already saving\n    setLoading(true);\n    setError(null);\n\n    // Step 2: Send request to backend (${preferredLanguage ? getLanguageStackLabel(preferredLanguage) : "API"}) and check if it worked\n    const res = await fetch("${e.endpoint}", { method: "POST" });\n    if (!res.ok) {\n      setError("Could not ${e.action}. Please check ${e.badValue} and try again.");\n    }\n    setLoading(false); // Step 3: Unlock button when done\n  }\n\n  return (\n    <div>\n      {error && <p role="alert">{error}</p>}\n      <button disabled={loading} onClick={handleAction}>\n        {loading ? "Saving..." : "${e.uiItem}"}\n      </button>\n    </div>\n  );\n}`;
+        return `// ${tag}\n// Goal: Let the user ${e.action} safely while preventing accidental double-clicks.\nexport function TaskScreen({ initialBusy = false }: { initialBusy?: boolean }) {\n  const [loading, setLoading] = useState(initialBusy); // True while waiting for API\n  const [error, setError] = useState<string | null>(null); // Holds friendly warning message\n\n  async function handleAction() {\n    if (loading) return; // Step 1: Ignore extra fast clicks while already saving\n    setLoading(true);\n    setError(null);\n\n    // Step 2: Send request to backend (${preferredLanguage ? getLanguageStackLabel(preferredLanguage) : "API"}) and always unlock button\n    try {\n      const res = await fetch("${e.endpoint}", { method: "POST" });\n      if (!res.ok) {\n        setError("Could not ${e.action}. Please check ${e.badValue} and try again.");\n      }\n    } catch {\n      setError("Network error while trying to ${e.action}. Please try again.");\n    } finally {\n      setLoading(false); // Step 3: Unlock button even if request throws\n    }\n  }\n\n  return (\n    <div>\n      {error && <p role="alert">{error}</p>}\n      <button disabled={loading} onClick={handleAction}>\n        {loading ? "Saving..." : "${e.uiItem}"}\n      </button>\n    </div>\n  );\n}`;
       }
       return `// ${tag}\n// Goal: Always handle Loading, Empty, and Ready list states cleanly for beginners.\nexport function DataStateList({ items, isLoading }: { items: string[]; isLoading: boolean }) {\n  // Step 1: Show loading message while data arrives\n  if (isLoading) return <p>Loading ${e.uiItem}...</p>;\n\n  // Step 2: Show helpful hint instead of a confusing blank white screen when empty\n  if (items.length === 0) return <p>No items found yet — try adding one or clearing filters.</p>;\n\n  // Step 3: Render each item clearly on screen\n  return <ul>{items.map((x) => <li key={x}>{x}</li>)}</ul>;\n}`;
     }
     case "data_eng": {
       const colName = e.field.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
-      const ddlHeader = `CREATE TABLE IF NOT EXISTS ${e.table} (\n  id TEXT PRIMARY KEY,\n  user_id TEXT NOT NULL,\n  ${colName} INTEGER NOT NULL CHECK (${colName} > 0),\n  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n);`;
+      const ddlHeader = `CREATE TABLE IF NOT EXISTS ${e.table} (\n  id TEXT PRIMARY KEY,\n  user_id TEXT NOT NULL,\n  ${colName} ${fm.sqlType} NOT NULL ${fm.sqlCheck(colName)},\n  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()\n);`;
       if (preferredLanguage === "python") {
-        return `# ${tag}\n# Python Data Pipeline + SQL Constraint Check for ${e.table}\nimport psycopg\n\nSQL_MIGRATION = """\n${ddlHeader}\nCREATE INDEX IF NOT EXISTS idx_${e.table}_user ON ${e.table}(user_id);\n"""\n\ndef ingest_row(conn, row_id: str, user_id: str, val: int):\n    if val <= 0:\n        raise ValueError("Blocked invalid ${colName} <= 0 before DB insert")\n    conn.execute("INSERT INTO ${e.table} (id, user_id, ${colName}) VALUES (%s, %s, %s)", (row_id, user_id, val))`;
+        const needsMath = fm.fieldType === "float" || fm.fieldType === "temp_celsius";
+        const mathImport = needsMath ? "import math\n" : "";
+        return `# ${tag}\n# Python Data Pipeline + SQL Constraint Check for ${e.table}\n${mathImport}import psycopg\n\nSQL_MIGRATION = """\n${ddlHeader}\nCREATE INDEX IF NOT EXISTS idx_${e.table}_user ON ${e.table}(user_id);\n"""\n\ndef ingest_row(conn, row_id: str, user_id: str, val: ${fm.pyType}):\n    if ${fm.pyGuard("val")}:\n        raise ValueError("Blocked invalid ${colName} (${fm.badLabel}) before DB insert")\n    conn.execute("INSERT INTO ${e.table} (id, user_id, ${colName}) VALUES (%s, %s, %s)", (row_id, user_id, val))`;
       }
       if (preferredLanguage === "java") {
-        return `// ${tag}\n// Java JDBC Data Pipeline + SQL Migration for ${e.table}\nString ddl = """\n${ddlHeader}\n""";\ntry (PreparedStatement ps = conn.prepareStatement(\n    "SELECT id, ${colName} FROM ${e.table} WHERE user_id = ? AND ${colName} > 0 LIMIT 25")) {\n  ps.setString(1, "u_101");\n  ResultSet rs = ps.executeQuery();\n}`;
+        return `// ${tag}\n// Java JDBC Data Pipeline + SQL Migration for ${e.table}\nString ddl = """\n${ddlHeader}\n""";\ntry (PreparedStatement ps = conn.prepareStatement(\n    "SELECT id, ${colName} FROM ${e.table} WHERE user_id = ? AND ${fm.sqlValidWhere(colName)} LIMIT 25")) {\n  ps.setString(1, "u_101");\n  ResultSet rs = ps.executeQuery();\n}`;
       }
       if (workingDay === 1 || workingDay === 2 || sprintNumber === 1) {
-        return `-- ${tag}\n-- Step 1: Create the '${e.table}' table cleanly with strict safety rules.\n-- Every row gets a unique id, a required user_id, and a CHECK guard blocking 0 or negative values.\n${ddlHeader}`;
+        return `-- ${tag}\n-- Step 1: Create the '${e.table}' table cleanly with strict safety rules.\n-- Every row gets a unique id, a required user_id, and a CHECK guard blocking invalid ${colName} (${fm.badLabel}).\n${ddlHeader}`;
       }
       if (workingDay % 2 === 1) {
         return `-- ${tag}\n-- Step 1: Ensure '${e.table}' exists and add an Index (like a book's index!) for 1ms lookups.\n${ddlHeader}\nCREATE INDEX IF NOT EXISTS idx_${e.table}_user_created\n  ON ${e.table} (user_id, created_at DESC);\n\n-- Step 2: Check query speed with EXPLAIN ANALYZE + LIMIT 20\nEXPLAIN ANALYZE SELECT id, created_at FROM ${e.table} WHERE user_id = 'u_101' LIMIT 20;`;
       }
-      return `-- ${tag}\n-- Step 1: Ensure '${e.table}' exists and count recent records per user safely using GROUP BY & LIMIT.\n${ddlHeader}\nSELECT user_id, COUNT(*) AS total_records\nFROM ${e.table}\nWHERE ${colName} > 0\nGROUP BY user_id\nORDER BY total_records DESC\nLIMIT 25;`;
+      return `-- ${tag}\n-- Step 1: Ensure '${e.table}' exists and count recent records per user safely using GROUP BY & LIMIT.\n${ddlHeader}\nSELECT user_id, COUNT(*) AS total_records\nFROM ${e.table}\nWHERE ${fm.sqlValidWhere(colName)}\nGROUP BY user_id\nORDER BY total_records DESC\nLIMIT 25;`;
     }
     case "manual_qa":
       return `Manual QA Step-by-Step Test Plan (${tag}):\n1. Happy Path (Normal Use):\n   - Action: Open "${e.uiItem}" and ${e.action} using valid data.\n   - Expected Result: Save succeeds cleanly with HTTP 200/201 and confirmation text appears.\n   - Actual Result: Matched expected behavior — no console errors.\n2. Mistake / Boundary Check:\n   - Action: Enter ${e.badValue} and click submit fast twice.\n   - Expected Result: Second click is blocked while loading, and a friendly warning explains how to fix it (zero 500 crash).\n3. Mobile Width (360px/375px):\n   - Check that no button or card overflows off the right side of the phone screen.`;
     case "auto_qa":
       if (preferredLanguage === "python") {
-        return `# ${tag}\n# Python + Playwright QA (pytest): verify ${e.endpoint} & visible ${e.uiItem} alert.\nimport pytest\nfrom playwright.sync_api import sync_playwright, expect\n\n@pytest.mark.e2e\ndef test_${e.table}_rejects_invalid_and_shows_alert():\n    with sync_playwright() as p:\n        browser = p.chromium.launch()\n        page = browser.new_page()\n        page.goto("http://localhost:3000")\n        res = page.request.post("http://localhost:3000${e.endpoint}", data={"${e.field}": 0})\n        assert res.status == 400, "Expected 400 error for ${e.badValue}"\n        page.get_by_role("button", name="${e.uiItem}").click()\n        expect(page.get_by_role("alert")).to_be_visible()\n        browser.close()`;
+        return `# ${tag}\n# Python + Playwright QA (pytest): verify ${e.endpoint} & visible ${e.uiItem} alert.\nimport pytest\nfrom playwright.sync_api import sync_playwright, expect\n\n@pytest.mark.e2e\ndef test_${e.table}_rejects_invalid_and_shows_alert():\n    with sync_playwright() as p:\n        browser = p.chromium.launch()\n        page = browser.new_page()\n        page.goto("http://localhost:3000")\n        res = page.request.post("http://localhost:3000${e.endpoint}", data={"${e.field}": ${fm.invalidJson}})\n        assert res.status == 400, "Expected 400 error for ${e.badValue}"\n        page.get_by_role("button", name="${e.uiItem}").click()\n        expect(page.get_by_role("alert")).to_be_visible()\n        browser.close()`;
       }
       if (preferredLanguage === "java") {
-        return `// ${tag}\n// Java + Selenium QA (TestNG): verify ${e.uiItem} error handling & alert on ${e.endpoint}.\nimport java.time.Duration;\nimport org.openqa.selenium.By;\nimport org.openqa.selenium.WebDriver;\nimport org.openqa.selenium.chrome.ChromeDriver;\nimport org.openqa.selenium.support.ui.ExpectedConditions;\nimport org.openqa.selenium.support.ui.WebDriverWait;\nimport org.testng.Assert;\nimport org.testng.annotations.Test;\n\npublic class ${e.shortName.replace(/[^a-zA-Z0-9]/g, "")}SeleniumTest {\n  @Test\n  public void testInvalidInputReturns400ErrorAndShowsAlert() {\n    WebDriver driver = new ChromeDriver();\n    driver.get("http://localhost:3000");\n    driver.findElement(By.cssSelector("button")).click();\n    String alertText = new WebDriverWait(driver, Duration.ofSeconds(5))\n        .until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[role='alert']")))\n        .getText();\n    Assert.assertEquals(alertText.isEmpty(), false, "Expected visible alert for ${e.badValue}");\n    driver.quit();\n  }\n}`;
+        const safeUiItem = e.uiItem.replace(/'/g, "\\'");
+        const jsonVal = fm.invalidJson.replace(/"/g, '\\"');
+        return `// ${tag}\n// Java + Selenium QA (TestNG): verify HTTP 400 on ${e.endpoint} & visible ${e.uiItem} alert.\nimport java.net.URI;\nimport java.net.http.HttpClient;\nimport java.net.http.HttpRequest;\nimport java.net.http.HttpResponse;\nimport java.time.Duration;\nimport org.openqa.selenium.By;\nimport org.openqa.selenium.WebDriver;\nimport org.openqa.selenium.chrome.ChromeDriver;\nimport org.openqa.selenium.support.ui.ExpectedConditions;\nimport org.openqa.selenium.support.ui.WebDriverWait;\nimport org.testng.Assert;\nimport org.testng.annotations.Test;\n\npublic class ${e.shortName.replace(/[^a-zA-Z0-9]/g, "")}SeleniumTest {\n  @Test\n  public void testInvalidInputReturns400ErrorAndShowsAlert() throws Exception {\n    HttpRequest req = HttpRequest.newBuilder()\n        .uri(URI.create("http://localhost:3000${e.endpoint}"))\n        .header("Content-Type", "application/json")\n        .POST(HttpRequest.BodyPublishers.ofString("{\\"${e.field}\\":" + "${jsonVal}" + "}"))\n        .build();\n    HttpResponse<String> res = HttpClient.newHttpClient().send(req, HttpResponse.BodyHandlers.ofString());\n    Assert.assertEquals(res.statusCode(), 400, "Expected HTTP 400 for ${e.badValue}");\n\n    WebDriver driver = new ChromeDriver();\n    try {\n      driver.get("http://localhost:3000");\n      driver.findElement(By.xpath("//button[contains(normalize-space(), '${safeUiItem}')]")).click();\n      String alertText = new WebDriverWait(driver, Duration.ofSeconds(5))\n          .until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[role='alert']")))\n          .getText();\n      Assert.assertEquals(alertText.isEmpty(), false, "Expected visible alert for ${e.badValue}");\n    } finally {\n      driver.quit();\n    }\n  }\n}`;
       }
       if (preferredLanguage === "sql") {
-        return `-- ${tag}\n-- Automation QA Data Integrity Assertion Script (verify constraints block ${e.badValue})\n-- Expected: constraint violation prevents 0/negative rows in ${e.table}\nSELECT COUNT(*) AS invalid_rows FROM ${e.table} WHERE ${e.field.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`)} <= 0; -- ASSERT invalid_rows = 0`;
+        const colName = e.field.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
+        return `-- ${tag}\n-- Automation QA Data Integrity Assertion Script (verify constraints block ${e.badValue})\n-- Expected: constraint violation prevents invalid rows in ${e.table}\nSELECT COUNT(*) AS invalid_rows FROM ${e.table} WHERE ${fm.sqlInvalidWhere(colName)}; -- ASSERT invalid_rows = 0`;
       }
       if (preferredLanguage === "cloud_devops") {
-        return `// ${tag}\n// Automation QA CI Smoke Spec: verify staging ${e.endpoint} & 400 error guard before deploy.\ntest("staging ${e.endpoint} rejects ${e.badValue} with 400", async ({ request }) => {\n  const res = await request.post("${e.endpoint}", { data: { ${e.field}: 0 } });\n  expect(res.status()).toBe(400);\n});`;
+        return `// ${tag}\n// Automation QA CI Smoke Spec: verify staging ${e.endpoint} & 400 error guard before deploy.\ntest("staging ${e.endpoint} rejects ${e.badValue} with 400", async ({ request }) => {\n  const res = await request.post("${e.endpoint}", { data: { ${e.field}: ${fm.invalidJson} } });\n  expect(res.status()).toBe(400);\n});`;
       }
       return `// ${tag}\n// JS/TS + Playwright QA: click ${e.uiItem}, verify ${e.endpoint} & assert error alert.\ntest("${e.shortName}: ${focus} shows clear error on ${e.shortBad}", async ({ page }) => {\n  // Step 1: Click ${e.uiItem} on screen\n  await page.getByRole("button", { name: /${e.uiItem}/i }).click();\n\n  // Step 2: Check that bad input (${e.badValue}) triggers a visible friendly alert box (never silent failure)\n  await expect(page.getByRole("alert")).toBeVisible();\n});`;
     case "designer":
-      return `API Contract Specification (${tag}):\n- Purpose: Handle "${focus}" inside ${trackName}.\n- Address: POST ${e.endpoint}\n- What Browser Sends (Request JSON): { "${e.field}": 2, "note": "valid input" }\n  (Note: userId comes safely from server login cookie, never trusted from client body!)\n- Success Reply: 200 OK / 201 Created -> { ok: true, id: "rec_101" }\n- Error Replies:\n  - 400 Bad Request -> when user sends ${e.badValue}\n  - 409 Conflict -> if user already submitted the exact same duplicate action`;
+      return `API Contract Specification (${tag}):\n- Purpose: Handle "${focus}" inside ${trackName}.\n- Address: POST ${e.endpoint}\n- What Browser Sends (Request JSON): { "${e.field}": ${fm.exampleJson}, "note": "valid input" }\n  (Note: userId comes safely from server login cookie, never trusted from client body!)\n- Success Reply: 200 OK / 201 Created -> { ok: true, id: "rec_101" }\n- Error Replies:\n  - 400 Bad Request -> when user sends ${e.badValue}\n  - 409 Conflict -> if user already submitted the exact same duplicate action`;
     case "ui_ux":
       return `UI/UX Beginner-Friendly Screen Design (${tag}):\n- Layout: Show "${e.uiItem}" inside one clean, bordered card that fits a 360px phone cleanly (no horizontal scroll).\n- Interactive & Edge States (All 3 Must Be Planned):\n  1. Loading State: Show "Saving..." on the button and disable clicks so users cannot accidentally buy/submit twice.\n  2. Empty State: Show a clear message explaining there are no items yet and what button to click next.\n  3. Error State: Show a bright coral alert box in simple words explaining how to fix ${e.badValue}.`;
     case "security":
       return `Beginner-Friendly Security Audit (${tag}):\n1. Verify Who Is Calling (Session / Auth Check):\n   - Read userId strictly from the verified HTTP-only session cookie at ${e.endpoint}.\n   - Never trust ?userId=... in the URL; return HTTP 401/403 if tampered.\n2. Guard Inputs & Database:\n   - Validate '${e.field}' first and use parameterized queries (${preferredLanguage === "python" ? "%s" : preferredLanguage === "java" ? "?" : "$1"}) on '${e.table}' to block SQL injection & XSS scripts.\n3. Protect Private Data & Stop Spam:\n   - Strip passwords/emails from public JSON responses and rate-limit rapid guessing with HTTP 429.`;
     case "devops":
       if (preferredLanguage === "python") {
-        return `# ${tag}\n# Python CI/CD Pipeline: ruff + pytest + Docker healthcheck + safe rollback.\njobs:\n  verify_release:\n    steps:\n      - run: ruff check . && pytest -q\n      - run: docker build -t roleloop-python:staging .\n      - run: curl -f https://staging.roleloop.in/api/health # 200 OK\n      # Rollback immediately if 5xx error spike > 1%`;
+        return `# ${tag}\n# Python CI/CD Pipeline: ruff + pytest + Docker healthcheck + safe rollback.\njobs:\n  verify_release:\n    runs-on: ubuntu-latest\n    steps:\n      - run: ruff check . && pytest -q\n      - run: docker build -t roleloop-python:staging .\n      - run: curl -f https://staging.roleloop.in/api/health # 200 OK\n      # Rollback immediately if 5xx error spike > 1%`;
       }
       if (preferredLanguage === "java") {
-        return `# ${tag}\n# Java CI/CD Pipeline: mvn test + package + /api/health probe + safe rollback.\njobs:\n  verify_release:\n    steps:\n      - run: mvn test && mvn package -DskipTests\n      - run: curl -f https://staging.roleloop.in/api/health # 200 OK\n      # Rollback immediately if 5xx error spike > 1%`;
+        return `# ${tag}\n# Java CI/CD Pipeline: mvn test + package + /api/health probe + safe rollback.\njobs:\n  verify_release:\n    runs-on: ubuntu-latest\n    steps:\n      - run: mvn test && mvn package -DskipTests\n      - run: curl -f https://staging.roleloop.in/api/health # 200 OK\n      # Rollback immediately if 5xx error spike > 1%`;
       }
-      return `# ${tag}\n# Goal: Automatically test & build every commit, check live /api/health, and keep fast rollback ready.\njobs:\n  verify_release:\n    steps:\n      # Step 1: Verify types, code formatting, unit tests, and production bundle\n      - run: npm run lint && npm test && npm run build\n      # Step 2: Verify the deployed server responds 200 OK at /api/health\n      - run: curl -f https://staging.roleloop.in/api/health\n      # Safety Rule: Auto-stop & rollback immediately if 5xx error rate rises`;
+      return `# ${tag}\n# Goal: Automatically test & build every commit, check live /api/health, and keep fast rollback ready.\njobs:\n  verify_release:\n    runs-on: ubuntu-latest\n    steps:\n      # Step 1: Verify types, code formatting, unit tests, and production bundle\n      - run: npm run lint && npm test && npm run build\n      # Step 2: Verify the deployed server responds 200 OK at /api/health\n      - run: curl -f https://staging.roleloop.in/api/health\n      # Safety Rule: Auto-stop & rollback immediately if 5xx error rate rises`;
     case "prod_ops":
       return `Production Support & Stability Checklist (${tag}):\n1. Healthcheck Verification:\n   - Confirm GET /api/health returns 200 OK and ${e.endpoint} loads fast.\n2. Live Error Watch:\n   - Watch logs & metrics for 15 minutes after release to ensure zero 5xx spikes caused by ${e.badValue}.\n3. Fast Incident Recovery:\n   - If alerts trigger, roll back to the previous healthy release alias immediately before investigating root cause.`;
     case "ba":

@@ -41,8 +41,8 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Write a SQL query to validate why weekly conversion dropped after a checkout change.",
       "How do you resolve conflicting priorities between Sales and Engineering?",
     ],
-    learnHref: "/learn?track=backend&phase=1",
-    toolHref: "/tools?tab=jira",
+    learnHref: "/learn?track=pm&phase=1",
+    toolHref: "/tools?tool=jira",
     careerPaths: "Business Analyst -> Product Analyst -> Senior Product Manager",
   },
   po: {
@@ -70,8 +70,8 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Design a prioritization decision when capacity only fits 2 out of 5 urgent requests.",
       "Write Given/When/Then acceptance criteria for idempotent payment retries.",
     ],
-    learnHref: "/learn?track=backend&phase=1",
-    toolHref: "/tools?tab=jira",
+    learnHref: "/learn?track=pm&phase=1",
+    toolHref: "/tools?tool=jira",
     careerPaths: "Associate PM / PO -> Product Manager -> Group PM",
   },
   ui_ux: {
@@ -79,7 +79,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
     stageGroup: "2. Design & Architecture",
     headline: "Crafts intuitive user journeys across Mobile & Desktop—including loading, empty, and error states.",
     dayToDay: [
-      "Design responsive component layouts (375px mobile, 768px tablet, 1440px desktop) with accessible contrast.",
+      "Design responsive component layouts (360px mobile, 768px tablet, 1440px desktop) with accessible contrast.",
       "Define interactive states: hover, focus rings, disabled-while-submitting buttons, empty screens, and toast errors.",
       "Collaborate closely with Frontend engineers using reusable design tokens and spacing scales.",
     ],
@@ -99,8 +99,8 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "How do you hand off design tokens and error states cleanly to Frontend engineers?",
       "Explain WCAG AA contrast and why keyboard focus order matters.",
     ],
-    learnHref: "/learn?track=js_react&phase=1",
-    toolHref: "/tools?tab=figma",
+    learnHref: "/learn?track=web&phase=1",
+    toolHref: "/tools?tool=figma",
     careerPaths: "UI/UX Designer -> Product Designer -> Staff Design Lead",
   },
   designer: {
@@ -129,7 +129,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Explain cache stampede and how singleflight/jittered TTL stops DB overload.",
     ],
     learnHref: "/learn?track=sysdesign&phase=1",
-    toolHref: "/tools?tab=postman",
+    toolHref: "/tools?tool=postman",
     careerPaths: "Solution Architect -> Staff Software Engineer -> Principal Architect",
   },
   scrum_master: {
@@ -157,8 +157,8 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "What is the difference between Velocity and Throughput, and how can teams game story points?",
       "Walk through a real retrospective action item that sustainably reduced escaped defects.",
     ],
-    learnHref: "/learn?track=devops&phase=1",
-    toolHref: "/tools?tab=jira",
+    learnHref: "/learn?track=sdlc_adlc&phase=1",
+    toolHref: "/tools?tool=jira",
     careerPaths: "Scrum Master -> Agile Delivery Lead -> Engineering Manager",
   },
   frontend: {
@@ -215,8 +215,8 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Design an idempotent webhook processor and retry/DLQ mechanism at ₹0 extra infrastructure failure.",
       "Compare optimistic locking (`version`) vs pessimistic locking (`SELECT FOR UPDATE`).",
     ],
-    learnHref: "/learn?track=java&phase=1",
-    toolHref: "/tools?tab=pr",
+    learnHref: "/learn?track=backend&phase=1",
+    toolHref: "/tools?tool=github",
     careerPaths: "Backend Engineer -> Senior SDE -> Staff Engineer / Systems Architect",
   },
   data_eng: {
@@ -245,7 +245,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "How do you backfill 50M rows or drop a column in production with zero downtime?",
     ],
     learnHref: "/learn?track=sql&phase=1",
-    toolHref: "/tools?tab=sql",
+    toolHref: "/tools?tool=db",
     careerPaths: "Data / Database Engineer -> Senior Data Engineer -> Staff Data Architect",
   },
   security: {
@@ -273,8 +273,8 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Contrast XSS vs CSRF and explain which cookie flags & headers stop each.",
       "How do you verify webhook authenticity safely against replay and timing attacks?",
     ],
-    learnHref: "/learn?track=js_react&phase=14",
-    toolHref: "/tools?tab=security",
+    learnHref: "/learn?track=cybersec&phase=1",
+    toolHref: "/tools?tool=github",
     careerPaths: "AppSec Engineer -> Senior Security Engineer -> CISO / Security Architect",
   },
   manual_qa: {
@@ -302,8 +302,8 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "How do you report a flaky race condition bug so Backend engineers can reproduce it in 5 minutes?",
       "Difference between Severity and Priority with real examples.",
     ],
-    learnHref: "/learn?track=backend&phase=3",
-    toolHref: "/tools?tab=jira",
+    learnHref: "/learn?track=qa_security&phase=1",
+    toolHref: "/tools?tool=jira",
     careerPaths: "QA Engineer -> Senior QA Analyst -> QA Manager / SDET",
   },
   auto_qa: {
@@ -331,8 +331,8 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "A test passes locally 100% but fails 20% in CI—list your systematic debugging checklist.",
       "How do you structure the Testing Pyramid (Unit vs Integration vs E2E) for fast CI?",
     ],
-    learnHref: "/learn?track=devops&phase=3",
-    toolHref: "/tools?tab=ci",
+    learnHref: "/learn?track=qa_security&phase=1",
+    toolHref: "/tools?tool=github",
     careerPaths: "QA Automation / SDET -> Senior SDET -> Quality Engineering Lead",
   },
   test_lead: {
@@ -360,8 +360,8 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "How do you reduce manual regression time without increasing production escaped defects?",
       "Explain Requirement Traceability Matrix in agile rapid-delivery squads.",
     ],
-    learnHref: "/learn?track=devops&phase=3",
-    toolHref: "/tools?tab=ci",
+    learnHref: "/learn?track=qa_security&phase=1",
+    toolHref: "/tools?tool=sentry",
     careerPaths: "Test Lead -> QA Architect -> Director of Quality Engineering",
   },
   devops: {
@@ -390,7 +390,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "How do you shrink a 1.2GB Docker image down to 90MB and harden it?",
     ],
     learnHref: "/learn?track=devops&phase=1",
-    toolHref: "/tools?tab=ci",
+    toolHref: "/tools?tool=github",
     careerPaths: "DevOps Engineer -> Cloud Infrastructure Engineer -> Platform Architect",
   },
   prod_ops: {
@@ -419,7 +419,7 @@ export const ROLE_CAREER_GUIDES: Record<RoleId, RoleCareerGuide> = {
       "Design a blameless postmortem action plan after a connection-pool exhaustion outage.",
     ],
     learnHref: "/learn?track=devops&phase=8",
-    toolHref: "/tools?tab=sentry",
+    toolHref: "/tools?tool=sentry",
     careerPaths: "Production Support / SRE -> Senior SRE -> Principal Reliability Engineer",
   },
 };

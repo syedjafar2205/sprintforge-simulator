@@ -29,6 +29,7 @@ export interface AgentRunResult {
   text: string;
   object?: Record<string, unknown> | null;
   toolCalls: Array<{ toolName: string; args: unknown; result?: unknown }>;
+  internalActions?: Array<{ action: string; detail: string; ts: string }>;
   tokenUsage: WorkflowTokenUsage;
   provider: string;
   model: string;
@@ -61,7 +62,7 @@ function resolveRuntimeModelId(
     return isGroqKey ? "openai/gpt-oss-20b" : ["gpt", "4o", "mini"].join("-");
   }
   if (provider === "messages_v1" || trimmed === "roleloop-reasoner") {
-    return ["claude", "3", "5", "haiku", "latest"].join("-");
+    return "claude-haiku-4-5-20251001";
   }
   if (provider === "local_v1" || trimmed === "roleloop-local") {
     return "llama3.2";
@@ -280,7 +281,7 @@ export async function runWorkflowAgent(params: {
   const fullInstructions = `${resolvedSystemPrompt || "You are a helpful RoleLoop workflow AI agent."}${knowledgeInstructions}${structuredInstructions}`;
 
   const runSandboxFallback = async (): Promise<AgentRunResult> => {
-    const isUrgent = /urgent|friday|120|high|fail|critical|down|error|pro/i.test(resolvedUserPrompt);
+    const isUrgent = /\b(urgent|friday|120|high|fail(?:ed|ing)?|critical|down|error|pro\s+plan)\b/i.test(resolvedUserPrompt);
     const priorityVal = isUrgent ? "high" : "normal";
     const mcpNote = mcpEndpoints.length > 0 ? ` [${mcpEndpoints.length} MCP endpoint(s) attached]` : "";
     const kbSnippet =
@@ -347,7 +348,13 @@ export async function runWorkflowAgent(params: {
     // Use .chat() so @ai-sdk/openai sends /chat/completions instead of OpenAI-only /responses
     languageModel = chatClient.chat(runtimeModelId) as unknown as AgentModelConfig;
   } else if (provider === "messages_v1") {
-    const msgClient = createAnthropic({ apiKey });
+    if (customBaseUrl) {
+      await assertSafePublicTargetUrlWithDns(customBaseUrl);
+    }
+    const msgClient = createAnthropic({
+      apiKey,
+      ...(customBaseUrl ? { baseURL: customBaseUrl, fetch: noRedirectFetch } : {}),
+    });
     languageModel = msgClient(runtimeModelId) as unknown as AgentModelConfig;
   } else if (provider === "local_v1") {
     const localUrl = customBaseUrl || "https://localhost.invalid/v1";
@@ -359,7 +366,13 @@ export async function runWorkflowAgent(params: {
     });
     languageModel = compat.chat(runtimeModelId) as unknown as AgentModelConfig;
   } else {
-    const flashClient = createGoogleGenerativeAI({ apiKey });
+    if (customBaseUrl) {
+      await assertSafePublicTargetUrlWithDns(customBaseUrl);
+    }
+    const flashClient = createGoogleGenerativeAI({
+      apiKey,
+      ...(customBaseUrl ? { baseURL: customBaseUrl, fetch: noRedirectFetch } : {}),
+    });
     languageModel = flashClient(runtimeModelId) as unknown as AgentModelConfig;
   }
 
@@ -465,6 +478,7 @@ export async function runWorkflowAgent(params: {
     text,
     object: parsedObj,
     toolCalls,
+    ...(internalActionSink.length > 0 ? { internalActions: internalActionSink } : {}),
     tokenUsage: {
       promptTokens,
       completionTokens,

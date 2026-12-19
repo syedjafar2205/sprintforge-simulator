@@ -192,7 +192,16 @@ describe("Spaced Repetition Queue, Proof Cards & Adaptive Onboarding", () => {
       resumeBullets: [],
     });
     expect(defData.phone).toBe("+91 00000 00000");
-    expect(evaluateAtsResumeScore(defData).score).toBeGreaterThanOrEqual(95);
+    expect(defData.email).toBe("");
+    // Placeholder phone & missing email should not award full Contact points until filled in.
+    expect(evaluateAtsResumeScore(defData).score).toBeLessThan(95);
+    expect(
+      evaluateAtsResumeScore({
+        ...defData,
+        email: "priya.sharma@vitstudent.ac.in",
+        phone: "+91 98765 43210",
+      }).score
+    ).toBeGreaterThanOrEqual(95);
   });
 
   it("generates zero-knowledge symbol explanations, interactive cases & sanity check per lesson", () => {

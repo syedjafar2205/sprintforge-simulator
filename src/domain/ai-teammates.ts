@@ -162,7 +162,7 @@ export function buildAiTeamChatReplies(input: {
     ];
   }
 
-  if (/@ananya|\bfe\b|frontend|ui|css|mobile|button|screen|layout|react/i.test(lower)) {
+  if (/@ananya|\bfe\b|frontend|\bui\b|\bcss\b|mobile|button|screen|layout|react/i.test(lower)) {
     return [
       {
         userId: "bot-fe",
@@ -174,7 +174,7 @@ export function buildAiTeamChatReplies(input: {
     ];
   }
 
-  if (/@kavya|security|auth|token|xss|sql|injection|permission|role/i.test(lower)) {
+  if (/@kavya|security|auth|token|\bxss\b|\bsql\b|injection|permission|role/i.test(lower)) {
     return [
       {
         userId: "bot-sec",
@@ -186,7 +186,7 @@ export function buildAiTeamChatReplies(input: {
     ];
   }
 
-  if (/@rohan|devops|deploy|docker|ci|pipeline|health|latency|prod/i.test(lower)) {
+  if (/@rohan|devops|deploy|docker|\bci\b|pipeline|health|latency|\bprod\b/i.test(lower)) {
     return [
       {
         userId: "bot-devops",
@@ -198,7 +198,7 @@ export function buildAiTeamChatReplies(input: {
     ];
   }
 
-  if (/@priya|\bpm\b|requirement|scope|spec|story|ticket/i.test(lower)) {
+  if (/@priya|\bpm\b|requirement|scope|\bspecs?\b|story|ticket/i.test(lower)) {
     return [
       {
         userId: "bot-pm",

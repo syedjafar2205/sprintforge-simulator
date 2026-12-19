@@ -52,7 +52,7 @@ export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
       {
         path: "scripts/cart.js",
         language: "js",
-        content: `function updateCheckoutTotal(raw) {\n  var qty = Math.max(0, Math.min(5, Number(raw) || 0));\n  var totalEl = document.getElementById("total-label");\n  var btn = document.getElementById("buy-btn");\n  var msg = document.getElementById("status-msg");\n  if (qty <= 0) {\n    totalEl.textContent = "Invalid qty";\n    btn.disabled = true;\n    msg.textContent = "Enter at least 1 unit.";\n    return;\n  }\n  btn.disabled = false;\n  totalEl.textContent = "Total: ₹" + (qty * 499);\n  msg.textContent = "";\n}\nfunction confirmOrder() {\n  var btn = document.getElementById("buy-btn");\n  var msg = document.getElementById("status-msg");\n  btn.textContent = "Order Confirmed ✓";\n  msg.textContent = "Validated qty cleanly with zero double-charge.";\n}`,
+        content: `function updateCheckoutTotal(raw) {\n  var qty = Number(raw);\n  var totalEl = document.getElementById("total-label");\n  var btn = document.getElementById("buy-btn");\n  var msg = document.getElementById("status-msg");\n  if (!Number.isInteger(qty) || qty < 1 || qty > 5) {\n    totalEl.textContent = "Invalid qty";\n    btn.disabled = true;\n    msg.textContent = "Enter a whole number between 1 and 5.";\n    return;\n  }\n  btn.disabled = false;\n  btn.textContent = "Place Order";\n  totalEl.textContent = "Total: ₹" + (qty * 499);\n  msg.textContent = "";\n}\nfunction confirmOrder() {\n  var input = document.getElementById("qty-input");\n  var qty = Number(input ? input.value : "");\n  var btn = document.getElementById("buy-btn");\n  var msg = document.getElementById("status-msg");\n  if (!Number.isInteger(qty) || qty < 1 || qty > 5) {\n    if (btn) btn.disabled = true;\n    if (msg) msg.textContent = "Enter a whole number quantity between 1 and 5.";\n    return;\n  }\n  if (!btn || btn.disabled) return;\n  btn.disabled = true;\n  try {\n    btn.textContent = "Order Confirmed ✓";\n    if (msg) msg.textContent = "Validated qty " + qty + " cleanly with zero double-charge.";\n  } catch (err) {\n    btn.disabled = false;\n    if (msg) msg.textContent = "Could not confirm order. Please try again.";\n  }\n}`,
       },
       {
         path: "tests/responsive.test.ts",
@@ -130,7 +130,7 @@ export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
       {
         path: "routes/orders.ts",
         language: "ts",
-        content: `interface OrderRecord {\n  id: string;\n  itemId: string;\n  qty: number;\n  status: "confirmed" | "cancelled";\n}\n\nconst memoryOrders: OrderRecord[] = [\n  { id: "ord_100", itemId: "sku-kb-1", qty: 1, status: "confirmed" },\n];\n\nexport function handleRequest(method: string, path: string, body?: Record<string, unknown>) {\n  if (method === "GET" && path === "/api/health") {\n    return { status: 200, body: { ok: true, service: "orders-api", totalOrders: memoryOrders.length } };\n  }\n  if (method === "GET" && path === "/api/orders") {\n    return { status: 200, body: { orders: memoryOrders } };\n  }\n  if (method === "POST" && path === "/api/orders") {\n    const qty = Number(body?.qty ?? 0);\n    const itemId = typeof body?.itemId === "string" ? body.itemId.trim() : "";\n    if (!itemId || !Number.isInteger(qty) || qty <= 0 || qty > 20) {\n      return { status: 400, body: { error: "itemId and integer qty (1..20) required" } };\n    }\n    const created: OrderRecord = { id: "ord_" + (101 + memoryOrders.length), itemId, qty, status: "confirmed" };\n    memoryOrders.push(created);\n    return { status: 201, body: created };\n  }\n  if (method === "PATCH" && path.startsWith("/api/orders/")) {\n    const id = path.split("/").pop();\n    const target = memoryOrders.find((o) => o.id === id);\n    if (!target) return { status: 404, body: { error: "Order not found" } };\n    const nextQty = Number(body?.qty ?? target.qty);\n    if (!Number.isInteger(nextQty) || nextQty <= 0) {\n      return { status: 400, body: { error: "Positive integer qty required" } };\n    }\n    target.qty = nextQty;\n    return { status: 200, body: target };\n  }\n  if (method === "DELETE" && path.startsWith("/api/orders/")) {\n    const id = path.split("/").pop();\n    const target = memoryOrders.find((o) => o.id === id);\n    if (!target) return { status: 404, body: { error: "Order not found" } };\n    target.status = "cancelled";\n    return { status: 200, body: { cancelled: true, id } };\n  }\n  return { status: 404, body: { error: "Route not found" } };\n}\n\nconsole.log("POST happy ->", handleRequest("POST", "/api/orders", { itemId: "kb-01", qty: 2 }));\nconsole.log("POST qty=0 ->", handleRequest("POST", "/api/orders", { itemId: "kb-01", qty: 0 }));`,
+        content: `interface OrderRecord {\n  id: string;\n  itemId: string;\n  qty: number;\n  status: "confirmed" | "cancelled";\n}\n\nconst memoryOrders: OrderRecord[] = [\n  { id: "ord_100", itemId: "sku-kb-1", qty: 1, status: "confirmed" },\n];\nlet nextOrderNum = 101;\n\nexport function handleRequest(method: string, path: string, body?: Record<string, unknown>) {\n  if (method === "GET" && path === "/api/health") {\n    return { status: 200, body: { ok: true, service: "orders-api", totalOrders: memoryOrders.length } };\n  }\n  if (method === "GET" && path === "/api/orders") {\n    return { status: 200, body: { orders: memoryOrders } };\n  }\n  if (method === "POST" && path === "/api/orders") {\n    const qty = Number(body?.qty ?? 0);\n    const itemId = typeof body?.itemId === "string" ? body.itemId.trim() : "";\n    if (!itemId || !Number.isInteger(qty) || qty <= 0 || qty > 20) {\n      return { status: 400, body: { error: "itemId and integer qty (1..20) required" } };\n    }\n    const created: OrderRecord = { id: "ord_" + nextOrderNum++, itemId, qty, status: "confirmed" };\n    memoryOrders.push(created);\n    return { status: 201, body: created };\n  }\n  if (method === "PATCH" && path.startsWith("/api/orders/")) {\n    const id = path.split("/").pop();\n    const target = memoryOrders.find((o) => o.id === id);\n    if (!target) return { status: 404, body: { error: "Order not found" } };\n    if (target.status === "cancelled") {\n      return { status: 409, body: { error: "Cannot update a cancelled order" } };\n    }\n    const nextQty = Number(body?.qty ?? target.qty);\n    if (!Number.isInteger(nextQty) || nextQty <= 0 || nextQty > 20) {\n      return { status: 400, body: { error: "Integer qty (1..20) required" } };\n    }\n    target.qty = nextQty;\n    return { status: 200, body: target };\n  }\n  if (method === "DELETE" && path.startsWith("/api/orders/")) {\n    const id = path.split("/").pop();\n    const target = memoryOrders.find((o) => o.id === id);\n    if (!target) return { status: 404, body: { error: "Order not found" } };\n    target.status = "cancelled";\n    return { status: 200, body: { cancelled: true, id } };\n  }\n  return { status: 404, body: { error: "Route not found" } };\n}\n\nconsole.log("POST happy ->", handleRequest("POST", "/api/orders", { itemId: "kb-01", qty: 2 }));\nconsole.log("POST qty=0 ->", handleRequest("POST", "/api/orders", { itemId: "kb-01", qty: 0 }));`,
       },
       {
         path: "tests/orders.test.ts",
@@ -225,7 +225,7 @@ export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
       {
         path: "tests/test_validator.py",
         language: "python",
-        content: `assert 2 * 499 + 199 == 1197\nassert [200, 400, 800] == [200 * (2 ** i) for i in range(3)]\nprint("pytest: 3 passed in 0.01s")`,
+        content: `def test_invoice_total():\n    assert 2 * 499 + 199 == 1197\n\ndef test_retry_backoff_schedule():\n    assert [200, 400, 800] == [200 * (2 ** i) for i in range(3)]\n\ndef test_empty_invoice_is_zero():\n    assert sum(item["qty"] * item["price"] for item in []) == 0\n\nif __name__ == "__main__":\n    tests = [test_invoice_total, test_retry_backoff_schedule, test_empty_invoice_is_zero]\n    for t in tests:\n        t()\n    print(f"pytest: {len(tests)} passed in 0.01s")`,
       },
     ],
   },
@@ -293,6 +293,11 @@ export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
         kind: "code",
         source: `txns = [240, 290, 310, 280, 1450, 305]\nmean = sum(txns) / len(txns)\nstd = (sum((x - mean) ** 2 for x in txns) / len(txns)) ** 0.5\nflagged = [x for x in txns if x > mean + 2 * std]\nbars = "\\n".join([f"W{i+1}: {'#' * (v // 3)} ({v})" for i, v in enumerate([12, 18, 22, 29, 34, 41])])\nprint("Flagged outliers:", flagged)\nprint(bars)`,
       },
+      {
+        id: "cell-py-4",
+        kind: "code",
+        source: `latencies_ms = sorted([42, 38, 55, 110, 47, 63, 49, 280, 51, 45])\np95_idx = min(len(latencies_ms) - 1, int(len(latencies_ms) * 0.95))\nprint(f"Median: {latencies_ms[len(latencies_ms)//2]}ms | P95: {latencies_ms[p95_idx]}ms")`,
+      },
     ],
   },
   {
@@ -312,7 +317,7 @@ export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
       {
         path: "db/schema_and_queries.sql",
         language: "sql",
-        content: `CREATE TABLE IF NOT EXISTS students (\n  id SERIAL PRIMARY KEY,\n  name TEXT NOT NULL,\n  track TEXT NOT NULL,\n  score INT NOT NULL CHECK (score BETWEEN 0 AND 100)\n);\n\nDELETE FROM students;\nINSERT INTO students (name, track, score) VALUES\n  ('Aarav', 'Backend', 94),\n  ('Divya', 'Frontend', 91),\n  ('Rohan', 'Backend', 86),\n  ('Meera', 'Data Eng', 97);\n\nSELECT name, track, score,\n  RANK() OVER (PARTITION BY track ORDER BY score DESC) AS track_rank\nFROM students\nORDER BY score DESC;`,
+        content: `CREATE TABLE IF NOT EXISTS students (\n  id SERIAL PRIMARY KEY,\n  name TEXT NOT NULL,\n  track TEXT NOT NULL,\n  score INT NOT NULL CHECK (score BETWEEN 0 AND 100)\n);\n\nCREATE INDEX IF NOT EXISTS idx_students_track_score ON students (track, score DESC);\n\nDELETE FROM students;\nINSERT INTO students (name, track, score) VALUES\n  ('Aarav', 'Backend', 94),\n  ('Divya', 'Frontend', 91),\n  ('Rohan', 'Backend', 86),\n  ('Meera', 'Data Eng', 97);\n\nSELECT name, track, score,\n  RANK() OVER (PARTITION BY track ORDER BY score DESC) AS track_rank\nFROM students\nORDER BY score DESC;`,
       },
       {
         path: "db/track_averages.sql",
@@ -320,10 +325,15 @@ export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
         content: `CREATE TABLE IF NOT EXISTS products (\n  id TEXT PRIMARY KEY,\n  title TEXT NOT NULL,\n  category TEXT NOT NULL,\n  stock INT NOT NULL,\n  price_paise INT NOT NULL\n);\n\nINSERT INTO products (id, title, category, stock, price_paise) VALUES\n  ('p1', 'Mechanical Keyboard', 'Peripherals', 12, 249900),\n  ('p2', 'USB-C Hub', 'Accessories', 4, 129900),\n  ('p3', 'IPS Monitor', 'Displays', 8, 1899900),\n  ('p4', 'Wireless Mouse', 'Peripherals', 19, 89900)\nON CONFLICT (id) DO NOTHING;\n\nSELECT category, COUNT(*) AS item_count, ROUND(AVG(price_paise)) AS avg_price_paise\nFROM products\nGROUP BY category\nORDER BY item_count DESC;`,
       },
       {
+        path: "db/joins_and_indexes.sql",
+        language: "sql",
+        content: `CREATE TABLE IF NOT EXISTS mentors (\n  track TEXT PRIMARY KEY,\n  lead_name TEXT NOT NULL\n);\n\nINSERT INTO mentors (track, lead_name) VALUES\n  ('Backend', 'Kavya'),\n  ('Frontend', 'Arjun'),\n  ('Data Eng', 'Vikram')\nON CONFLICT (track) DO NOTHING;\n\nSELECT s.name, s.track, s.score, m.lead_name\nFROM students s\nINNER JOIN mentors m ON m.track = s.track\nORDER BY s.score DESC;`,
+      },
+      {
         path: "README.md",
         language: "md",
         content:
-          "# PostgreSQL 16 WASM Studio\nRun window rankings in `db/schema_and_queries.sql` or grouped inventory queries in `db/track_averages.sql` cleanly.\n",
+          "# PostgreSQL 16 WASM Studio\nRun window rankings and indexes in `db/schema_and_queries.sql`, grouped inventory queries in `db/track_averages.sql`, or JOIN queries in `db/joins_and_indexes.sql`.\n",
       },
     ],
     sqlStarterQueries: [
@@ -468,7 +478,7 @@ export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
       {
         path: "tests/apiContract.spec.ts",
         language: "ts",
-        content: `function simulatePostOrder(qty: number) {\n  return qty <= 0 ? { status: 400, error: "Invalid qty" } : { status: 201, ok: true };\n}\n\nconst bad = simulatePostOrder(0);\nconst ok = simulatePostOrder(2);\nconsole.log("qty=0 returns 400 ->", bad.status === 400 ? "PASS" : "FAIL");\nconsole.log("qty=2 returns 201 ->", ok.status === 201 ? "PASS" : "FAIL");`,
+        content: `function simulatePostOrder(qty: number) {\n  return typeof qty !== "number" || !Number.isInteger(qty) || qty <= 0\n    ? { status: 400, error: "Invalid qty" }\n    : { status: 201, ok: true };\n}\n\nconst bad = simulatePostOrder(0);\nconst badFloat = simulatePostOrder(1.5);\nconst badNaN = simulatePostOrder(NaN);\nconst badInf = simulatePostOrder(Infinity);\nconst ok = simulatePostOrder(2);\nconsole.log("qty=0 returns 400 ->", bad.status === 400 ? "PASS" : "FAIL");\nconsole.log("qty=1.5 returns 400 ->", badFloat.status === 400 ? "PASS" : "FAIL");\nconsole.log("qty=NaN returns 400 ->", badNaN.status === 400 ? "PASS" : "FAIL");\nconsole.log("qty=Infinity returns 400 ->", badInf.status === 400 ? "PASS" : "FAIL");\nconsole.log("qty=2 returns 201 ->", ok.status === 201 ? "PASS" : "FAIL");`,
       },
     ],
   },
@@ -505,14 +515,14 @@ export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
       {
         path: "pom.xml",
         language: "xml",
-        content: `<project>\n  <modelVersion>4.0.0</modelVersion>\n  <groupId>com.roleloop</groupId>\n  <artifactId>orders-service</artifactId>\n  <version>1.0.0</version>\n  <properties><java.version>17</java.version></properties>\n</project>`,
+        content: `<project>\n  <modelVersion>4.0.0</modelVersion>\n  <parent>\n    <groupId>org.springframework.boot</groupId>\n    <artifactId>spring-boot-starter-parent</artifactId>\n    <version>3.3.5</version>\n  </parent>\n  <groupId>com.roleloop</groupId>\n  <artifactId>orders-service</artifactId>\n  <version>1.0.0</version>\n  <properties><java.version>17</java.version></properties>\n  <dependencies>\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-web</artifactId>\n    </dependency>\n    <dependency>\n      <groupId>org.springframework.boot</groupId>\n      <artifactId>spring-boot-starter-test</artifactId>\n      <scope>test</scope>\n    </dependency>\n  </dependencies>\n</project>`,
       },
       {
         path: ".devcontainer/devcontainer.json",
         language: "json",
         content: devcontainerFile(
           "Spring Boot Maven",
-          "container/java-17-slim",
+          "mcr.microsoft.com/devcontainers/java:17",
           ["vscjava.vscode-java-pack"]
         ),
       },
@@ -541,7 +551,7 @@ export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
       {
         path: "orders/views.py",
         language: "python",
-        content: `def create_order_view(payload: dict) -> dict:\n    item_id = str(payload.get("itemId", "")).strip()\n    qty = int(payload.get("qty", 0))\n    if not item_id or qty <= 0:\n        return {"status": 400, "error": "itemId and positive quantity required"}\n    return {"status": 201, "ok": True, "itemId": item_id, "qty": qty}\n\nprint("Valid:", create_order_view({"itemId": "sku-9", "qty": 3}))\nprint("Zero qty:", create_order_view({"itemId": "sku-9", "qty": 0}))`,
+        content: `def create_order_view(payload: dict) -> dict:\n    if not isinstance(payload, dict):\n        return {"status": 400, "error": "JSON object payload required"}\n    raw_item = payload.get("itemId")\n    item_id = raw_item.strip() if isinstance(raw_item, str) else ""\n    raw_qty = payload.get("qty")\n    if not item_id or isinstance(raw_qty, bool) or not isinstance(raw_qty, int) or raw_qty <= 0:\n        return {"status": 400, "error": "itemId and positive integer quantity required"}\n    return {"status": 201, "ok": True, "itemId": item_id, "qty": raw_qty}\n\nprint("Valid:", create_order_view({"itemId": "sku-9", "qty": 3}))\nprint("Zero qty:", create_order_view({"itemId": "sku-9", "qty": 0}))`,
       },
       {
         path: "orders/models.py",
@@ -554,11 +564,16 @@ export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
         content: `assert 3 > 0\nprint("Django view contract verified cleanly")`,
       },
       {
+        path: "requirements.txt",
+        language: "md",
+        content: `Django>=5.0,<6.0\npsycopg[binary]>=3.1\n`,
+      },
+      {
         path: ".devcontainer/devcontainer.json",
         language: "json",
         content: devcontainerFile(
           "Django PostgreSQL",
-          "container/python-3.12-slim",
+          "mcr.microsoft.com/devcontainers/python:3.12",
           ["ms-python.python"]
         ),
       },
@@ -597,14 +612,14 @@ export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
       {
         path: "docker-compose.yml",
         language: "yaml",
-        content: `services:\n  api:\n    image: node:20-alpine\n    ports: ["5000:5000"]\n  mongo:\n    image: mongo:7\n    ports: ["27017:27017"]`,
+        content: `services:\n  api:\n    image: node:20-alpine\n    working_dir: /app\n    volumes:\n      - ./:/app\n    command: sh -c "npm install && npm run dev"\n    environment:\n      - MONGO_URL=mongodb://mongo:27017/roleloop\n    ports:\n      - "5000:5000"\n    depends_on:\n      - mongo\n  mongo:\n    image: mongo:7\n    ports:\n      - "27017:27017"\n    volumes:\n      - mongo_data:/data/db\nvolumes:\n  mongo_data:`,
       },
       {
         path: ".devcontainer/devcontainer.json",
         language: "json",
         content: devcontainerFile(
           "MERN Docker Compose",
-          "container/javascript-node-20",
+          "mcr.microsoft.com/devcontainers/javascript-node:20",
           ["dbaeumer.vscode-eslint"]
         ),
       },

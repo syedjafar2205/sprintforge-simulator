@@ -199,7 +199,7 @@ export function buildDefaultAtsResumeData(
     fullName: cleanName,
     headlineRole,
     phone: "+91 00000 00000",
-    email: `${seed.username.toLowerCase().replace(/[^a-z0-9._-]/g, "")}@gmail.com`,
+    email: "",
     locationText: "India",
     links: `linkedin.com/in/${seed.username} | ${proofUrl}`,
     accentColor: "#0891B2",
@@ -325,6 +325,29 @@ function countWordsInResume(data: AtsResumeData): number {
     .filter(Boolean).length;
 }
 
+const PLACEHOLDER_PHONE_RE = /^(?:0+|1234567890|9876543210|(\d)\1{9,})$/;
+const PLACEHOLDER_EMAIL_RE =
+  /(?:@example\.(?:com|org|net)|@test(?:mail)?\.(?:com|in)|@yourdomain\.|@placeholder\.|^(?:your[-_.]?email|you|name|email|test|user|demo|sample|placeholder)@)/i;
+
+function isRealContactEmail(raw: string): boolean {
+  const email = raw.trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return false;
+  if (PLACEHOLDER_EMAIL_RE.test(email)) return false;
+  return true;
+}
+
+function isRealContactPhone(raw: string): boolean {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length < 10) return false;
+  const local = digits.slice(-10);
+  if (PLACEHOLDER_PHONE_RE.test(local)) return false;
+  if (digits.includes("0000000")) return false;
+  return true;
+}
+
+const QUANTIFIED_METRIC_RE =
+  /(?:[₹$€£]\s*\d+(?:,\d+)*(?:\.\d+)?|\b\d+(?:,\d+)*(?:\.\d+)?(?:\s*(?:%|x\b|ms\b|sec(?:onds?)?\b|s\b|mins?\b|hrs?\b|hours?\b|days?\b|req\/s\b|rps\b|qps\b|k\b|m\b|bn\b|users?\b|accounts?\b|students?\b|customers?\b|clients?\b|rows?\b|records?\b|endpoints?\b|apis?\b|bugs?\b|defects?\b|tests?\b|roles?\b|requests?\b|orders?\b|queries\b|repos?\b|prs?\b)|\+(?=\s|$|[,.)*])|\/(?:10|100)\b)|\bp9[59]\s*[<>=~:]?\s*\d+(?:\.\d+)?\s*(?:ms|s)\b)/i;
+
 /**
  * Real-time deterministic ATS & 1-Page A4 readiness audit (0-100).
  * Scores continuously based on real content density, quantified impact, verb strength,
@@ -355,8 +378,8 @@ export function evaluateAtsResumeScore(
   // 1. Contact & Links (15 pts)
   let contactPts = 0;
   if (data.fullName.trim().length >= 3) contactPts += 4;
-  if (/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(data.email.trim())) contactPts += 4;
-  if (data.phone.replace(/\D/g, "").length >= 10) contactPts += 3;
+  if (isRealContactEmail(data.email)) contactPts += 4;
+  if (isRealContactPhone(data.phone)) contactPts += 3;
   if (data.links.trim().length >= 8) contactPts += 4;
 
   // 2. Experience & Project Depth (25 pts)
@@ -375,9 +398,7 @@ export function evaluateAtsResumeScore(
 
   // 3. Quantified Impact Ratio (20 pts)
   const metricBullets = activeBullets.filter((b) =>
-    /\d+(\.\d+)?(%|ms|s|x|\+|k|m|\/10|\/100|\s+(users|accounts|rows|endpoints|bugs|tests|roles|requests))?/i.test(
-      b
-    )
+    QUANTIFIED_METRIC_RE.test(b)
   ).length;
   const targetMetricRatio = bulletCount > 0 ? metricBullets / bulletCount : 0;
   const metricsPts =
@@ -628,6 +649,16 @@ const COMMON_ATS_KEYWORDS = [
   "authentication", "jwt", "testing", "system design", "microservices", "agile",
 ];
 
+function escapeRegex(raw: string): string {
+  return raw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function hasSkillKeyword(text: string, kw: string): boolean {
+  const escaped = escapeRegex(kw.toLowerCase());
+  const re = new RegExp(`(?:^|[^a-z0-9])${escaped}(?=$|[^a-z0-9])`, "i");
+  return re.test(text);
+}
+
 export function analyzeResumeAgainstJd(
   data: AtsResumeData,
   jdText: string
@@ -645,12 +676,14 @@ export function analyzeResumeAgainstJd(
     .replace(/\*\*/g, "")
     .toLowerCase();
 
-  const targetKeywords = COMMON_ATS_KEYWORDS.filter((kw) => jdLow.includes(kw));
+  const targetKeywords = COMMON_ATS_KEYWORDS.filter((kw) =>
+    hasSkillKeyword(jdLow, kw)
+  );
   if (targetKeywords.length === 0) {
     return { matchPct: 0, matched: [], missing: [] };
   }
-  const matched = targetKeywords.filter((kw) => resumeBlob.includes(kw));
-  const missing = targetKeywords.filter((kw) => !resumeBlob.includes(kw));
+  const matched = targetKeywords.filter((kw) => hasSkillKeyword(resumeBlob, kw));
+  const missing = targetKeywords.filter((kw) => !hasSkillKeyword(resumeBlob, kw));
   const matchPct = Math.round((matched.length / targetKeywords.length) * 100);
   return { matchPct, matched, missing };
 }

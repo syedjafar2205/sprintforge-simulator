@@ -1,4 +1,4 @@
-import { getDomainEntity } from "./expected-vault";
+import { getDomainEntity, getEntityFieldMeta } from "./expected-vault";
 import type { PreferredProjectLanguage, RoleId } from "./types";
 
 export interface GuidedBlankItem {
@@ -52,6 +52,7 @@ export function buildGuidedBlankTemplate(params: {
   } = params;
 
   const e = getDomainEntity(projectNumber, trackName);
+  const fm = getEntityFieldMeta(e);
   const colName = toSnake(e.field) || "qty";
   const safeFn = toSnake(e.table) || "records";
   const classPrefix = toPascal(e.shortName);
@@ -98,16 +99,22 @@ export function buildGuidedBlankTemplate(params: {
           `// ${tag} · Java + Selenium QA`,
           `import org.openqa.selenium.By;`,
           `import org.openqa.selenium.WebDriver;`,
+          `import org.openqa.selenium.chrome.ChromeDriver;`,
           `import org.testng.Assert;`,
           `import org.testng.annotations.Test;`,
           ``,
           `public class ${classPrefix}SeleniumTest {`,
           `  @Test`,
-          `  public void testInvalidInputShowsAlert(WebDriver driver) {`,
-          `    driver.get("https://staging.roleloop.in");`,
-          `    driver.findElement(By.cssSelector("button")).click();`,
-          `    String alertText = driver.findElement(By.cssSelector(/* BLANK 1: Selector for error alert */ ____)).getText();`,
-          `    Assert.assertEquals(alertText.isEmpty(), /* BLANK 2: Expected isEmpty() when alert is visible */ ____);`,
+          `  public void testInvalidInputShowsAlert() {`,
+          `    WebDriver driver = new ChromeDriver();`,
+          `    try {`,
+          `      driver.get("https://staging.roleloop.in");`,
+          `      driver.findElement(By.cssSelector("button")).click();`,
+          `      String alertText = driver.findElement(By.cssSelector(/* BLANK 1: Selector for error alert */ ____)).getText();`,
+          `      Assert.assertEquals(alertText.isEmpty(), /* BLANK 2: Expected isEmpty() when alert is visible */ ____);`,
+          `    } finally {`,
+          `      driver.quit();`,
+          `    }`,
           `  }`,
           `}`,
         ].join("\n"),
@@ -161,25 +168,28 @@ export function buildGuidedBlankTemplate(params: {
 
   if (roleId === "backend") {
     if (preferredLanguage === "python") {
+      const needsMath = fm.fieldType === "float" || fm.fieldType === "temp_celsius";
+      const pyGuardExpr = fm.pyGuard(colName);
       return {
         templateCode: [
           `# ${tag} · Python FastAPI Backend`,
-          `def validate_${safeFn}(${colName}: int) -> dict:`,
-          `    # BLANK 1: Block 0 or negative ${colName} (${e.shortBad})`,
+          ...(needsMath ? [`import math`, ``] : []),
+          `def validate_${safeFn}(${colName}: ${fm.pyType}) -> dict:`,
+          `    # BLANK 1: Reject invalid ${colName} (${fm.badLabel} / ${e.shortBad})`,
           `    if ____:`,
           `        return {"status": 400, "error": "Invalid ${colName}: blocked ${e.shortBad}"}`,
           `    # BLANK 2: Return HTTP 201 Created for ${e.table}`,
           `    return {"status": ____, "ok": True, "table": "${e.table}"}`,
           ``,
-          `print("Valid:", validate_${safeFn}(2))`,
-          `print("Invalid:", validate_${safeFn}(0))`,
+          `print("Valid:", validate_${safeFn}(${fm.exampleJson}))`,
+          `print("Invalid:", validate_${safeFn}(${fm.invalidJson}))`,
         ].join("\n"),
         blanks: [
           {
             id: "blank-1",
             label: "Input Guard Condition",
-            hint: `Reject zero or negative input with ${colName} <= 0.`,
-            answerSnippet: `${colName} <= 0`,
+            hint: `Reject invalid ${fm.fieldType} input with ${pyGuardExpr}.`,
+            answerSnippet: pyGuardExpr,
           },
           {
             id: "blank-2",
@@ -192,6 +202,20 @@ export function buildGuidedBlankTemplate(params: {
     }
 
     if (preferredLanguage === "java") {
+      const javaExtract =
+        fm.fieldType === "string"
+          ? `Object raw = body != null ? body.get("${e.field}") : null;\n    String val = raw instanceof String s ? s.trim() : "";`
+          : fm.fieldType === "float" || fm.fieldType === "temp_celsius"
+            ? `Object raw = body != null ? body.get("${e.field}") : null;\n    Double val = raw instanceof Number n && Double.isFinite(n.doubleValue()) ? n.doubleValue() : null;`
+            : `Object raw = body != null ? body.get("${e.field}") : null;\n    Integer val = raw instanceof Number n && Double.isFinite(n.doubleValue()) && Math.floor(n.doubleValue()) == n.doubleValue() ? n.intValue() : null;`;
+      const javaGuard =
+        fm.fieldType === "string"
+          ? "val.isEmpty()"
+          : fm.fieldType === "float"
+            ? "val == null || val < 0.0 || val > 1.0"
+            : fm.fieldType === "temp_celsius"
+              ? "val == null || val < -50.0 || val > 100.0"
+              : "val == null || val <= 0";
       return {
         templateCode: [
           `// ${tag} · Java Spring Boot Backend`,
@@ -200,8 +224,8 @@ export function buildGuidedBlankTemplate(params: {
           `public class ${classPrefix}Controller {`,
           `  @PostMapping`,
           `  public ResponseEntity<?> create(@RequestBody Map<String, Object> body) {`,
-          `    int val = body != null && body.get("${e.field}") instanceof Number n ? n.intValue() : 0;`,
-          `    if (/* BLANK 1: Reject 0 or negative input */ ____) {`,
+          `    ${javaExtract}`,
+          `    if (/* BLANK 1: Reject invalid ${fm.fieldType} input */ ____) {`,
           `      return ResponseEntity.status(400).body(Map.of("error", "Blocked ${e.shortBad}"));`,
           `    }`,
           `    return ResponseEntity.status(/* BLANK 2: Success HTTP 201 status */ ____).body(Map.of("ok", true, "table", "${e.table}"));`,
@@ -212,8 +236,8 @@ export function buildGuidedBlankTemplate(params: {
           {
             id: "blank-1",
             label: "Input Guard Condition",
-            hint: `Check val <= 0 before saving to ${e.table}.`,
-            answerSnippet: "val <= 0",
+            hint: `Check ${javaGuard} before saving to ${e.table}.`,
+            answerSnippet: javaGuard,
           },
           {
             id: "blank-2",
@@ -226,23 +250,27 @@ export function buildGuidedBlankTemplate(params: {
     }
 
     if (preferredLanguage === "sql") {
+      const txGuard = `!input || ${fm.tsGuard(`input.${e.field}`)}`;
       return {
         templateCode: [
           `// ${tag} · Transactional Backend + SQL`,
-          `export async function handleTransaction(input: { ${e.field}: number }) {`,
-          `  if (/* BLANK 1: Reject missing or <= 0 input */ ____) {`,
+          `export async function handleTransaction(input: { ${e.field}: ${fm.tsType} }) {`,
+          `  if (/* BLANK 1: Reject missing or invalid ${e.field} (${fm.fieldType}) */ ____) {`,
           `    return { status: 400, error: "Blocked ${e.shortBad} before SQL insert" };`,
           `  }`,
           `  return { status: /* BLANK 2: Success status 201 */ ____, ok: true, table: "${e.table}" };`,
           `}`,
-          `console.log(handleTransaction({ ${e.field}: 2 }));`,
+          `async function runDemo() {`,
+          `  console.log(await handleTransaction({ ${e.field}: ${fm.exampleJson} }));`,
+          `}`,
+          `void runDemo();`,
         ].join("\n"),
         blanks: [
           {
             id: "blank-1",
             label: "Transaction Input Guard",
-            hint: `Check !input || input.${e.field} <= 0 before starting SQL.`,
-            answerSnippet: `!input || input.${e.field} <= 0`,
+            hint: `Check ${txGuard} before starting SQL.`,
+            answerSnippet: txGuard,
           },
           {
             id: "blank-2",
@@ -287,8 +315,9 @@ export function buildGuidedBlankTemplate(params: {
         templateCode: [
           `// ${tag} · JS/TS PATCH Handler`,
           `export async function PATCH(req: Request) {`,
-          `  const { id } = await req.json();`,
-          `  if (/* BLANK 1: Reject missing record id */ ____) {`,
+          `  const body = await req.json().catch(() => null);`,
+          `  const id = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>).id : null;`,
+          `  if (/* BLANK 1: Reject missing or blank record id */ ____) {`,
           `    return Response.json({ error: "Missing record id" }, { status: 400 });`,
           `  }`,
           `  return Response.json({ ok: true, id, updated: true }, { status: /* BLANK 2: HTTP 200 status */ ____ });`,
@@ -298,8 +327,8 @@ export function buildGuidedBlankTemplate(params: {
           {
             id: "blank-1",
             label: "Missing ID Guard",
-            hint: `Return 400 when !id is true.`,
-            answerSnippet: "!id",
+            hint: `Return 400 when typeof id !== "string" || !id.trim().`,
+            answerSnippet: `typeof id !== "string" || !id.trim()`,
           },
           {
             id: "blank-2",
@@ -311,13 +340,14 @@ export function buildGuidedBlankTemplate(params: {
       };
     }
 
+    const postGuard = `!body || ${fm.tsGuard("val")}`;
     return {
       templateCode: [
         `// ${tag} · JS/TS POST Handler`,
         `export async function POST(req: Request) {`,
-        `  const body = await req.json();`,
-        `  const val = Number(body?.${e.field} ?? body?.qty);`,
-        `  if (/* BLANK 1: Reject missing body or val <= 0 */ ____) {`,
+        `  const body = await req.json().catch(() => null);`,
+        `  const val = body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>).${e.field} : undefined;`,
+        `  if (/* BLANK 1: Reject missing body or invalid ${e.field} (${fm.fieldType}) */ ____) {`,
         `    return Response.json({ error: "Invalid ${e.field} (${e.shortBad})" }, { status: 400 });`,
         `  }`,
         `  return Response.json(`,
@@ -330,8 +360,8 @@ export function buildGuidedBlankTemplate(params: {
         {
           id: "blank-1",
           label: "Validation Guard",
-          hint: `Check !body || !Number.isFinite(val) || val <= 0 before saving.`,
-          answerSnippet: "!body || !Number.isFinite(val) || val <= 0",
+          hint: `Check ${postGuard} before saving.`,
+          answerSnippet: postGuard,
         },
         {
           id: "blank-2",
@@ -377,26 +407,29 @@ export function buildGuidedBlankTemplate(params: {
 
   if (roleId === "data_eng") {
     if (preferredLanguage === "python") {
+      const needsMath = fm.fieldType === "float" || fm.fieldType === "temp_celsius";
+      const pyRowGuard = fm.pyGuard("val");
       return {
         templateCode: [
           `# ${tag} · Python + SQL Data Pipeline`,
-          `SQL_TABLE = "CREATE TABLE IF NOT EXISTS ${e.table} (id TEXT PRIMARY KEY, ${colName} INT NOT NULL CHECK (${colName} > 0));"`,
+          ...(needsMath ? [`import math`, ``] : []),
+          `SQL_TABLE = "CREATE TABLE IF NOT EXISTS ${e.table} (id TEXT PRIMARY KEY, ${colName} ${fm.sqlType} NOT NULL ${fm.sqlCheck(colName)});"`,
           ``,
-          `def validate_row(val: int) -> dict:`,
-          `    # BLANK 1: Block 0 or negative ${colName} (${e.shortBad})`,
+          `def validate_row(val: ${fm.pyType}) -> dict:`,
+          `    # BLANK 1: Reject invalid ${colName} (${fm.badLabel} / ${e.shortBad})`,
           `    if ____:`,
           `        return {"status": 400, "error": "Blocked ${e.shortBad}"}`,
           `    # BLANK 2: Return 201 when row is valid`,
           `    return {"status": ____, "ok": True, "${colName}": val}`,
           ``,
-          `print(validate_row(2))`,
+          `print(validate_row(${fm.exampleJson}))`,
         ].join("\n"),
         blanks: [
           {
             id: "blank-1",
             label: "Row Guard Condition",
-            hint: `Reject invalid values with val <= 0 before inserting into ${e.table}.`,
-            answerSnippet: "val <= 0",
+            hint: `Reject invalid values with ${pyRowGuard} before inserting into ${e.table}.`,
+            answerSnippet: pyRowGuard,
           },
           {
             id: "blank-2",
@@ -409,23 +442,33 @@ export function buildGuidedBlankTemplate(params: {
     }
 
     if (preferredLanguage === "java") {
+      const setterName =
+        fm.fieldType === "string"
+          ? "setString"
+          : fm.fieldType === "float" || fm.fieldType === "temp_celsius"
+            ? "setDouble"
+            : "setInt";
       return {
         templateCode: [
-          `// ${tag} · Java JDBC + PostgreSQL`,
-          `String sql = "SELECT id, ${colName} FROM " + /* BLANK 1: Target table name */ ____ + " WHERE " + /* BLANK 2: Positive filter */ ____ + " LIMIT 25";`,
+          `// ${tag} · Java JDBC + PostgreSQL (Parameterized PreparedStatement)`,
+          `String sql = "SELECT id, ${colName} FROM ${e.table} WHERE ${colName} = ? LIMIT 25";`,
+          `try (PreparedStatement ps = conn.prepareStatement(/* BLANK 1: Parameterized SQL variable */ ____)) {`,
+          `  ps./* BLANK 2: Typed setter for ${fm.fieldType} */ ____(1, ${fm.exampleJson});`,
+          `  ResultSet rs = ps.executeQuery();`,
+          `}`,
         ].join("\n"),
         blanks: [
           {
             id: "blank-1",
-            label: "Table Name",
-            hint: `Query the "${e.table}" table.`,
-            answerSnippet: `"${e.table}"`,
+            label: "Parameterized SQL Query",
+            hint: `Pass the parameterized sql variable using ? placeholders instead of string concatenation.`,
+            answerSnippet: "sql",
           },
           {
             id: "blank-2",
-            label: "Positive Row Filter",
-            hint: `Filter only positive values with "${colName} > 0".`,
-            answerSnippet: `"${colName} > 0"`,
+            label: "Typed JDBC Setter",
+            hint: `Use "${setterName}" to bind the ${fm.fieldType} parameter safely.`,
+            answerSnippet: setterName,
           },
         ],
       };
@@ -437,13 +480,13 @@ export function buildGuidedBlankTemplate(params: {
         `CREATE TABLE IF NOT EXISTS ${e.table} (`,
         `  id TEXT PRIMARY KEY,`,
         `  user_id TEXT NOT NULL,`,
-        `  -- BLANK 1: Enforce positive ${colName} with a CHECK constraint`,
-        `  ${colName} INTEGER NOT NULL ____`,
+        `  -- BLANK 1: Enforce valid ${colName} (${fm.fieldType}) with a CHECK constraint`,
+        `  ${colName} ${fm.sqlType} NOT NULL ____`,
         `);`,
         ``,
         `SELECT id, user_id, ${colName}`,
         `FROM ${e.table}`,
-        `-- BLANK 2: Filter valid positive rows`,
+        `-- BLANK 2: Filter valid ${fm.fieldType} rows`,
         `WHERE ____`,
         `LIMIT 20;`,
       ].join("\n"),
@@ -451,14 +494,14 @@ export function buildGuidedBlankTemplate(params: {
         {
           id: "blank-1",
           label: "CHECK Constraint",
-          hint: `Add CHECK (${colName} > 0) so bad rows can never enter the table.`,
-          answerSnippet: `CHECK (${colName} > 0)`,
+          hint: `Add ${fm.sqlCheck(colName)} so invalid rows can never enter the table.`,
+          answerSnippet: fm.sqlCheck(colName),
         },
         {
           id: "blank-2",
           label: "WHERE Filter",
-          hint: `Filter valid rows using ${colName} > 0.`,
-          answerSnippet: `${colName} > 0`,
+          hint: `Filter valid rows using ${fm.sqlValidWhere(colName)}.`,
+          answerSnippet: fm.sqlValidWhere(colName),
         },
       ],
     };
@@ -476,6 +519,7 @@ export function buildGuidedBlankTemplate(params: {
         `# ${tag} · CI/CD Verification Pipeline`,
         `jobs:`,
         `  verify_release:`,
+        `    runs-on: ubuntu-latest`,
         `    steps:`,
         `      # BLANK 1: Run lint, tests, and build gate`,
         `      - run: ____`,
@@ -594,7 +638,7 @@ export function buildGuidedBlankTemplate(params: {
         templateCode: [
           `API Contract Spec (${tag}):`,
           `- Endpoint: POST [BLANK 1: API route path] ____`,
-          `- Request JSON: { "${e.field}": 2 } -> Success 201 | Reject [BLANK 2: Invalid case] ____ with HTTP 400.`,
+          `- Request JSON: { "${e.field}": ${fm.exampleJson} } -> Success 201 | Reject [BLANK 2: Invalid case] ____ with HTTP 400.`,
         ].join("\n"),
         blanks: [
           {

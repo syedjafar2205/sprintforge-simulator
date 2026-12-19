@@ -257,6 +257,15 @@ function defaultOutputTemplateForPreset(
 }
 
 /** Auto-configures newly added canvas nodes using the active workflow channel and real AI Agent ID. */
+const OUTPUT_CHANNEL_LABEL_MAP: Record<Exclude<WorkflowChannelPresetId, "general">, string> = {
+  whatsapp: "Send WhatsApp Reply",
+  chatbot: "Send Chat Reply",
+  telegram: "Send Telegram Reply",
+  slack: "Send Slack Reply",
+  github: "PR Review Reply",
+  email: "Email Draft Reply",
+};
+
 export function buildSmartNodeDefaultsForAdd(
   item: WorkflowPaletteItem,
   existingNodes: WorkflowGraphNode[]
@@ -276,19 +285,14 @@ export function buildSmartNodeDefaultsForAdd(
   }
 
   if (item.kind === "action_output") {
+    const presetEntry = WORKFLOW_CHANNEL_PRESETS.find((p) => p.id === channel);
     const channelLabel =
-      channel === "whatsapp"
-        ? "Send WhatsApp Reply"
-        : channel === "chatbot"
-          ? "Send Chat Reply"
-          : channel === "telegram"
-            ? "Send Telegram Reply"
-            : item.label;
+      channel !== "general" ? OUTPUT_CHANNEL_LABEL_MAP[channel] : item.label;
     return {
       label: channelLabel,
       config: {
         ...baseConfig,
-        ...(channel === "whatsapp" || channel === "telegram" ? { brandIcon: channel } : {}),
+        ...(presetEntry?.brandIcon ? { brandIcon: presetEntry.brandIcon } : {}),
         outputTemplateJson: defaultOutputTemplateForPreset(channel, agentId),
       },
     };
@@ -390,16 +394,8 @@ export function buildChannelPresetPatch(params: {
   }
 
   if (node.kind === "action_output") {
-    const outLabelMap: Record<Exclude<WorkflowChannelPresetId, "general">, string> = {
-      whatsapp: "Send WhatsApp Reply",
-      chatbot: "Send Chat Reply",
-      telegram: "Send Telegram Reply",
-      slack: "Send Slack Reply",
-      github: "PR Review Reply",
-      email: "Email Draft Reply",
-    };
     return {
-      ...(shouldRename ? { label: outLabelMap[preset] } : {}),
+      ...(shouldRename ? { label: OUTPUT_CHANNEL_LABEL_MAP[preset] } : {}),
       config: {
         ...cfg,
         brandIcon: presetEntry?.brandIcon,

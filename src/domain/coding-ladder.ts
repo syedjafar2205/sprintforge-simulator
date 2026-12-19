@@ -31,7 +31,7 @@ export function inferLadderPattern(q: InterviewBankQuestion): string {
     if (/(window|row_number|rank|dense_rank|lead|lag|running|moving|percentile)/i.test(hay)) {
       return SQL_PATTERNS[3];
     }
-    if (/(cte|with |subquery|recursive|exists|pivot)/i.test(hay)) {
+    if (/(\bcte\b|\bwith\b\s+\w+\s+as\s*\(|\bsubquery\b|\brecursive\b|\bexists\b|\bpivot\b)/i.test(hay)) {
       return SQL_PATTERNS[2];
     }
     if (/(join|group by|having|department|cohort|retention|self)/i.test(hay)) {
@@ -43,7 +43,7 @@ export function inferLadderPattern(q: InterviewBankQuestion): string {
     return SQL_PATTERNS[0];
   }
 
-  if (/(dp|dynamic|knapsack|coin|climb|subsequence|robber|edit|grid|path|greedy|interval)/i.test(hay)) {
+  if (/(\bdp\b|dynamic\s+programming|dynamic|knapsack|coin|climb|subsequence|robber|edit|grid|path|greedy|interval)/i.test(hay)) {
     return PY_JAVA_PATTERNS[4];
   }
   if (/(tree|bst|trie|graph|bfs|dfs|topo|dijkstra|island|linked list|cycle|node)/i.test(hay)) {

@@ -160,8 +160,8 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     name: "PhishGuard Inbox: Suspicious Link & Brand Spoof Scanner",
     subtitle: "Catch lookalike domains and urgent OTP scams cleanly",
     domain: "Cybersecurity Defense",
-    skillFocus: "Punycode lookalike checks, URL structural parsing & safe sandboxing",
-    scenario: "Warn employees before clicking homograph bank links like paypa1-verify.com inside support emails.",
+    skillFocus: "Typosquatting & lookalike domain checks, URL structural parsing & safe sandboxing",
+    scenario: "Warn employees before clicking ASCII typosquatting lookalike links like paypa1-verify.com (and flag suspicious xn-- Punycode IDN domains) inside support emails.",
     deliverable: "Domain spoofing detector + zero-execution link preview.",
     stack: ["AppSec", "Node.js", "Regex Rules"],
   },
@@ -464,7 +464,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     domain: "SaaS Platform Engineering",
     skillFocus: "Sliding-window counters, Retry-After headers & tier quotas",
     scenario: "Prevent one runaway customer import job from slowing down login and checkout for every other tenant.",
-    deliverable: "Per-tenant quota limiter + RFC 429 response headers.",
+    deliverable: "Per-tenant quota limiter + HTTP 429 (RFC 6585) response headers.",
     stack: ["Rate Limiting", "Node.js", "Headers"],
   },
   {
@@ -881,7 +881,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
   },
   {
     trackId: "docvault",
-    name: "BreachContain Isolator: Automated Session Kill &blast-Radius Lock",
+    name: "BreachContain Isolator: Automated Session Kill & Blast-Radius Lock",
     subtitle: "Revoke compromised tokens & rotate secrets in under 5 seconds",
     domain: "Security Incident Response",
     skillFocus: "Epoch token revocation, scoped lockdown modes & forensic snapshot",

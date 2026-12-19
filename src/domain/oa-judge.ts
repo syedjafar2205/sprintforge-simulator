@@ -35,9 +35,9 @@ export const OA_CHALLENGES: OaChallenge[] = [
     lang: "js",
     difficulty: "Easy",
     prompt:
-      "Implement solve(s) returning true if (), {}, [] brackets are properly closed and nested, else false.",
+      "Implement solve(s) returning true if (), {}, [] brackets are properly closed and nested, else false. Assume s contains only bracket characters.",
     starterCode: `function solve(s) {\n  // TODO: return true if brackets (), {}, [] are valid and balanced\n  return null;\n}`,
-    referenceSolution: `function solve(s) {\n  const pairs = { ")": "(", "}": "{", "]": "[" };\n  const stack = [];\n  for (const ch of s) {\n    if (ch === "(" || ch === "{" || ch === "[") stack.push(ch);\n    else if (pairs[ch] && stack.pop() !== pairs[ch]) return false;\n  }\n  return stack.length === 0;\n}`,
+    referenceSolution: `function solve(s) {\n  const pairs = { ")": "(", "}": "{", "]": "[" };\n  const stack = [];\n  for (const ch of s) {\n    if (ch === "(" || ch === "{" || ch === "[") stack.push(ch);\n    else { if (!pairs[ch] || stack.pop() !== pairs[ch]) return false; }\n  }\n  return stack.length === 0;\n}`,
     cases: [
       { label: "Sample 1", argsJson: '["({[]})"]', expectedJson: "true", hidden: false },
       { label: "Sample 2", argsJson: '["([)]"]', expectedJson: "false", hidden: false },
@@ -354,9 +354,9 @@ export const OA_CHALLENGES: OaChallenge[] = [
     difficulty: "Medium",
     pattern: "Backtracking",
     prompt:
-      "Implement solve(nums) in Python returning the total integer count of distinct subsets of nums (the power set size 2^len(nums)).",
+      "Implement solve(nums) in Python returning the total integer count of distinct subsets of nums (the power set size 2^len(nums)). Assume nums contains distinct integers.",
     starterCode: `def solve(nums):\n    # TODO: return total integer count of distinct subsets of nums\n    return -1`,
-    referenceSolution: `def solve(nums):\n    res = [[]]\n    for x in nums:\n        res += [r + [x] for r in res]\n    return len(res)`,
+    referenceSolution: `def solve(nums):\n    return 1 << len(nums)`,
     cases: [
       { label: "Sample 1", argsJson: "[[1, 2, 3]]", expectedJson: "8", hidden: false },
       { label: "Sample 2", argsJson: "[[]]", expectedJson: "1", hidden: false },
@@ -371,7 +371,7 @@ export const OA_CHALLENGES: OaChallenge[] = [
     difficulty: "Medium",
     pattern: "Hashing / Heap",
     prompt:
-      "Implement solve(nums, k) returning sorted list of the k most frequent elements in nums.",
+      "Implement solve(nums, k) returning sorted list of the k most frequent elements in nums (break frequency ties by smaller value first).",
     starterCode: `def solve(nums, k):\n    # TODO: return sorted list of the k most frequent numbers\n    return None`,
     referenceSolution: `def solve(nums, k):\n    freq = {}\n    for x in nums:\n        freq[x] = freq.get(x, 0) + 1\n    top = sorted(freq.keys(), key=lambda x: (-freq[x], x))[:k]\n    return sorted(top)`,
     cases: [
@@ -497,7 +497,7 @@ export const OA_CHALLENGES: OaChallenge[] = [
     difficulty: "Medium",
     pattern: "JOIN + GROUP BY + SUM",
     prompt:
-      "Join `orders o` and `products p` (`o.product_id = p.id`) returning `p.category, SUM(o.total_paise) AS revenue_paise` grouped by `p.category` and ordered by `revenue_paise DESC`.",
+      "Join `orders o` and `products p` (`o.product_id = p.id`) returning `p.category, SUM(o.total_paise) AS revenue_paise` grouped by `p.category` and ordered by `revenue_paise DESC` (across all orders regardless of status).",
     starterCode: `-- Compute category revenue:\nSELECT category FROM products LIMIT 1;`,
     referenceSolution: `SELECT p.category, SUM(o.total_paise) AS revenue_paise FROM orders o INNER JOIN products p ON o.product_id = p.id GROUP BY p.category ORDER BY revenue_paise DESC;`,
     cases: [
@@ -531,7 +531,7 @@ export const OA_CHALLENGES: OaChallenge[] = [
     difficulty: "Medium",
     pattern: "GROUP BY + COUNT + SUM",
     prompt:
-      "Query `orders` returning `user_id, COUNT(*) AS order_count, SUM(total_paise) AS total_spent` grouped by `user_id` ordered by `total_spent DESC`.",
+      "Query `orders` returning `user_id, COUNT(*) AS order_count, SUM(total_paise) AS total_spent` grouped by `user_id` ordered by `total_spent DESC` (across all orders regardless of status).",
     starterCode: `-- Aggregate spend per user_id:\nSELECT user_id FROM orders LIMIT 1;`,
     referenceSolution: `SELECT user_id, COUNT(*) AS order_count, SUM(total_paise) AS total_spent FROM orders GROUP BY user_id ORDER BY total_spent DESC;`,
     cases: [
@@ -645,7 +645,7 @@ export const OA_CHALLENGES: OaChallenge[] = [
     difficulty: "Easy",
     pattern: "Stack",
     prompt:
-      "Write public static boolean solve(String s) in Java returning true if (), {}, [] brackets match in proper order.",
+      "Write public static boolean solve(String s) in Java returning true if (), {}, [] brackets match in proper order. Assume s contains only bracket characters.",
     starterCode: `public class Solution {\n  public static boolean solve(String s) {\n    // TODO: check balanced brackets using Stack\n    return false;\n  }\n}`,
     referenceSolution: `public class Solution {\n  public static boolean solve(String s) {\n    Stack<String> st = new Stack<>();\n    for (int i = 0; i < s.length(); i++) {\n      String ch = s.substring(i, i + 1);\n      if (ch.equals("(") || ch.equals("{") || ch.equals("[")) {\n        st.push(ch);\n      } else {\n        if (st.isEmpty()) return false;\n        String top = st.pop();\n        if (ch.equals(")") && !top.equals("(")) return false;\n        if (ch.equals("}") && !top.equals("{")) return false;\n        if (ch.equals("]") && !top.equals("[")) return false;\n      }\n    }\n    return st.isEmpty();\n  }\n}`,
     cases: [
@@ -698,7 +698,7 @@ export const OA_CHALLENGES: OaChallenge[] = [
     prompt:
       "Write public static int solve(int[] nums, int target) in sorted ascending array nums returning index of target or -1.",
     starterCode: `public class Solution {\n  public static int solve(int[] nums, int target) {\n    // TODO: O(log n) binary search\n    return -2;\n  }\n}`,
-    referenceSolution: `public class Solution {\n  public static int solve(int[] nums, int target) {\n    int l = 0;\n    int r = nums.length - 1;\n    while (l <= r) {\n      int m = (l + r) >> 1;\n      if (nums[m] == target) return m;\n      if (nums[m] < target) l = m + 1;\n      else r = m - 1;\n    }\n    return -1;\n  }\n}`,
+    referenceSolution: `public class Solution {\n  public static int solve(int[] nums, int target) {\n    int l = 0;\n    int r = nums.length - 1;\n    while (l <= r) {\n      int m = l + ((r - l) >> 1);\n      if (nums[m] == target) return m;\n      if (nums[m] < target) l = m + 1;\n      else r = m - 1;\n    }\n    return -1;\n  }\n}`,
     cases: [
       { label: "Sample 1", argsJson: "[[-1, 0, 3, 5, 9, 12], 9]", expectedJson: "4", hidden: false },
       { label: "Sample 2", argsJson: "[[-1, 0, 3, 5, 9, 12], 2]", expectedJson: "-1", hidden: false },
@@ -732,7 +732,7 @@ export const OA_CHALLENGES: OaChallenge[] = [
     prompt:
       "Given n distinct ticket numbers taken from 0..n, return the single missing number in O(n) time.",
     starterCode: `public class Solution {\n  public static int solve(int[] nums) {\n    // TODO: find missing number in 0..n\n    return -1;\n  }\n}`,
-    referenceSolution: `public class Solution {\n  public static int solve(int[] nums) {\n    int n = nums.length;\n    int expected = (n * (n + 1)) / 2;\n    int sum = 0;\n    for (int x : nums) sum += x;\n    return expected - sum;\n  }\n}`,
+    referenceSolution: `public class Solution {\n  public static int solve(int[] nums) {\n    int xor = nums.length;\n    for (int i = 0; i < nums.length; i++) {\n      xor ^= i ^ nums[i];\n    }\n    return xor;\n  }\n}`,
     cases: [
       { label: "Sample 1", argsJson: "[[3, 0, 1]]", expectedJson: "2", hidden: false },
       { label: "Sample 2", argsJson: "[[0, 1]]", expectedJson: "2", hidden: false },

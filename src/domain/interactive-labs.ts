@@ -38,7 +38,7 @@ export const GIT_LINUX_PUZZLES: GitLinuxPuzzle[] = [
       {
         id: "stage",
         label: "Stage modified files (`git add`)",
-        matcher: /^git\s+add\s+(\.|route\.ts|-A|--all)(\s|$)/i,
+        matcher: /^git\s+add\s+(\.|(\.\/)?(backend\/)?route\.ts|-A|--all)(\s|$)/i,
         successOutput: "Staged backend/route.ts for commit.",
       },
       {
@@ -163,9 +163,17 @@ export function evaluateGitLinuxCommand(
     };
   }
   if (cmd === "pwd") {
+    const promptDir = puzzle.starterPrompt.match(/:([^$\s]+?)(?:\s*\([^)]*\))?\$$/)?.[1];
+    const resolvedDir = promptDir
+      ? promptDir.replace(/^~(?=\/|$)/, "/home/student")
+      : puzzle.category === "git"
+        ? "/home/student/shopfast"
+        : puzzle.id === "linux-chmod-script"
+          ? "/home/student/release"
+          : "/var/log/app";
     return {
       matchedStepId: null,
-      output: puzzle.category === "git" ? "/home/student/shopfast" : "/var/log/app",
+      output: resolvedDir,
       isError: false,
     };
   }
@@ -311,6 +319,8 @@ export function simulateSystemArchitecture(
     } else if (!has("cdn")) {
       bottleneckNote = "Static asset traffic is burning compute. Enable Edge CDN.";
       recommendedNextNode = "cdn";
+    } else {
+      bottleneckNote = `API compute tier is saturated (${apiCpuPct}% CPU) even with all 6 scaling layers enabled. Scale pods horizontally or shed non-critical traffic.`;
     }
   } else if (dbLoadPct >= 75) {
     if (!has("redis_cache")) {
@@ -322,7 +332,13 @@ export function simulateSystemArchitecture(
     } else if (!has("message_queue")) {
       bottleneckNote = "Write spikes are blocking checkout. Add an Async Message Queue.";
       recommendedNextNode = "message_queue";
+    } else {
+      bottleneckNote = `Database tier is saturated (${dbLoadPct}% load) even with all 6 scaling layers enabled. Shard writes or expand read capacity.`;
     }
+  } else if (status === "overloaded") {
+    bottleneckNote = `System is overloaded (P95 ${Math.max(12, p95LatencyMs)}ms, ${errorRatePct}% errors). Add capacity or shed traffic.`;
+  } else if (status === "degraded") {
+    bottleneckNote = `System is under elevated latency (P95 ${Math.max(12, p95LatencyMs)}ms). Monitor tier headroom closely.`;
   }
 
   return {
@@ -373,9 +389,10 @@ export function resolveFriendDuelSession(
 ): FriendDuelSession | null {
   const clean = duelCode.trim();
   const [rawLang] = clean.split("-");
+  const lowerLang = (rawLang ?? "").toLowerCase();
   const lang: InterviewBankLang =
-    rawLang === "java" || rawLang === "sql" || rawLang === "python"
-      ? rawLang
+    lowerLang === "java" || lowerLang === "sql" || lowerLang === "python"
+      ? lowerLang
       : "python";
 
   const pool = allQuestions.filter((q) => q.lang === lang);

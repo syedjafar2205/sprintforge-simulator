@@ -224,7 +224,7 @@ export function getAvailableRolesForMember(
   groupMemberships: GroupMembership[],
   userId: string,
   phaseNumber: number,
-  groupMaxSeats = 15
+  groupMaxSeats = 14
 ): RoleAvailability[] {
   const completedInPhases1To9 = new Set(
     groupMemberships
@@ -299,7 +299,7 @@ export function assignRoleForPhase(
   userId: string,
   roleId: RoleId,
   phaseNumber: number,
-  groupMaxSeats = 15
+  groupMaxSeats = 14
 ): GroupMembership {
   if (phaseNumber < 1 || phaseNumber > 10) {
     throw new Error(`Invalid phase number ${phaseNumber}; must be 1..10`);
@@ -335,14 +335,14 @@ export function suggestPhaseAssignments(
   groupId: string,
   studentIds: string[],
   phaseNumber: number,
-  groupMaxSeats = 15
+  groupMaxSeats = 14
 ): GroupMembership[] {
   const unassigned = studentIds.filter(
     (id) => !groupMemberships.some((m) => m.userId === id && m.phaseNumber === phaseNumber)
   );
 
   // Count how many times each role has already been played across earlier phases
-  // so we balance 2-seat roles evenly across all 9 phases instead of exhausting them early.
+  // so we balance all 14 single-seat roles evenly across Phases 1-9.
   const roleUsageCount = new Map<RoleId, number>();
   for (const roleId of Object.keys(ROLE_CATALOG) as RoleId[]) {
     roleUsageCount.set(
@@ -351,8 +351,8 @@ export function suggestPhaseAssignments(
     );
   }
 
-  // Build open seat slots round-robin (1st seat of each role, then 2nd, then 3rd)
-  // so all 9 roles stay balanced (~1-2 per phase) and Phase 9 never overflows 2 seats.
+  // Build open seat slots round-robin across all 14 single-seat roles
+  // (1 seat per role in the 14-seat squad) ordered by least prior usage.
   const seatSlots: RoleId[] = [];
   const orderedRoles = (Object.keys(ROLE_CATALOG) as RoleId[]).sort(
     (a, b) => (roleUsageCount.get(a) ?? 0) - (roleUsageCount.get(b) ?? 0)
@@ -435,6 +435,11 @@ export function suggestPhaseAssignments(
 
 export function getLearnLinkForRole(roleId: RoleId): string {
   switch (roleId) {
+    case "ba":
+    case "po":
+      return "/learn?track=pm&phase=1";
+    case "scrum_master":
+      return "/learn?track=sdlc_adlc&phase=1";
     case "ui_ux":
       return "/learn?track=web&phase=1";
     case "frontend":
@@ -442,19 +447,19 @@ export function getLearnLinkForRole(roleId: RoleId): string {
     case "backend":
       return "/learn?track=backend&phase=1";
     case "data_eng":
-      return "/learn?track=sql&phase=3";
+      return "/learn?track=sql&phase=1";
     case "designer":
       return "/learn?track=sysdesign&phase=1";
     case "security":
+      return "/learn?track=cybersec&phase=1";
     case "manual_qa":
     case "auto_qa":
     case "test_lead":
       return "/learn?track=qa_security&phase=1";
-    case "scrum_master":
-      return "/learn?track=git&phase=1";
     case "devops":
-    case "prod_ops":
       return "/learn?track=devops&phase=1";
+    case "prod_ops":
+      return "/learn?track=devops&phase=8";
     default:
       return "/learn?track=backend&phase=1";
   }

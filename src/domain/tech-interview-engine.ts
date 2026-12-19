@@ -34,7 +34,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
     id: "java_backend",
     label: "Java & Spring Boot",
     academyTrack: "java",
-    codingBankHint: "20 Java Guided Studio + 20 SQL Questions",
+    codingBankHint: "120 Java + 120 SQL Coding Arena Questions",
     roundsByTier: {
       service_mnc: [
         {
@@ -47,7 +47,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 18,
           modelTakeaway:
             "Custom HashMap keys must override BOTH `equals` & `hashCode` with immutable final fields; use `ConcurrentHashMap.computeIfAbsent` across threads.",
-          remedialLearnHref: "/learn?track=java&phase=11",
+          remedialLearnHref: "/learn?track=java&phase=4",
         },
         {
           roundNumber: 2,
@@ -58,7 +58,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           requiredKeywords: ["hashmap", "containskey", "where", "stock", "transaction"],
           minWordCount: 15,
           modelTakeaway:
-            "Check `need = target - nums[i]` in HashMap for O(n) lookup, and guard DB decrements atomically inside `UPDATE ... WHERE stock > 0`.",
+            "Check `need = target - nums[i]` in HashMap for O(1) lookup (O(n) overall loop), and guard DB decrements atomically inside `UPDATE ... WHERE stock > 0`.",
           remedialLearnHref: "/challenges",
           linkedQuestionIds: ["iq-java-01", "iq-sql-18"],
         },
@@ -72,7 +72,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 18,
           modelTakeaway:
             "Enforce `@Valid @RequestBody` Bean Validation on DTOs returning clean HTTP 400/422 and map domain exceptions cleanly in `@RestControllerAdvice`.",
-          remedialLearnHref: "/learn?track=java&phase=14",
+          remedialLearnHref: "/learn?track=backend&phase=3",
         },
         {
           roundNumber: 4,
@@ -84,7 +84,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 22,
           modelTakeaway:
             "Anchor STAR stories with real metrics (e.g., cut P95 from 420ms -> 38ms, 0 duplicate charges across 500 parallel tests).",
-          remedialLearnHref: "/learn?track=backend&phase=2",
+          remedialLearnHref: "/learn?track=backend&phase=3",
         },
       ],
       product_startup: [
@@ -98,7 +98,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 18,
           modelTakeaway:
             "Isolate blocking I/O onto bounded custom executors with `.orTimeout()`, size HikariCP carefully, and protect downstream APIs cleanly.",
-          remedialLearnHref: "/learn?track=java&phase=12",
+          remedialLearnHref: "/learn?track=java&phase=5",
         },
         {
           roundNumber: 2,
@@ -123,7 +123,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 22,
           modelTakeaway:
             "Enforce `Idempotency-Key` UNIQUE constraint + `@Version` optimistic retries + `CLOSED/OPEN/HALF_OPEN` circuit breaker + Redis token cache.",
-          remedialLearnHref: "/learn?track=java&phase=15",
+          remedialLearnHref: "/learn?track=backend&phase=7",
         },
         {
           roundNumber: 4,
@@ -135,7 +135,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 22,
           modelTakeaway:
             "Show blameless incident leadership: immediate rollback/mitigation first, root-cause guard + CI regression test second, measured SLA recovery.",
-          remedialLearnHref: "/learn?track=sysdesign&phase=15",
+          remedialLearnHref: "/learn?track=sysdesign&phase=9",
         },
       ],
     },
@@ -144,7 +144,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
     id: "python_ai",
     label: "Python, FastAPI & GenAI / RAG",
     academyTrack: "python",
-    codingBankHint: "20 Python Coding + 20 SQL Questions",
+    codingBankHint: "120 Python + 120 SQL Coding Arena Questions",
     roundsByTier: {
       service_mnc: [
         {
@@ -157,7 +157,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 16,
           modelTakeaway:
             "Never use mutable `[]`/`{}` defaults (`None` instead); replace sync `time.sleep`/`requests` with `await asyncio.sleep` / async clients.",
-          remedialLearnHref: "/learn?track=python&phase=11",
+          remedialLearnHref: "/learn?track=python&phase=3",
         },
         {
           roundNumber: 2,
@@ -182,7 +182,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 18,
           modelTakeaway:
             "Chunk with sentence/word overlap, cite retrieved doc IDs strictly, validate output with Pydantic schemas, and treat retrieved text as untrusted data.",
-          remedialLearnHref: "/learn?track=llm&phase=11",
+          remedialLearnHref: "/learn?track=llm&phase=2",
         },
         {
           roundNumber: 4,
@@ -193,8 +193,8 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           requiredKeywords: ["situation", "built", "result", "%", "cost"],
           minWordCount: 20,
           modelTakeaway:
-            "Pair exact accuracy/cost numbers (e.g., cut inference cost 65% via caching or dropped halluncinations cleanly).",
-          remedialLearnHref: "/learn?track=python&phase=15",
+            "Pair exact accuracy/cost numbers (e.g., cut inference cost 65% via caching or dropped hallucinations cleanly).",
+          remedialLearnHref: "/learn?track=python&phase=5",
         },
       ],
       product_startup: [
@@ -208,7 +208,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 18,
           modelTakeaway:
             "Asyncio speeds up I/O wait; offload CPU-bound workloads to worker processes cleanly while bounding concurrent fan-out with `asyncio.Semaphore`.",
-          remedialLearnHref: "/learn?track=python&phase=12",
+          remedialLearnHref: "/learn?track=python&phase=5",
         },
         {
           roundNumber: 2,
@@ -233,7 +233,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 20,
           modelTakeaway:
             "Put exact/FAQ cache first, route trivial intent to small fast models, fuse BM25+vector retrieval with RRF, and gate prompts via golden eval sets.",
-          remedialLearnHref: "/learn?track=llm&phase=14",
+          remedialLearnHref: "/learn?track=llm&phase=2",
         },
         {
           roundNumber: 4,
@@ -245,7 +245,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 22,
           modelTakeaway:
             "Focus on measurable telemetry improvements (P95 latency drop, recall lift, zero silent fallback failures).",
-          remedialLearnHref: "/learn?track=llm&phase=15",
+          remedialLearnHref: "/learn?track=llm&phase=3",
         },
       ],
     },
@@ -254,7 +254,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
     id: "fullstack_js",
     label: "Full-Stack JS, React & Next.js",
     academyTrack: "js_react",
-    codingBankHint: "30 OA Judges + 20 Python/SQL Interview Qs",
+    codingBankHint: "30 OA Judges + 360 Coding Arena Qs (120 Py / 120 Java / 120 SQL)",
     roundsByTier: {
       service_mnc: [
         {
@@ -267,7 +267,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 16,
           modelTakeaway:
             "Cancel stale fetches via `AbortController` in `useEffect` cleanup + debounce input, and lock submit buttons while async request is pending.",
-          remedialLearnHref: "/learn?track=js_react&phase=12",
+          remedialLearnHref: "/learn?track=js_react&phase=1",
         },
         {
           roundNumber: 2,
@@ -292,7 +292,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 18,
           modelTakeaway:
             "Use dynamic `import()` code-splitting per track + React auto-escaping (never raw HTML without sanitization) + `HttpOnly` signed cookies & CSP.",
-          remedialLearnHref: "/learn?track=js_react&phase=14",
+          remedialLearnHref: "/learn?track=js_react&phase=5",
         },
         {
           roundNumber: 4,
@@ -304,7 +304,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 20,
           modelTakeaway:
             "Cite concrete Web Vitals/mobile metrics (0px horizontal overflow, CLS 0.00, 60% bundle drop).",
-          remedialLearnHref: "/learn?track=js_react&phase=15",
+          remedialLearnHref: "/learn?track=js_react&phase=4",
         },
       ],
       product_startup: [
@@ -318,7 +318,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 18,
           modelTakeaway:
             "Promise callbacks drain the microtask queue before rendering; keep date/window state deterministic across SSR and use `startTransition` for heavy filters.",
-          remedialLearnHref: "/learn?track=js_react&phase=11",
+          remedialLearnHref: "/learn?track=js_react&phase=1",
         },
         {
           roundNumber: 2,
@@ -331,7 +331,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           modelTakeaway:
             "Use keyset cursor `(created_at, id)` queries cleanly instead of high-OFFSET scans, paired with stale-while-revalidate caching.",
           remedialLearnHref: "/challenges",
-          linkedQuestionIds: ["iq-py-05", "iq-sql-14"],
+          linkedQuestionIds: ["iq-py-09", "iq-py-89"],
         },
         {
           roundNumber: 3,
@@ -343,7 +343,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 18,
           modelTakeaway:
             "Replace full JSON blob writes with row-level `UNNEST` upserts / optimistic version predicates and reconcile optimistic local UI cleanly.",
-          remedialLearnHref: "/learn?track=sysdesign&phase=13",
+          remedialLearnHref: "/learn?track=sysdesign&phase=3",
         },
         {
           roundNumber: 4,
@@ -355,7 +355,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 22,
           modelTakeaway:
             "Quantify before/after impact clearly (test reliability 100%, 0 regressions in production).",
-          remedialLearnHref: "/learn?track=devops&phase=3",
+          remedialLearnHref: "/learn?track=devops&phase=7",
         },
       ],
     },
@@ -364,7 +364,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
     id: "data_sql",
     label: "SQL, PostgreSQL & Data Engineering",
     academyTrack: "sql",
-    codingBankHint: "20 Real-Time SQL Questions + Python ETL",
+    codingBankHint: "120 Real-Time SQL + 120 Python Questions",
     roundsByTier: {
       service_mnc: [
         {
@@ -377,7 +377,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 16,
           modelTakeaway:
             "Because `WHERE` runs after `JOIN`, filtering right-table values inside `WHERE` discards NULL rows created for unmatched left rows.",
-          remedialLearnHref: "/learn?track=sql&phase=11",
+          remedialLearnHref: "/learn?track=sql&phase=2",
         },
         {
           roundNumber: 2,
@@ -402,7 +402,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 18,
           modelTakeaway:
             "Composite `(tenant_id, status, total_paise DESC)` leads with equality columns; integer minor units eliminate floating-point rounding bugs.",
-          remedialLearnHref: "/learn?track=sql&phase=12",
+          remedialLearnHref: "/learn?track=sql&phase=7",
         },
         {
           roundNumber: 4,
@@ -414,7 +414,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 20,
           modelTakeaway:
             "Show exact `EXPLAIN ANALYZE` before/after latency improvement cleanly.",
-          remedialLearnHref: "/learn?track=sql&phase=15",
+          remedialLearnHref: "/learn?track=sql&phase=7",
         },
       ],
       product_startup: [
@@ -428,18 +428,18 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 18,
           modelTakeaway:
             "Normalized row-level tables with `ON CONFLICT DO UPDATE` eliminate lost-update overwrites and scale cleanly with targeted indexes.",
-          remedialLearnHref: "/learn?track=sql&phase=13",
+          remedialLearnHref: "/learn?track=sql&phase=8",
         },
         {
           roundNumber: 2,
           title: "Round 2 · Window Analytics & Conditional Update",
-          focusLabel: "Atomic Stock Guard + Composite Plan",
+          focusLabel: "ROW_NUMBER / DENSE_RANK / LAG + Atomic Stock Guard",
           prompt:
-            "Explain how `UPDATE products SET stock = stock - 1 WHERE id = $1 AND stock > 0` guarantees zero negative inventory under concurrency.",
-          requiredKeywords: ["atomic", "where", "row lock", "zero", "negative"],
+            "Explain how window functions (`ROW_NUMBER()`, `DENSE_RANK()`, `LAG()` with `OVER (...)`) compute top-N per group without collapsing rows, AND how `UPDATE products SET stock = stock - 1 WHERE id = $1 AND stock > 0` guarantees zero negative inventory under concurrency.",
+          requiredKeywords: ["over", "row_number", "atomic", "where", "row lock"],
           minWordCount: 16,
           modelTakeaway:
-            "Postgres row-level write lock ensures the predicate re-evaluates on latest committed state cleanly without race conditions.",
+            "`ROW_NUMBER()` / `DENSE_RANK()` / `LAG()` with `OVER (PARTITION BY ... ORDER BY ...)` preserve every row for ranking and period comparisons; Postgres row-level write locks re-evaluate `WHERE stock > 0` on committed state cleanly without race conditions.",
           remedialLearnHref: "/challenges",
           linkedQuestionIds: ["iq-sql-09", "iq-sql-18"],
         },
@@ -453,7 +453,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 18,
           modelTakeaway:
             "`CREATE INDEX CONCURRENTLY` avoids table write locks; expand-backfill-switch-contract keeps both app versions working seamlessly.",
-          remedialLearnHref: "/learn?track=sql&phase=14",
+          remedialLearnHref: "/learn?track=sql&phase=8",
         },
         {
           roundNumber: 4,
@@ -465,7 +465,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 22,
           modelTakeaway:
             "Highlight query scoping, pool tuning, and concrete P99 / error-rate impact.",
-          remedialLearnHref: "/learn?track=sql&phase=15",
+          remedialLearnHref: "/learn?track=sql&phase=8",
         },
       ],
     },
@@ -474,7 +474,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
     id: "devops_sre",
     label: "Cloud, Docker, CI/CD & DevOps SRE",
     academyTrack: "devops",
-    codingBankHint: "20 Python Automation + 20 SQL Audit Queries",
+    codingBankHint: "120 Python Automation + 120 SQL Audit Queries",
     roundsByTier: {
       service_mnc: [
         {
@@ -487,7 +487,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 16,
           modelTakeaway:
             "Trap `SIGTERM` cleanly, fail readiness immediately so load balancers stop new traffic, and drain in-flight HTTP requests before exit.",
-          remedialLearnHref: "/learn?track=devops&phase=11",
+          remedialLearnHref: "/learn?track=devops&phase=4",
         },
         {
           roundNumber: 2,
@@ -512,7 +512,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 18,
           modelTakeaway:
             "Copy only compiled artifacts into distroless/alpine runtime stage as non-root `USER`, copy lockfiles first, and inject runtime secrets via env/mount—never `COPY .env`.",
-          remedialLearnHref: "/learn?track=devops&phase=12",
+          remedialLearnHref: "/learn?track=devops&phase=4",
         },
         {
           roundNumber: 4,
@@ -524,7 +524,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 20,
           modelTakeaway:
             "Demonstrate calm rollback-first discipline paired with automated CI guards afterward.",
-          remedialLearnHref: "/learn?track=devops&phase=15",
+          remedialLearnHref: "/learn?track=devops&phase=7",
         },
       ],
       product_startup: [
@@ -538,7 +538,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 18,
           modelTakeaway:
             "Keep liveness lightweight (never query slow DB inside liveness!), use readiness for dependency health, and match memory limits/requests to Node/JVM heap headroom.",
-          remedialLearnHref: "/learn?track=devops&phase=13",
+          remedialLearnHref: "/learn?track=devops&phase=4",
         },
         {
           roundNumber: 2,
@@ -563,7 +563,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 20,
           modelTakeaway:
             "Gate merges on `tsc + vitest + next build`, ship 5% canary traffic watching 5xx & P95 thresholds, and auto-abort cleanly on error-budget burn.",
-          remedialLearnHref: "/learn?track=devops&phase=14",
+          remedialLearnHref: "/learn?track=devops&phase=2",
         },
         {
           roundNumber: 4,
@@ -575,7 +575,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
           minWordCount: 22,
           modelTakeaway:
             "Show blameless systems thinking: reduce MTTR permanently via automated pipeline/runbook guards.",
-          remedialLearnHref: "/learn?track=devops&phase=15",
+          remedialLearnHref: "/learn?track=devops&phase=7",
         },
       ],
     },

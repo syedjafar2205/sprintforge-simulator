@@ -116,9 +116,9 @@ const ROLE_INCIDENT_BANK: Record<
       sender: "On-Call Alert Monitor",
       title: "POST /api/checkout Returning 500 on Empty Coupon",
       message:
-        "12% of checkout requests are failing with 500 Internal Server Error when couponCode is null/empty.",
+        "12% of checkout requests are failing with 500 Internal Server Error when couponCode is missing (undefined) or null.",
       artifactSnippet:
-        "Error: Cannot call .toUpperCase() of undefined at checkout.ts:28\nHTTP 500 (expected 400 Bad Request)",
+        "TypeError: Cannot read properties of undefined (reading 'toUpperCase') at checkout.ts:28\nHTTP 500 (expected 400 Bad Request)",
     },
     {
       kind: "bug_ticket",
@@ -126,8 +126,8 @@ const ROLE_INCIDENT_BANK: Record<
       sender: "Security & QA",
       title: "Floating-Point Rounding Drift in Discount Math",
       message:
-        "19.99 * 0.15 produces 2.9985000000000004 causing payment gateway signature mismatch.",
-      artifactSnippet: "Expected: 300 paise | Actual: 299.85 paise -> 400 Gateway Error",
+        "19.99 * 0.15 produces 2.9984999999999995 (IEEE-754 float drift), causing payment gateway signature mismatch.",
+      artifactSnippet: "Exact: 299.85 paise | Rounded policy (Math.round): 300 paise -> use integer paise & explicit rounding rule",
     },
   ],
   data_eng: [
@@ -157,10 +157,10 @@ const ROLE_INCIDENT_BANK: Record<
       kind: "bug_ticket",
       severity: "P1_BUG",
       sender: "Customer Support",
-      title: "Coupon Works After Expiry at 11:59 PM IST",
+      title: "Coupon Works After Midnight Expiry in IST (00:30 AM IST)",
       message:
-        "Users in IST timezone can still apply yesterday's expired coupon because server checks UTC.",
-      artifactSnippet: "Server UTC: 18:29 | Client IST: 23:59 -> Coupon accepted!",
+        "Between 00:00 and 05:29 AM IST, users can still apply yesterday's expired coupon because the server compares UTC dates (still the previous day in UTC).",
+      artifactSnippet: "Client IST: 00:30 (Day 2, expired) | Server UTC: 19:00 (Day 1) -> Coupon accepted!",
     },
   ],
   auto_qa: [
@@ -192,8 +192,8 @@ const ROLE_INCIDENT_BANK: Record<
       sender: "GitHub Actions / Prod",
       title: "Deployment Failed: Missing ENV Secret & Healthcheck 503",
       message:
-        "Staging container crashes on boot because WEBHOOK_SECRET is undefined. Trigger rollback & fix pipeline.",
-      artifactSnippet: "GET /api/health -> 503 Service Unavailable (Container OOM/Crash)",
+        "Staging container exits on startup (exit code 1) because WEBHOOK_SECRET is undefined. Trigger rollback & fix pipeline.",
+      artifactSnippet: "ConfigError: Missing required env WEBHOOK_SECRET (exit code 1) | GET /api/health -> 503 Service Unavailable",
     },
   ],
   prod_ops: [

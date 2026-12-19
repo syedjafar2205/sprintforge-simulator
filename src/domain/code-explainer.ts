@@ -186,6 +186,23 @@ function explainSqlLine(trimmed: string): LineExplanation | null {
     };
   }
 
+  const andOrMatch = trimmed.match(/^(AND|OR)\s+(.+?);?$/i);
+  if (andOrMatch) {
+    const joiner = andOrMatch[1].toUpperCase() === "AND" ? "also requires" : "alternatively matches";
+    return {
+      roleTag: "SQL Filter",
+      summary: `Continues the condition and ${joiner} ${stripTrailingSemicolon(andOrMatch[2])}.`,
+    };
+  }
+
+  const onMatch = trimmed.match(/^ON\s+(.+?);?$/i);
+  if (onMatch) {
+    return {
+      roleTag: "SQL Join",
+      summary: `Matches rows between the joined tables where ${stripTrailingSemicolon(onMatch[1])}.`,
+    };
+  }
+
   if (
     upper.startsWith("PRIMARY KEY") ||
     upper.startsWith("FOREIGN KEY") ||
@@ -479,6 +496,23 @@ function explainReactOrHtmlLine(trimmed: string, lang: string): LineExplanation 
     };
   }
 
+  const jsxAttrMatch = trimmed.match(/^([A-Za-z][A-Za-z0-9:-]*)=("[^"]*"|'[^']*'|\{.*\})$/);
+  if (
+    jsxAttrMatch &&
+    lang !== "python" &&
+    lang !== "sql" &&
+    lang !== "java" &&
+    (lang === "html" ||
+      /^(?:placeholder|type|id|name|value|defaultValue|defaultChecked|checked|selected|readOnly|required|multiple|autoComplete|autoFocus|htmlFor|class|style|key|ref|href|src|alt|role|title|tabIndex|target|rel|min|max|step|rows|cols|accept|pattern|maxLength|minLength|width|height|viewBox|fill|stroke|strokeWidth|method|action|aria-[a-z-]+|data-[a-z-]+)$/i.test(
+        jsxAttrMatch[1]
+      ))
+  ) {
+    return {
+      roleTag: "UI Attribute",
+      summary: `Sets the UI attribute '${jsxAttrMatch[1]}' to ${jsxAttrMatch[2]}.`,
+    };
+  }
+
   if (trimmed.startsWith("</")) {
     const tagMatch = trimmed.match(/^<\/([A-Za-z0-9]+)/);
     const tag = tagMatch ? tagMatch[1] : "element";
@@ -550,11 +584,17 @@ export function explainCodeLine(line: string, language?: string): LineExplanatio
     };
   }
 
-  // Comments across languages
+  // Comments across languages (exclude JS private fields like #count = 0; and prefix decrements like --i;)
+  const isHashComment =
+    trimmed.startsWith("#") &&
+    !(lang === "javascript" && /^#[A-Za-z_$][\w$]*/.test(trimmed));
+  const isDashComment =
+    trimmed.startsWith("--") &&
+    (lang === "sql" || !/^--[A-Za-z_$][\w$.\[\]]*\s*;?$/.test(trimmed));
   if (
     trimmed.startsWith("//") ||
-    trimmed.startsWith("#") ||
-    trimmed.startsWith("--") ||
+    isHashComment ||
+    isDashComment ||
     trimmed.startsWith("/*") ||
     trimmed.startsWith("*/") ||
     trimmed.startsWith("* ") ||
@@ -769,12 +809,40 @@ export function explainCodeLine(line: string, language?: string): LineExplanatio
     };
   }
   const javaMethod = trimmed.match(
-    /^(?:(?:public|private|protected|static|final|synchronized)\s+)*[\w<>\[\]]+\s+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*\{?$/
+    /^(?:(?:public|private|protected|static|final|synchronized)\s+)*([\w<>\[\]]+)\s+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*\{?$/
   );
-  if (javaMethod && !trimmed.includes("=")) {
+  const nonJavaReturnTokens = new Set([
+    "await",
+    "new",
+    "return",
+    "yield",
+    "typeof",
+    "delete",
+    "throw",
+    "case",
+    "else",
+    "export",
+    "import",
+    "from",
+    "super",
+    "this",
+    "not",
+    "and",
+    "or",
+    "in",
+    "is",
+  ]);
+  if (
+    javaMethod &&
+    (lang === "java" ||
+      (lang !== "javascript" &&
+        lang !== "python" &&
+        !nonJavaReturnTokens.has(javaMethod[1]))) &&
+    !trimmed.includes("=")
+  ) {
     return {
       roleTag: "Function",
-      summary: `Defines a Java method named '${javaMethod[1]}'${javaMethod[2].trim() ? ` accepting (${javaMethod[2].trim()})` : ""}.`,
+      summary: `Defines a Java method named '${javaMethod[2]}'${javaMethod[3].trim() ? ` accepting (${javaMethod[3].trim()})` : ""}.`,
     };
   }
 
@@ -823,14 +891,15 @@ export function explainCodeLine(line: string, language?: string): LineExplanatio
     };
   }
 
-  const incDec = trimmed.match(/^([A-Za-z_$][\w$.\[\]]*)(\+\+|--)\s*;?$/);
+  const incDec = trimmed.match(
+    /^(?:([A-Za-z_$][\w$.\[\]]*)(\+\+|--)|(\+\+|--)([A-Za-z_$][\w$.\[\]]*))\s*;?$/
+  );
   if (incDec) {
+    const varName = incDec[1] || incDec[4];
+    const op = incDec[2] || incDec[3];
     return {
       roleTag: "Variable Update",
-      summary:
-        incDec[2] === "++"
-          ? `Increases '${incDec[1]}' by 1.`
-          : `Decreases '${incDec[1]}' by 1.`,
+      summary: op === "++" ? `Increases '${varName}' by 1.` : `Decreases '${varName}' by 1.`,
     };
   }
 

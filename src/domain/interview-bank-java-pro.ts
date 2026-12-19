@@ -499,7 +499,7 @@ export const INTERVIEW_BANK_JAVA_PRO: InterviewBankQuestion[] = [
     starterCode: `public class LruCache<K, V> extends java.util.LinkedHashMap<K, V> {\n    // TODO: configure super(..., 0.75f, true) and override removeEldestEntry\n}`,
     hint1: "Pass `super(capacity, 0.75f, true)` so both `get` and `put` promote entries to the tail.",
     hint2: "Override `removeEldestEntry(Map.Entry<K, V> eldest)` returning `size() > capacity`.",
-    referenceSolution: `import java.util.*;\n\npublic class LruCache<K, V> extends LinkedHashMap<K, V> {\n  private final int capacity;\n\n  public LruCache(int capacity) {\n    super(capacity, 0.75f, true);\n    if (capacity <= 0) throw new IllegalArgumentException("capacity > 0 required");\n    this.capacity = capacity;\n  }\n\n  @Override\n  protected boolean removeEldestEntry(Map.Entry<K, V> eldest) {\n    return size() > capacity;\n  }\n}`,
+    referenceSolution: `import java.util.*;\n\npublic class LruCache<K, V> extends LinkedHashMap<K, V> {\n  private final int capacity;\n\n  public LruCache(int capacity) {\n    super(capacity, 0.75f, true);\n    if (capacity <= 0) throw new IllegalArgumentException("capacity > 0 required");\n    this.capacity = capacity;\n  }\n\n  public V getOrNull(K key) {\n    return get(key);\n  }\n\n  @Override\n  protected boolean removeEldestEntry(Map.Entry<K, V> eldest) {\n    return size() > capacity;\n  }\n}`,
     explanation: "Passing `accessOrder = true` activates `LinkedHashMap`'s built-in doubly-linked LRU ordering in O(1) per access.",
     dryRunSteps: [
       "cap=2: put(A,1), put(B,2), get(A) -> access order becomes [B, A]",

@@ -555,7 +555,7 @@ export const AI_ACADEMY_MODULES: VisualModule<AppliedVisualLesson>[] = [
             title: "2. Watch Out: Filter by Tenant/Role Metadata BEFORE Answering!",
             explanation:
               "In multi-company apps, tag every chunk with `companyId` and `role`. Never let Customer A's docs retrieve into Customer B's answer.",
-            code: `matches = vector_db.search(q, filter={ tenant_id: user.tenantId })`,
+            code: `matches = vector_db.search(q, filter={"tenant_id": user.tenant_id})`,
             activeLines: [1],
             activePacketLabel: "Tenant Filter",
             telemetry: [tm("Data Leak", "0%", "ok")],
@@ -758,8 +758,8 @@ export const AI_ACADEMY_MODULES: VisualModule<AppliedVisualLesson>[] = [
             title: "1. Every Step Cycles: Reason -> Action -> Observation",
             explanation:
               "ReAct (Reason + Act) is the classic single-agent loop. Thought picks the right tool, Action runs it, Observation feeds real facts back into the next thought.",
-            code: `for step in range(max_steps=6):\n    thought_and_call = llm.next(history)\n    if thought_and_call.done: return thought_and_call.answer\n    obs = run_tool(thought_and_call)\n    history.append(obs)`,
-            activeLines: [1, 2, 4, 5],
+            code: `max_steps = 6\nfor step in range(max_steps):\n    thought_and_call = llm.next(history)\n    if thought_and_call.done: return thought_and_call.answer\n    obs = run_tool(thought_and_call)\n    history.append(obs)`,
+            activeLines: [2, 3, 5, 6],
             activePacketLabel: "ReAct Cycle",
             telemetry: [tm("Step", "2 of 6", "ok"), tm("Loop Cap", "Max 6", "ok")],
             stages: [
@@ -1540,12 +1540,13 @@ export const AI_ACADEMY_MODULES: VisualModule<AppliedVisualLesson>[] = [
             title: "1. Natural Conversation Breaks Above ~700ms Voice-to-Voice",
             explanation:
               "Human turn-taking pauses average 200-500ms. Every millisecond across network, VAD silence timeout, model TTFT, and TTS first byte adds directly to awkward silence.",
-            code: `total_latency = vad_hangover + network_rtt + llm_ttft + tts_first_byte`,
+            code: `total_latency = vad_hangover + stt + llm_ttft + tts_first_byte`,
             activeLines: [1],
             activePacketLabel: "700ms Budget",
             telemetry: [tm("Target V2V", "<= 700 ms", "ok"), tm("Over 1.2s", "Feels Laggy", "bad")],
             stages: [
               st("vad", "VAD Hangover", "180 ms silence check", "done"),
+              st("stt", "STT Transcribe", "120 ms speech-to-text", "done"),
               st("ttft", "Model TTFT", "220 ms first token", "active", "Streaming"),
               st("tts", "TTS First Audio", "130 ms first chunk", "done", "650 ms Sum"),
             ],
@@ -1693,7 +1694,7 @@ export const AI_ACADEMY_MODULES: VisualModule<AppliedVisualLesson>[] = [
             title: "2. Enforce RBAC Tool Allowlists + Block Private IP Ranges at Egress",
             explanation:
               "Only bind tools the user's role permits (never rely on prompt rules alone), resolve DNS before connecting, and block loopback, link-local, and RFC1918 private IPs.",
-            code: `assert roleAllows(user.role, tool.name);\nassert !isPrivateOrMetadataIp(await dnsResolve(url.hostname));`,
+            code: `if (!roleAllows(user.role, tool.name)) throw new Error("Forbidden tool");\nif (isPrivateOrMetadataIp(await dnsResolve(url.hostname))) throw new Error("SSRF blocked");`,
             activeLines: [1, 2],
             activePacketLabel: "RBAC + Egress Guard",
             telemetry: [tm("SSRF Blocked", "100%", "ok"), tm("RBAC Enforced", "Server-Side", "ok")],

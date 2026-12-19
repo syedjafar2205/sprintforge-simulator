@@ -399,7 +399,7 @@ assert hmac.compare_digest(digest, expected_sha256)`,
               title: "2. Password Storage: Unique Salt + Memory-Hard KDF (Argon2id)",
               explanation:
                 "Plain `SHA-256(password)` lets GPUs crack billions of passwords/sec and makes identical passwords produce identical hashes! Store every password with a unique 128-bit random Salt and memory-hard Argon2id.",
-              keyIdea: "Salts defeat rainbow tables; memory-hard KDFs (Argon2id / scrypt / bcrypt) neutralize GPU cracking.",
+              keyIdea: "Salts defeat rainbow tables; memory-hard KDFs (Argon2id / scrypt) and slow CPU-hard KDFs (bcrypt) neutralize GPU cracking.",
               whatChanged: [
                 "Unique 128-bit salt ensures identical passwords hash differently",
                 "Argon2id requires 64 MB RAM per guess, crushing GPU parallelism",

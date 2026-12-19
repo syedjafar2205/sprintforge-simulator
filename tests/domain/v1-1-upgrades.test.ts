@@ -96,7 +96,7 @@ try { const body = await req.json(); const saved = addStandup({ sprintId: body.s
   if (ids[mid] === target) return mid;
   if (ids[mid] < target) left = mid + 1; else right = mid - 1;
 }`,
-      "pr-bug-react-xss": `<div><p>{noteText}</p><button type="button" disabled={busy} onClick={pay}>Pay</button></div>`,
+      "pr-bug-react-xss": `<div><p>{noteHtml}</p><button type="button" disabled={busy} onClick={pay}>Pay</button></div>`,
     };
 
     for (const ch of PR_BUG_REVIEW_CHALLENGES) {

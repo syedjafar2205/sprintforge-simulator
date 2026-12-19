@@ -3255,7 +3255,7 @@ if ip.is_private or ip.is_loopback or ip.is_link_local:
               tag: "WATCH OUT",
               title: "3. Watch Out: Cryptographic Failures (Plaintext Secrets & Weak Hashes)",
               explanation:
-                "Cryptographic Failures (OWASP #2) include storing passwords with MD5/SHA-1, using AES-ECB mode, hardcoding JWT secrets (`'secret123'`) in repos, or failing to enforce HTTPS/TLS.",
+                "Cryptographic Failures (OWASP A02:2021; moved to A04:2025 in OWASP Top 10:2025) include storing passwords with MD5/SHA-1, using AES-ECB mode, hardcoding JWT secrets (`'secret123'`) in repos, or failing to enforce HTTPS/TLS.",
               keyIdea: "Use Argon2id/bcrypt for passwords, AES-256-GCM via KMS/Vault for data, and CSPRNG 256-bit secrets.",
               whatChanged: [
                 "Replaced legacy MD5 password hashes with salted Argon2id",
@@ -3272,7 +3272,7 @@ reset_token = secrets.token_urlsafe(32)  # 256 bits of CSPRNG entropy`,
                 tm("Weak Algos", "0", "ok"),
               ],
               stages: [
-                st("bad", "MD5 / ECB", "Broken Crypto!", "error", "OWASP #2"),
+                st("bad", "MD5 / ECB", "Broken Crypto!", "error", "A02:2021 / A04:2025"),
                 st("arg", "Argon2 + GCM", "Vetted Libs", "active", "Hardened"),
                 st("ok", "CSPRNG Keys", "Audit Clean", "done"),
               ],
@@ -4108,7 +4108,7 @@ for p in [50001, 50002, 50003, 50004]:
               tag: "FLOW",
               title: "2. Consistent Hashing & Resilient ECMP When 1 Spine Fails",
               explanation:
-                "With naive `hash % N` modulo hashing, losing Spine #4 changes `N` from 4 to 3—re-hashing 75% of ALL healthy flows across surviving spines and causing packet reordering! Resilient ECMP (Consistent Hashing) remaps ONLY the 25% of flows that actually used the failed link.",
+                "With naive `hash % N` modulo hashing, losing Spine #4 changes `N` from 4 to 3—re-hashing 75% of all flows (66.7% of healthy flows) across surviving spines and causing packet reordering! Resilient ECMP (Consistent Hashing) remaps ONLY the 25% of flows that actually used the failed link.",
               keyIdea: "Resilient/Consistent ECMP hashing shields healthy flows when one spine link drops.",
               whatChanged: [
                 "Enabled SAI Resilient ECMP group hashing on leaf ASICs",
@@ -6028,6 +6028,8 @@ RUN npm run build`,
 WORKDIR /app
 RUN addgroup -S nodejs && adduser -S appuser -G nodejs
 COPY --from=builder --chown=appuser:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=appuser:nodejs /app/.next/static ./.next/static
+COPY --from=builder --chown=appuser:nodejs /app/public ./public
 USER appuser
 CMD ["node", "server.js"]`,
               activeLines: [3, 4, 5, 6],

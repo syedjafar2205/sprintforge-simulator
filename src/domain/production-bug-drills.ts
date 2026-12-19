@@ -290,17 +290,17 @@ WHERE NOT EXISTS (
   {
     id: "bug-sql-unindexed-scan",
     ticketKey: "INC-1051",
-    title: "Non-Sargable `YEAR(created_at)` Causes Full Table Scan Timeout",
+    title: "Non-Sargable `EXTRACT(YEAR FROM created_at)` Causes Full Table Scan Timeout",
     severity: "P1",
     language: "sql",
     category: "SQL Performance",
     symptom:
-      "Wrapping the indexed column `created_at` inside `YEAR(created_at) = 2026` disables the B-Tree index and scans all 2M rows.",
+      "Wrapping the indexed column `created_at` inside `EXTRACT(YEAR FROM created_at) = 2026` disables the B-Tree index and scans all 2M rows.",
     productionLog: `[SLOW QUERY] 4,820ms · Seq Scan on orders (rows=2,140,000)
-  Index idx_orders_created_at was IGNORED because created_at is wrapped in YEAR()!`,
+  Index idx_orders_created_at was IGNORED because created_at is wrapped in EXTRACT(YEAR FROM ...)!`,
     brokenCode: `SELECT id, total_paise
 FROM orders
-WHERE YEAR(created_at) = 2026;`,
+WHERE EXTRACT(YEAR FROM created_at) = 2026;`,
     referenceFix: `SELECT id, total_paise
 FROM orders
 WHERE created_at >= '2026-01-01'
@@ -604,10 +604,10 @@ function evaluateStaticRegressionDrill(drillId: string, code: string): BugDrillC
       ];
     }
     case "bug-sql-unindexed-scan": {
-      const noYearFunc = !/\bYEAR\s*\(\s*created_at\s*\)/i.test(src);
+      const noYearFunc = !/\bYEAR\s*\(\s*created_at\s*\)|\bEXTRACT\s*\(\s*YEAR\s+FROM\s+created_at\s*\)/i.test(src);
       const usesSargableRange = /created_at\s*>=\s*['"]2026-01-01['"]/i.test(src) && /created_at\s*<\s*['"]2027-01-01['"]|created_at\s*<=\s*['"]2026-12-31/i.test(src);
       return [
-        { name: "Removes non-sargable `YEAR(created_at)` wrapper", passed: noYearFunc, detail: noYearFunc ? "Column unwrapped for B-Tree index" : "Still wrapping `created_at` in `YEAR()`" },
+        { name: "Removes non-sargable `EXTRACT(YEAR FROM created_at)` wrapper", passed: noYearFunc, detail: noYearFunc ? "Column unwrapped for B-Tree index" : "Still wrapping `created_at` in `EXTRACT(YEAR FROM ...)` or `YEAR()`" },
         { name: "Uses indexed range bounds (`2026-01-01` .. `2027-01-01`)", passed: usesSargableRange, detail: usesSargableRange ? "B-Tree index range scan enabled" : "Use `created_at >= '2026-01-01' AND created_at < '2027-01-01'`" },
       ];
     }
@@ -737,7 +737,7 @@ INSERT INTO orders VALUES (10,49900,'2025-12-31'),(11,99900,'2026-03-10'),(12,29
           out.includes("99900") &&
           !out.includes("49900") &&
           !out.includes("29900") &&
-          !/\bYEAR\s*\(\s*created_at\s*\)/i.test(code),
+          !/\bYEAR\s*\(\s*created_at\s*\)|\bEXTRACT\s*\(\s*YEAR\s+FROM\s+created_at\s*\)/i.test(code),
       },
       "bug-sql-duplicate-join": {
         setup: `DROP TABLE IF EXISTS students;

@@ -421,9 +421,9 @@ export const QUALIFIER_CODING_PART1: QualifierQuestion[] = [
     "Enterprise IT",
     "Hard",
     "What does this Python snippet print?",
-    ["[1] [2]", "[1] [1, 2]", "[2] [2]", "TypeError"],
+    ["[1] [2]", "[1, 2] [1, 2]", "[2] [2]", "TypeError"],
     1,
-    "Default mutable arguments (`arr=[]`) are created ONCE when `def add()` runs, so subsequent calls reuse the same list.",
+    "Default mutable arguments (`arr=[]`) are created ONCE when `def add()` runs, so subsequent calls reuse the same list. Python evaluates both `add(1)` and `add(2)` before calling `print()`, so both returned references point to the same mutated list object `[1, 2]`.",
     `def add(x, arr=[]):\n  arr.append(x)\n  return arr\n\nprint(add(1), add(2))`
   ),
   cq(
@@ -820,8 +820,8 @@ export const QUALIFIER_CODING_PART1: QualifierQuestion[] = [
     "What is the output of this pseudo-code?",
     ["1", "2", "0", "3"],
     0,
-    "In `(1 ^ 1) & (1)`, `1 ^ 1` is 0, `0 & 1` is 0. So `a = 0 + 0 = 0`, and `p = 0 + 1 = 1`.",
-    `Integer a, p\na = (1 ^ 1) & (1) + (1 ^ 1) & (1)\np = a + 1\nPrint p`
+    "With explicit parentheses, `((1 ^ 1) & 1)` evaluates to `0 & 1 = 0` on both sides (without them, `+` binds tighter than `&` in C/Java/JS/Python). So `a = 0 + 0 = 0`, and `p = 0 + 1 = 1`.",
+    `Integer a, p\na = ((1 ^ 1) & 1) + ((1 ^ 1) & 1)\np = a + 1\nPrint p`
   ),
   cq(
     "q-code-m5-02",
@@ -832,7 +832,7 @@ export const QUALIFIER_CODING_PART1: QualifierQuestion[] = [
     "How many times does the loop print `Hi`?",
     ["3", "4", "5", "6"],
     0,
-    "n=1(odd)->skip, n=2->Hi, n=3(odd)->skip, n=4->Hi, n=5(odd)->skip, n=6->Hi. Wait: while(n<=6), prints at n=2, 4, 6 -> 3 times.",
+    "The loop runs for n = 1..6 and prints `Hi` when n is even (n = 2, 4, 6) -> 3 times.",
     `Integer n = 1\nWhile (n <= 6)\n  If (n % 2 == 0)\n    Print "Hi"\n  End If\n  n = n + 1\nEnd While`
   ),
   cq(

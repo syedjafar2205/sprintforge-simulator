@@ -1605,7 +1605,7 @@ wed_load = 0                      # Idle mid-week!`,
                 "Try Smoothing first because it balances workload for free without delaying launch.",
               whatChanged: [
                 "Slid non-critical Task B using its 2 days of free float",
-                "Balanced Monday–Thursday cleanly at 8h/day while keeping Friday finish",
+                "Balanced Monday–Friday cleanly at 8h/day while keeping Friday finish",
               ],
               notice:
                 "Smoothing cannot fix overload on Critical Path tasks because Critical tasks have zero float.",
@@ -1613,9 +1613,9 @@ wed_load = 0                      # Idle mid-week!`,
                 { id: "z-sm", label: "Smoothed <=8h", fromIdx: 0, toIdx: 2, tone: "emerald" },
                 { id: "z-end", label: "Fixed Launch", fromIdx: 3, toIdx: 3, tone: "indigo" },
               ],
-              code: `# Task B has 2 days of float -> slide B to Wed/Thu!
-smoothed = {"Mon": 8, "Tue": 8, "Wed": 8, "Thu": 8}
-deadline_changed = False  # Still finishes Thursday!`,
+              code: `# Task B has 2 days of float -> slide B to Wed–Fri!
+smoothed = {"Mon": 8, "Tue": 8, "Wed": 8, "Thu": 8, "Fri": 8}
+deadline_changed = False  # Still finishes Friday!`,
               activeLines: [1, 2, 3],
               packet: "Smoothed · Fixed Date",
               telemetry: [
@@ -1627,7 +1627,7 @@ deadline_changed = False  # Still finishes Thursday!`,
                 st("mon", "Monday: 8h", "Task A only", "done", "8h Safe"),
                 st("tue", "Tuesday: 8h", "Task A finishes", "done", "8h Safe"),
                 st("wed", "Wednesday: 8h", "Task B slid into float", "active", "Smoothed"),
-                st("launch", "Thursday End", "Deadline preserved!", "done", "On Time"),
+                st("launch", "Friday End", "Deadline preserved!", "done", "On Time"),
               ],
               inspect: [
                 kv("technique", "Resource Smoothing", true),

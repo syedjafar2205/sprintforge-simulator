@@ -208,7 +208,7 @@ const saved = addStandup({ sprintId: body.sprintId, userId: body.userId ?? sessi
         code: '  return (<div><div dangerouslySetInnerHTML={{ __html: noteHtml }} />',
         severity: "CRITICAL",
         explanation:
-          "Bug #1 (Line 4): Injecting unsanitized `noteHtml` via `dangerouslySetInnerHTML` opens stored XSS (`<img onerror=...>`). Render plain `{noteText}` safely in JSX.",
+          "Bug #1 (Line 4): Injecting unsanitized `noteHtml` via `dangerouslySetInnerHTML` opens stored XSS (`<img onerror=...>`). Render plain `{noteHtml}` safely in JSX.",
       },
       { lineNumber: 5, code: '    <p className="text-xs">Fast Express Delivery</p>' },
       { lineNumber: 6, code: '    <button type="button" onClick={pay}>' },
@@ -221,14 +221,14 @@ const saved = addStandup({ sprintId: body.sprintId, userId: body.userId ?? sessi
       },
     ],
     fixSpec: {
-      prompt: "Patch XSS + double-submit: replace `dangerouslySetInnerHTML` with safe text JSX `{noteText}` and add `disabled={busy}` on `<button>`.",
+      prompt: "Patch XSS + double-submit: replace `dangerouslySetInnerHTML` with safe text JSX `{noteHtml}` and add `disabled={busy}` on `<button>`.",
       starterCode: `<div>
   <div dangerouslySetInnerHTML={{ __html: noteHtml }} />
   <button type="button" onClick={pay}>{busy ? "Processing..." : "Pay Now"}</button>
 </div>`,
-      requiredTokens: ["disabled={busy}", "<p>{noteText}</p>"],
+      requiredTokens: ["disabled={busy}", "<p>{noteHtml}</p>"],
       forbiddenTokens: ["dangerouslySetInnerHTML", "__html"],
-      hint: "Render `<p>{noteText}</p>` instead of `dangerouslySetInnerHTML`, and add `disabled={busy}` on `<button>`.",
+      hint: "Render `<p>{noteHtml}</p>` instead of `dangerouslySetInnerHTML`, and add `disabled={busy}` on `<button>`.",
     },
   },
 ];

@@ -259,7 +259,7 @@ const WEB_TRACK: VisualTrack<AppliedVisualLesson> = {
             tag: "WATCH OUT",
             title: "3. Watch Out: Never Forget `shrink-0` on Small Icons Inside Flex Rows",
             explanation: "By default, flex items shrink when text is long—squishing circular icons or badges into ovals! Add `flex-shrink: 0` on icons and add `min-width: 0` on text containers.",
-            code: `.badge-icon { flex-shrink: 0; }\n.badge-title { min-width: 0; truncate: true; }`,
+            code: `.badge-icon { flex-shrink: 0; }\n.badge-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }`,
             packet: "Icons Stay Crisp Squares; Long Titles Truncate Cleanly ✓",
             telemetry: [tm("Icon Shape", "1:1 Crisp"), tm("Title", "min-w-0"), tm("Layout Bug", "Fixed ✓")],
             stages: [st("icon", "Icon shrink-0", "Stays 16x16", "done"), st("txt", "Text min-w-0", "Wraps / ellipses", "active"), st("ok", "Clean Header", "Pixel Crisp ✓", "done")],
@@ -286,7 +286,7 @@ const WEB_TRACK: VisualTrack<AppliedVisualLesson> = {
           {
             tag: "WATCH OUT",
             title: "3. Watch Out: Keep Equal Card Heights Automatically With `items-stretch`",
-            explanation: "CSS Grid stretches sibling cards in the same row to equal height automatically—put `flex: 1` or `mt-auto` on buttons inside cards so CTA buttons line up across rows.",
+            explanation: "CSS Grid stretches sibling cards in the same row to equal height automatically—put `margin-top: auto` (`mt-auto`) on the button (or `flex: 1` on the card body above it) so CTA buttons line up across rows.",
             code: `.card { display: flex; flex-direction: column; justify-content: space-between; }`,
             packet: "Buttons Across Grid Cards Align Horizontally ✓",
             telemetry: [tm("Row Heights", "Equal"), tm("Button Align", "Bottom crisp"), tm("Visual Polish", "High ✓")],
@@ -1139,11 +1139,11 @@ const QA_SECURITY_TRACK: VisualTrack<AppliedVisualLesson> = {
           {
             tag: "WATCH OUT",
             title: "3. Watch Out: Never Compare Secrets With `===` (Use Constant-Time Compare)",
-            explanation: "`===` stops at the first wrong character, leaking timing clues. Always use `crypto.timingSafeEqual` for passwords, OTPs, admin keys, and webhook signatures.",
-            code: `crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));`,
+            explanation: "`===` stops at the first wrong character, leaking timing clues. Always use `crypto.timingSafeEqual` (checking equal buffer lengths first) for recomputed KDF password hashes (`scrypt`/`Argon2id` — never raw passwords), OTPs, admin keys, and webhook signatures.",
+            code: `const bufA = Buffer.from(a);\nconst bufB = Buffer.from(b);\nconst match = bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);`,
             packet: "Constant-Time Check Blocks Side-Channel Guessing ✓",
             telemetry: [tm("Timing Leak", "0ms delta ✓"), tm("Function", "timingSafeEqual"), tm("Safety", "Cryptographic")],
-            stages: [st("buf", "Pad Buffers", "Equal length", "done"), st("cmp", "Constant Time", "Zero timing clue", "active"), st("ok", "Verified Safely", "Secure ✓", "done")],
+            stages: [st("buf", "Check Length", "bufA.length === bufB.length", "done"), st("cmp", "Constant Time", "Zero timing clue", "active"), st("ok", "Verified Safely", "Secure ✓", "done")],
           },
         ]),
         makeLesson("qa_security", "qa-10-idor-access-control", 3, "Stopping IDOR & Broken Access Control", "typescript", [

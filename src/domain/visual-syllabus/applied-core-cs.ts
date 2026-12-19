@@ -185,14 +185,14 @@ export const CORE_CS_VISUAL_TRACK: VisualTrack<AppliedVisualLesson> = {
             title: "1. Convoy Effect in FCFS",
             explanation:
               "First-Come-First-Served stalls tiny 2ms API requests behind one heavy 200ms video job, spiking average wait time.",
-            code: `ReadyQueue = [Job_200ms, Job_2ms, Job_2ms]\nAvg Wait (FCFS) = (0 + 200 + 202)/3 = 134.6ms`,
+            code: `ReadyQueue = [Job_200ms, Job_2ms, Job_2ms]\nAvg Wait (FCFS) = (0 + 200 + 202)/3 = 134ms`,
             packet: "Convoy Delay",
             stages: [
               st("q", "Heavy Job First", "Holds CPU 200ms", "error", "Convoy!"),
               st("w", "2ms Requests Wait", "Stuck Behind Long Task", "idle"),
-              st("d", "Avg Wait Time", "134.6 ms High Wait", "error"),
+              st("d", "Avg Wait Time", "134 ms High Wait", "error"),
             ],
-            telemetry: [tm("Algo", "FCFS"), tm("Preemptive", "No"), tm("Avg Wait", "134.6 ms", "warn")],
+            telemetry: [tm("Algo", "FCFS"), tm("Preemptive", "No"), tm("Avg Wait", "134 ms", "warn")],
           },
           {
             title: "2. Round Robin Time Quantum",

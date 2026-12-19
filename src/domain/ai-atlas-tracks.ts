@@ -2658,10 +2658,10 @@ peft_cfg = LoraConfig(r=16, lora_alpha=32, target_modules=["q_proj", "v_proj"])`
         "llm",
         "python",
         `import math
-def dpo_loss(logp_chosen, logp_rejected, beta=0.1):
-    margin = beta * (logp_chosen - logp_rejected)
+def dpo_loss(logp_chosen, logp_rejected, ref_chosen, ref_rejected, beta=0.1):
+    margin = beta * ((logp_chosen - ref_chosen) - (logp_rejected - ref_rejected))
     return -math.log(1 / (1 + math.exp(-margin)))
-print("Aligned margin loss:", round(dpo_loss(-1.2, -4.5), 4))`,
+print("Aligned margin loss:", round(dpo_loss(-1.2, -4.5, -1.8, -3.2), 4))`,
         [
           {
             tag: "CONCEPT",
@@ -2940,7 +2940,7 @@ q_int4 = round(block / scale)  # 4x smaller memory traffic`,
             tag: "TRACE",
             title: "2. Protecting Salient Outlier Channels Preserves Accuracy",
             explanation:
-              "Naively rounding every weight hurts reasoning. Modern methods like AWQ inspect activation magnitudes on a small calibration set and keep the top 1% most important channels at higher precision.",
+              "Naively rounding every weight hurts reasoning. Modern methods like AWQ inspect activation magnitudes on a small calibration set and scale up the top 1% most salient weight channels before uniform 4-bit quantization rather than using mixed precision.",
             keyIdea: "Not all weights matter equally—protecting the 1% salient channels keeps 99% of FP16 quality.",
             whatChanged: ["Ran 128-sample calibration pass","Scaled salient activation channels before rounding"],
             code: `# AWQ scales salient channels before 4-bit rounding:
@@ -3177,7 +3177,7 @@ print(f"{img_w}x{img_h} image with {patch}px patches = {num_patches} visual toke
               "A Vision-Language Model slices a ShopFast product photo into a grid of 14×14 pixel patches, encodes them with a Vision Transformer (ViT), and projects them into the LLM's exact embedding space.",
             keyIdea: "A VLM treats image patches as a foreign language translated into the LLM's token vector space.",
             whatChanged: ["Split 336×336 image into 576 patches","Projected ViT embeddings via MLP connector"],
-            attentionBars: [{"label":"Product Center Patch","weight":0.44,"highlight":true},{"label":"Brand Logo Patch","weight":0.31,"highlight":true},{"label":"Price Tag Patch","weight":0.17},{"label":"Table Background","weight":0.08}],
+            attentionBars: [{"label":"Product Center Patch","weight":44,"highlight":true},{"label":"Brand Logo Patch","weight":31,"highlight":true},{"label":"Price Tag Patch","weight":17},{"label":"Table Background","weight":8}],
             code: `patches = vit_encoder(image_336x336)      # [576, 1024]
 visual_tokens = mlp_projector(patches)    # [576, 4096]
 combined = concat(visual_tokens, text_tokens)
@@ -3203,7 +3203,7 @@ reply = llm_backbone(combined)`,
               "When asked 'Is the warranty seal intact?', the LLM's attention heads place high weight on the seal patch and ignore the wooden table background.",
             keyIdea: "Unified self-attention lets every text token attend directly to specific visual patches.",
             whatChanged: ["Queried visual tokens with text prompt","Concentrated 78% attention weight on seal region"],
-            attentionBars: [{"label":"Warranty Seal Patch","weight":0.54,"highlight":true},{"label":"Box Lid Seam","weight":0.24,"highlight":true},{"label":"Barcode Corner","weight":0.14},{"label":"Desk Background","weight":0.08}],
+            attentionBars: [{"label":"Warranty Seal Patch","weight":54,"highlight":true},{"label":"Box Lid Seam","weight":24,"highlight":true},{"label":"Barcode Corner","weight":14},{"label":"Desk Background","weight":8}],
             code: `# Text query attends heavily to seal patches [210..218]:
 attn = softmax(Q_text @ K_vision.T / sqrt(d_k))
 # -> "Yes, the holographic seal is unbroken."`,
@@ -3228,7 +3228,7 @@ attn = softmax(Q_text @ K_vision.T / sqrt(d_k))
             notice: "Use dynamic high-res tiling only for text-heavy documents; keep standard resolution for photos.",
             keyIdea: "Balance resolution against visual token budget so OCR stays sharp without blowing latency.",
             whatChanged: ["Cropped invoice header before VLM call","Cut visual tokens from 4,600 to 1,150"],
-            attentionBars: [{"label":"Cropped Total Row","weight":0.62,"highlight":true},{"label":"GST Number Box","weight":0.25,"highlight":true},{"label":"Blank Margin","weight":0.13}],
+            attentionBars: [{"label":"Cropped Total Row","weight":62,"highlight":true},{"label":"GST Number Box","weight":25,"highlight":true},{"label":"Blank Margin","weight":13}],
             code: `crop = detect_document_bounds(raw_scan)
 visual_tokens = encode_dynamic_tiles(crop, max_tiles=4)`,
             activeLines: [1,2],
@@ -3265,7 +3265,7 @@ for region, w in weights.items():
               "In ShopFast's warehouse QA scanner, Visual QA answers structured questions ('What is the net weight and expiry date?') by attending sharply to the product label rather than the cluttered shelf background.",
             keyIdea: "Visual QA combines visual perception, OCR reading, and logical reasoning in one pass.",
             whatChanged: ["Focused attention on product label vs shelf clutter","Returned typed JSON fields instead of free prose"],
-            attentionBars: [{"label":"Product Label (500g)","weight":0.58,"highlight":true},{"label":"Expiry Date Stamp","weight":0.27,"highlight":true},{"label":"Shelf Edge Tag","weight":0.1},{"label":"Warehouse Background","weight":0.05}],
+            attentionBars: [{"label":"Product Label (500g)","weight":58,"highlight":true},{"label":"Expiry Date Stamp","weight":27,"highlight":true},{"label":"Shelf Edge Tag","weight":10},{"label":"Warehouse Background","weight":5}],
             code: `qa = vlm.ask(
   image="pack_front.jpg",
   prompt="Extract net_weight_g and expiry_month as JSON."
@@ -3291,7 +3291,7 @@ for region, w in weights.items():
               "Asking the VLM to output normalized `[ymin, xmin, ymax, xmax]` coordinates alongside its answer lets warehouse inspectors visually verify the exact label crop in 1 second.",
             keyIdea: "Spatial bounding boxes turn black-box VQA answers into auditable visual evidence.",
             whatChanged: ["Requested bounding box coordinates with extracted text","Rendered highlight overlay for QA reviewer"],
-            attentionBars: [{"label":"Nutrition Table Box","weight":0.49,"highlight":true},{"label":"Allergen Warning","weight":0.36,"highlight":true},{"label":"Brand Art","weight":0.11},{"label":"Cardboard Shadow","weight":0.04}],
+            attentionBars: [{"label":"Nutrition Table Box","weight":49,"highlight":true},{"label":"Allergen Warning","weight":36,"highlight":true},{"label":"Brand Art","weight":11},{"label":"Cardboard Shadow","weight":4}],
             code: `result = {
   "allergen": "Contains Peanuts",
   "bbox": [412, 180, 488, 620] # normalized 0..1000
@@ -3317,7 +3317,7 @@ for region, w in weights.items():
             notice: "Run a fast Laplacian blur check first and explicitly allow 'unreadable' in your VQA schema.",
             keyIdea: "Giving the model permission to abstain prevents fabricated compliance data.",
             whatChanged: ["Added pre-flight blur score gate","Added readable: boolean + abstain path"],
-            attentionBars: [{"label":"Occluded Thumb Area","weight":0.41,"highlight":true},{"label":"Partial Print Edge","weight":0.29},{"label":"Clean Label Side","weight":0.22},{"label":"Background","weight":0.08}],
+            attentionBars: [{"label":"Occluded Thumb Area","weight":41,"highlight":true},{"label":"Partial Print Edge","weight":29},{"label":"Clean Label Side","weight":22},{"label":"Background","weight":8}],
             code: `if blur_score(img) < 80 or not vqa.readable:
     return {"status": "RESCAN_REQUIRED", "reason": "occluded_label"}`,
             activeLines: [1,2],
@@ -3440,7 +3440,7 @@ console.log("Native streaming latency:", Object.values(nativeMultimodalMs).reduc
               "Traditional voice support bots chain 3 separate models (Speech-to-Text → Text LLM → Speech Synthesis), adding 1.3s+ of lag. Native multimodal streaming models process audio frames directly in ~340ms.",
             keyIdea: "Every extra model boundary adds serialization delay and loses tone/emotion cues.",
             whatChanged: ["Compared 3-hop cascaded pipeline vs native streaming","Mapped frame-level spectral attention"],
-            attentionBars: [{"label":"Order ID Digits","weight":0.51,"highlight":true},{"label":"Urgent Pitch Contour","weight":0.28,"highlight":true},{"label":"Filler Words ('um')","weight":0.14},{"label":"Street Traffic Noise","weight":0.07}],
+            attentionBars: [{"label":"Order ID Digits","weight":51,"highlight":true},{"label":"Urgent Pitch Contour","weight":28,"highlight":true},{"label":"Filler Words ('um')","weight":14},{"label":"Street Traffic Noise","weight":7}],
             code: `// Architecture comparison (backend pipeline design):
 // Cascaded:  Mic -> VAD -> ASR -> LLM -> Synth  (~1330 ms)
 // Native:    Mic -> VAD -> Native Multimodal     (~340 ms)`,
@@ -3464,7 +3464,7 @@ console.log("Native streaming latency:", Object.values(nativeMultimodalMs).reduc
               "Human conversations overlap. A Voice Activity Detector (VAD) monitors incoming frames continuously so if a FinPay caller interrupts mid-sentence, the server immediately flushes the outbound buffer.",
             keyIdea: "Instant barge-in cancellation separates natural real-time systems from frustrating walkie-talkie bots.",
             whatChanged: ["Added server-side VAD interruption signal","Flushed queued output frames in <50ms on barge-in"],
-            attentionBars: [{"label":"Interrupt Keyword","weight":0.61,"highlight":true},{"label":"Energy Spike Frame","weight":0.26,"highlight":true},{"label":"Echo Residual","weight":0.13}],
+            attentionBars: [{"label":"Interrupt Keyword","weight":61,"highlight":true},{"label":"Energy Spike Frame","weight":26,"highlight":true},{"label":"Echo Residual","weight":13}],
             code: `ws.on("vad_speech_start", () => {
   session.cancelActiveGeneration();
   outboundBuffer.flush(); // stops stale response immediately
@@ -3691,7 +3691,7 @@ print(f"Latent diffusion denoising: {steps} steps @ CFG={cfg_scale}")`,
             title: "1. Latent Diffusion Denoises Compressed Patches Instead of Raw Pixels",
             explanation:
               "Running 30 denoising steps directly on 1024x1024 RGB pixels is too slow. A VAE compresses the image 8x into latent space, where a U-Net or Diffusion Transformer (DiT) iteratively removes Gaussian noise.",
-            caption: "VAE latent compression makes high-res iterative denoising 64x faster.",
+            caption: "8x spatial VAE compression shrinks the grid 64x (48x fewer tensor elements), drastically speeding up denoising.",
             keyIdea: "Denoising happens in compact 128x128x4 latents, then the VAE decodes crisp pixels once.",
             whatChanged: ["Compressed pixel space into 8x smaller latent tensor","Denoised over 20 scheduler steps"],
             zones: [{"id":"dif","label":"Latent Diffusion Architecture","fromIdx":0,"toIdx":2,"tone":"indigo"}],
@@ -3781,7 +3781,7 @@ print(f"Pixel space: {rgb_vals:,} vs Latent space: {latent_vals:,} ({rgb_vals/la
               "Generating a 1024×1024 ShopFast banner directly in pixel space is painfully slow. A VAE compresses images into a 48× smaller latent grid where a Diffusion Transformer (DiT) iteratively removes noise.",
             keyIdea: "Predict and subtract noise step-by-step in compressed latent space, then decode to crisp pixels once.",
             whatChanged: ["Encoded image into 8x-downsampled VAE latents","Denoised over 20 scheduler steps guided by text prompt"],
-            attentionBars: [{"label":"'matte black' Token","weight":0.42,"highlight":true},{"label":"'running shoe' Token","weight":0.36,"highlight":true},{"label":"'studio light' Token","weight":0.16},{"label":"Padding Tokens","weight":0.06}],
+            attentionBars: [{"label":"'matte black' Token","weight":42,"highlight":true},{"label":"'running shoe' Token","weight":36,"highlight":true},{"label":"'studio light' Token","weight":16},{"label":"Padding Tokens","weight":6}],
             code: `z = randn(1, 4, 64, 64) # pure Gaussian noise
 for t in scheduler.timesteps(20):
     noise_pred = dit_model(z, t, text_emb)
@@ -3807,7 +3807,7 @@ image = vae.decode(z)`,
               "Generating video frame-by-frame causes flickering objects. Modern video DiTs compress space AND time with a 3D VAE and attend across frames so lighting and motion stay coherent.",
             keyIdea: "3D space-time patches let attention track object permanence across every frame.",
             whatChanged: ["Upgraded 2D VAE to 3D spatiotemporal VAE","Applied joint space-time attention across 120 frames"],
-            attentionBars: [{"label":"Frame t-1 Motion","weight":0.47,"highlight":true},{"label":"Subject Identity","weight":0.34,"highlight":true},{"label":"Camera Pan Vector","weight":0.14},{"label":"Static Sky Patch","weight":0.05}],
+            attentionBars: [{"label":"Frame t-1 Motion","weight":47,"highlight":true},{"label":"Subject Identity","weight":34,"highlight":true},{"label":"Camera Pan Vector","weight":14},{"label":"Static Sky Patch","weight":5}],
             code: `latents_3d = randn(1, 16, T=24, H=64, W=64)
 # DiT attends across (T, H, W) spacetime patches simultaneously
 video_frames = vae_3d.decode(denoise(latents_3d, prompt_emb))`,
@@ -5358,13 +5358,13 @@ print(f"DP-SGD config: C={clip_norm}, sigma={noise_mult}, target eps<={epsilon_b
             tag: "FLOW",
             title: "2. DP-SGD: Per-Sample Gradient Clipping + Calibrated Gaussian Noise",
             explanation:
-              "Differentially Private SGD (DP-SGD) clips each individual training example's gradient norm to `C` so no single user dominates, averages the batch, and adds calibrated Gaussian noise `N(0, sigma^2 * C^2)` before stepping.",
+              "Differentially Private SGD (DP-SGD) clips each individual training example's gradient norm to `C` so no single user dominates, sums the clipped batch, adds calibrated Gaussian noise `N(0, sigma^2 * C^2)`, and then divides by batch size before stepping.",
             caption: "Clip per-example gradients, then inject calibrated Gaussian noise.",
             keyIdea: "Combining DP-SGD with LoRA adapts only small matrices, preserving high utility under tight privacy.",
             whatChanged: ["Clipped per-sample gradients at L2 norm C=1.0","Added Gaussian noise tracked by Privacy Accountant"],
             code: `for g_i in per_sample_grads:
     g_clipped.append(g_i * min(1.0, C / norm(g_i)))
-noisy_grad = mean(g_clipped) + gaussian_noise(std=sigma * C)`,
+noisy_grad = (sum(g_clipped) + gaussian_noise(std=sigma * C)) / len(g_clipped)`,
             activeLines: [2,3],
             activePacketLabel: "DP-SGD Step",
             telemetry: [tm("Clip Norm C", "1.0", "ok"), tm("Noise Sigma", "1.1", "ok"), tm("Utility Drop", "< 2%", "ok")],
@@ -5866,6 +5866,7 @@ console.log("Strict constrained JSON schema:", schema);`,
         "llm",
         "python",
         `sim = 0.96
+complexity = 0.25
 tier = "cache" if sim >= 0.94 else ("small_8b" if complexity < 0.4 else "pro_70b")
 print("Routed request to:", tier)`,
         [

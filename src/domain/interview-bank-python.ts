@@ -89,7 +89,7 @@ export const INTERVIEW_BANK_PYTHON: InterviewBankQuestion[] = [
     realTimeContext: "Group noisy user search queries containing identical sorted tokens.",
     prompt: "Implement solve(words) returning groups sorted by first appearance, with each group sorted alphabetically.",
     starterCode: `def solve(words):\n    # Group anagrams, sort each inner list\n    return []`,
-    hint1: "Compute canonical signature `key = ''.join(sorted(w.lower()))`.",
+    hint1: "Compute canonical signature `key = ''.join(sorted(w))`.",
     hint2: "Bucket strings in an insertion-ordered `dict`, then return `[sorted(g) for g in groups.values()]`.",
     referenceSolution: `def solve(words):\n    groups = {}\n    for w in words:\n        key = "".join(sorted(w))\n        groups.setdefault(key, []).append(w)\n    return [sorted(g) for g in groups.values()]`,
     explanation: "Sorted letters form an exact equivalence key for anagrams in Python dicts (which preserve insertion order).",
@@ -330,7 +330,7 @@ export const INTERVIEW_BANK_PYTHON: InterviewBankQuestion[] = [
     dryRunSteps: [
       "'ERROR:pay:timeout' -> splits into ['ERROR', 'pay', 'timeout']",
       "'INFO:auth:login ok' -> skipped cleanly",
-      "Sorted keys -> {'auth': ..., 'pay': 1}",
+      "Sorted keys -> {'pay': 1}",
     ],
     pythonCases: [
       { label: "Sample 1", argsJson: '[["ERROR:pay:502","INFO:auth:ok","ERROR:pay:timeout","ERROR:auth:401"]]', expectedJson: '{"auth": 1, "pay": 2}', hidden: false },

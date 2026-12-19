@@ -437,7 +437,7 @@ val = nums[3]  # 44 in O(1) time`,
             explanation:
               "Because items must stay packed side by side with no empty gaps, squeezing 99 into index 1 forces items at positions 1, 2, 3 to scoot one seat right (O(n) work).",
             readoutLabel: "Elements shifted",
-            readoutValue: "4 shifts right",
+            readoutValue: "3 shifts right (fixed-size array drops 57; dynamic list shifts 4)",
             javaCode: `// Shift elements right from the back to open slot 1
 for (int i = n - 1; i > 1; i--) {
   nums[i] = nums[i - 1];
@@ -762,7 +762,7 @@ for r, x in enumerate(nums):
               "Shrinking from the left only works when removing an item always makes the window sum smaller. If the list contains negative numbers (like -5), use a Running Total + Map instead.",
             notice: "Each element enters and leaves the window at most once: total time stays fast O(n).",
             readoutLabel: "Requirement",
-            readoutValue: "Needs all positive numbers (sum drops on shrink)",
+            readoutValue: "Needs non-negative numbers (>= 0; sum never grows on shrink)",
             javaCode: `// Works when nums[i] >= 0!
 // If negatives exist (e.g. [4, -5, 8]), use Prefix Sum + HashMap`,
             javaActiveLines: [1, 2],
@@ -1411,7 +1411,7 @@ print(" -> ".join(out) + " -> None")`,
             explanation:
               "Unlike arrays, linked list nodes need not sit next to each other. Each node holds a value plus a pointer to the next node—so reaching index k takes O(k) hops.",
             readoutLabel: "Access to 30",
-            readoutValue: "3 pointer hops from head",
+            readoutValue: "2 pointer hops from head (3 nodes visited)",
             javaCode: `class Node {
   int val;
   Node next;
@@ -1614,9 +1614,9 @@ while fast and fast.next:
             tag: "STEP",
             title: "Relative Speed of +1 Guarantees Fast Catches Slow Inside Any Cycle",
             explanation:
-              "Once both pointers enter the cycle, the gap shrinks by 1 node each round, so fast can never jump past slow without landing on it. Here they collide at node 2.",
+              "Once both pointers enter the cycle, the gap shrinks by 1 node each round, so fast can never jump past slow without landing on it. Here they collide at node 4.",
             readoutLabel: "Collision",
-            readoutValue: "slow == fast at node 2 (O(1) space!)",
+            readoutValue: "slow == fast at node 4 (O(1) space!)",
             javaCode: `if (slow == fast) return true; // met inside cycle!`,
             javaActiveLines: [1],
             pythonCode: `if slow is fast:
@@ -1624,9 +1624,9 @@ while fast and fast.next:
             pythonActiveLines: [1, 2],
             nodes: [
               { id: "1", label: "1", next: "2", state: "dim" },
-              { id: "2", label: "2", next: "3", badge: "MEET!", state: "match" },
+              { id: "2", label: "2", next: "3", state: "active" },
               { id: "3", label: "3", next: "4", state: "active" },
-              { id: "4", label: "4", next: "2", state: "active" },
+              { id: "4", label: "4", next: "2", badge: "MEET!", state: "match" },
             ],
           },
           {
@@ -1882,7 +1882,7 @@ lru = LRUCache(2)
 lru.put(1, 100); lru.put(2, 200)
 print("get(1):", lru.get(1))
 lru.put(3, 300)
-print("Keys MRU order:", list(lru.cache.keys()))`,
+print("Keys LRU -> MRU order:", list(lru.cache.keys()))`,
         steps: [
           {
             tag: "CONCEPT",
@@ -2348,7 +2348,7 @@ dq.append(40)      # push right`,
             tag: "STEP",
             title: "Palindrome Check or 0-1 BFS Uses Both Ends Naturally",
             explanation:
-              "Checking a palindrome compares popleft() and pop() in O(1) space/time. In 0-1 BFS, 0-weight edges push to front while 1-weight edges push to back.",
+              "Each popleft()/pop() step is O(1); full check is O(n) time (O(n) space if copied into a deque). In 0-1 BFS, 0-weight edges push to front while 1-weight edges push to back.",
             readoutLabel: "After popping ends",
             readoutValue: "10 == 40? -> middle [20, 30] remains",
             javaCode: `int left = dq.pollFirst();

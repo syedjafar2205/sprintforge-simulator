@@ -286,7 +286,7 @@ System.out.println("Total score = " + sum);`,
             explanation:
               "When you just need each value (not its index number), Java's shortcut reads like plain English: 'for each number x inside prices'.",
             readoutLabel: "Running Sum",
-            readoutValue: "70 + 85 + 92 = 247",
+            readoutValue: "10 + 20 + 30 = 60",
             javaCode: `int[] prices = {10, 20, 30};
 int bill = 0;
 for (int p : prices) {
@@ -616,12 +616,12 @@ System.out.println(status);`,
             explanation:
               "A plain `int[]` is locked to one fixed size. An `ArrayList` expands cleanly every time you call `.add(item)`—ideal for carts, notifications, and search results.",
             readoutLabel: "Dynamic List",
-            readoutValue: "list.add('SQL'); list.add('Java'); -> size = 2",
+            readoutValue: "list.add('SQL'); list.add('Java'); list.add('Python'); -> size = 3",
             javaCode: `ArrayList<String> skills = new ArrayList<>();
 skills.add("SQL");
 skills.add("Java");
 skills.add("Python");
-System.out.println("Skills (" + skills.size() + "): " + Arrays.toString(skills));`,
+System.out.println("Skills (" + skills.size() + "): " + skills);`,
             javaActiveLines: [1, 2, 3, 4],
             pythonCode: `skills = ["SQL", "Java", "Python"]\nprint(len(skills), skills)`,
             pythonActiveLines: [1, 2],
@@ -807,8 +807,8 @@ System.out.println("Parsed qty = " + qty);`,
             readoutValue: "Files.readString(path) reads UTF-8 safely",
             javaCode: `String data = Files.readString(Path.of("report.csv"));\nFiles.writeString(Path.of("out.txt"), "Done");`,
             javaActiveLines: [1, 2],
-            pythonCode: `text = open("report.csv").read()`,
-            pythonActiveLines: [1],
+            pythonCode: `with open("report.csv") as f:\n    text = f.read()`,
+            pythonActiveLines: [1, 2],
             nodes: [
               { id: "p", label: "Path.of()", state: "match" },
               { id: "r", label: "Files.readString()", state: "active" },
@@ -838,8 +838,8 @@ System.out.println("Parsed qty = " + qty);`,
             readoutValue: "O(1) RAM per line via Files.lines()",
             javaCode: `try (var lines = Files.lines(path)) {\n  long errors = lines.filter(l -> l.contains("ERROR")).count();\n}`,
             javaActiveLines: [1, 2],
-            pythonCode: `errors = sum(1 for l in open("app.log") if "ERROR" in l)`,
-            pythonActiveLines: [1],
+            pythonCode: `with open("app.log") as f:\n    errors = sum(1 for l in f if "ERROR" in l)`,
+            pythonActiveLines: [1, 2],
             buckets: [
               { key: "readAllLines(1GB)", val: "Crashes OutOfMemory!" },
               { key: "Files.lines(path)", val: "Tiny constant RAM ✓", highlight: true },
@@ -857,7 +857,7 @@ System.out.println("Parsed qty = " + qty);`,
           {
             tag: "CONCEPT",
             title: "1. Run Slow I/O Tasks in Parallel Without Freezing Request Threads",
-            explanation: "Calling 3 slow APIs sequentially takes `300ms + 300ms + 300ms = 900ms`. Using `CompletableFuture.supplyAsync` runs all 3 in parallel (~310ms total!).",
+            explanation: "Calling 3 slow APIs sequentially takes `300ms + 300ms + 300ms = 900ms`. Using `CompletableFuture.supplyAsync` with a dedicated `Executor` (or Java 21 virtual threads) runs blocking I/O in parallel (~310ms total!) instead of relying on `ForkJoinPool.commonPool()`.",
             readoutLabel: "Parallel Speedup",
             readoutValue: "900ms sequential -> 310ms parallel ✓",
             javaCode: `var f1 = CompletableFuture.supplyAsync(() -> fetchUser());\nvar f2 = CompletableFuture.supplyAsync(() -> fetchOrders());\nCompletableFuture.allOf(f1, f2).join();`,

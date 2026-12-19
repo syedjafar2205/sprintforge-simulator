@@ -173,7 +173,7 @@ const SPECIFIC_TOPIC_RULES: TopicRule[] = [
   },
   {
     scope: "any",
-    test: (t) => /\b(b\+?[- ]?tree|create\s+(?:unique\s+|partial\s+)?index|composite\s+index|leftmost prefix|lsm[- ]tree|over-indexing)\b/.test(t),
+    test: (t) => /\b(b\+?[- ]?tree|create\s+(?:unique\s+|partial\s+)?index|composite\s+index|leftmost prefix|over-indexing)\b/.test(t),
     whatIsIt:
       "A B+ Tree index is a balanced, sorted lookup tree that keeps keys ordered at the bottom level so the database jumps to any record in 3–4 hops instead of reading millions of rows.",
     whyTeamsUseIt:
@@ -188,6 +188,24 @@ const SPECIFIC_TOPIC_RULES: TopicRule[] = [
     mistakeInput: "Composite index (city, age) queried only with age = 22",
     mistakeOutput: "Put the equality/leading filter column first, or add a dedicated index",
     mistakeWhy: "A multi-column index sorts by the leftmost column first; skipping it forces a slow full scan.",
+  },
+  {
+    scope: "any",
+    test: (t) => /\blsm[- ]?tree\b/.test(t),
+    whatIsIt:
+      "An LSM-Tree (Log-Structured Merge-Tree) buffers writes in an in-memory memtable backed by a write-ahead log (WAL), then flushes sorted, immutable SSTables to disk and merges them in the background via compaction.",
+    whyTeamsUseIt:
+      "Write-heavy databases (like RocksDB, Cassandra, and ScyllaDB) use LSM-Trees to turn random writes into fast sequential appends.",
+    expectedTime: "O(1) Buffered Write / O(log n) Read",
+    expectedSpace: "Memtable + Compacted SSTables",
+    analogy:
+      "Think of jotting notes onto a desk pad (memtable) while logging a backup copy (WAL), then periodically filing clean, sorted folders (SSTables) and merging overlapping folders (compaction).",
+    brute: "Updating scattered B+ Tree pages on disk for every write causes slow random I/O under heavy write traffic.",
+    optimal: "Append writes sequentially to the WAL + memtable, flush sorted SSTables, and use Bloom filters plus compaction to keep reads fast.",
+    mistakeLabel: "Common Mistake (Ignoring Compaction & Read Amplification)",
+    mistakeInput: "Writing nonstop without compaction tuning or Bloom filters",
+    mistakeOutput: "Size compaction strategy to workload and enable Bloom filters on SSTables",
+    mistakeWhy: "Too many unmerged SSTables slow down reads and cause disk space spikes during compaction.",
   },
   {
     scope: "sql",
@@ -342,7 +360,7 @@ const SPECIFIC_TOPIC_RULES: TopicRule[] = [
       "KV-Cache saves the AI model's earlier math calculations for tokens it already read so generating each new word doesn't re-read the whole prompt from scratch.",
     whyTeamsUseIt:
       "AI infrastructure teams use KV-Cache, PagedAttention, and quantization to cut GPU costs and make live chat replies stream 3x–10x faster.",
-    expectedTime: "O(1) Cached Prefix Step",
+    expectedTime: "O(n) Decode Step (No Recompute)",
     expectedSpace: "Paged GPU KV Blocks",
     analogy:
       "Think of reading a long mystery novel: instead of re-reading chapters 1–10 every time you start chapter 11, you keep a sticky-note summary on your desk (KV-Cache) and only compute the new page.",
@@ -859,9 +877,9 @@ const SPECIFIC_TOPIC_RULES: TopicRule[] = [
     brute: "Allocating an array of booleans or a HashSet just to track small sets or single unpaired numbers wastes RAM.",
     optimal: "Use `(n & (n - 1)) === 0` to check powers of two and `XOR` to cancel paired duplicates.",
     mistakeLabel: "Common Mistake (Bitwise Operator Precedence Bugs)",
-    mistakeInput: "Writing `n & 1 == 0` in Python/Java without parentheses",
+    mistakeInput: "Writing `n & 1 == 0` in Java/C/C++/JS without parentheses",
     mistakeOutput: "Always wrap bitwise checks: `(n & 1) == 0`",
-    mistakeWhy: "`==` binds tighter than `&` in most languages, evaluating `1 == 0` first.",
+    mistakeWhy: "`==` binds tighter than `&` in Java, C, C++, and JS, evaluating `1 == 0` first (unlike Python, where `&` binds tighter).",
   },
   {
     scope: "non_sql",
@@ -870,7 +888,7 @@ const SPECIFIC_TOPIC_RULES: TopicRule[] = [
       "Graphs model connected networks (nodes + edges) while Trees are cycle-free hierarchies; BFS explores layer-by-layer (shortest unweighted path), DFS goes deep down one branch, and Dijkstra finds cheapest weighted paths.",
     whyTeamsUseIt:
       "Maps navigation (Dijkstra), dependency builds (Topological Sort), social feeds, and file folders all run on graph and tree traversals.",
-    expectedTime: "O(V + E)",
+    expectedTime: "O(V + E) BFS/DFS; O((V + E) log V) binary-heap Dijkstra",
     expectedSpace: "O(V)",
     analogy:
       "Imagine ripples spreading when a drop falls into water: BFS checks every neighbor 1 step away, then 2 steps away, while marking visited spots so you never walk in circles.",

@@ -62,7 +62,7 @@ export const INTERVIEW_BANK_JAVA: InterviewBankQuestion[] = [
     lang: "java",
     title: "3. Thread-Safe Rate Limiter With ReentrantLock",
     difficulty: "Medium",
-    companyPattern: "Concurrency & Token Bucket",
+    companyPattern: "Concurrency & Sliding Window Log",
     realTimeContext: "Guard shared per-key request quota safely across Tomcat/Netty worker threads.",
     prompt: "Implement a thread-safe `allowRequest(long nowMs)` method using `ReentrantLock` with `try / finally { lock.unlock(); }`.",
     starterCode: `public boolean allowRequest(long nowMs) {\n    // TODO: acquire ReentrantLock, prune expired timestamps, unlock in finally\n    return false;\n}`,
@@ -446,7 +446,7 @@ export const INTERVIEW_BANK_JAVA: InterviewBankQuestion[] = [
     starterCode: `public class CircuitBreaker {\n    // TODO: State enum CLOSED/OPEN/HALF_OPEN, AtomicInteger failures, cooldownMs check\n}`,
     hint1: "Track `enum State { CLOSED, OPEN, HALF_OPEN }`, `AtomicInteger failures`, and `long openedAtMs`.",
     hint2: "When `state == OPEN` and `nowMs - openedAtMs >= cooldownMs`, transition cleanly to `HALF_OPEN` for a probe request.",
-    referenceSolution: `import java.util.concurrent.atomic.AtomicInteger;\n\npublic class CircuitBreaker {\n  enum State { CLOSED, OPEN, HALF_OPEN }\n  private volatile State state = State.CLOSED;\n  private final AtomicInteger failures = new AtomicInteger(0);\n  private volatile long openedAtMs = 0;\n  private final int threshold = 3;\n  private final long cooldownMs = 5000;\n\n  public synchronized boolean allowCall(long nowMs) {\n    if (state == State.OPEN) {\n      if (nowMs - openedAtMs >= cooldownMs) {\n        state = State.HALF_OPEN;\n        return true;\n      }\n      return false;\n    }\n    return true;\n  }\n\n  public synchronized void recordFailure(long nowMs) {\n    if (failures.incrementAndGet() >= threshold) {\n      state = State.OPEN;\n      openedAtMs = nowMs;\n    }\n  }\n\n  public synchronized void recordSuccess() {\n    failures.set(0);\n    state = State.CLOSED;\n  }\n}`,
+    referenceSolution: `import java.util.concurrent.atomic.AtomicInteger;\n\npublic class CircuitBreaker {\n  enum State { CLOSED, OPEN, HALF_OPEN }\n  private volatile State state = State.CLOSED;\n  private final AtomicInteger failures = new AtomicInteger(0);\n  private volatile long openedAtMs = 0;\n  private final int threshold = 3;\n  private final long cooldownMs = 5000;\n\n  public synchronized boolean allowCall(long nowMs) {\n    if (state == State.OPEN) {\n      if (nowMs - openedAtMs >= cooldownMs) {\n        state = State.HALF_OPEN;\n        return true;\n      }\n      return false;\n    }\n    if (state == State.HALF_OPEN) return false;\n    return true;\n  }\n\n  public synchronized void recordFailure(long nowMs) {\n    if (failures.incrementAndGet() >= threshold) {\n      state = State.OPEN;\n      openedAtMs = nowMs;\n    }\n  }\n\n  public synchronized void recordSuccess() {\n    failures.set(0);\n    state = State.CLOSED;\n  }\n}`,
     explanation: "Failing fast in `OPEN` saves thread-pool slots while `HALF_OPEN` safely tests recovery.",
     dryRunSteps: [
       "3 consecutive failures trip CLOSED -> OPEN",

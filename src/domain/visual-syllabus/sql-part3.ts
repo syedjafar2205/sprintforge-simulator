@@ -224,15 +224,15 @@ WHERE created_at >= '2026-03-02' AND created_at <= '2026-03-03';`,
         ],
         btree: btree(
           "idx_orders_pk (B+Tree)",
-          "keys [200 | 405]",
+          "keys [405 | 700]",
           [
-            { label: "< 200", active: false },
+            { label: "< 405", active: false },
             { label: "405 .. 699", active: true },
             { label: ">= 700", active: false },
           ],
           [
-            { label: "401 | 405", active: false },
-            { label: "408 ✓ -> 455", active: true },
+            { label: "200 | 401", active: false },
+            { label: "405 | 408 ✓ -> 455", active: true },
             { label: "702 | 710", active: false },
           ],
           3,
@@ -962,19 +962,19 @@ LIMIT 2;`,
           tbl("feed", ["id", "dt", "title"], [
             ["45", "2026-03-06", "Post E (Just inserted!)"],
             ["44", "2026-03-05", "Post D (Already seen on p1!)"],
-            ["43", "2026-03-05", "Post C"],
+            ["43", "2026-03-05", "Post C (Already seen on p1!)"],
             ["42", "2026-03-04", "Post B"],
-          ], [1]),
+          ], [2]),
         ],
         txEvents: [
           tx("User", "Loaded Page 1: [44 Post D, 43 Post C]", "ok"),
           tx("Author", "Inserted #45 Post E at top", "wait"),
-          tx("User", "Clicked Page 2 (OFFSET 2) -> sees #44 Post D AGAIN!", "error"),
+          tx("User", "Clicked Page 2 (OFFSET 2) -> sees #43 Post C AGAIN!", "error"),
         ],
         resultCols: ["id", "dt", "title"],
         resultRows: [
-          ["44", "2026-03-05", "Post D (Duplicate!)"],
           ["43", "2026-03-05", "Post C (Duplicate!)"],
+          ["42", "2026-03-04", "Post B"],
         ],
         appImpact: {
           badge: "Duplicate Items + Slow Page 500",
@@ -1598,7 +1598,7 @@ FROM items;`,
         title: "2. Watch Out: FLOAT Money Turns 0.1 + 0.2 Into 0.30000000000000004!",
         explanation:
           "Binary IEEE-754 floats (REAL / FLOAT / DOUBLE) cannot represent base-10 decimals like 0.10 accurately—causing accounting totals to drift by cents and fail equality checks!",
-        sql: "SELECT 0.1 + 0.2 = 0.3; -- FALSE in IEEE-754 floating point!",
+        sql: "SELECT 0.1 + 0.2 = 0.3; -- TRUE in PostgreSQL/MySQL (exact NUMERIC/DECIMAL); FALSE only in IEEE-754 floats (e.g. SQLite / ::float8)!",
         runsAs: ["BINARY FLOAT", "0.1 + 0.2 = 0.30000000000000004", "RECONCILE FAILS!"],
         tables: [
           tbl("float_bug", ["expression", "float_result", "exact_integer_paise"], [

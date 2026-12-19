@@ -121,7 +121,7 @@ export const FRESHER_INTERVIEW_QUESTIONS: FresherInterviewQuestion[] = [
     askedAt: "Cloud Scale Tech · E-Commerce Tech · Product Startups",
     question: "How does HashMap work internally in Java 8+, and what happens when two keys have the same hashCode?",
     interviewerTests: "Understanding of hashing, collisions, equals/hashCode contract, and O(1) vs O(log n).",
-    modelAnswer: "HashMap computes `hash(key)` to pick a bucket index. If two keys collide in the same bucket, they are stored in a linked list (and converted to a balanced Red-Black Tree once bucket size > 8 in Java 8+), giving O(1) average lookup and O(log n) worst-case.",
+    modelAnswer: "HashMap computes `hash(key)` to pick a bucket index. If two keys collide in the same bucket, they are stored in a linked list (and converted to a balanced Red-Black Tree in Java 8+ once bucket size > 8 AND table capacity >= 64 (`MIN_TREEIFY_CAPACITY = 64`); otherwise it resizes first), giving O(1) average lookup and O(log n) worst-case.",
     avoidMistake: "Forgetting to mention that `equals()` is used inside the bucket to find the exact key.",
   },
   {

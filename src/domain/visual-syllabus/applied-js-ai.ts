@@ -281,7 +281,7 @@ setTimeout(() => console.log(order.join("\\n")), 20);`,
               tag: "CONCEPT",
               title: "1. Synchronous Call Stack Runs to Completion First",
               explanation:
-                "Even `setTimeout(fn, 0)` and `Promise.resolve().then(fn)` NEVER interrupt running synchronous code! Lines 1 and 5 print first while callbacks wait in separate queues.",
+                "Even `setTimeout(fn, 0)` and `Promise.resolve().then(fn)` NEVER interrupt running synchronous code! Lines 1 and 4 print first while callbacks wait in separate queues.",
               notice:
                 "Think of the Event Loop as: Drain Call Stack -> Drain ALL Microtasks -> Render/Run 1 Macrotask -> Repeat.",
               code: `console.log("1: sync start");
@@ -2473,10 +2473,10 @@ scores = X @ w + b             # Vectorized! shape: (N,)`,
               stages: [
                 st("x", "X (N, 3)", "Contiguous Float", "done"),
                 st("dot", "X @ w + b", "SIMD Multiply-Add", "active"),
-                st("out", "Scores (N,)", "[5.65, 1.60]", "done"),
+                st("out", "Scores (N,)", "[7.65, 1.60]", "done"),
               ],
               stateInspect: [
-                kv("scores", "[5.65, 1.60]", true),
+                kv("scores", "[7.65, 1.60]", true),
                 kv("inner_dim", "3 === 3 ✓"),
               ],
             }),
@@ -2859,16 +2859,16 @@ mse = np.mean(residuals ** 2)  # Mean Squared Error`,
               activePacketLabel: "Compute Vertical Residuals -> Square -> Mean (MSE)",
               telemetry: [
                 tm("w, b", "1.0, 0.0", "warn"),
-                tm("MSE Loss", "19.0", "bad"),
-                tm("RMSE", "4.36 pts", "warn"),
+                tm("MSE Loss", "18.0", "bad"),
+                tm("RMSE", "4.24 pts", "warn"),
               ],
               stages: [
                 st("prd", "y_hat = w*x+b", "Line Guess", "done"),
                 st("res", "Residuals", "y_hat - y", "active"),
-                st("mse", "MSE Loss", "mean(res^2) = 19.0", "error"),
+                st("mse", "MSE Loss", "mean(res^2) = 18.0", "error"),
               ],
               stateInspect: [
-                kv("mse", "19.0 (Needs Tuning)", true),
+                kv("mse", "18.0 (Needs Tuning)", true),
                 kv("params", "w=1.0, b=0.0"),
               ],
             }),
@@ -2965,16 +2965,16 @@ b -= lr * db`,
               telemetry: [
                 tm("Epoch", "1 -> 20", "ok"),
                 tm("Learning Rate", "0.05", "ok"),
-                tm("MSE Loss", "40.0 -> 0.01", "ok"),
+                tm("MSE Loss", "41.0 -> 0.01", "ok"),
               ],
               stages: [
                 st("fwd", "Forward Pass", "Predict w*x + b", "done"),
-                st("grd", "Gradient dL/dw", "Slope = -34.0", "active"),
+                st("grd", "Gradient dL/dw", "Slope = -35.0", "active"),
                 st("upd", "Update Weights", "Stepped Downhill ✓", "done"),
               ],
               stateInspect: [
-                kv("w_progress", "0.0 -> 1.97", true),
-                kv("b_progress", "0.0 -> 1.09"),
+                kv("w_progress", "0.0 -> 2.07", true),
+                kv("b_progress", "0.0 -> 0.79"),
               ],
             }),
             aStep({
@@ -2984,9 +2984,9 @@ b -= lr * db`,
                 "Setting `lr = 0.5` takes giant leaps across the valley—each step lands HIGHER on the opposite wall until weights overflow to `inf / NaN`! Setting `lr = 0.00001` crawls forever without converging.",
               notice:
                 "Plot loss vs epoch every time: smooth downward curve = good `lr`; zigzagging or shooting upward = cut `lr` by 3x–10x!",
-              code: `# lr = 0.5   -> MSE: 40 -> 198 -> 1,042 -> NaN! (Overshot!)
-# lr = 1e-5  -> MSE: 40 -> 39.9 -> 39.8 (Too slow!)
-# lr = 0.05  -> MSE: 40 -> 1.2 -> 0.01 (Smooth convergence ✓)`,
+              code: `# lr = 0.5   -> MSE: 41 -> 2,214 -> 119,635 -> NaN! (Overshot!)
+# lr = 1e-5  -> MSE: 41 -> 40.9 -> 40.8 (Too slow!)
+# lr = 0.05  -> MSE: 41 -> 1.2 -> 0.01 (Smooth convergence ✓)`,
               activeLines: [1, 3],
               activePacketLabel: "lr=0.5 Explodes; lr=0.05 Converges Cleanly ✓",
               telemetry: [
@@ -3104,7 +3104,7 @@ log_loss = -np.mean(y * np.log(p) + (1 - y) * np.log(1 - p))`,
               ],
               stateInspect: [
                 kv("loss_when_right", "0.079", true),
-                kv("loss_when_wrong", "3.045"),
+                kv("loss_when_wrong", "3.049"),
               ],
             }),
             aStep({
@@ -3380,7 +3380,7 @@ preds = (probs >= best_threshold).astype(int)`,
               activeLines: [1, 2, 3],
               activePacketLabel: "Sweep Threshold 0.3 <-> 0.7 Along PR/ROC Curve",
               telemetry: [
-                tm("thr=0.30", "Prec 0.75 | Rec 1.00", "ok"),
+                tm("thr=0.30", "Prec 0.60 | Rec 1.00", "ok"),
                 tm("thr=0.50", "Prec 0.67 | Rec 0.67", "warn"),
                 tm("thr=0.70", "Prec 1.00 | Rec 0.67", "ok"),
               ],
@@ -3580,19 +3580,19 @@ print("Drifted PSI (>0.25 alert):", psi(train_dist, drift_prod))`,
               code: `# PSI (Population Stability Index) on live feature buckets:
 # PSI < 0.10: Healthy | 0.10..0.25: Watch | PSI > 0.25: Significant Drift Alert!`,
               activeLines: [2],
-              activePacketLabel: "PSI Jumps 0.001 -> 0.431 Triggers Drift Alert!",
+              activePacketLabel: "PSI Jumps 0.001 -> 0.730 Triggers Drift Alert!",
               telemetry: [
                 tm("Calm PSI", "0.001 ✓", "ok"),
-                tm("Shifted PSI", "0.431 (>0.25)", "bad"),
+                tm("Shifted PSI", "0.730 (>0.25)", "bad"),
                 tm("HTTP Errors", "0 (Silent!)", "warn"),
               ],
               stages: [
                 st("ref", "Train Baseline", "[0.40, 0.35, 0.25]", "done"),
                 st("prd", "Live Cohort", "[0.10, 0.30, 0.60]", "error", "Drift!"),
-                st("alr", "PSI = 0.431", "Triggers Retrain Alert", "active"),
+                st("alr", "PSI = 0.730", "Triggers Retrain Alert", "active"),
               ],
               stateInspect: [
-                kv("psi_score", "0.431 (> 0.25 alert)", true),
+                kv("psi_score", "0.730 (> 0.25 alert)", true),
                 kv("silent_decay", "Detected"),
               ],
             }),
@@ -4313,7 +4313,7 @@ print("T=1.8 (Wild):         ", softmax_temp(logits, 1.8))`,
               ],
               stateInspect: [
                 kv("P('PostgreSQL') @ T=0", "1.000", true),
-                kv("P('PostgreSQL') @ T=1.8", "0.521"),
+                kv("P('PostgreSQL') @ T=1.8", "0.547"),
               ],
             }),
             aStep({
@@ -4411,7 +4411,7 @@ sim = np.dot(q_vec, doc_vec) / (norm(q_vec) * norm(doc_vec)) # 0.998!`,
               telemetry: [
                 tm("Vector Dims", "1,536 (or 384)", "ok"),
                 tm("SQL vs B-Tree", "0.998 Match ✓", "ok"),
-                tm("SQL vs React", "0.109 Distant", "ok"),
+                tm("SQL vs React", "0.114 Distant", "ok"),
               ],
               stages: [
                 st("emb", "Embed Model", "Text -> Float Vector", "done"),
@@ -4420,7 +4420,7 @@ sim = np.dot(q_vec, doc_vec) / (norm(q_vec) * norm(doc_vec)) # 0.998!`,
               ],
               stateInspect: [
                 kv("cosine(query, btree)", "0.998", true),
-                kv("cosine(query, react)", "0.109"),
+                kv("cosine(query, react)", "0.114"),
               ],
             }),
             aStep({

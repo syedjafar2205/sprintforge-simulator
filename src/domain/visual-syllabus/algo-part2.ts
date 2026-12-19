@@ -25,17 +25,17 @@ print("Table:", buckets)`,
             explanation:
               "Arrays give O(1) lookup by integer index. A hash table maps arbitrary strings or objects into integer indices `[0..cap-1]` using a deterministic hash function.",
             readoutLabel: "Bucket slot",
-            readoutValue: "hash('alice') % 5 = 2",
+            readoutValue: "sum(ord(c) for c in 'alice') % 5 = 0 (hash() varies per run)",
             javaCode: `int idx = Math.floorMod(key.hashCode(), capacity);
 buckets[idx] = value;`,
             javaActiveLines: [1, 2],
-            pythonCode: `slot = hash(key) % capacity
+            pythonCode: `slot = sum(ord(c) for c in key) % capacity  # built-in hash() is randomized per run
 buckets[slot] = (key, value)`,
             pythonActiveLines: [1, 2],
             buckets: [
-              { key: "slot 0", val: "empty" },
+              { key: "slot 0", val: "alice -> 92", highlight: true },
               { key: "slot 1", val: "empty" },
-              { key: "slot 2", val: "alice -> 92", highlight: true },
+              { key: "slot 2", val: "empty" },
               { key: "slot 3", val: "empty" },
               { key: "slot 4", val: "empty" },
             ],
@@ -48,16 +48,16 @@ buckets[slot] = (key, value)`,
             readoutLabel: "Lookups",
             readoutValue: "1 hash + 1 array read = O(1) avg",
             javaCode: `// HashMap<String, Integer> lookup:
-Integer score = map.get("cara"); // computes hash once -> slot 4`,
+Integer score = map.get("cara"); // computes hash once -> slot 2 (with bob)`,
             javaActiveLines: [2],
             pythonCode: `score = scores.get("cara")  # computes hash once -> O(1)`,
             pythonActiveLines: [1],
             buckets: [
-              { key: "slot 0", val: "bob -> 85" },
+              { key: "slot 0", val: "alice -> 92" },
               { key: "slot 1", val: "empty" },
-              { key: "slot 2", val: "alice -> 92" },
+              { key: "slot 2", val: "bob -> 85, cara -> 97", highlight: true },
               { key: "slot 3", val: "empty" },
-              { key: "slot 4", val: "cara -> 97", highlight: true },
+              { key: "slot 4", val: "empty" },
             ],
           },
           {
@@ -196,11 +196,12 @@ if load >= 0.75:
             readoutLabel: "After rehash",
             readoutValue: "cap 4 -> 8 | 11 stays slot 3, 7 moves to 7",
             javaCode: `List<Entry>[] next = new List[capacity * 2];
+for (int i = 0; i < next.length; i++) next[i] = new ArrayList<>();
 for (Entry e : allEntries) {
   int newSlot = Math.floorMod(e.key.hashCode(), next.length);
   next[newSlot].add(e);
 }`,
-            javaActiveLines: [1, 3, 4],
+            javaActiveLines: [1, 2, 4, 5],
             pythonCode: `new_table = [[] for _ in range(capacity * 2)]
 for k, v in old_items:
     new_table[hash(k) % len(new_table)].append((k, v))`,
@@ -223,7 +224,7 @@ for k, v in old_items:
 Map<String, Integer> m = new HashMap<>((int)(n / 0.75) + 1);`,
             javaActiveLines: [2],
             pythonCode: `# Rehash is O(n) once per doubling -> O(1) amortized put
-# Never mutate keys in a dict while iterating over it!`,
+# Never add or delete keys in a dict while iterating over it!`,
             pythonActiveLines: [1, 2],
             buckets: [
               { key: "amortized put", val: "O(1)" },
@@ -1821,7 +1822,7 @@ for end in range(n - 1, 0, -1):
             explanation:
               "After swapping 10 to index 4 and sifting down `[0..3]`, 5 moves to root, then swaps to index 3, etc. Guaranteed O(n log n) worst-case with O(1) auxiliary memory!",
             readoutLabel: "Sorted tail",
-            readoutValue: "Heap [4, 3, 1] | Sorted tail [5, 10]",
+            readoutValue: "Heap [4, 1, 3] | Sorted tail [5, 10]",
             javaCode: `swap(a, 0, end);     // lock largest at index end
 siftDown(a, end, 0); // sift only within [0..end-1]`,
             javaActiveLines: [1, 2],
@@ -1830,8 +1831,8 @@ sift_down(a, end, 0)         # sift only within [0..end-1]`,
             pythonActiveLines: [1, 2],
             nodes: [
               { id: "0", label: "idx0: 4", badge: "HEAP", state: "active" },
-              { id: "1", label: "idx1: 3", badge: "HEAP", state: "default" },
-              { id: "2", label: "idx2: 1", badge: "HEAP", state: "default" },
+              { id: "1", label: "idx1: 1", badge: "HEAP", state: "default" },
+              { id: "2", label: "idx2: 3", badge: "HEAP", state: "default" },
               { id: "3", label: "idx3: 5", badge: "LOCKED", state: "match" },
               { id: "4", label: "idx4: 10", badge: "LOCKED", state: "match" },
             ],

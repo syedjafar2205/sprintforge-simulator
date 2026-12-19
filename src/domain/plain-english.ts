@@ -167,7 +167,13 @@ export function extractMatchingTerms(
 export function explainCodeLineInSimpleWords(line: string): string {
   const trimmed = line.trim();
   if (!trimmed) return "Blank spacing line to keep code easy to read.";
-  if (trimmed.startsWith("#") || trimmed.startsWith("//") || trimmed.startsWith("--")) {
+  const isJsPrivateField = /^#[A-Za-z_$][\w$]*\s*(?:=|;|\()/.test(trimmed);
+  const isPrefixDecrement = /^--[A-Za-z_$][\w$.\[\]]*\s*;?$/.test(trimmed);
+  if (
+    trimmed.startsWith("//") ||
+    (trimmed.startsWith("#") && !isJsPrivateField) ||
+    (trimmed.startsWith("--") && !isPrefixDecrement)
+  ) {
     return `Note for humans (${trimmed.replace(/^[#/\-\s]+/, "")}) — ignored by the computer.`;
   }
   if (/^def\s+(\w+)/.test(trimmed)) {

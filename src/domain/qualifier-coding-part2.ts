@@ -457,7 +457,7 @@ export const QUALIFIER_CODING_PART2: QualifierQuestion[] = [
     "Product Craft",
     "Hard",
     "What is printed by `printf(\"%s\", str + 4)` when `char str[] = \"ZohoCorp\";`?",
-    ["Product Craft", "Corp", "ohoCorp", "o"],
+    ["ZohoCorp", "Corp", "ohoCorp", "o"],
     1,
     "`str + 4` advances the char pointer past indices 0..3 (`Z`, `o`, `h`, `o`) to index 4 (`C`), printing `Corp`."
   ),
@@ -676,7 +676,7 @@ export const QUALIFIER_CODING_PART2: QualifierQuestion[] = [
     "What does this Python code print?",
     ["10", "20", "UnboundLocalError", "None"],
     0,
-    "`f()` reads global `x = 10`, wait: `f()` prints global `10`, wait inside `f()`, `x = 20` creates a LOCAL variable `x` inside `f()`, leaving outer global `x` untouched at 10!",
+    "Inside `f()`, assigning `x = 20` creates a local variable `x` scoped to `f()`, leaving the outer global `x` untouched. The final `print(x)` outputs `10`.",
     `x = 10\ndef f():\n  x = 20\nf()\nprint(x)`
   ),
   cq(

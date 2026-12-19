@@ -288,7 +288,7 @@ print("Insertion sorted:", insertion_sort([5, 2, 4, 6, 1, 3]))`,
           },
           {
             tag: "WATCH OUT",
-            title: "Watch Out: Reverse-Sorted Arrays Trigger O(n²) Worst Case & Strict `<` Keeps Stability",
+            title: "Watch Out: Reverse-Sorted Arrays Trigger O(n²) Worst Case & Strict `>` Keeps Stability",
             explanation:
               "Using `a[j] >= key` shifts equal elements unnecessarily and breaks stability! Keep `a[j] > key` so equal items preserve original order.",
             readoutLabel: "Stability guard",
@@ -490,7 +490,7 @@ quick_sort(a, p + 1, hi)`,
             explanation:
               "Picking `a[hi]` on an already-sorted array partitions 0 elements left and `n - 1` right on every call—degrading to O(n²) time and stack overflow! Always randomize pivot (or use 3-way partition for duplicates).",
             readoutLabel: "Pivot protection",
-            readoutValue: "Random pivot -> O(n log n) expected on ALL inputs",
+            readoutValue: "Random pivot + 3-way partition -> O(n log n) expected on ALL inputs (2-way Lomuto degrades to O(n²) on duplicates)",
             javaCode: `// Pick random pivot before Lomuto partition:
 int r = lo + rand.nextInt(hi - lo + 1);
 swap(a, r, hi);`,
@@ -856,7 +856,7 @@ for s, e in intervals:
             tag: "WATCH OUT",
             title: "Watch Out: Sorting by Earliest Start or Shortest Length Fails!",
             explanation:
-              "Sorting by earliest start picks `[1, 10]` and blocks everything else! Sorting by shortest duration picks `[3, 6]` if `[1, 4]` and `[5, 9]` existed—blocking 2 meetings for 1. Only earliest FINISH time is provably optimal.",
+              "Sorting by earliest start picks `[1, 10]` and blocks everything else! Sorting by shortest duration picks `[3, 5]` (length 2) if `[1, 4]` (length 3) and `[4, 8]` (length 4) existed—blocking 2 meetings for 1. Only earliest FINISH time is provably optimal.",
             readoutLabel: "Greedy proof",
             readoutValue: "Sort by END time for max count (not start/length!)",
             javaCode: `// TRAP: sorting by a[0] (start) picks [1, 10] and gets count = 1!
@@ -2428,14 +2428,14 @@ mask ^= (1 << 3)    # toggle bit 3 -> 1110`,
             tag: "WATCH OUT",
             title: "Watch Out: Java Operator Precedence & Signed `>>` vs Unsigned `>>>`",
             explanation:
-              "In Java/Python, `==` binds tighter than `&`! Writing `x & 1 == 0` parses as `x & (1 == 0)`! Always wrap `(x & mask) != 0`. In Java use `>>>` for logical unsigned right shift.",
+              "In Java/C/C++/JS, `==` binds tighter than `&`, so `x & 1 == 0` parses as `x & (1 == 0)` (in Python `&` binds tighter than `==`). Always wrap `(x & mask) != 0`. In Java use `>>>` for logical unsigned right shift.",
             readoutLabel: "Precedence rule",
             readoutValue: "Wrap (x & mask) in parentheses ALWAYS!",
             javaCode: `// TRAP: if (x & 1 == 0) fails to compile in Java!
 if ((x & 1) == 0) { /* even */ }
 int unsignedShift = x >>> 1; // shifts in 0 at sign bit!`,
             javaActiveLines: [2, 3],
-            pythonCode: `# TRAP: ` + "`x & 1 == 0`" + ` evaluates as ` + "`x & (1 == 0)`" + ` -> ALWAYS 0!
+            pythonCode: `# In Python, & binds tighter than == (unlike Java/C/C++/JS); still parenthesize for clarity!
 is_even = (x & 1) == 0`,
             pythonActiveLines: [2],
             bits: {
@@ -2605,9 +2605,9 @@ can_make_target = bool(dp & (1 << target))`,
             tag: "WATCH OUT",
             title: "Watch Out: Java `int` Stops at 31 Bits, `long` at 63 Bits!",
             explanation:
-              "In Java, `1 << 31` is negative (`Integer.MIN_VALUE`) and `1 << 32` wraps back to `1`! Use `1L << k` up to 62 bits, and `java.util.BitSet` for larger sets. Python ints grow arbitrarily wide automatically.",
+              "Java `int` has 31 non-negative value bits (32 bits total) and `long` has 63 non-negative value bits (64 bits total). `1 << 31` is negative (`Integer.MIN_VALUE`) and `1 << 32` wraps back to `1`! Use `1L << k` up to 62 bits, and `java.util.BitSet` for larger sets. Python ints grow arbitrarily wide automatically.",
             readoutLabel: "Width limits",
-            readoutValue: "Java int: 31 bits | long: 63 bits | BitSet / Python int: unbounded",
+            readoutValue: "Java int: 31 non-negative value bits (32 bits total) | long: 63 non-negative value bits (64 bits total) | BitSet / Python int: unbounded",
             javaCode: `// TRAP: 1 << 35 wraps to 1 << 3 in Java!
 long mask = 1L << 35; // MUST write 1L!`,
             javaActiveLines: [2],
@@ -2636,9 +2636,12 @@ u32 = val & 0xFFFFFFFF`,
         moduleNumber: 14,
         title: "P vs NP",
         visualMode: "complexity_bars",
-        pythonRunnable: `def verify_subset_sum(nums: list[int], target: int, cert: list[int]) -> bool:
-    # Verifying a certificate takes O(n) -> in NP!
-    return sum(cert) == target and all(x in nums for x in cert)
+        pythonRunnable: `from collections import Counter
+
+def verify_subset_sum(nums: list[int], target: int, cert: list[int]) -> bool:
+    # Verifying a certificate (including multiplicity) takes O(n) -> in NP!
+    need, have = Counter(cert), Counter(nums)
+    return sum(cert) == target and all(have[x] >= c for x, c in need.items())
 
 nums = [3, 34, 4, 12, 5, 2]
 cert = [4, 5]
@@ -2701,7 +2704,7 @@ def verify(cert: list[int], target: int) -> bool:
             readoutLabel: "Pseudo-polynomial trap",
             readoutValue: "O(n * W) scales linearly in W (exponential in input bits!)",
             javaCode: `// O(n * W) works when W <= 10^5, NOT when W = 10^9!
-// When n <= 20 and W = 10^9 -> meet-in-the-middle O(2^(n/2))!`,
+// When n <= 40 and W = 10^9 -> meet-in-the-middle O(2^(n/2))!`,
             javaActiveLines: [1, 2],
             pythonCode: `# O(n * W) fails when W = 10**9!
 # If n <= 40 with huge weights -> Meet-in-the-Middle O(2**(n/2))!`,

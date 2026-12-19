@@ -179,7 +179,7 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
           goals: [
             "Trace every hop from a student's browser click to PostgreSQL and back",
             "Separate one-time DNS + TCP/TLS setup cost from server query time",
-            "Spot how an unindexed query turns a 70ms click into a 440ms stall",
+            "Spot how an unindexed query turns a 44ms click into a 418ms stall",
           ],
           packetLegend: [
             { kind: "handshake", label: "DNS / TCP / TLS" },
@@ -261,6 +261,7 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
               telemetry: [
                 t("DNS", "0 ms (reused)", "ok"),
                 t("Connect", "0 ms (reused)", "ok"),
+                t("Network", "8 ms", "ok"),
                 t("Server", "410 ms", "bad"),
                 t("Total", "418 ms", "bad"),
               ],
@@ -2028,7 +2029,7 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
               tag: "PROBLEM",
               title: "1. Read-Modify-Write Race Oversells Last Mentor Seat!",
               explanation:
-                "Only 1 seat remains in a cohort. Both Aarav and Priya read `seats_left = 1` at the exact same millisecond under Read Committed—and both decrement to 0, double-booking the seat!",
+                "Only 1 seat remains in a cohort. Both Aarav and Priya read `seats_left = 1` at the exact same millisecond under Read Committed—and both run `seats_left = seats_left - 1`, driving it to -1 and double-booking the seat!",
               calloutTitle: "Watch out",
               callout:
                 "Fetching a value into app memory, checking `if (seats > 0)`, and writing back is NEVER safe without a row lock or conditional UPDATE.",
@@ -2048,8 +2049,8 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
                 n("row", 76, 50, "Cohort Row #42", "seats_left: 1 -> -1", "hot", "CORRUPTED"),
               ],
               packets: [
-                p("txa", "row", "request", "UPDATE seats=0"),
-                p("txb", "row", "request", "UPDATE seats=0"),
+                p("txa", "row", "request", "UPDATE seats = seats - 1"),
+                p("txb", "row", "request", "UPDATE seats = seats - 1"),
               ],
             }),
             step({

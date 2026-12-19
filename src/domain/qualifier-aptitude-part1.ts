@@ -97,10 +97,10 @@ export const QUALIFIER_APTITUDE_PART1: QualifierQuestion[] = [
     "Permutations",
     "National Campus OA",
     "Hard",
-    "In how many distinct ways can the letters of the word ORANGE be arranged so that the vowels are never together?",
+    "In how many distinct ways can the letters of the word ORANGE be arranged so that all three vowels do NOT occur together?",
     ["144", "480", "576", "720"],
     2,
-    "Total ways = 6! = 720. Treat vowels (O, A, E) as 1 block: 4! * 3! = 24 * 6 = 144. Never together = 720 - 144 = 576."
+    "Total ways = 6! = 720. Treat vowels (O, A, E) as 1 block: 4! * 3! = 24 * 6 = 144. Not all together = 720 - 144 = 576."
   ),
   aq(
     "q-apt-m1-08",
@@ -500,7 +500,7 @@ export const QUALIFIER_APTITUDE_PART1: QualifierQuestion[] = [
     "A batsman has a certain average for 11 innings. In his 12th inning he scores 90 runs and raises his average by 5. What is his new average?",
     ["30", "35", "40", "45"],
     1,
-    "Extra runs distributed over all 12 innings = 12 * 5 = 60? Let old avg = x: 11x + 90 = 12(x+5) => 90 - 60 = x => x = 30. New average = 30 + 5 = 35."
+    "Let old avg = x: 11x + 90 = 12(x+5) => 90 - 60 = x => x = 30. New average = 30 + 5 = 35."
   ),
   aq(
     "q-apt-m3-14",
@@ -744,7 +744,7 @@ export const QUALIFIER_APTITUDE_PART1: QualifierQuestion[] = [
     "Consulting Tech",
     "Medium",
     "A bag contains 5 green and 7 red balls. Two balls are drawn without replacement. What is the probability both are green?",
-    ["5/33", "7/33", "25/144", "10/66"],
+    ["5/33", "7/33", "25/144", "5/66"],
     0,
     "P = (5/12) * (4/11) = 20 / 132 = 5 / 33."
   ),

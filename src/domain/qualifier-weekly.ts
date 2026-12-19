@@ -84,9 +84,47 @@ function buildUniqueOptions(
     }
     if (distractors.length === 3) break;
   }
-  let pad = 1;
+  const fractionMatch = /^(\d+)\/(\d+)$/.exec(correct);
+  const numericMatch = /^([^\d/-]*)(-?\d+(?:,\d+)*(?:\.\d+)?)(.*)$/.exec(correct);
+  const numOffsets = [3, -3, 5, -5, 7, -7, 9, 11, 13, 17];
+  const genericFallbacks = [
+    "None of the above",
+    "Cannot be determined",
+    "Insufficient data",
+  ];
+  let pad = 0;
   while (distractors.length < 3) {
-    const fallback = `${correct} (${pad})`;
+    let fallback: string;
+    if (fractionMatch) {
+      const num = Number(fractionMatch[1]);
+      const den = Number(fractionMatch[2]);
+      const altNum = num + pad + 1;
+      const altDen = den + (pad >= 2 ? pad : 0);
+      if (altNum * den === num * altDen) {
+        pad += 1;
+        continue;
+      }
+      fallback = `${altNum}/${altDen}`;
+    } else if (numericMatch && numericMatch[2]) {
+      const prefix = numericMatch[1] ?? "";
+      const rawNum = numericMatch[2];
+      const suffix = numericMatch[3] ?? "";
+      const baseNum = Number(rawNum.replace(/,/g, ""));
+      const hasCommas = rawNum.includes(",");
+      const offset = numOffsets[pad] ?? pad + 19;
+      const nextNum =
+        baseNum >= 0 && baseNum + offset < 0
+          ? baseNum + Math.abs(offset)
+          : baseNum + offset;
+      const formatted = hasCommas
+        ? nextNum.toLocaleString("en-IN")
+        : Number.isInteger(nextNum)
+          ? String(nextNum)
+          : String(Number(nextNum.toFixed(2)));
+      fallback = `${prefix}${formatted}${suffix}`;
+    } else {
+      fallback = genericFallbacks[pad] ?? `Option ${pad + 1}`;
+    }
     if (fallback !== correct && !distractors.includes(fallback)) {
       distractors.push(fallback);
     }
@@ -232,7 +270,12 @@ function generateWeeklyAptitudeQuestion(
       // Compound Interest 2 years
       const rates = [10, 20, 5] as const;
       const rate = rates[(weekNumber + mockNumber) % rates.length]!;
-      const principal = (4 + ((weekNumber * 3 + mockNumber) % 11)) * 1000;
+      const rawPrincipalFactor = 4 + ((weekNumber * 3 + mockNumber) % 11);
+      const principalFactor =
+        rate === 5 && rawPrincipalFactor % 2 !== 0
+          ? rawPrincipalFactor + 1
+          : rawPrincipalFactor;
+      const principal = principalFactor * 1000;
       const amount = Math.round(principal * Math.pow(1 + rate / 100, 2));
       const siAmount = Math.round(principal * (1 + (2 * rate) / 100));
       const built = buildUniqueOptions(
@@ -240,7 +283,8 @@ function generateWeeklyAptitudeQuestion(
         [
           `Rs ${siAmount.toLocaleString("en-IN")}`,
           `Rs ${(amount + 250).toLocaleString("en-IN")}`,
-          `Rs ${(amount - 400).toLocaleString("en-IN")}`,
+          `Rs ${(amount - 350).toLocaleString("en-IN")}`,
+          `Rs ${(amount + 500).toLocaleString("en-IN")}`,
         ],
         rng
       );
@@ -329,8 +373,18 @@ function generateWeeklyAptitudeQuestion(
       const built = buildUniqueOptions(
         correct,
         askStream
-          ? [`${stream + 1.5} km/h`, `${Math.max(1, stream - 1)} km/h`, `${stream * 2} km/h`]
-          : [`${still + 2} km/h`, `${still - 2} km/h`, `${down} km/h`],
+          ? [
+              `${stream + 1.5} km/h`,
+              `${Math.max(1, stream - 1)} km/h`,
+              `${stream * 2} km/h`,
+              `${stream + 3} km/h`,
+            ]
+          : [
+              `${still + 2} km/h`,
+              `${still - 2} km/h`,
+              `${down} km/h`,
+              `${still + 4} km/h`,
+            ],
         rng
       );
       return {
@@ -357,7 +411,12 @@ function generateWeeklyAptitudeQuestion(
       const presentA = a * unitYears;
       const built = buildUniqueOptions(
         `${presentA} years`,
-        [`${presentA - 4} years`, `${presentA + 4} years`, `${b * unitYears} years`],
+        [
+          `${presentA - 4} years`,
+          `${presentA + 4} years`,
+          `${b * unitYears} years`,
+          `${presentA + 6} years`,
+        ],
         rng
       );
       return {
@@ -449,7 +508,12 @@ function generateWeeklyAptitudeQuestion(
       const nextVal = seq[seq.length - 1]! * mult + delta;
       const built = buildUniqueOptions(
         String(nextVal),
-        [String(nextVal - 2), String(nextVal + 2), String(nextVal + delta + 1)],
+        [
+          String(nextVal - 2),
+          String(nextVal + 2),
+          String(nextVal + delta + 1),
+          String(nextVal + 4),
+        ],
         rng
       );
       return {
@@ -467,7 +531,7 @@ function generateWeeklyAptitudeQuestion(
     }
 
     case 11: {
-      // Clocks & Acute Angle
+      // Clocks & Smaller Angle
       const times: Array<[number, number]> = [
         [2, 20],
         [3, 30],
@@ -495,7 +559,7 @@ function generateWeeklyAptitudeQuestion(
         topic: "Clocks & Angles",
         companyTag,
         difficulty: "Medium",
-        prompt: `What is the acute angle between the hour and minute hands of a clock at ${h}:${String(m).padStart(2, "0")}?`,
+        prompt: `What is the smaller angle between the hour and minute hands of a clock at ${h}:${String(m).padStart(2, "0")}?`,
         options: built.options,
         answerIndex: built.answerIndex,
         explanation: `Angle = min(|30*${h} - 5.5*${m}|, 360 - |...|) = ${acute} degrees.`,
@@ -658,7 +722,12 @@ function generateWeeklyCodingQuestion(
     }
     const built = buildUniqueOptions(
       String(sum),
-      [String(sum + mult), String(Math.max(0, sum - mult)), String(sum + nLimit)],
+      [
+        String(sum + mult),
+        String(Math.max(0, sum - mult)),
+        String(sum + nLimit),
+        String(sum + nLimit + 1),
+      ],
       rng
     );
     return {

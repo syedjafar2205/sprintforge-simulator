@@ -210,7 +210,7 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await page.locator("#ai-studio-gate-key").fill("AIzaVALID_DEMO_KEY_12349988");
   await page.getByRole("button", { name: /Verify & Unlock AI Studio/i }).click();
   await expect(page.getByRole("heading", { name: "RoleLoop AI Studio" })).toBeVisible();
-  await expect(page.getByText("Deep Think · 0.15")).toBeVisible();
+  await expect(page.getByText("Eco · Low Quota")).toBeVisible();
   // Low-quota banner appears cleanly at <= 20%
   await expect(page.getByRole("status").filter({ hasText: /is low \(14% left\)/i })).toBeVisible();
   // Sub-header stays decluttered (no duplicate Manage Key pill inside studio header)

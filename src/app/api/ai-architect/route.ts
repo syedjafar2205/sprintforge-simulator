@@ -74,7 +74,7 @@ export async function POST(request: Request) {
   const mode: ArchitectMode =
     parsed.data.mode && VALID_MODES.has(parsed.data.mode) ? parsed.data.mode : "architecture";
   const tier: ArchitectTier =
-    parsed.data.tier && VALID_TIERS.has(parsed.data.tier) ? parsed.data.tier : "architect";
+    parsed.data.tier && VALID_TIERS.has(parsed.data.tier) ? parsed.data.tier : "eco";
 
   // Strictly server-side BYOK personal API key gate:
   // NO free access, NO offline fallback, and NO RoleLoop shared cloud keys for AI Studio.

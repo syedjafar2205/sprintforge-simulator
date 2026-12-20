@@ -310,7 +310,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
   await expect(page.getByRole("button", { name: /^Show password$/i })).toBeVisible();
   await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
-  await page.waitForURL(/\/learn/);
+  await page.waitForURL(/\/ai-studio/);
   await expect(page.locator("header")).toContainText(/Pro Active/i);
   await page.goto("/workspace");
   await page.waitForURL(/\/workspace/);
@@ -1109,11 +1109,13 @@ test("Student email OTP verification registration and password-only login work e
     /Incorrect password/i
   );
 
-  // Sign back in as first student via exact password-only login -> lands cleanly in Visual Learning Hub (/learn)!
+  // Sign back in as first student via exact password-only login -> lands cleanly in AI Studio (/ai-studio)!
   await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
   await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
-  await page.waitForURL(/\/learn/);
-  await expect(page.getByRole("button", { name: /Explore Topics/i })).toBeVisible();
+  await page.waitForURL(/\/ai-studio/);
+  await expect(
+    page.getByRole("heading", { name: /Unlock RoleLoop AI Studio|RoleLoop AI Studio/i })
+  ).toBeVisible();
 
   await page.getByRole("button", { name: /^Log Out$/i }).first().click();
   await expect(page).toHaveURL("/");

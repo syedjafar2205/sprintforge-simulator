@@ -47,7 +47,7 @@ describe("RoleLoop 5-Fix Suite Verification", () => {
       projectSelected: true,
       roleSelected: true,
     });
-    expect(redirectPath).toBe("/learn");
+    expect(redirectPath).toBe("/ai-studio");
   });
 
   it("2. Paginates Coding Arena strictly at 10 problems per page with boundary clamping", () => {

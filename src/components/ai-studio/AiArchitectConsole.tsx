@@ -683,7 +683,7 @@ export function AiArchitectConsole() {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
 
-  const [tier, setTier] = useState<ArchitectTier>("architect");
+  const [tier, setTier] = useState<ArchitectTier>("eco");
   const [useLocalOllama, setUseLocalOllama] = useState(false);
   const [ollamaModel, setOllamaModel] = useState("qwen2.5-coder:7b");
   const [promptInput, setPromptInput] = useState("");

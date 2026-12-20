@@ -699,7 +699,7 @@ export async function POST(request: Request) {
               ? "/onboarding"
               : result.user.planSelectionPending
                 ? "/pricing?onboarding=1"
-                : "/learn",
+                : "/ai-studio",
           message:
             "Email verified and registration complete! Choose your plan to unlock your workspace.",
         },

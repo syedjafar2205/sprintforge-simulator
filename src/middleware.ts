@@ -76,7 +76,7 @@ function applySecurityHeaders(
   );
   response.headers.set(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://checkout.razorpay.com https://*.razorpay.com blob:; worker-src 'self' blob:; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com data: blob:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://*.razorpay.com; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://api.razorpay.com https://lumberjack.razorpay.com https://*.razorpay.com; font-src 'self' data: https://cdn.jsdelivr.net https://*.razorpay.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://unpkg.com https://checkout.razorpay.com https://*.razorpay.com blob:; worker-src 'self' blob:; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com data: blob:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://*.razorpay.com; img-src 'self' data: https:; media-src 'self' blob:; connect-src 'self' https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://unpkg.com https://api.razorpay.com https://lumberjack.razorpay.com https://*.razorpay.com; font-src 'self' data: https://cdn.jsdelivr.net https://*.razorpay.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
   );
   if (pathname.startsWith("/api/") || !isPublicPage(pathname)) {
     response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
@@ -104,6 +104,10 @@ function isPublicPage(pathname: string): boolean {
     pathname === "/terms-of-service" ||
     pathname === "/privacy" ||
     pathname === "/privacy-policy" ||
+    pathname === "/refund" ||
+    pathname === "/refund-policy" ||
+    pathname === "/cookies" ||
+    pathname === "/cookie-policy" ||
     pathname === "/admin" ||
     pathname === "/robots.txt" ||
     pathname === "/sitemap.xml" ||

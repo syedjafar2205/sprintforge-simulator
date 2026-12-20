@@ -1348,7 +1348,7 @@ async function loadScriptFromMirrors(
   mirrorBases: string[],
   scriptFile: string,
   errorLabel: string,
-  timeoutMs = 12_000
+  timeoutMs = 20_000
 ): Promise<string> {
   for (const base of mirrorBases) {
     try {

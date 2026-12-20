@@ -13,7 +13,13 @@ export function isPublicUnauthenticatedPath(pathname: string): boolean {
     pathname === "/pricing" ||
     pathname === "/reset-password" ||
     pathname === "/privacy" ||
+    pathname === "/privacy-policy" ||
+    pathname === "/refund" ||
+    pathname === "/refund-policy" ||
+    pathname === "/cookies" ||
+    pathname === "/cookie-policy" ||
     pathname === "/terms" ||
+    pathname === "/terms-of-service" ||
     pathname.startsWith("/portfolio/") ||
     pathname.startsWith("/recruiter/")
   );

@@ -626,7 +626,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(pgTourDialog).toHaveCount(0);
   await expect(page.locator("body")).toContainText("Browser Code Playground");
   await page.getByRole("button", { name: /Free AI Bug & Speed Check/i }).click();
-  await expect(page.locator("body")).toContainText(/AI Tutor \(Free\)|Guided Feedback/i);
+  await expect(page.locator("body")).toContainText(/Your AI Key|Pro Cloud AI|Browser AI|Guided Breakdown/i);
   await page.getByRole("button", { name: /^Java 17$/i }).click();
   await expect(page.locator("body")).not.toContainText("Internal Error");
 

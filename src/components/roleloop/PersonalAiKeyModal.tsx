@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+  Activity,
   CheckCircle2,
   ExternalLink,
   Eye,
@@ -19,11 +20,25 @@ import { useDialogFocusTrap } from "./useDialogFocusTrap";
 
 export type PersonalAiProviderId = "groq" | "gemini" | "openrouter" | "openai" | "nvidia";
 
+export interface PersonalAiKeyQuotaClient {
+  remainingPct: number;
+  trackingMode: "live_headers" | "observed_daily";
+  status: "healthy" | "low" | "cooldown";
+  requestsUsedToday: number;
+  tokensUsedToday: number;
+  resetLabel?: string;
+  detailLabel: string;
+  cooldownUntil?: number;
+}
+
 export interface PersonalAiKeyRingEntryClient {
+  id: string;
+  label: string;
   provider: PersonalAiProviderId;
   maskedHint: string;
   updatedAt: string;
   isPrimary: boolean;
+  quota?: PersonalAiKeyQuotaClient;
 }
 
 export interface PersonalAiKeyMetaClient {
@@ -106,6 +121,22 @@ function getProviderLabel(provider: PersonalAiProviderId | null): string {
   return PROVIDER_OPTIONS.find((p) => p.id === provider)?.label ?? "AI Provider";
 }
 
+function getQuotaBarColor(status?: PersonalAiKeyQuotaClient["status"]): string {
+  if (status === "cooldown") return "bg-rose-500";
+  if (status === "low") return "bg-amber-500";
+  return "bg-emerald-500";
+}
+
+function getQuotaBadgeClass(status?: PersonalAiKeyQuotaClient["status"]): string {
+  if (status === "cooldown") {
+    return "border-rose-500/40 bg-rose-500/12 text-rose-700 dark:text-rose-300";
+  }
+  if (status === "low") {
+    return "border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300";
+  }
+  return "border-[#12804a]/35 bg-[#12804a]/10 text-[#12804a] dark:text-emerald-300";
+}
+
 export function PersonalAiKeyModal({
   open,
   onClose,
@@ -128,10 +159,11 @@ export function PersonalAiKeyModal({
   const [loadingMeta, setLoadingMeta] = useState(false);
   const [provider, setProvider] = useState<PersonalAiProviderId>("gemini");
   const [autoDetected, setAutoDetected] = useState(false);
+  const [keyLabel, setKeyLabel] = useState("");
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [busyProvider, setBusyProvider] = useState<string | null>(null);
+  const [busyKeyAction, setBusyKeyAction] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [editing, setEditing] = useState(true);
@@ -150,6 +182,7 @@ export function PersonalAiKeyModal({
     setErrorMsg(null);
     setSuccessMsg(null);
     setApiKey("");
+    setKeyLabel("");
     setShowKey(false);
     setLoadingMeta(true);
     fetch("/api/ai-key", { cache: "no-store" })
@@ -221,6 +254,7 @@ export function PersonalAiKeyModal({
         body: JSON.stringify({
           provider,
           apiKey: trimmed,
+          ...(keyLabel.trim() ? { label: keyLabel.trim() } : {}),
           testKey: true,
         }),
       });
@@ -241,8 +275,9 @@ export function PersonalAiKeyModal({
       };
       notifyUpdated(next);
       setApiKey("");
+      setKeyLabel("");
       setEditing(false);
-      setSuccessMsg(`${getProviderLabel(provider)} key verified and added to your Key Ring!`);
+      setSuccessMsg(`${keyLabel.trim() || getProviderLabel(provider)} key verified and added to your Key Ring!`);
     } catch {
       setErrorMsg("Network error while verifying your API key. Please try again.");
     } finally {
@@ -250,15 +285,18 @@ export function PersonalAiKeyModal({
     }
   };
 
-  const handleSetPrimary = async (target: PersonalAiProviderId) => {
-    setBusyProvider(`primary:${target}`);
+  const handleSetPrimary = async (entry: PersonalAiKeyRingEntryClient) => {
+    setBusyKeyAction(`primary:${entry.id}`);
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
       const res = await fetch("/api/ai-key", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ preferredProvider: target }),
+        body: JSON.stringify({
+          credentialId: entry.id,
+          preferredProvider: entry.provider,
+        }),
       });
       const json = (await res.json()) as Partial<PersonalAiKeyMetaClient> & {
         ok?: boolean;
@@ -270,25 +308,67 @@ export function PersonalAiKeyModal({
       }
       notifyUpdated({
         configured: Boolean(json.configured),
-        provider: json.provider ?? target,
+        provider: json.provider ?? entry.provider,
         maskedHint: json.maskedHint ?? null,
         updatedAt: json.updatedAt ?? null,
         keys: json.keys ?? [],
       });
-      setSuccessMsg(`${getProviderLabel(target)} set as your Primary AI key.`);
+      setSuccessMsg(`${entry.label || getProviderLabel(entry.provider)} set as your Primary AI key.`);
     } catch {
-      setErrorMsg("Network error while updating primary provider.");
+      setErrorMsg("Network error while updating primary key.");
     } finally {
-      setBusyProvider(null);
+      setBusyKeyAction(null);
     }
   };
 
-  const handleRemoveProvider = async (target?: PersonalAiProviderId) => {
-    setBusyProvider(target ? `del:${target}` : "del:all");
+  const handleTestKey = async (entry: PersonalAiKeyRingEntryClient) => {
+    setBusyKeyAction(`test:${entry.id}`);
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
-      const url = target ? `/api/ai-key?provider=${encodeURIComponent(target)}` : "/api/ai-key";
+      const res = await fetch("/api/ai-key", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "test_key",
+          credentialId: entry.id,
+        }),
+      });
+      const json = (await res.json()) as Partial<PersonalAiKeyMetaClient> & {
+        ok?: boolean;
+        error?: string;
+      };
+      if (json.keys) {
+        notifyUpdated({
+          configured: Boolean(json.configured),
+          provider: json.provider ?? null,
+          maskedHint: json.maskedHint ?? null,
+          updatedAt: json.updatedAt ?? null,
+          keys: json.keys,
+        });
+      }
+      if (!res.ok || !json.ok) {
+        setErrorMsg(json.error || `Verification failed for ${entry.label}.`);
+        return;
+      }
+      setSuccessMsg(`${entry.label} is live and healthy!`);
+    } catch {
+      setErrorMsg("Network error while testing this key.");
+    } finally {
+      setBusyKeyAction(null);
+    }
+  };
+
+  const handleRemoveKey = async (entry?: PersonalAiKeyRingEntryClient) => {
+    setBusyKeyAction(entry ? `del:${entry.id}` : "del:all");
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const url = entry
+        ? entry.id && !entry.id.startsWith("legacy-")
+          ? `/api/ai-key?id=${encodeURIComponent(entry.id)}`
+          : `/api/ai-key?provider=${encodeURIComponent(entry.provider)}`
+        : "/api/ai-key";
       const res = await fetch(url, { method: "DELETE" });
       const json = (await res.json().catch(() => ({}))) as Partial<PersonalAiKeyMetaClient>;
       if (!res.ok) {
@@ -306,14 +386,14 @@ export function PersonalAiKeyModal({
       setApiKey("");
       if (!next.configured) setEditing(true);
       setSuccessMsg(
-        target
-          ? `${getProviderLabel(target)} key removed from your Key Ring.`
+        entry
+          ? `${entry.label || getProviderLabel(entry.provider)} removed from your Key Ring.`
           : "All personal API keys removed."
       );
     } catch {
       setErrorMsg("Network error while removing your API key.");
     } finally {
-      setBusyProvider(null);
+      setBusyKeyAction(null);
     }
   };
 
@@ -325,6 +405,8 @@ export function PersonalAiKeyModal({
       : meta.configured && meta.provider
         ? [
             {
+              id: `legacy-${meta.provider}`,
+              label: getProviderLabel(meta.provider),
               provider: meta.provider,
               maskedHint: meta.maskedHint ?? "••••••",
               updatedAt: meta.updatedAt ?? "",
@@ -417,75 +499,122 @@ export function PersonalAiKeyModal({
 
           {/* Connected Key Ring list */}
           {savedKeys.length > 0 && (
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
-                Your Key Ring (Auto-Failover Order)
+                Your Key Ring ({savedKeys.length}/10 · Auto-Failover Order)
               </p>
-              {savedKeys.map((entry) => (
-                <div
-                  key={entry.provider}
-                  className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
-                    entry.isPrimary
-                      ? "border-[#12804a]/45 bg-[#12804a]/8"
-                      : "border-[var(--line-mid)] bg-[var(--surface)]"
-                  }`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs font-extrabold truncate">
-                        {getProviderLabel(entry.provider)}
-                      </span>
-                      {entry.isPrimary && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-[#12804a]/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#12804a] dark:text-emerald-300">
-                          <Star className="h-2.5 w-2.5 fill-current" />
-                          Primary
-                        </span>
-                      )}
+              {savedKeys.map((entry) => {
+                const quota = entry.quota;
+                const pct = quota ? Math.max(0, Math.min(100, quota.remainingPct)) : 100;
+                const qStatus = quota?.status ?? "healthy";
+                return (
+                  <div
+                    key={entry.id}
+                    className={`rounded-xl border px-3 py-2.5 space-y-2 ${
+                      entry.isPrimary
+                        ? qStatus === "cooldown"
+                          ? "border-rose-500/45 bg-rose-500/8"
+                          : qStatus === "low"
+                            ? "border-amber-500/45 bg-amber-500/8"
+                            : "border-[#12804a]/45 bg-[#12804a]/8"
+                        : "border-[var(--line-mid)] bg-[var(--surface)]"
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-xs font-extrabold truncate">
+                            {entry.label || getProviderLabel(entry.provider)}
+                          </span>
+                          <span className="rounded bg-[var(--paper-2)] px-1.5 py-0.5 font-mono text-[9px] font-semibold text-[var(--ink-3)]">
+                            {getProviderLabel(entry.provider)}
+                          </span>
+                          {entry.isPrimary && (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-[#12804a]/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#12804a] dark:text-emerald-300">
+                              <Star className="h-2.5 w-2.5 fill-current" />
+                              Primary
+                            </span>
+                          )}
+                          {quota && (
+                            <span
+                              className={`inline-flex items-center rounded-full border px-1.5 py-0.5 font-mono text-[9px] font-bold ${getQuotaBadgeClass(
+                                qStatus
+                              )}`}
+                            >
+                              {qStatus === "cooldown"
+                                ? "Cooldown · 0%"
+                                : quota.trackingMode === "live_headers"
+                                  ? `${pct}% left`
+                                  : `~${pct}% left`}
+                            </span>
+                          )}
+                        </div>
+                        <p className="font-mono text-[10px] text-[var(--ink-3)] truncate mt-0.5">
+                          {entry.maskedHint}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {!entry.isPrimary && (
+                          <button
+                            type="button"
+                            disabled={busyKeyAction !== null}
+                            onClick={() => void handleSetPrimary(entry)}
+                            className="rounded-md border border-[var(--line-mid)] bg-[var(--canvas)] px-2 py-1 text-[10px] font-bold text-[var(--ink)] hover:border-[var(--accent)] cursor-pointer disabled:opacity-50"
+                          >
+                            {busyKeyAction === `primary:${entry.id}` ? "..." : "Primary"}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          disabled={busyKeyAction !== null}
+                          onClick={() => void handleTestKey(entry)}
+                          className="inline-flex items-center gap-1 rounded-md border border-[var(--line-mid)] bg-[var(--canvas)] px-2 py-1 text-[10px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer disabled:opacity-50"
+                        >
+                          {busyKeyAction === `test:${entry.id}` ? (
+                            <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                          ) : (
+                            <Activity className="h-2.5 w-2.5" />
+                          )}
+                          Test
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyKeyAction !== null}
+                          onClick={() => void handleRemoveKey(entry)}
+                          aria-label={`Remove ${entry.label || getProviderLabel(entry.provider)}`}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300 hover:bg-red-500/20 cursor-pointer disabled:opacity-50"
+                        >
+                          {busyKeyAction === `del:${entry.id}` ? (
+                            <Loader2 className="h-3 w-3 animate-spin" />
+                          ) : (
+                            <Trash2 className="h-3 w-3" />
+                          )}
+                        </button>
+                      </div>
                     </div>
-                    <p className="font-mono text-[10px] text-[var(--ink-3)] truncate">
-                      {entry.maskedHint}
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {!entry.isPrimary && (
-                      <button
-                        type="button"
-                        disabled={busyProvider !== null}
-                        onClick={() => void handleSetPrimary(entry.provider)}
-                        className="rounded-md border border-[var(--line-mid)] bg-[var(--canvas)] px-2 py-1 text-[10px] font-bold text-[var(--ink)] hover:border-[var(--accent)] cursor-pointer disabled:opacity-50"
-                      >
-                        {busyProvider === `primary:${entry.provider}` ? "..." : "Set Primary"}
-                      </button>
+
+                    {/* Live / Observed % Left Quota Bar */}
+                    {quota && (
+                      <div className="space-y-1">
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--paper-2)]">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${getQuotaBarColor(
+                              qStatus
+                            )}`}
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-1 text-[9.5px] text-[var(--ink-3)]">
+                          <span className="truncate">{quota.detailLabel}</span>
+                          {quota.resetLabel && (
+                            <span className="shrink-0 font-mono">{quota.resetLabel}</span>
+                          )}
+                        </div>
+                      </div>
                     )}
-                    <button
-                      type="button"
-                      disabled={busyProvider !== null}
-                      onClick={() => {
-                        setProvider(entry.provider);
-                        setEditing(true);
-                        setErrorMsg(null);
-                        setSuccessMsg(null);
-                      }}
-                      className="rounded-md border border-[var(--line-mid)] bg-[var(--canvas)] px-2 py-1 text-[10px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer disabled:opacity-50"
-                    >
-                      Replace
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyProvider !== null}
-                      onClick={() => void handleRemoveProvider(entry.provider)}
-                      aria-label={`Remove ${getProviderLabel(entry.provider)} key`}
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300 hover:bg-red-500/20 cursor-pointer disabled:opacity-50"
-                    >
-                      {busyProvider === `del:${entry.provider}` ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : (
-                        <Trash2 className="h-3 w-3" />
-                      )}
-                    </button>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
 
@@ -549,11 +678,32 @@ export function PersonalAiKeyModal({
 
               <div className="space-y-1.5">
                 <label
+                  htmlFor="personal-ai-key-label"
+                  className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)]"
+                >
+                  Key Label <span className="font-normal normal-case text-[var(--ink-3)]">(optional — e.g. Gemini #2 Backup)</span>
+                </label>
+                <input
+                  id="personal-ai-key-label"
+                  type="text"
+                  maxLength={40}
+                  value={keyLabel}
+                  onChange={(e) => setKeyLabel(e.target.value)}
+                  placeholder={`${selectedProviderCfg.label} Backup`}
+                  className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 text-xs text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
                   htmlFor="personal-ai-key-input"
                   className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)]"
                 >
                   Paste {selectedProviderCfg.label} API Key
                 </label>
+                <p className="text-[10px] text-[var(--ink-3)]">
+                  Save multiple distinct keys even from the same provider (e.g. 2–3 free Gemini keys) for seamless failover.
+                </p>
                 <div className="relative">
                   <input
                     id="personal-ai-key-input"
@@ -619,8 +769,8 @@ export function PersonalAiKeyModal({
               </span>
               <button
                 type="button"
-                onClick={() => void handleRemoveProvider()}
-                disabled={busyProvider !== null}
+                onClick={() => void handleRemoveKey()}
+                disabled={busyKeyAction !== null}
                 className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 text-[10.5px] font-bold text-red-700 dark:text-red-300 hover:bg-red-500/20 cursor-pointer disabled:opacity-60"
               >
                 <Trash2 className="h-3 w-3" />

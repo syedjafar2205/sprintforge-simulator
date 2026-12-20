@@ -585,6 +585,7 @@ export async function listCredentialsForTenant(
       id: data.id,
       tenantId: data.tenantId,
       name: data.name,
+      label: data.label,
       provider: data.provider,
       maskedHint: data.maskedHint,
       baseUrl: data.baseUrl,
@@ -601,6 +602,7 @@ export async function listCredentialsForTenant(
       id: c.id,
       tenantId: c.tenantId,
       name: c.name,
+      label: c.label,
       provider: c.provider,
       maskedHint: c.maskedHint,
       baseUrl: c.baseUrl,
@@ -614,16 +616,19 @@ export async function upsertCredentialForTenant(params: {
   tenantId: string;
   createdBy: string;
   name: string;
+  label?: string;
   provider: WorkflowProviderId;
   secretValue: string;
   baseUrl?: string;
 }): Promise<WorkflowCredentialMeta> {
   const now = new Date().toISOString();
   const id = `cred_${crypto.randomBytes(8).toString("hex")}`;
+  const cleanLabel = params.label?.trim().slice(0, 40) || undefined;
   const stored: WorkflowCredentialStored = {
     id,
     tenantId: params.tenantId,
     name: params.name.trim() || `${params.provider.toUpperCase()} Key`,
+    label: cleanLabel,
     provider: params.provider,
     maskedHint: maskSecretValue(params.secretValue),
     baseUrl: params.baseUrl?.trim() || undefined,
@@ -650,6 +655,7 @@ export async function upsertCredentialForTenant(params: {
     id: stored.id,
     tenantId: stored.tenantId,
     name: stored.name,
+    label: stored.label,
     provider: stored.provider,
     maskedHint: stored.maskedHint,
     baseUrl: stored.baseUrl,

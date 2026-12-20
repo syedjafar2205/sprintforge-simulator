@@ -14,6 +14,11 @@ async function assertZeroHorizontalOverflow(page: Page, label: string) {
 const SAMPLE_BLUEPRINT_MD = `## Overview & Ideas
 Assumptions: PostgreSQL 16+, Next.js App Router, integer paise currency.
 - Problem: Reliable order checkout without double charges.
+- Docs: [Postgres Docs](https://www.postgresql.org/docs/) and [Blocked XSS](javascript:alert(1)).
+
+| Layer | Choice | Why We Chose It | Free-Tier Catch |
+| --- | --- | --- | --- |
+| DB | PostgreSQL 16+ | ACID transactions | Pool max 3 on free tier |
 
 ## Architecture Flow
 \`\`\`text
@@ -32,7 +37,7 @@ CREATE INDEX idx_orders_user ON orders (user_id);
 \`\`\`
 
 ## API Endpoints & Validation
-- POST /api/orders -> 201 Created / 400 / 401 / 409
+- \`POST /api/orders\` -> \`201\` Created / \`400\` / \`401\` / \`409\`
 
 ## Design & Folder Structure
 \`\`\`text
@@ -138,6 +143,41 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
           provider: "gemini",
           maskedHint: "AIza••••9988",
           updatedAt: new Date().toISOString(),
+          keys: [
+            {
+              id: "cred_demo_1",
+              label: "Gemini #1",
+              provider: "gemini",
+              maskedHint: "AIza••••9988",
+              updatedAt: new Date().toISOString(),
+              isPrimary: true,
+              quota: {
+                remainingPct: 14,
+                trackingMode: "live_headers",
+                status: "low",
+                requestsUsedToday: 86,
+                tokensUsedToday: 12000,
+                resetLabel: "Resets in 12m",
+                detailLabel: "Live: 14/100 req left",
+              },
+            },
+            {
+              id: "cred_demo_2",
+              label: "Gemini #2 Backup",
+              provider: "gemini",
+              maskedHint: "AIza••••4455",
+              updatedAt: new Date().toISOString(),
+              isPrimary: false,
+              quota: {
+                remainingPct: 98,
+                trackingMode: "observed_daily",
+                status: "healthy",
+                requestsUsedToday: 5,
+                tokensUsedToday: 1800,
+                detailLabel: "~Est. 98% left today (250 req/day ref)",
+              },
+            },
+          ],
         }),
       });
       return;
@@ -171,6 +211,10 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await page.getByRole("button", { name: /Verify & Unlock AI Studio/i }).click();
   await expect(page.getByRole("heading", { name: "RoleLoop AI Studio" })).toBeVisible();
   await expect(page.getByText("Deep Think · 0.15")).toBeVisible();
+  // Low-quota banner appears cleanly at <= 20%
+  await expect(page.getByRole("status").filter({ hasText: /is low \(14% left\)/i })).toBeVisible();
+  // Sub-header stays decluttered (no duplicate Manage Key pill inside studio header)
+  await expect(page.locator("header").filter({ hasText: "RoleLoop AI Studio" }).getByRole("button", { name: /Manage Keys/i })).toHaveCount(0);
 
   // Verify all 5 token-saver / reasoning tiers switch cleanly
   const tierSelect = page.getByLabel("Reasoning tier");
@@ -192,9 +236,16 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await page.getByRole("button", { name: /^Show Blueprint panel$/i }).click();
   await expect(page.getByRole("complementary", { name: "Blueprint Artifact Inspector" })).toBeVisible();
 
-  // 5. Submit prompt & verify Blueprint Artifact tabs populate cleanly (8/8 sections)
+  // 5. Submit prompt & verify Blueprint Artifact tabs, safe links & blocked XSS link
   await page.getByRole("button", { name: /Audit Project #1 Architecture/i }).click();
   await expect(page.getByText("8/8 sections")).toBeVisible({ timeout: 15000 });
+  const chatRegion = page.getByRole("region", { name: "AI Studio conversation" });
+  await expect(chatRegion.getByRole("link", { name: /Postgres Docs/i })).toHaveAttribute(
+    "href",
+    "https://www.postgresql.org/docs/"
+  );
+  await expect(chatRegion.getByRole("link", { name: /Blocked XSS/i })).toHaveCount(0);
+  await expect(chatRegion.getByText("Blocked XSS")).toBeVisible();
 
   const artifactPane = page.getByRole("complementary", { name: "Blueprint Artifact Inspector" });
   await artifactPane.getByRole("tab", { name: /Schema & APIs/i }).click();

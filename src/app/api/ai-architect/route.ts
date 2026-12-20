@@ -179,6 +179,9 @@ export async function POST(request: Request) {
           type: "meta",
           aiSource: "personal_key",
           provider: personalKey.provider,
+          credentialId: personalKey.credentialId,
+          keyLabel: personalKey.label,
+          quota: personalKey.quota,
           ...metaBase,
         });
 
@@ -188,6 +191,7 @@ export async function POST(request: Request) {
             systemPrompt,
             userPrompt,
             tier,
+            tenantId: aiAccess.tenantId,
             maxTokens: tierConfig.maxTokens,
             temperature: tierConfig.temperature,
             timeoutMs: tierConfig.timeoutMs,
@@ -200,12 +204,15 @@ export async function POST(request: Request) {
             onDelta: (chunk) => {
               send({ type: "delta", text: chunk });
             },
-            onFailover: ({ from, to }) => {
+            onFailover: ({ from, to, fromLabel, toLabel, toCredentialId }) => {
               send({
                 type: "meta",
                 aiSource: "personal_key",
                 provider: to,
+                credentialId: toCredentialId ?? null,
+                keyLabel: toLabel ?? null,
                 failoverFrom: from,
+                failoverFromLabel: fromLabel ?? null,
                 ...metaBase,
               });
             },
@@ -217,8 +224,12 @@ export async function POST(request: Request) {
             type: "done",
             aiSource: "personal_key",
             provider: result.provider ?? personalKey.provider,
+            credentialId: result.credentialId ?? personalKey.credentialId,
+            keyLabel: result.label ?? personalKey.label,
             model: result.model ?? null,
             ...(result.failoverFrom ? { failoverFrom: result.failoverFrom } : {}),
+            ...(result.failoverFromLabel ? { failoverFromLabel: result.failoverFromLabel } : {}),
+            ...(result.quota ? { quota: result.quota } : {}),
             ...metaBase,
           });
           return;
@@ -234,6 +245,9 @@ export async function POST(request: Request) {
           type: "error",
           code: errInfo.code,
           message: errInfo.message,
+          credentialId: result.credentialId ?? personalKey.credentialId,
+          keyLabel: result.label ?? personalKey.label,
+          ...(result.quota ? { quota: result.quota } : {}),
           personalKeyError: errInfo,
           ...metaBase,
         });

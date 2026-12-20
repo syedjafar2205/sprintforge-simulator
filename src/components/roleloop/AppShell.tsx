@@ -1261,19 +1261,37 @@ export function AppShell({
             <span className="flex items-center gap-1.5 min-w-0">
               <KeyRound
                 className={`h-3.5 w-3.5 shrink-0 ${
-                  aiKeyMeta.configured ? "text-emerald-300" : "text-indigo-200"
+                  !aiKeyMeta.configured
+                    ? "text-indigo-200"
+                    : aiKeyMeta.keys?.[0]?.quota?.status === "cooldown"
+                      ? "text-rose-300"
+                      : aiKeyMeta.keys?.[0]?.quota?.status === "low"
+                        ? "text-amber-300"
+                        : "text-emerald-300"
                 }`}
               />
               <span className="truncate">My AI Key</span>
             </span>
             <span
               className={`shrink-0 rounded px-1 py-0.5 font-mono text-[8.5px] font-extrabold uppercase tracking-wider ${
-                aiKeyMeta.configured
-                  ? "bg-emerald-400/20 text-emerald-200 border border-emerald-300/30"
-                  : "bg-white/12 text-white/80"
+                !aiKeyMeta.configured
+                  ? "bg-white/12 text-white/80"
+                  : aiKeyMeta.keys?.[0]?.quota?.status === "cooldown"
+                    ? "bg-rose-400/20 text-rose-200 border border-rose-300/35"
+                    : aiKeyMeta.keys?.[0]?.quota?.status === "low"
+                      ? "bg-amber-400/20 text-amber-200 border border-amber-300/35"
+                      : "bg-emerald-400/20 text-emerald-200 border border-emerald-300/30"
               }`}
             >
-              {aiKeyMeta.configured ? "On" : "Add"}
+              {!aiKeyMeta.configured
+                ? "Add"
+                : aiKeyMeta.keys?.[0]?.quota
+                  ? aiKeyMeta.keys[0].quota.status === "cooldown"
+                    ? "0%"
+                    : aiKeyMeta.keys[0].quota.status === "low"
+                      ? `Low ${aiKeyMeta.keys[0].quota.remainingPct}%`
+                      : `On · ${aiKeyMeta.keys[0].quota.remainingPct}%`
+                  : "On"}
             </span>
           </button>
           <button
@@ -1553,13 +1571,27 @@ export function AppShell({
               aria-label="My AI Key"
               title={aiKeyMeta.configured ? "Update Personal AI API Key" : "Add Free Personal AI API Key"}
               className={`hidden sm:inline-flex btn press !h-8 sm:!h-9 !px-2 sm:!px-2.5 text-xs sm:text-[13px] font-bold items-center gap-1.5 ${
-                aiKeyMeta.configured
-                  ? "!border-[#12804a]/45 !bg-[#12804a]/10 !text-[#12804a] dark:!text-emerald-300"
-                  : ""
+                !aiKeyMeta.configured
+                  ? ""
+                  : aiKeyMeta.keys?.[0]?.quota?.status === "cooldown"
+                    ? "!border-rose-500/45 !bg-rose-500/12 !text-rose-700 dark:!text-rose-300"
+                    : aiKeyMeta.keys?.[0]?.quota?.status === "low"
+                      ? "!border-amber-500/45 !bg-amber-500/12 !text-amber-700 dark:!text-amber-300"
+                      : "!border-[#12804a]/45 !bg-[#12804a]/10 !text-[#12804a] dark:!text-emerald-300"
               }`}
             >
               <KeyRound className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden xl:inline">{aiKeyMeta.configured ? "AI Key ✓" : "AI Key"}</span>
+              <span className="hidden xl:inline">
+                {!aiKeyMeta.configured
+                  ? "AI Key"
+                  : aiKeyMeta.keys?.[0]?.quota
+                    ? aiKeyMeta.keys[0].quota.status === "cooldown"
+                      ? "AI Key · Cooldown"
+                      : aiKeyMeta.keys[0].quota.status === "low"
+                        ? `Low · ${aiKeyMeta.keys[0].quota.remainingPct}%`
+                        : `AI Key · ${aiKeyMeta.keys[0].quota.remainingPct}%`
+                    : "AI Key ✓"}
+              </span>
             </button>
             <button
               type="button"

@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PUT as putAiKey } from "../../src/app/api/ai-key/route";
 import { POST as postAiArchitect } from "../../src/app/api/ai-architect/route";
 import {
+  ARCHITECT_FOLLOWUP_CHIPS,
   ARCHITECT_TIER_CONFIGS,
   buildArchitectGroundingContext,
   buildArchitectSystemPrompt,
@@ -532,5 +533,93 @@ export function ok() { return true; }
     expect(done?.provider).toBe("nvidia");
     expect(done?.failoverFrom).toBe("gemini");
     expect(combinedText).toContain("Served by NVIDIA NIM backup!");
+  });
+
+  it("uses adaptive Fast Chat format vs Decision Matrix 8-section prompt and fails over same-provider Gemini #1 -> Gemini #2", async () => {
+    const g = buildArchitectGroundingContext({ prompt: "Why use composite index?" });
+    const fastPrompt = buildArchitectSystemPrompt("architecture", g, "fast");
+    expect(fastPrompt).toContain("Direct Answer");
+    expect(fastPrompt).toContain("Why / Tradeoff Table");
+    expect(fastPrompt).toContain("Exact Code Fix");
+    expect(fastPrompt).toContain("Quick Verify Step");
+    expect(fastPrompt).not.toContain("## Design & Folder Structure");
+
+    const archPrompt = buildArchitectSystemPrompt("architecture", g, "architect");
+    expect(archPrompt).toContain("Decision Table");
+    expect(archPrompt).toContain("REST Endpoints Table");
+    expect(archPrompt).toContain("Copy-Paste Verification Checklist");
+    expect(ARCHITECT_FOLLOWUP_CHIPS).toContain("Try to Break This Design (Failure Modes)");
+    expect(ARCHITECT_FOLLOWUP_CHIPS).toContain("Cross-Check SQL vs API & Fix Mismatches");
+
+    // Save 2 distinct Gemini keys -> Gemini #1 returns 429 -> seamlessly fails over to Gemini #2!
+    const student = createStudent("sameprov@test.in", "Same Provider", false);
+    const put1 = await putAiKey(
+      new NextRequest("http://localhost/api/ai-key", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
+        body: JSON.stringify({
+          provider: "gemini",
+          apiKey: "AIzaSAMEPROV_GEMINI_FIRST_11111",
+          label: "Gemini #1",
+          testKey: false,
+        }),
+      })
+    );
+    const j1 = (await put1.json()) as { savedCredentialId: string };
+    await putAiKey(
+      new NextRequest("http://localhost/api/ai-key", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
+        body: JSON.stringify({
+          provider: "gemini",
+          apiKey: "AIzaSAMEPROV_GEMINI_SECOND_2222",
+          label: "Gemini #2",
+          testKey: false,
+        }),
+      })
+    );
+
+    const fetchSpy = vi.fn().mockImplementation(async (url: string) => {
+      if (String(url).includes("AIzaSAMEPROV_GEMINI_FIRST_11111")) {
+        return new Response(JSON.stringify({ error: { message: "Rate limit" } }), {
+          status: 429,
+          headers: { "Content-Type": "application/json", "retry-after": "60" },
+        });
+      }
+      return makeSseResponse([
+        `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: "## Direct Answer\nServed by Gemini #2!" }] } }], usageMetadata: { totalTokenCount: 120 } })}\n\n`,
+      ]);
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const res = await postAiArchitect(
+      new NextRequest("http://localhost/api/ai-architect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
+        body: JSON.stringify({
+          message: "Quick index explanation",
+          mode: "architecture",
+          tier: "fast",
+        }),
+      })
+    );
+    expect(res.status).toBe(200);
+    const events = await readAllSseEvents(res);
+    const done = events.find((e) => e.type === "done") as {
+      provider?: string;
+      failoverFrom?: string;
+      failoverFromLabel?: string;
+      keyLabel?: string;
+      quota?: { remainingPct: number; trackingMode: string };
+    };
+    const combinedText = events
+      .filter((e) => e.type === "delta" && typeof e.text === "string")
+      .map((e) => String(e.text))
+      .join("");
+
+    expect(done?.provider).toBe("gemini");
+    expect(done?.quota?.trackingMode).toBe("observed_daily");
+    expect(combinedText).toContain("Served by Gemini #2!");
+    expect(j1.savedCredentialId).toBeTruthy();
   });
 });

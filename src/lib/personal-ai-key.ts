@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { getUserPlanStatus } from "../domain/plans";
 import { sanitizeText, type VerifiedSessionPayload } from "../domain/security";
 import { resolveWorkflowTenantId } from "../domain/workflows/types";
@@ -8,6 +9,14 @@ import {
   resolveDecryptedSecretForTenant,
   upsertCredentialForTenant,
 } from "../repositories/workflow-store";
+import {
+  deleteAiKeyQuotaState,
+  getAiKeyQuotaSnapshot,
+  hydrateAiKeyQuotaIfMissing,
+  recordAiKeyHeadersQuota,
+  recordOpenRouterCreditsQuota,
+  type AiKeyQuotaSnapshot,
+} from "./ai-key-quota";
 
 export type PersonalAiProvider = "groq" | "gemini" | "openrouter" | "openai" | "nvidia";
 
@@ -19,10 +28,13 @@ export interface PersonalAiKeyError {
 }
 
 export interface PersonalAiKeyRingEntry {
+  id: string;
+  label: string;
   provider: PersonalAiProvider;
   maskedHint: string;
   updatedAt: string;
   isPrimary: boolean;
+  quota: AiKeyQuotaSnapshot;
 }
 
 export interface PersonalAiKeyMeta {
@@ -47,6 +59,8 @@ export interface PersonalAiProviderConfig {
 
 export const PERSONAL_AI_CREDENTIAL_PREFIX = "rl:personal-ai-key:";
 export const PERSONAL_AI_PREF_NAME = "rl:personal-ai-pref";
+export const PERSONAL_AI_PREF_CRED_NAME = "rl:personal-ai-pref-cred";
+export const MAX_PERSONAL_AI_KEYS = 10;
 export const PERSONAL_AI_RING_ORDER: PersonalAiProvider[] = [
   "gemini",
   "nvidia",
@@ -152,14 +166,28 @@ export function isValidPersonalAiProvider(value: unknown): value is PersonalAiPr
   return typeof value === "string" && VALID_PERSONAL_AI_PROVIDERS.has(value as PersonalAiProvider);
 }
 
-function buildCredentialName(provider: PersonalAiProvider): string {
-  return `${PERSONAL_AI_CREDENTIAL_PREFIX}${provider}`;
+function getShortProviderTitle(provider: PersonalAiProvider): string {
+  if (provider === "gemini") return "Gemini";
+  if (provider === "nvidia") return "NVIDIA";
+  if (provider === "groq") return "Groq";
+  if (provider === "openrouter") return "OpenRouter";
+  return "OpenAI";
+}
+
+function hashKeyFingerprint8(cleanKey: string): string {
+  return crypto.createHash("sha256").update(cleanKey).digest("hex").slice(0, 8);
+}
+
+function buildCredentialName(provider: PersonalAiProvider, cleanKey?: string): string {
+  if (!cleanKey) return `${PERSONAL_AI_CREDENTIAL_PREFIX}${provider}`;
+  return `${PERSONAL_AI_CREDENTIAL_PREFIX}${provider}:${hashKeyFingerprint8(cleanKey)}`;
 }
 
 function parseProviderFromCredentialName(name: string): PersonalAiProvider | null {
   if (!name.startsWith(PERSONAL_AI_CREDENTIAL_PREFIX)) return null;
   const suffix = name.slice(PERSONAL_AI_CREDENTIAL_PREFIX.length).trim().toLowerCase();
-  return isValidPersonalAiProvider(suffix) ? suffix : null;
+  const baseProvider = suffix.split(":")[0]?.trim() ?? "";
+  return isValidPersonalAiProvider(baseProvider) ? baseProvider : null;
 }
 
 export function resolvePersonalAiTenantId(session: {
@@ -169,25 +197,70 @@ export function resolvePersonalAiTenantId(session: {
   return resolveWorkflowTenantId({ id: session.id, userType: session.type });
 }
 
-async function readPreferredProvider(tenantId: string): Promise<PersonalAiProvider | null> {
+async function readPreferredSelection(tenantId: string): Promise<{
+  credentialId: string | null;
+  provider: PersonalAiProvider | null;
+}> {
   const all = await listCredentialsForTenant(tenantId);
-  const pref = all.find(
+  const prefCred = all.find(
+    (c) => c.provider === "personal_ai" && c.name === PERSONAL_AI_PREF_CRED_NAME
+  );
+  let credentialId: string | null = null;
+  if (prefCred) {
+    const decrypted = await resolveDecryptedSecretForTenant(tenantId, prefCred.id).catch(() => null);
+    const val = decrypted?.secret?.trim() ?? "";
+    if (val) credentialId = val;
+  }
+  const prefProv = all.find(
     (c) => c.provider === "personal_ai" && c.name === PERSONAL_AI_PREF_NAME
   );
-  if (!pref) return null;
-  const decrypted = await resolveDecryptedSecretForTenant(tenantId, pref.id).catch(() => null);
-  const candidate = decrypted?.secret?.trim().toLowerCase();
-  return isValidPersonalAiProvider(candidate) ? candidate : null;
+  let provider: PersonalAiProvider | null = null;
+  if (prefProv) {
+    const decrypted = await resolveDecryptedSecretForTenant(tenantId, prefProv.id).catch(() => null);
+    const candidate = decrypted?.secret?.trim().toLowerCase();
+    provider = isValidPersonalAiProvider(candidate) ? candidate : null;
+  }
+  return { credentialId, provider };
 }
 
-function orderKeyRecordsByPreference<T extends { provider: PersonalAiProvider; updatedAt: string }>(
+function assignFallbackLabels<
+  T extends { id: string; provider: PersonalAiProvider; label?: string; createdAt?: string; updatedAt: string },
+>(records: T[]): Array<T & { resolvedLabel: string }> {
+  const oldestFirst = [...records].sort((a, b) =>
+    (a.createdAt || a.updatedAt || "").localeCompare(b.createdAt || b.updatedAt || "")
+  );
+  const counters: Record<PersonalAiProvider, number> = {
+    gemini: 0,
+    nvidia: 0,
+    groq: 0,
+    openrouter: 0,
+    openai: 0,
+  };
+  const labelsById = new Map<string, string>();
+  for (const rec of oldestFirst) {
+    counters[rec.provider] += 1;
+    const label = rec.label?.trim() || `${getShortProviderTitle(rec.provider)} #${counters[rec.provider]}`;
+    labelsById.set(rec.id, label);
+  }
+  return records.map((rec) => ({
+    ...rec,
+    resolvedLabel: labelsById.get(rec.id) || `${getShortProviderTitle(rec.provider)} #1`,
+  }));
+}
+
+function orderKeyRecordsForDisplay<
+  T extends { id: string; provider: PersonalAiProvider; updatedAt: string },
+>(
   records: T[],
-  preferred: PersonalAiProvider | null
+  pref: { credentialId: string | null; provider: PersonalAiProvider | null }
 ): T[] {
   return [...records].sort((a, b) => {
-    if (preferred) {
-      if (a.provider === preferred && b.provider !== preferred) return -1;
-      if (b.provider === preferred && a.provider !== preferred) return 1;
+    if (pref.credentialId) {
+      if (a.id === pref.credentialId && b.id !== pref.credentialId) return -1;
+      if (b.id === pref.credentialId && a.id !== pref.credentialId) return 1;
+    } else if (pref.provider) {
+      if (a.provider === pref.provider && b.provider !== pref.provider) return -1;
+      if (b.provider === pref.provider && a.provider !== pref.provider) return 1;
     }
     const ia = PERSONAL_AI_RING_ORDER.indexOf(a.provider);
     const ib = PERSONAL_AI_RING_ORDER.indexOf(b.provider);
@@ -196,30 +269,59 @@ function orderKeyRecordsByPreference<T extends { provider: PersonalAiProvider; u
   });
 }
 
-export async function getPersonalAiKeyMeta(tenantId: string): Promise<PersonalAiKeyMeta> {
-  const all = await listCredentialsForTenant(tenantId);
+function orderKeyRecordsForFailover<
+  T extends { id: string; provider: PersonalAiProvider; updatedAt: string; quota: AiKeyQuotaSnapshot },
+>(
+  records: T[],
+  pref: { credentialId: string | null; provider: PersonalAiProvider | null }
+): T[] {
+  const displayOrdered = orderKeyRecordsForDisplay(records, pref);
+  const chosenPrimaryId = displayOrdered[0]?.id;
+  return [...displayOrdered].sort((a, b) => {
+    const aCooldown = a.quota.status === "cooldown";
+    const bCooldown = b.quota.status === "cooldown";
+    if (aCooldown !== bCooldown) return aCooldown ? 1 : -1;
+
+    // Chosen primary stays first as long as it isn't cooling down
+    if (!aCooldown && !bCooldown) {
+      if (a.id === chosenPrimaryId && b.id !== chosenPrimaryId) return -1;
+      if (b.id === chosenPrimaryId && a.id !== chosenPrimaryId) return 1;
+    }
+
+    // Sort remaining backups by highest remainingPct first
+    if (b.quota.remainingPct !== a.quota.remainingPct) {
+      return b.quota.remainingPct - a.quota.remainingPct;
+    }
+    const ia = PERSONAL_AI_RING_ORDER.indexOf(a.provider);
+    const ib = PERSONAL_AI_RING_ORDER.indexOf(b.provider);
+    if (ia !== ib) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    return (b.updatedAt || "").localeCompare(a.updatedAt || "");
+  });
+}
+
+function collectDedupedKeyRecords(
+  all: Awaited<ReturnType<typeof listCredentialsForTenant>>
+): Array<(typeof all)[number] & { parsedProvider: PersonalAiProvider }> {
   const keyRecords = all.filter(
     (c) => c.provider === "personal_ai" && c.name.startsWith(PERSONAL_AI_CREDENTIAL_PREFIX)
   );
-  // Deduplicate to latest 1 record per provider
-  const byProvider = new Map<PersonalAiProvider, (typeof keyRecords)[number]>();
+  // Deduplicate by exact credential `name` (fingerprint-keyed records allow multiple distinct keys per provider!)
+  const byName = new Map<string, (typeof keyRecords)[number] & { parsedProvider: PersonalAiProvider }>();
   for (const rec of keyRecords) {
     const prov = parseProviderFromCredentialName(rec.name);
     if (!prov) continue;
-    const prev = byProvider.get(prov);
+    const prev = byName.get(rec.name);
     if (!prev || (rec.updatedAt || "").localeCompare(prev.updatedAt || "") > 0) {
-      byProvider.set(prov, rec);
+      byName.set(rec.name, { ...rec, parsedProvider: prov });
     }
   }
-  const preferred = await readPreferredProvider(tenantId);
-  const mapped = Array.from(byProvider.entries()).map(([provider, rec]) => ({
-    provider,
-    maskedHint: rec.maskedHint,
-    updatedAt: rec.updatedAt,
-  }));
-  const ordered = orderKeyRecordsByPreference(mapped, preferred);
-  const primary = ordered[0];
-  if (!primary) {
+  return Array.from(byName.values());
+}
+
+export async function getPersonalAiKeyMeta(tenantId: string): Promise<PersonalAiKeyMeta> {
+  const all = await listCredentialsForTenant(tenantId);
+  const deduped = collectDedupedKeyRecords(all);
+  if (deduped.length === 0) {
     return {
       configured: false,
       provider: null,
@@ -228,14 +330,39 @@ export async function getPersonalAiKeyMeta(tenantId: string): Promise<PersonalAi
       keys: [],
     };
   }
+
+  await Promise.all(deduped.map((rec) => hydrateAiKeyQuotaIfMissing(tenantId, rec.id)));
+  const pref = await readPreferredSelection(tenantId);
+  const labeled = assignFallbackLabels(
+    deduped.map((rec) => ({
+      id: rec.id,
+      provider: rec.parsedProvider,
+      label: rec.label,
+      maskedHint: rec.maskedHint,
+      createdAt: rec.createdAt,
+      updatedAt: rec.updatedAt,
+      quota: getAiKeyQuotaSnapshot({
+        tenantId,
+        credentialId: rec.id,
+        provider: rec.parsedProvider,
+      }),
+    }))
+  );
+  const ordered = orderKeyRecordsForDisplay(labeled, pref);
+  const primary = ordered[0];
   return {
     configured: true,
     provider: primary.provider,
     maskedHint: primary.maskedHint,
     updatedAt: primary.updatedAt,
     keys: ordered.map((item, idx) => ({
-      ...item,
+      id: item.id,
+      label: item.resolvedLabel,
+      provider: item.provider,
+      maskedHint: item.maskedHint,
+      updatedAt: item.updatedAt,
       isPrimary: idx === 0,
+      quota: item.quota,
     })),
   };
 }
@@ -244,53 +371,58 @@ export async function resolvePersonalAiKeyRing(
   tenantId: string
 ): Promise<
   Array<{
+    credentialId: string;
+    label: string;
     provider: PersonalAiProvider;
     apiKey: string;
     maskedHint: string;
-    credentialId: string;
+    quota: AiKeyQuotaSnapshot;
   }>
 > {
   const all = await listCredentialsForTenant(tenantId);
-  const keyRecords = all.filter(
-    (c) => c.provider === "personal_ai" && c.name.startsWith(PERSONAL_AI_CREDENTIAL_PREFIX)
-  );
-  const byProvider = new Map<PersonalAiProvider, (typeof keyRecords)[number]>();
-  for (const rec of keyRecords) {
-    const prov = parseProviderFromCredentialName(rec.name);
-    if (!prov) continue;
-    const prev = byProvider.get(prov);
-    if (!prev || (rec.updatedAt || "").localeCompare(prev.updatedAt || "") > 0) {
-      byProvider.set(prov, rec);
-    }
-  }
+  const deduped = collectDedupedKeyRecords(all);
+  if (deduped.length === 0) return [];
 
-  const preferred = await readPreferredProvider(tenantId);
-  const orderedMeta = orderKeyRecordsByPreference(
-    Array.from(byProvider.entries()).map(([provider, rec]) => ({
-      provider,
-      rec,
+  await Promise.all(deduped.map((rec) => hydrateAiKeyQuotaIfMissing(tenantId, rec.id)));
+  const pref = await readPreferredSelection(tenantId);
+  const labeled = assignFallbackLabels(
+    deduped.map((rec) => ({
+      id: rec.id,
+      provider: rec.parsedProvider,
+      label: rec.label,
+      maskedHint: rec.maskedHint,
+      createdAt: rec.createdAt,
       updatedAt: rec.updatedAt,
-    })),
-    preferred
+      quota: getAiKeyQuotaSnapshot({
+        tenantId,
+        credentialId: rec.id,
+        provider: rec.parsedProvider,
+      }),
+    }))
   );
+  const ordered = orderKeyRecordsForFailover(labeled, pref);
 
   const ring: Array<{
+    credentialId: string;
+    label: string;
     provider: PersonalAiProvider;
     apiKey: string;
     maskedHint: string;
-    credentialId: string;
+    quota: AiKeyQuotaSnapshot;
   }> = [];
-  for (const entry of orderedMeta) {
-    const decrypted = await resolveDecryptedSecretForTenant(tenantId, entry.rec.id).catch(
+  for (const entry of ordered) {
+    const decrypted = await resolveDecryptedSecretForTenant(tenantId, entry.id).catch(
       () => null
     );
     const apiKey = decrypted?.secret?.trim() ?? "";
     if (!apiKey) continue;
     ring.push({
+      credentialId: entry.id,
+      label: entry.resolvedLabel,
       provider: entry.provider,
       apiKey,
-      maskedHint: entry.rec.maskedHint,
-      credentialId: entry.rec.id,
+      maskedHint: entry.maskedHint,
+      quota: entry.quota,
     });
   }
   return ring;
@@ -303,6 +435,7 @@ export async function resolvePersonalAiKey(
   apiKey: string;
   maskedHint: string;
   credentialId: string;
+  label: string;
 } | null> {
   const ring = await resolvePersonalAiKeyRing(tenantId);
   return ring[0] ?? null;
@@ -313,30 +446,113 @@ export async function savePersonalAiKey(params: {
   createdBy: string;
   provider: PersonalAiProvider;
   apiKey: string;
+  label?: string;
   setAsPrimary?: boolean;
-}): Promise<PersonalAiKeyMeta> {
+  testHeaders?: Headers | null;
+  openRouterCredits?: { limit?: number | null; usage?: number | null; limitRemaining?: number | null } | null;
+}): Promise<{ meta: PersonalAiKeyMeta; savedCredentialId: string }> {
   const cleanKey = sanitizeText(params.apiKey.trim(), 256);
-  const targetName = buildCredentialName(params.provider);
-  // Multi-provider Key Ring: replace ONLY prior key for THIS provider, keeping all others intact!
-  const sameProviderExisting = (await listCredentialsForTenant(params.tenantId)).filter(
+  const cleanLabel = params.label ? sanitizeText(params.label.trim(), 40) : undefined;
+  const targetName = buildCredentialName(params.provider, cleanKey);
+  const all = await listCredentialsForTenant(params.tenantId);
+  const existingKeys = collectDedupedKeyRecords(all);
+
+  // Deduplicate ONLY if the exact same key fingerprint already exists (or exact legacy secret match)
+  const sameFingerprint = all.filter(
     (c) => c.provider === "personal_ai" && c.name === targetName
   );
+  if (sameFingerprint.length === 0 && existingKeys.length >= MAX_PERSONAL_AI_KEYS) {
+    throw new Error(
+      `You can store up to ${MAX_PERSONAL_AI_KEYS} personal API keys. Remove an unused key before adding another.`
+    );
+  }
+
+  // Compute sensible default label when adding a new distinct key
+  let effectiveLabel = cleanLabel;
+  if (!effectiveLabel && sameFingerprint.length > 0 && sameFingerprint[0].label) {
+    effectiveLabel = sameFingerprint[0].label;
+  } else if (!effectiveLabel) {
+    const countForProvider = existingKeys.filter((k) => k.parsedProvider === params.provider).length;
+    effectiveLabel = `${getShortProviderTitle(params.provider)} #${countForProvider + 1}`;
+  }
+
   const stored = await upsertCredentialForTenant({
     tenantId: params.tenantId,
     createdBy: params.createdBy,
     name: targetName,
+    label: effectiveLabel,
     provider: "personal_ai",
     secretValue: cleanKey,
   });
-  for (const old of sameProviderExisting) {
+
+  // Remove old duplicate record with exact same fingerprint cleanly
+  for (const old of sameFingerprint) {
     if (old.id !== stored.id) {
+      deleteAiKeyQuotaState(params.tenantId, old.id);
       await deleteCredentialForTenant(params.tenantId, old.id);
     }
   }
-  if (params.setAsPrimary) {
-    await setPreferredPersonalAiProvider(params.tenantId, params.createdBy, params.provider);
+
+  // Seed live quota headers / OpenRouter credits immediately if provided from test check
+  if (params.testHeaders) {
+    recordAiKeyHeadersQuota({
+      tenantId: params.tenantId,
+      credentialId: stored.id,
+      provider: params.provider,
+      headers: params.testHeaders,
+    });
   }
-  return getPersonalAiKeyMeta(params.tenantId);
+  if (params.provider === "openrouter" && params.openRouterCredits) {
+    recordOpenRouterCreditsQuota({
+      tenantId: params.tenantId,
+      credentialId: stored.id,
+      ...params.openRouterCredits,
+    });
+  }
+
+  if (params.setAsPrimary) {
+    await setPreferredPersonalAiCredential(params.tenantId, params.createdBy, stored.id, params.provider);
+  }
+
+  const meta = await getPersonalAiKeyMeta(params.tenantId);
+  return { meta, savedCredentialId: stored.id };
+}
+
+export async function setPreferredPersonalAiCredential(
+  tenantId: string,
+  createdBy: string,
+  credentialId: string,
+  provider?: PersonalAiProvider
+): Promise<PersonalAiKeyMeta> {
+  const existingPrefs = (await listCredentialsForTenant(tenantId)).filter(
+    (c) =>
+      c.provider === "personal_ai" &&
+      (c.name === PERSONAL_AI_PREF_CRED_NAME || c.name === PERSONAL_AI_PREF_NAME)
+  );
+  const savedCredPref = await upsertCredentialForTenant({
+    tenantId,
+    createdBy,
+    name: PERSONAL_AI_PREF_CRED_NAME,
+    provider: "personal_ai",
+    secretValue: credentialId,
+  });
+  let savedProvPrefId: string | null = null;
+  if (provider) {
+    const savedProvPref = await upsertCredentialForTenant({
+      tenantId,
+      createdBy,
+      name: PERSONAL_AI_PREF_NAME,
+      provider: "personal_ai",
+      secretValue: provider,
+    });
+    savedProvPrefId = savedProvPref.id;
+  }
+  for (const old of existingPrefs) {
+    if (old.id !== savedCredPref.id && old.id !== savedProvPrefId) {
+      await deleteCredentialForTenant(tenantId, old.id);
+    }
+  }
+  return getPersonalAiKeyMeta(tenantId);
 }
 
 export async function setPreferredPersonalAiProvider(
@@ -344,7 +560,12 @@ export async function setPreferredPersonalAiProvider(
   createdBy: string,
   provider: PersonalAiProvider
 ): Promise<PersonalAiKeyMeta> {
-  const existingPrefs = (await listCredentialsForTenant(tenantId)).filter(
+  const all = await listCredentialsForTenant(tenantId);
+  const match = collectDedupedKeyRecords(all).find((k) => k.parsedProvider === provider);
+  if (match) {
+    return setPreferredPersonalAiCredential(tenantId, createdBy, match.id, provider);
+  }
+  const existingPrefs = all.filter(
     (c) => c.provider === "personal_ai" && c.name === PERSONAL_AI_PREF_NAME
   );
   const saved = await upsertCredentialForTenant({
@@ -364,31 +585,52 @@ export async function setPreferredPersonalAiProvider(
 
 export async function deletePersonalAiKey(
   tenantId: string,
-  provider?: PersonalAiProvider
+  target?: { credentialId?: string; provider?: PersonalAiProvider } | PersonalAiProvider
 ): Promise<boolean> {
+  const credentialId = typeof target === "object" ? target?.credentialId : undefined;
+  const provider = typeof target === "string" ? target : target?.provider;
   const all = await listCredentialsForTenant(tenantId);
   const existing = all.filter((c) => {
     if (c.provider !== "personal_ai") return false;
-    if (provider) {
-      return c.name === buildCredentialName(provider);
+    if (credentialId) {
+      return c.id === credentialId && c.name.startsWith(PERSONAL_AI_CREDENTIAL_PREFIX);
     }
-    return c.name.startsWith(PERSONAL_AI_CREDENTIAL_PREFIX) || c.name === PERSONAL_AI_PREF_NAME;
+    if (provider) {
+      return parseProviderFromCredentialName(c.name) === provider;
+    }
+    return (
+      c.name.startsWith(PERSONAL_AI_CREDENTIAL_PREFIX) ||
+      c.name === PERSONAL_AI_PREF_NAME ||
+      c.name === PERSONAL_AI_PREF_CRED_NAME
+    );
   });
   if (existing.length === 0) return false;
+
   let removed = false;
+  const removedIds = new Set<string>();
   for (const rec of existing) {
+    deleteAiKeyQuotaState(tenantId, rec.id);
     const ok = await deleteCredentialForTenant(tenantId, rec.id);
-    if (ok) removed = true;
+    if (ok) {
+      removed = true;
+      removedIds.add(rec.id);
+    }
   }
-  // If user removed their preferred provider specifically, clear preference cleanly
-  if (provider) {
-    const pref = await readPreferredProvider(tenantId);
-    if (pref === provider) {
-      const prefRecs = all.filter(
-        (c) => c.provider === "personal_ai" && c.name === PERSONAL_AI_PREF_NAME
-      );
-      for (const rec of prefRecs) {
-        await deleteCredentialForTenant(tenantId, rec.id);
+
+  // Clear preference pointers if the removed key(s) matched the active preference
+  if (credentialId || provider) {
+    const pref = await readPreferredSelection(tenantId);
+    const shouldClearCred = Boolean(pref.credentialId && removedIds.has(pref.credentialId));
+    const shouldClearProv = Boolean(provider && pref.provider === provider);
+    if (shouldClearCred || shouldClearProv) {
+      for (const rec of all) {
+        if (rec.provider !== "personal_ai") continue;
+        if (shouldClearCred && rec.name === PERSONAL_AI_PREF_CRED_NAME) {
+          await deleteCredentialForTenant(tenantId, rec.id);
+        }
+        if (shouldClearProv && rec.name === PERSONAL_AI_PREF_NAME) {
+          await deleteCredentialForTenant(tenantId, rec.id);
+        }
       }
     }
   }
@@ -516,10 +758,47 @@ async function readUpstreamErrorDetail(res: Response): Promise<string> {
  * and falls back to authenticated /models discovery if all hardcoded IDs return 404.
  * Never logs or returns the raw API key.
  */
+export async function fetchOpenRouterKeyCredits(apiKey: string): Promise<{
+  limit?: number | null;
+  usage?: number | null;
+  limitRemaining?: number | null;
+} | null> {
+  try {
+    const res = await fetch("https://openrouter.ai/api/v1/key", {
+      method: "GET",
+      headers: { Authorization: `Bearer ${apiKey.trim()}` },
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json().catch(() => null)) as {
+      data?: { limit?: number | null; usage?: number | null; limit_remaining?: number | null };
+    } | null;
+    if (!json?.data) return null;
+    return {
+      limit: json.data.limit ?? null,
+      usage: json.data.usage ?? null,
+      limitRemaining: json.data.limit_remaining ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function testPersonalAiKey(
   provider: PersonalAiProvider,
   rawKey: string
-): Promise<{ ok: true } | { ok: false; code: "invalid_key" | "quota_exceeded" | "error"; message: string }> {
+): Promise<
+  | {
+      ok: true;
+      headers?: Headers;
+      openRouterCredits?: {
+        limit?: number | null;
+        usage?: number | null;
+        limitRemaining?: number | null;
+      } | null;
+    }
+  | { ok: false; code: "invalid_key" | "quota_exceeded" | "error"; message: string }
+> {
   const cfg = PERSONAL_AI_PROVIDERS[provider];
   const apiKey = rawKey.trim();
   if (!apiKey || apiKey.length < 10) {
@@ -601,7 +880,9 @@ export async function testPersonalAiKey(
             };
           }
         }
-        return { ok: true };
+        const openRouterCredits =
+          provider === "openrouter" ? await fetchOpenRouterKeyCredits(apiKey) : null;
+        return { ok: true, headers: res.headers, openRouterCredits };
       }
 
       lastStatus = res.status;
@@ -674,8 +955,22 @@ export async function testPersonalAiKey(
 export async function resolveUserAiAccess(session: VerifiedSessionPayload): Promise<{
   isPro: boolean;
   tenantId: string;
-  personalKey: { provider: PersonalAiProvider; apiKey: string; maskedHint: string } | null;
-  personalKeyRing: Array<{ provider: PersonalAiProvider; apiKey: string; maskedHint: string }>;
+  personalKey: {
+    credentialId: string;
+    label: string;
+    provider: PersonalAiProvider;
+    apiKey: string;
+    maskedHint: string;
+    quota: AiKeyQuotaSnapshot;
+  } | null;
+  personalKeyRing: Array<{
+    credentialId: string;
+    label: string;
+    provider: PersonalAiProvider;
+    apiKey: string;
+    maskedHint: string;
+    quota: AiKeyQuotaSnapshot;
+  }>;
 }> {
   const dbUser =
     session.type === "student" ? await hydrateUserByIdFromPostgres(session.id) : undefined;
@@ -685,9 +980,12 @@ export async function resolveUserAiAccess(session: VerifiedSessionPayload): Prom
   const tenantId = resolvePersonalAiTenantId(session);
   const ringFull = await resolvePersonalAiKeyRing(tenantId).catch(() => []);
   const personalKeyRing = ringFull.map((entry) => ({
+    credentialId: entry.credentialId,
+    label: entry.label,
     provider: entry.provider,
     apiKey: entry.apiKey,
     maskedHint: entry.maskedHint,
+    quota: entry.quota,
   }));
   return {
     isPro,

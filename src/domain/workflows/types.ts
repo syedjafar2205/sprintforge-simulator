@@ -270,6 +270,7 @@ export interface WorkflowCredentialMeta {
   id: string;
   tenantId: string;
   name: string;
+  label?: string;
   provider: WorkflowProviderId;
   maskedHint: string;
   baseUrl?: string;

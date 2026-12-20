@@ -1,5 +1,10 @@
 import crypto from "crypto";
 import {
+  recordAiKeyHeadersQuota,
+  recordAiKeyObservedUsage,
+  type AiKeyQuotaSnapshot,
+} from "./ai-key-quota";
+import {
   discoverActiveProviderModel,
   PERSONAL_AI_PROVIDERS,
   sanitizePersonalAiKeyErrorMessage,
@@ -27,14 +32,20 @@ export interface LlmCallOptions {
   preferGroq?: boolean;
   /** Optional student personal API key override (always runs Priority 1, bypasses shared cache). */
   userOverride?: {
+    credentialId?: string;
+    label?: string;
     provider: PersonalAiProvider;
     apiKey: string;
   };
   /** Optional ordered personal Key Ring for automatic 429/404/timeout failover (student's OWN keys only). */
   userKeyRing?: Array<{
+    credentialId?: string;
+    label?: string;
     provider: PersonalAiProvider;
     apiKey: string;
   }>;
+  /** Optional tenantId for per-credential quota tracking. */
+  tenantId?: string;
   /**
    * Whether the caller is permitted to use RoleLoop's shared server env LLM pool.
    * API routes MUST pass server-verified `hasProAccess` (or `false` for BYOK-only routes).
@@ -48,8 +59,12 @@ export interface LlmCallResult {
   text: string | null;
   aiSource: AiResponseSource;
   provider?: PersonalAiProvider;
+  credentialId?: string;
+  label?: string;
   model?: string;
   failoverFrom?: PersonalAiProvider;
+  failoverFromLabel?: string;
+  quota?: AiKeyQuotaSnapshot;
   personalKeyError?: PersonalAiKeyError;
 }
 
@@ -179,6 +194,8 @@ interface ProviderAttemptResult {
   rateLimited: boolean;
   authError: boolean;
   errorMessage?: string;
+  headers?: Headers;
+  usageTokens?: number;
 }
 
 function getModelsForTier(
@@ -255,9 +272,11 @@ async function tryGemini(
         if (recordCooldown) markKeyCooldown("gemini", geminiKey);
         return {
           text: null,
+          model,
           status: 429,
           rateLimited: true,
           authError: false,
+          headers: res.headers,
           errorMessage: "Google Gemini quota or rate limit exceeded (HTTP 429).",
         };
       }
@@ -269,10 +288,19 @@ async function tryGemini(
       if (res.ok) {
         const json = (await res.json()) as {
           candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          usageMetadata?: { totalTokenCount?: number };
         };
         const text = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
         if (text.trim()) {
-          return { text: text.trim(), status: res.status, rateLimited: false, authError: false };
+          return {
+            text: text.trim(),
+            model,
+            status: res.status,
+            rateLimited: false,
+            authError: false,
+            headers: res.headers,
+            usageTokens: json.usageMetadata?.totalTokenCount,
+          };
         }
       }
     } catch (err) {
@@ -334,9 +362,11 @@ async function tryOpenAiCompatible(
       if (recordCooldown) markKeyCooldown(provider.providerId, provider.apiKey);
       return {
         text: null,
+        model: provider.model,
         status: 429,
         rateLimited: true,
         authError: false,
+        headers: res.headers,
         errorMessage: `${PERSONAL_AI_PROVIDERS[provider.providerId].label} quota or rate limit exceeded (HTTP 429).`,
       };
     }
@@ -360,13 +390,17 @@ async function tryOpenAiCompatible(
     }
     const json = (await res.json()) as {
       choices?: Array<{ message?: { content?: string } }>;
+      usage?: { total_tokens?: number };
     };
     const text = json.choices?.[0]?.message?.content ?? "";
     return {
       text: text.trim() || null,
+      model: provider.model,
       status: res.status,
       rateLimited: false,
       authError: false,
+      headers: res.headers,
+      usageTokens: json.usage?.total_tokens,
     };
   } catch (err) {
     return {
@@ -441,44 +475,108 @@ export async function callConfiguredLlmDetailed(
   const allowPool = options.allowSharedCloudPool !== false;
   let personalKeyError: PersonalAiKeyError | undefined;
 
-  // Priority 1: Student's own saved personal API key (never reads/writes shared cache).
-  if (options.userOverride?.apiKey?.trim()) {
-    const { provider, apiKey } = options.userOverride;
-    const res = await runSingleProviderWithKey(provider, apiKey.trim(), options, false);
-    if (res.text) {
-      return {
-        text: res.text,
-        aiSource: "personal_key",
-        provider,
-      };
+  // Priority 1: Student's own saved personal API key(s) (never reads/writes shared cache).
+  const singleOrRing: Array<{
+    credentialId?: string;
+    label?: string;
+    provider: PersonalAiProvider;
+    apiKey: string;
+  }> = [];
+  if (options.userKeyRing && options.userKeyRing.length > 0) {
+    for (const entry of options.userKeyRing) {
+      if (entry.apiKey?.trim()) {
+        singleOrRing.push({ ...entry, apiKey: entry.apiKey.trim() });
+      }
     }
-    personalKeyError = res.authError
-      ? {
-          code: "invalid_key",
-          message:
-            res.errorMessage ||
-            `${PERSONAL_AI_PROVIDERS[provider].label} rejected your personal API key.`,
-        }
-      : res.rateLimited
+  } else if (options.userOverride?.apiKey?.trim()) {
+    singleOrRing.push({
+      ...options.userOverride,
+      apiKey: options.userOverride.apiKey.trim(),
+    });
+  }
+
+  if (singleOrRing.length > 0) {
+    let firstFailedProvider: PersonalAiProvider | undefined;
+    let firstFailedLabel: string | undefined;
+    let lastFailed = singleOrRing[0];
+    let lastQuota: AiKeyQuotaSnapshot | undefined;
+
+    for (const entry of singleOrRing) {
+      const { provider, apiKey, credentialId, label } = entry;
+      const res = await runSingleProviderWithKey(provider, apiKey, options, false);
+      if (res.text) {
+        const quota =
+          options.tenantId && credentialId
+            ? recordAiKeyObservedUsage({
+                tenantId: options.tenantId,
+                credentialId,
+                provider,
+                model: res.model,
+                inputChars: options.systemPrompt.length + options.userPrompt.length,
+                outputChars: res.text.length,
+                usageTokens: res.usageTokens,
+                headers: res.headers,
+              })
+            : undefined;
+        return {
+          text: res.text,
+          aiSource: "personal_key",
+          provider,
+          credentialId,
+          label,
+          model: res.model,
+          ...(firstFailedProvider && firstFailedLabel !== label
+            ? { failoverFrom: firstFailedProvider, failoverFromLabel: firstFailedLabel }
+            : {}),
+          quota,
+        };
+      }
+      if (options.tenantId && credentialId && res.rateLimited) {
+        lastQuota = recordAiKeyHeadersQuota({
+          tenantId: options.tenantId,
+          credentialId,
+          provider,
+          headers: res.headers,
+          status: 429,
+          model: res.model,
+        });
+      }
+      lastFailed = entry;
+      if (!firstFailedProvider) {
+        firstFailedProvider = provider;
+        firstFailedLabel = label || PERSONAL_AI_PROVIDERS[provider].label;
+      }
+      personalKeyError = res.authError
         ? {
-            code: "quota_exceeded",
+            code: "invalid_key",
             message:
               res.errorMessage ||
-              `${PERSONAL_AI_PROVIDERS[provider].label} rate limit reached on your personal API key.`,
+              `${PERSONAL_AI_PROVIDERS[provider].label} rejected your personal API key.`,
           }
-        : {
-            code: "error",
-            message:
-              res.errorMessage ||
-              `Could not reach ${PERSONAL_AI_PROVIDERS[provider].label} with your personal API key.`,
-          };
+        : res.rateLimited
+          ? {
+              code: "quota_exceeded",
+              message:
+                res.errorMessage ||
+                `${PERSONAL_AI_PROVIDERS[provider].label} rate limit reached on your personal API key.`,
+            }
+          : {
+              code: "error",
+              message:
+                res.errorMessage ||
+                `Could not reach ${PERSONAL_AI_PROVIDERS[provider].label} with your personal API key.`,
+            };
+    }
 
     // Free students must NEVER fall through to RoleLoop's shared cloud pool.
     if (!allowPool) {
       return {
         text: null,
         aiSource: "builtin",
-        provider,
+        provider: lastFailed.provider,
+        credentialId: lastFailed.credentialId,
+        label: lastFailed.label,
+        quota: lastQuota,
         personalKeyError,
       };
     }
@@ -581,15 +679,16 @@ export async function callConfiguredLlm(options: LlmCallOptions): Promise<string
 
 async function consumeSseStream(
   res: Response,
-  extractDelta: (json: unknown) => string,
+  extractDelta: (json: unknown) => { text: string; usageTokens?: number },
   onDelta: (chunk: string) => void
-): Promise<string> {
+): Promise<{ text: string; usageTokens?: number }> {
   const body = res.body;
-  if (!body) return "";
+  if (!body) return { text: "" };
   const reader = body.getReader();
   const decoder = new TextDecoder();
   let buffer = "";
   let fullText = "";
+  let usageTokens: number | undefined;
 
   try {
     while (true) {
@@ -605,10 +704,13 @@ async function consumeSseStream(
         if (!payload || payload === "[DONE]") continue;
         try {
           const parsed = JSON.parse(payload) as unknown;
-          const delta = extractDelta(parsed);
-          if (delta) {
-            fullText += delta;
-            onDelta(delta);
+          const extracted = extractDelta(parsed);
+          if (typeof extracted.usageTokens === "number" && extracted.usageTokens > 0) {
+            usageTokens = extracted.usageTokens;
+          }
+          if (extracted.text) {
+            fullText += extracted.text;
+            onDelta(extracted.text);
           }
         } catch {
           // Skip partial/keepalive frames
@@ -620,10 +722,13 @@ async function consumeSseStream(
       if (payload && payload !== "[DONE]") {
         try {
           const parsed = JSON.parse(payload) as unknown;
-          const delta = extractDelta(parsed);
-          if (delta) {
-            fullText += delta;
-            onDelta(delta);
+          const extracted = extractDelta(parsed);
+          if (typeof extracted.usageTokens === "number" && extracted.usageTokens > 0) {
+            usageTokens = extracted.usageTokens;
+          }
+          if (extracted.text) {
+            fullText += extracted.text;
+            onDelta(extracted.text);
           }
         } catch {
           // Ignore trailing partial frame
@@ -637,7 +742,7 @@ async function consumeSseStream(
       // ignore
     }
   }
-  return fullText;
+  return { text: fullText, usageTokens };
 }
 
 async function tryStreamSingleProviderWithKey(
@@ -739,6 +844,7 @@ async function tryStreamSingleProviderWithKey(
           status: 429,
           rateLimited: true,
           authError: false,
+          headers: res.headers,
           errorMessage: `${cfg.label} quota or rate limit exceeded (HTTP 429).`,
         };
       }
@@ -749,6 +855,7 @@ async function tryStreamSingleProviderWithKey(
           status: res.status,
           rateLimited: false,
           authError: true,
+          headers: res.headers,
           errorMessage: `${cfg.label} rejected your API key (HTTP ${res.status}).`,
         };
       }
@@ -761,32 +868,60 @@ async function tryStreamSingleProviderWithKey(
               ? (json) => {
                   const g = json as {
                     candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+                    usageMetadata?: { totalTokenCount?: number };
                   };
-                  return g.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+                  return {
+                    text: g.candidates?.[0]?.content?.parts?.[0]?.text ?? "",
+                    usageTokens: g.usageMetadata?.totalTokenCount,
+                  };
                 }
               : (json) => {
                   const o = json as {
                     choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>;
+                    usage?: { total_tokens?: number };
                   };
-                  return o.choices?.[0]?.delta?.content ?? o.choices?.[0]?.message?.content ?? "";
+                  return {
+                    text: o.choices?.[0]?.delta?.content ?? o.choices?.[0]?.message?.content ?? "",
+                    usageTokens: o.usage?.total_tokens,
+                  };
                 },
             onDelta
           );
-          if (streamed.trim()) {
-            return { text: streamed.trim(), model, status: res.status, rateLimited: false, authError: false };
+          if (streamed.text.trim()) {
+            return {
+              text: streamed.text.trim(),
+              model,
+              status: res.status,
+              rateLimited: false,
+              authError: false,
+              headers: res.headers,
+              usageTokens: streamed.usageTokens,
+            };
           }
         } else if (typeof res.json === "function") {
           // Graceful non-streaming JSON response (or mocked test Response)
           const json = (await res.json()) as {
             choices?: Array<{ message?: { content?: string } }>;
             candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+            usage?: { total_tokens?: number };
+            usageMetadata?: { totalTokenCount?: number };
           };
           const text = cfg.isGemini
             ? json.candidates?.[0]?.content?.parts?.[0]?.text ?? ""
             : json.choices?.[0]?.message?.content ?? "";
           if (text.trim()) {
             onDelta(text);
-            return { text: text.trim(), model, status: res.status, rateLimited: false, authError: false };
+            return {
+              text: text.trim(),
+              model,
+              status: res.status,
+              rateLimited: false,
+              authError: false,
+              headers: res.headers,
+              usageTokens: cfg.isGemini
+                ? json.usageMetadata?.totalTokenCount
+                : json.usage?.total_tokens,
+            };
           }
         }
       }
@@ -836,7 +971,15 @@ export async function streamConfiguredLlmDetailed(
   options: LlmCallOptions,
   callbacks: {
     onDelta: (chunk: string) => void;
-    onFailover?: (info: { from: PersonalAiProvider; to: PersonalAiProvider; reason: string }) => void;
+    onFailover?: (info: {
+      from: PersonalAiProvider;
+      to: PersonalAiProvider;
+      fromLabel?: string;
+      toLabel?: string;
+      fromCredentialId?: string;
+      toCredentialId?: string;
+      reason: string;
+    }) => void;
   }
 ): Promise<LlmCallResult> {
   const allowPool = options.allowSharedCloudPool !== false;
@@ -888,16 +1031,28 @@ export async function streamConfiguredLlmDetailed(
     }
   };
 
-  // Priority 1: Student's own Key Ring (with automatic 429/404/timeout failover across THEIR keys ONLY)
-  const personalRing: Array<{ provider: PersonalAiProvider; apiKey: string }> = [];
+  // Priority 1: Student's own Key Ring (with automatic 429/404/timeout failover across ALL THEIR keys — same or different provider!)
+  const personalRing: Array<{
+    credentialId?: string;
+    label?: string;
+    provider: PersonalAiProvider;
+    apiKey: string;
+  }> = [];
   if (effectiveOpts.userKeyRing && effectiveOpts.userKeyRing.length > 0) {
     for (const entry of effectiveOpts.userKeyRing) {
       if (entry.apiKey?.trim()) {
-        personalRing.push({ provider: entry.provider, apiKey: entry.apiKey.trim() });
+        personalRing.push({
+          credentialId: entry.credentialId,
+          label: entry.label,
+          provider: entry.provider,
+          apiKey: entry.apiKey.trim(),
+        });
       }
     }
   } else if (effectiveOpts.userOverride?.apiKey?.trim()) {
     personalRing.push({
+      credentialId: effectiveOpts.userOverride.credentialId,
+      label: effectiveOpts.userOverride.label,
       provider: effectiveOpts.userOverride.provider,
       apiKey: effectiveOpts.userOverride.apiKey.trim(),
     });
@@ -905,16 +1060,24 @@ export async function streamConfiguredLlmDetailed(
 
   if (personalRing.length > 0) {
     let firstFailedProvider: PersonalAiProvider | undefined;
-    let lastFailedProvider: PersonalAiProvider = personalRing[0].provider;
+    let firstFailedLabel: string | undefined;
+    let firstFailedCredId: string | undefined;
+    let lastFailedEntry = personalRing[0];
+    let lastQuota: AiKeyQuotaSnapshot | undefined;
 
     for (let idx = 0; idx < personalRing.length; idx++) {
-      const { provider, apiKey } = personalRing[idx];
+      const entry = personalRing[idx];
+      const { provider, apiKey, credentialId, label } = entry;
       if (effectiveOpts.signal?.aborted) break;
 
       if (idx > 0 && firstFailedProvider) {
         callbacks.onFailover?.({
           from: firstFailedProvider,
           to: provider,
+          fromLabel: firstFailedLabel,
+          toLabel: label || PERSONAL_AI_PROVIDERS[provider].label,
+          fromCredentialId: firstFailedCredId,
+          toCredentialId: credentialId,
           reason: personalKeyError?.message || "Primary key unavailable",
         });
       }
@@ -927,14 +1090,33 @@ export async function streamConfiguredLlmDetailed(
         safeOnDelta
       );
       if (streamed.text) {
+        const quota =
+          effectiveOpts.tenantId && credentialId
+            ? recordAiKeyObservedUsage({
+                tenantId: effectiveOpts.tenantId,
+                credentialId,
+                provider,
+                model: streamed.model,
+                inputChars: effectiveOpts.systemPrompt.length + effectiveOpts.userPrompt.length,
+                outputChars: streamed.text.length,
+                usageTokens: streamed.usageTokens,
+                headers: streamed.headers,
+              })
+            : undefined;
+        const failedOver =
+          Boolean(firstFailedProvider) &&
+          (firstFailedCredId ? firstFailedCredId !== credentialId : firstFailedProvider !== provider);
         return {
           text: streamed.text,
           aiSource: "personal_key",
           provider,
+          credentialId,
+          label,
           model: streamed.model,
-          ...(firstFailedProvider && firstFailedProvider !== provider
-            ? { failoverFrom: firstFailedProvider }
+          ...(failedOver
+            ? { failoverFrom: firstFailedProvider, failoverFromLabel: firstFailedLabel }
             : {}),
+          quota,
         };
       }
 
@@ -948,20 +1130,55 @@ export async function streamConfiguredLlmDetailed(
         const nonStream = await runSingleProviderWithKey(provider, apiKey, effectiveOpts, false);
         if (nonStream.text) {
           safeOnDelta(nonStream.text);
+          const quota =
+            effectiveOpts.tenantId && credentialId
+              ? recordAiKeyObservedUsage({
+                  tenantId: effectiveOpts.tenantId,
+                  credentialId,
+                  provider,
+                  model: nonStream.model,
+                  inputChars: effectiveOpts.systemPrompt.length + effectiveOpts.userPrompt.length,
+                  outputChars: nonStream.text.length,
+                  usageTokens: nonStream.usageTokens,
+                  headers: nonStream.headers,
+                })
+              : undefined;
+          const failedOver =
+            Boolean(firstFailedProvider) &&
+            (firstFailedCredId ? firstFailedCredId !== credentialId : firstFailedProvider !== provider);
           return {
             text: nonStream.text,
             aiSource: "personal_key",
             provider,
+            credentialId,
+            label,
             model: nonStream.model,
-            ...(firstFailedProvider && firstFailedProvider !== provider
-              ? { failoverFrom: firstFailedProvider }
+            ...(failedOver
+              ? { failoverFrom: firstFailedProvider, failoverFromLabel: firstFailedLabel }
               : {}),
+            quota,
           };
         }
       }
 
-      lastFailedProvider = provider;
-      if (!firstFailedProvider) firstFailedProvider = provider;
+      // Record instant 429 cooldown for exact credentialId
+      if (effectiveOpts.tenantId && credentialId && streamed.rateLimited) {
+        lastQuota = recordAiKeyHeadersQuota({
+          tenantId: effectiveOpts.tenantId,
+          credentialId,
+          provider,
+          headers: streamed.headers,
+          status: 429,
+          model: streamed.model,
+        });
+      }
+
+      lastFailedEntry = entry;
+      if (!firstFailedProvider) {
+        firstFailedProvider = provider;
+        firstFailedLabel = label || PERSONAL_AI_PROVIDERS[provider].label;
+        firstFailedCredId = credentialId;
+      }
       personalKeyError = streamed.authError
         ? {
             code: "invalid_key",
@@ -991,7 +1208,10 @@ export async function streamConfiguredLlmDetailed(
       return {
         text: null,
         aiSource: "builtin",
-        provider: lastFailedProvider,
+        provider: lastFailedEntry.provider,
+        credentialId: lastFailedEntry.credentialId,
+        label: lastFailedEntry.label,
+        quota: lastQuota,
         personalKeyError,
       };
     }

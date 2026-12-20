@@ -11,6 +11,12 @@ import { POST as postHelpAgent } from "../../src/app/api/help-agent/route";
 import { GET as getWorkflowCreds } from "../../src/app/api/workflows/credentials/route";
 import { signSessionToken } from "../../src/domain/security";
 import { clearLlmCache } from "../../src/lib/llm-client";
+import {
+  clearAiKeyQuotaStoreForTests,
+  getAiKeyQuotaSnapshot,
+  recordAiKeyHeadersQuota,
+  recordAiKeyObservedUsage,
+} from "../../src/lib/ai-key-quota";
 import { redactLogValue } from "../../src/lib/logger";
 import { registerStudent, resetStoreForTests } from "../../src/repositories/store";
 import { resetWorkflowStoreForTests } from "../../src/repositories/workflow-store";
@@ -42,12 +48,14 @@ function createTestStudent(email: string, name: string, pro: boolean) {
 describe("Student BYOK Personal AI Key & Hybrid Pro Cloud Routing", () => {
   beforeEach(() => {
     clearLlmCache();
+    clearAiKeyQuotaStoreForTests();
     resetStoreForTests();
     resetWorkflowStoreForTests();
   });
 
   afterEach(() => {
     clearLlmCache();
+    clearAiKeyQuotaStoreForTests();
     resetStoreForTests();
     resetWorkflowStoreForTests();
     vi.unstubAllEnvs();
@@ -461,5 +469,136 @@ describe("Student BYOK Personal AI Key & Hybrid Pro Cloud Routing", () => {
     expect(redacted.msg).not.toContain("sk-or-v1-1234");
     expect(redacted.msg).not.toContain("sk-1234567890");
     expect(redacted.msg).toContain("[REDACTED_KEY]");
+  });
+
+  it("supports multiple distinct keys for the same provider, fingerprint dedup, credentialId switch/delete & live/est quota tracking", async () => {
+    const student = createTestStudent("multig@test.in", "Multi Gemini", false);
+    const geminiKey1 = "AIzaMULTIG_FIRST_KEY_1111111";
+    const geminiKey2 = "AIzaMULTIG_SECOND_KEY_222222";
+    const nvidiaKey1 = "nvapi-MULTIG_NVIDIA_3333333";
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        headers: new Headers({
+          "x-ratelimit-remaining-requests": "18",
+          "x-ratelimit-limit-requests": "100",
+          "x-ratelimit-reset-requests": "45s",
+        }),
+        json: async () => ({
+          choices: [{ message: { content: "OK" } }],
+          candidates: [{ content: { parts: [{ text: "OK" }] } }],
+        }),
+      })
+    );
+
+    // Save Gemini #1
+    const r1 = await putAiKey(
+      new NextRequest("http://localhost/api/ai-key", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
+        body: JSON.stringify({ provider: "gemini", apiKey: geminiKey1, label: "Gemini Main", testKey: true }),
+      })
+    );
+    expect(r1.status).toBe(200);
+    const j1 = (await r1.json()) as {
+      savedCredentialId: string;
+      keys: Array<{ id: string; label: string; quota: { remainingPct: number; trackingMode: string; status: string } }>;
+    };
+    const cred1Id = j1.savedCredentialId;
+    expect(j1.keys).toHaveLength(1);
+    expect(j1.keys[0].label).toBe("Gemini Main");
+    expect(j1.keys[0].quota.trackingMode).toBe("live_headers");
+    expect(j1.keys[0].quota.remainingPct).toBe(18);
+    expect(j1.keys[0].quota.status).toBe("low");
+
+    // Re-pasting exact SAME Gemini #1 deduplicates (still 1 key)
+    const rDup = await putAiKey(
+      new NextRequest("http://localhost/api/ai-key", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
+        body: JSON.stringify({ provider: "gemini", apiKey: geminiKey1, label: "Gemini Main Updated", testKey: true }),
+      })
+    );
+    const jDup = (await rDup.json()) as { keys: Array<{ id: string; label: string }> };
+    expect(jDup.keys).toHaveLength(1);
+    expect(jDup.keys[0].label).toBe("Gemini Main Updated");
+    const dedupedId = jDup.keys[0].id;
+
+    // Save a SECOND distinct Gemini key + NVIDIA key -> 3 keys stored side-by-side!
+    const r2 = await putAiKey(
+      new NextRequest("http://localhost/api/ai-key", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
+        body: JSON.stringify({ provider: "gemini", apiKey: geminiKey2, label: "Gemini Backup", testKey: false }),
+      })
+    );
+    const j2 = (await r2.json()) as { savedCredentialId: string; keys: Array<{ id: string; label: string }> };
+    expect(j2.keys).toHaveLength(2);
+
+    const r3 = await putAiKey(
+      new NextRequest("http://localhost/api/ai-key", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
+        body: JSON.stringify({ provider: "nvidia", apiKey: nvidiaKey1, label: "NVIDIA Pool", testKey: false }),
+      })
+    );
+    const j3 = (await r3.json()) as { keys: Array<{ id: string; label: string; provider: string }> };
+    expect(j3.keys).toHaveLength(3);
+    expect(j3.keys.filter((k) => k.provider === "gemini")).toHaveLength(2);
+
+    // Switch primary by exact credentialId (Gemini Backup)
+    const patchRes = await patchAiKey(
+      new NextRequest("http://localhost/api/ai-key", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
+        body: JSON.stringify({ credentialId: j2.savedCredentialId }),
+      })
+    );
+    expect(patchRes.status).toBe(200);
+    const patchJson = (await patchRes.json()) as { keys: Array<{ id: string; isPrimary: boolean; label: string }> };
+    expect(patchJson.keys[0].id).toBe(j2.savedCredentialId);
+    expect(patchJson.keys[0].label).toBe("Gemini Backup");
+    expect(patchJson.keys[0].isPrimary).toBe(true);
+
+    // Delete ONLY Gemini Main by ?id= -> Gemini Backup & NVIDIA remain intact!
+    const delOne = await deleteAiKey(
+      new NextRequest(`http://localhost/api/ai-key?id=${encodeURIComponent(dedupedId)}`, {
+        method: "DELETE",
+        headers: { cookie: student.cookie },
+      })
+    );
+    expect(delOne.status).toBe(200);
+    const afterDel = (await delOne.json()) as { keys: Array<{ id: string; label: string }> };
+    expect(afterDel.keys).toHaveLength(2);
+    expect(afterDel.keys.some((k) => k.id === j2.savedCredentialId)).toBe(true);
+    expect(cred1Id).not.toBe(j2.savedCredentialId);
+
+    // Quota tracker: observed_daily + 429 cooldown
+    const obs = recordAiKeyObservedUsage({
+      tenantId: "t_quota",
+      credentialId: "c_obs",
+      provider: "gemini",
+      inputChars: 400,
+      outputChars: 400,
+    });
+    expect(obs.trackingMode).toBe("observed_daily");
+    expect(obs.requestsUsedToday).toBe(1);
+    expect(obs.detailLabel).toContain("~Est.");
+
+    const cooled = recordAiKeyHeadersQuota({
+      tenantId: "t_quota",
+      credentialId: "c_obs",
+      provider: "gemini",
+      status: 429,
+      headers: new Headers({ "retry-after": "60" }),
+    });
+    expect(cooled.status).toBe("cooldown");
+    expect(cooled.remainingPct).toBe(0);
+    expect(
+      getAiKeyQuotaSnapshot({ tenantId: "t_quota", credentialId: "c_obs", provider: "gemini" }).status
+    ).toBe("cooldown");
   });
 });

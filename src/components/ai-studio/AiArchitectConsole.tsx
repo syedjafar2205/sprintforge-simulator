@@ -15,6 +15,7 @@ import {
   Download,
   FileCode2,
   GitBranch,
+  KeyRound,
   Layers,
   ListChecks,
   Loader2,
@@ -24,6 +25,7 @@ import {
   PanelRight,
   Pencil,
   Plus,
+  Printer,
   RefreshCw,
   Search,
   Sparkles,
@@ -48,6 +50,7 @@ import {
   AI_KEY_UPDATED_EVENT,
   dispatchOpenAiKeyModal,
   type PersonalAiKeyMetaClient,
+  type PersonalAiKeyQuotaClient,
 } from "../roleloop/PersonalAiKeyModal";
 import { AiStudioKeyGate } from "./AiStudioKeyGate";
 import { GlassIrisOrb } from "./GlassIrisOrb";
@@ -67,6 +70,8 @@ interface StudioMessage {
   provider?: string | null;
   model?: string | null;
   failoverFrom?: string | null;
+  failoverFromLabel?: string | null;
+  keyLabel?: string | null;
   personalKeyError?: { code: string; message: string } | null;
   matchedProjectName?: string | null;
   matchedProjectNumber?: number | null;
@@ -185,10 +190,82 @@ function formatRelativeTime(iso: string): string {
   return `${days}d ago`;
 }
 
+const HTTP_METHOD_CLASSES: Record<string, string> = {
+  GET: "border-sky-500/35 bg-sky-500/12 text-sky-700 dark:text-sky-300",
+  POST: "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+  PUT: "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300",
+  PATCH: "border-violet-500/35 bg-violet-500/12 text-violet-700 dark:text-violet-300",
+  DELETE: "border-rose-500/35 bg-rose-500/12 text-rose-700 dark:text-rose-300",
+};
+
+function getHttpStatusClass(code: string): string | null {
+  if (code === "200" || code === "201" || code === "204") {
+    return "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300";
+  }
+  if (code === "400" || code === "409" || code === "429") {
+    return "border-amber-500/35 bg-amber-500/12 text-amber-700 dark:text-amber-300";
+  }
+  if (code === "401" || code === "403" || code === "404" || code === "500") {
+    return "border-rose-500/35 bg-rose-500/12 text-rose-700 dark:text-rose-300";
+  }
+  return null;
+}
+
+function isSafeMarkdownHref(rawHref: string): string | null {
+  const trimmed = rawHref.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return trimmed;
+  return null;
+}
+
+function renderInlineCodeToken(codeText: string, key: string): React.ReactNode {
+  const methodMatch = codeText.match(/^(GET|POST|PUT|PATCH|DELETE)(\s+\S.*)?$/);
+  if (methodMatch) {
+    const method = methodMatch[1];
+    const rest = methodMatch[2] ?? "";
+    return (
+      <span key={key} className="inline-flex max-w-full flex-wrap items-center gap-1 align-middle">
+        <span
+          className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-extrabold leading-none ${
+            HTTP_METHOD_CLASSES[method] || ""
+          }`}
+        >
+          {method}
+        </span>
+        {rest.trim() && (
+          <code className="rounded border border-[var(--line-soft)] bg-[var(--paper-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--ink)] break-words">
+            {rest.trim()}
+          </code>
+        )}
+      </span>
+    );
+  }
+  const statusClass = getHttpStatusClass(codeText.trim());
+  if (statusClass) {
+    return (
+      <span
+        key={key}
+        className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none ${statusClass}`}
+      >
+        {codeText.trim()}
+      </span>
+    );
+  }
+  return (
+    <code
+      key={key}
+      className="rounded border border-[var(--line-soft)] bg-[var(--paper-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--ink)] break-words"
+    >
+      {codeText}
+    </code>
+  );
+}
+
 function renderInlineMarkdown(text: string, keyPrefix: string): React.ReactNode[] {
   // Strictly safe React element rendering — ZERO dangerouslySetInnerHTML
   const tokens: React.ReactNode[] = [];
-  const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g;
+  const pattern = /(\[[^\]]+\]\(([^)\s]+)\)|\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*|\b(?:GET|POST|PUT|PATCH|DELETE)\s+(?=\/[a-zA-Z0-9_/:.-]+)|\b(?:200|201|400|401|403|409|429)\b)/g;
   let lastIndex = 0;
   let match: RegExpExecArray | null;
   let idx = 0;
@@ -198,27 +275,67 @@ function renderInlineMarkdown(text: string, keyPrefix: string): React.ReactNode[
       tokens.push(text.slice(lastIndex, match.index));
     }
     const raw = match[0];
-    if (raw.startsWith("**") && raw.endsWith("**")) {
+    if (raw.startsWith("[") && match[2] !== undefined) {
+      const linkLabelMatch = raw.match(/^\[([^\]]+)\]/);
+      const safeHref = isSafeMarkdownHref(match[2]);
+      const linkLabel = linkLabelMatch?.[1] ?? safeHref ?? raw;
+      if (safeHref) {
+        const isExternal = /^https?:\/\//i.test(safeHref);
+        tokens.push(
+          <a
+            key={`${keyPrefix}-a-${idx}`}
+            href={safeHref}
+            {...(isExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+            className="font-semibold text-[var(--accent)] underline decoration-[var(--accent)]/50 underline-offset-2 hover:decoration-[var(--accent)] break-words"
+          >
+            {linkLabel}
+            {isExternal ? " ↗" : ""}
+          </a>
+        );
+      } else {
+        // Reject unsafe schemes (javascript:, data:, vbscript:) — render plain text only
+        tokens.push(linkLabel);
+      }
+    } else if (raw.startsWith("**") && raw.endsWith("**")) {
       tokens.push(
         <strong key={`${keyPrefix}-b-${idx}`} className="font-bold text-[var(--ink)]">
           {raw.slice(2, -2)}
         </strong>
       );
     } else if (raw.startsWith("`") && raw.endsWith("`")) {
-      tokens.push(
-        <code
-          key={`${keyPrefix}-c-${idx}`}
-          className="rounded border border-[var(--line-soft)] bg-[var(--paper-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--ink)] break-words"
-        >
-          {raw.slice(1, -1)}
-        </code>
-      );
+      tokens.push(renderInlineCodeToken(raw.slice(1, -1), `${keyPrefix}-c-${idx}`));
     } else if (raw.startsWith("*") && raw.endsWith("*")) {
       tokens.push(
         <em key={`${keyPrefix}-i-${idx}`} className="italic">
           {raw.slice(1, -1)}
         </em>
       );
+    } else if (/^(GET|POST|PUT|PATCH|DELETE)\s+$/.test(raw)) {
+      const method = raw.trim();
+      tokens.push(
+        <span
+          key={`${keyPrefix}-m-${idx}`}
+          className={`mr-1 inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-extrabold leading-none ${
+            HTTP_METHOD_CLASSES[method] || ""
+          }`}
+        >
+          {method}
+        </span>
+      );
+    } else {
+      const statusClass = getHttpStatusClass(raw.trim());
+      if (statusClass) {
+        tokens.push(
+          <span
+            key={`${keyPrefix}-s-${idx}`}
+            className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold leading-none ${statusClass}`}
+          >
+            {raw.trim()}
+          </span>
+        );
+      } else {
+        tokens.push(raw);
+      }
     }
     lastIndex = pattern.lastIndex;
     idx += 1;
@@ -397,10 +514,10 @@ function SafeMarkdownView({
                       {bodyRows.map((row, ri) => (
                         <tr
                           key={ri}
-                          className="border-b border-[var(--line-soft)] last:border-b-0"
+                          className="border-b border-[var(--line-soft)] last:border-b-0 even:bg-[var(--paper)]/45 hover:bg-[var(--hover)] transition-colors"
                         >
                           {row.map((cell, ci) => (
-                            <td key={ci} className="px-3 py-1.5 align-top">
+                            <td key={ci} className="px-3 py-2 align-top">
                               {renderInlineMarkdown(cell, `td-${bi}-${li}-${ri}-${ci}`)}
                             </td>
                           ))}
@@ -572,6 +689,8 @@ export function AiArchitectConsole() {
   const [promptInput, setPromptInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [copiedFileId, setCopiedFileId] = useState<string | null>(null);
+  const [copiedBlueprint, setCopiedBlueprint] = useState(false);
+  const [lowQuotaDismissed, setLowQuotaDismissed] = useState(false);
   const [firstName, setFirstName] = useState("Builder");
 
   const [checkingKey, setCheckingKey] = useState(true);
@@ -778,6 +897,20 @@ export function AiArchitectConsole() {
     },
     [router]
   );
+
+  const handleCopyBlueprint = useCallback(() => {
+    if (!parsedBlueprint.rawMarkdown) return;
+    void navigator.clipboard?.writeText(parsedBlueprint.rawMarkdown).then(() => {
+      setCopiedBlueprint(true);
+      window.setTimeout(() => setCopiedBlueprint(false), 1600);
+    });
+  }, [parsedBlueprint.rawMarkdown]);
+
+  const handlePrintBlueprint = useCallback(() => {
+    if (typeof window !== "undefined") {
+      window.print();
+    }
+  }, []);
 
   const handleDownloadBlueprint = useCallback(() => {
     if (!parsedBlueprint.rawMarkdown) return;
@@ -1009,34 +1142,66 @@ export function AiArchitectConsole() {
                 message?: string;
                 aiSource?: ClientAiSource;
                 provider?: string | null;
+                credentialId?: string | null;
+                keyLabel?: string | null;
                 model?: string | null;
                 failoverFrom?: string | null;
+                failoverFromLabel?: string | null;
+                quota?: PersonalAiKeyQuotaClient | null;
                 personalKeyError?: { code: string; message: string } | null;
                 matchedProjectName?: string | null;
                 matchedProjectNumber?: number | null;
+              };
+
+              const syncQuotaMeta = (
+                credId?: string | null,
+                prov?: string | null,
+                nextQuota?: PersonalAiKeyQuotaClient | null
+              ) => {
+                if (!nextQuota) return;
+                setKeyMeta((prev) => {
+                  const updatedKeys = (prev.keys ?? []).map((k) => {
+                    const matched = credId ? k.id === credId : prov ? k.provider === prov && k.isPrimary : false;
+                    return matched ? { ...k, quota: nextQuota } : k;
+                  });
+                  const nextMeta: PersonalAiKeyMetaClient = { ...prev, keys: updatedKeys };
+                  if (typeof window !== "undefined") {
+                    window.dispatchEvent(new CustomEvent(AI_KEY_UPDATED_EVENT, { detail: nextMeta }));
+                  }
+                  return nextMeta;
+                });
+                if (nextQuota.status === "low" || nextQuota.status === "cooldown") {
+                  setLowQuotaDismissed(false);
+                }
               };
 
               if (payload.type === "meta") {
                 patchAssistant({
                   aiSource: payload.aiSource,
                   provider: payload.provider ?? null,
+                  ...(payload.keyLabel ? { keyLabel: payload.keyLabel } : {}),
                   ...(payload.failoverFrom ? { failoverFrom: payload.failoverFrom } : {}),
+                  ...(payload.failoverFromLabel ? { failoverFromLabel: payload.failoverFromLabel } : {}),
                   personalKeyError: payload.personalKeyError ?? null,
                   matchedProjectName: payload.matchedProjectName ?? null,
                   matchedProjectNumber: payload.matchedProjectNumber ?? null,
                 });
+                syncQuotaMeta(payload.credentialId, payload.provider, payload.quota);
               } else if (payload.type === "delta" && payload.text) {
                 patchAssistant({ append: payload.text });
               } else if (payload.type === "done") {
                 patchAssistant({
                   aiSource: payload.aiSource,
                   provider: payload.provider ?? null,
+                  ...(payload.keyLabel ? { keyLabel: payload.keyLabel } : {}),
                   model: payload.model ?? null,
                   ...(payload.failoverFrom ? { failoverFrom: payload.failoverFrom } : {}),
+                  ...(payload.failoverFromLabel ? { failoverFromLabel: payload.failoverFromLabel } : {}),
                   personalKeyError: payload.personalKeyError ?? null,
                   matchedProjectName: payload.matchedProjectName ?? null,
                   matchedProjectNumber: payload.matchedProjectNumber ?? null,
                 });
+                syncQuotaMeta(payload.credentialId, payload.provider, payload.quota);
               } else if (payload.type === "error") {
                 patchAssistant({
                   personalKeyError: payload.personalKeyError ?? {
@@ -1045,6 +1210,7 @@ export function AiArchitectConsole() {
                   },
                   append: `\n\n⚠️ ${payload.message || "Stream interrupted. Check or replace your personal API key."}`,
                 });
+                syncQuotaMeta(payload.credentialId, payload.provider, payload.quota);
               }
             } catch {
               // ignore malformed chunk
@@ -1154,6 +1320,14 @@ export function AiArchitectConsole() {
       />
     );
   }
+
+  const primaryKeyEntry = keyMeta.keys?.[0] ?? null;
+  const primaryQuota = primaryKeyEntry?.quota ?? null;
+  const backupKeyCount = Math.max(0, (keyMeta.keys?.length ?? 0) - 1);
+  const showLowQuotaBanner =
+    !useLocalOllama &&
+    !lowQuotaDismissed &&
+    Boolean(primaryQuota && (primaryQuota.status === "low" || primaryQuota.status === "cooldown"));
 
   const sidebarContent = (
     <div className="flex h-full min-h-0 flex-col bg-[var(--surface)]">
@@ -1333,11 +1507,116 @@ export function AiArchitectConsole() {
           );
         })}
       </div>
+
+      {/* Compact Key Ring · % Left Footer Card (keeps sub-header decluttered!) */}
+      <div className="shrink-0 border-t border-[var(--line-soft)] bg-[var(--paper)]/70 p-2.5">
+        <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5">
+              <KeyRound
+                className={`h-3.5 w-3.5 shrink-0 ${
+                  primaryQuota?.status === "cooldown"
+                    ? "text-rose-500"
+                    : primaryQuota?.status === "low"
+                      ? "text-amber-500"
+                      : "text-[#12804a]"
+                }`}
+              />
+              <span className="truncate text-[11px] font-extrabold text-[var(--ink)]">
+                {primaryKeyEntry?.label || getProviderDisplayName(keyMeta.provider)}
+              </span>
+            </div>
+            {backupKeyCount > 0 && (
+              <span className="shrink-0 rounded-full bg-[var(--paper-2)] px-1.5 py-0.5 font-mono text-[9px] font-bold text-[var(--ink-3)]">
+                +{backupKeyCount} backup{backupKeyCount > 1 ? "s" : ""}
+              </span>
+            )}
+          </div>
+
+          {primaryQuota && (
+            <div className="space-y-1">
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--paper-2)]">
+                <div
+                  className={`h-full rounded-full transition-all duration-300 ${
+                    primaryQuota.status === "cooldown"
+                      ? "bg-rose-500"
+                      : primaryQuota.status === "low"
+                        ? "bg-amber-500"
+                        : "bg-emerald-500"
+                  }`}
+                  style={{ width: `${Math.max(0, Math.min(100, primaryQuota.remainingPct))}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-1 text-[9.5px] text-[var(--ink-3)]">
+                <span className="truncate">
+                  {primaryQuota.status === "cooldown"
+                    ? "Cooldown · 0%"
+                    : primaryQuota.trackingMode === "live_headers"
+                      ? `${primaryQuota.remainingPct}% left`
+                      : `~Est. ${primaryQuota.remainingPct}% left`}
+                </span>
+                {primaryQuota.resetLabel && (
+                  <span className="shrink-0 font-mono">{primaryQuota.resetLabel}</span>
+                )}
+              </div>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={dispatchOpenAiKeyModal}
+            className="gi-press w-full rounded-lg border border-[var(--line-mid)] bg-[var(--paper)] py-1.5 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+          >
+            Manage Keys
+          </button>
+        </div>
+      </div>
     </div>
   );
 
+  const renderLowQuotaBanner = () =>
+    showLowQuotaBanner && primaryQuota ? (
+      <div
+        role="status"
+        className={`mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[11px] font-semibold ${
+          primaryQuota.status === "cooldown"
+            ? "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-200"
+            : "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+        }`}
+      >
+        <span className="flex min-w-0 items-center gap-1.5">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">
+            {primaryKeyEntry?.label || getProviderDisplayName(keyMeta.provider)}{" "}
+            {primaryQuota.status === "cooldown"
+              ? "hit HTTP 429 cooldown — backup keys will auto-rotate."
+              : `is low (${primaryQuota.remainingPct}% left).`}
+          </span>
+        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={dispatchOpenAiKeyModal}
+            className="gi-press rounded-md border border-current/30 bg-[var(--surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink)] cursor-pointer"
+          >
+            Add Backup Key
+          </button>
+          <button
+            type="button"
+            onClick={() => setLowQuotaDismissed(true)}
+            aria-label="Dismiss low quota alert"
+            className="rounded p-0.5 opacity-70 hover:opacity-100 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      </div>
+    ) : null;
+
   const renderComposer = (variant: "hero" | "docked") => (
-    <form
+    <div className="w-full min-w-0">
+      {renderLowQuotaBanner()}
+      <form
       onSubmit={(e) => {
         e.preventDefault();
         void sendPrompt(promptInput);
@@ -1460,6 +1739,7 @@ export function AiArchitectConsole() {
         </div>
       </div>
     </form>
+    </div>
   );
 
   return (
@@ -1786,14 +2066,17 @@ export function AiArchitectConsole() {
                           <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-2 py-0.5 font-mono text-[9.5px] font-bold text-[var(--accent)]">
                             {msg.provider === "ollama"
                               ? "Local Ollama"
-                              : msg.provider
-                                ? getProviderDisplayName(msg.provider)
-                                : "Your AI Key"}
+                              : msg.keyLabel
+                                ? msg.keyLabel
+                                : msg.provider
+                                  ? getProviderDisplayName(msg.provider)
+                                  : "Your AI Key"}
                           </span>
-                          {msg.failoverFrom && msg.provider && (
+                          {(msg.failoverFromLabel || msg.failoverFrom) && (msg.keyLabel || msg.provider) && (
                             <span className="rounded-full border border-violet-500/35 bg-violet-500/10 px-2 py-0.5 font-mono text-[9px] font-bold text-violet-700 dark:text-violet-300">
-                              Auto-switched: {getProviderDisplayName(msg.failoverFrom)} →{" "}
-                              {getProviderDisplayName(msg.provider)}
+                              Auto-switched:{" "}
+                              {msg.failoverFromLabel || getProviderDisplayName(msg.failoverFrom)} →{" "}
+                              {msg.keyLabel || getProviderDisplayName(msg.provider)}
                             </span>
                           )}
                           {msg.model && (
@@ -1921,6 +2204,33 @@ export function AiArchitectConsole() {
               )}
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
+              <button
+                type="button"
+                disabled={!parsedBlueprint.rawMarkdown}
+                onClick={handleCopyBlueprint}
+                title="Copy Clean Blueprint"
+                className="gi-press inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] px-2 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--line-mid)] disabled:opacity-40 cursor-pointer"
+              >
+                {copiedBlueprint ? (
+                  <Check className="h-3 w-3 text-[#12804a]" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
+                <span className="hidden xl:inline">
+                  {copiedBlueprint ? "Copied" : "Copy Blueprint"}
+                </span>
+              </button>
+              <button
+                type="button"
+                disabled={!parsedBlueprint.rawMarkdown}
+                onClick={handlePrintBlueprint}
+                title="Print / Save PDF"
+                aria-label="Print or Save Blueprint PDF"
+                className="gi-press hidden h-7 items-center gap-1 rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] px-2 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--line-mid)] disabled:opacity-40 sm:inline-flex cursor-pointer"
+              >
+                <Printer className="h-3 w-3" />
+                <span className="hidden xl:inline">PDF</span>
+              </button>
               <button
                 type="button"
                 disabled={!parsedBlueprint.rawMarkdown}

@@ -15,8 +15,12 @@ export interface LlmCallOptions {
   maxTokens?: number;
   temperature?: number;
   jsonMode?: boolean;
-  /** "fast" routes to high-RPM 8B on Groq first; "deep" uses 70B; "architect" uses max-accuracy Gemini/70B. */
-  tier?: "fast" | "deep" | "architect";
+  /**
+   * "fast" routes to high-RPM small model first; "deep" uses 70B/120B;
+   * "architect" / "oneshot" / "code_only" use top reasoning/coding models;
+   * "eco" prioritizes high-throughput efficient models to stretch tight free limits.
+   */
+  tier?: "fast" | "deep" | "architect" | "eco" | "oneshot" | "code_only";
   /** Optional deterministic cache key for non-PII reusable explanations (saves free Groq quota). */
   cacheKey?: string;
   /** Prefer Groq first when configured (ideal for free Groq tier). */
@@ -26,10 +30,14 @@ export interface LlmCallOptions {
     provider: PersonalAiProvider;
     apiKey: string;
   };
+  /** Optional ordered personal Key Ring for automatic 429/404/timeout failover (student's OWN keys only). */
+  userKeyRing?: Array<{
+    provider: PersonalAiProvider;
+    apiKey: string;
+  }>;
   /**
    * Whether the caller is permitted to use RoleLoop's shared server env LLM pool.
-   * API routes MUST pass server-verified `hasProAccess`. Defaults to `true` for
-   * backwards compatibility with direct internal callers/tests.
+   * API routes MUST pass server-verified `hasProAccess` (or `false` for BYOK-only routes).
    */
   allowSharedCloudPool?: boolean;
   /** Optional caller abort signal (e.g. request.signal for SSE disconnects). */
@@ -41,6 +49,7 @@ export interface LlmCallResult {
   aiSource: AiResponseSource;
   provider?: PersonalAiProvider;
   model?: string;
+  failoverFrom?: PersonalAiProvider;
   personalKeyError?: PersonalAiKeyError;
 }
 
@@ -56,6 +65,7 @@ const roundRobinCursor: Record<PersonalAiProvider, number> = {
   gemini: 0,
   openrouter: 0,
   openai: 0,
+  nvidia: 0,
 };
 let inFlightLlmCalls = 0;
 
@@ -158,6 +168,7 @@ export function clearLlmCache(): void {
   roundRobinCursor.gemini = 0;
   roundRobinCursor.openrouter = 0;
   roundRobinCursor.openai = 0;
+  roundRobinCursor.nvidia = 0;
   inFlightLlmCalls = 0;
 }
 
@@ -172,11 +183,13 @@ interface ProviderAttemptResult {
 
 function getModelsForTier(
   providerId: PersonalAiProvider,
-  tier?: "fast" | "deep" | "architect"
+  tier?: "fast" | "deep" | "architect" | "eco" | "oneshot" | "code_only"
 ): string[] {
   const cfg = PERSONAL_AI_PROVIDERS[providerId];
-  if (tier === "architect") return cfg.architectModels;
-  if (tier === "fast") return cfg.fastModels;
+  if (tier === "architect" || tier === "oneshot" || tier === "code_only") {
+    return cfg.architectModels;
+  }
+  if (tier === "fast" || tier === "eco") return cfg.fastModels;
   return cfg.deepModels;
 }
 
@@ -821,15 +834,49 @@ async function tryStreamSingleProviderWithKey(
  */
 export async function streamConfiguredLlmDetailed(
   options: LlmCallOptions,
-  callbacks: { onDelta: (chunk: string) => void }
+  callbacks: {
+    onDelta: (chunk: string) => void;
+    onFailover?: (info: { from: PersonalAiProvider; to: PersonalAiProvider; reason: string }) => void;
+  }
 ): Promise<LlmCallResult> {
   const allowPool = options.allowSharedCloudPool !== false;
+  const isArchitectStyle =
+    options.tier === "architect" ||
+    options.tier === "oneshot" ||
+    options.tier === "code_only" ||
+    options.tier === "eco";
   const effectiveOpts: LlmCallOptions = {
     ...options,
-    jsonMode: options.tier === "architect" ? false : options.jsonMode,
-    timeoutMs: options.timeoutMs ?? (options.tier === "architect" ? 35_000 : 10_000),
-    maxTokens: options.maxTokens ?? (options.tier === "architect" ? 3600 : 750),
-    temperature: options.temperature ?? (options.tier === "architect" ? 0.25 : 0.45),
+    jsonMode: isArchitectStyle ? false : options.jsonMode,
+    timeoutMs:
+      options.timeoutMs ??
+      (options.tier === "architect"
+        ? 55_000
+        : options.tier === "oneshot"
+          ? 50_000
+          : options.tier === "code_only"
+            ? 35_000
+            : options.tier === "eco"
+              ? 25_000
+              : 10_000),
+    maxTokens:
+      options.maxTokens ??
+      (options.tier === "architect"
+        ? 6000
+        : options.tier === "oneshot"
+          ? 4200
+          : options.tier === "code_only"
+            ? 2200
+            : options.tier === "eco"
+              ? 1400
+              : 750),
+    temperature:
+      options.temperature ??
+      (options.tier === "code_only"
+        ? 0.1
+        : isArchitectStyle
+          ? 0.15
+          : 0.45),
   };
 
   let personalKeyError: PersonalAiKeyError | undefined;
@@ -841,65 +888,110 @@ export async function streamConfiguredLlmDetailed(
     }
   };
 
-  // Priority 1: Student's own saved personal API key
-  if (effectiveOpts.userOverride?.apiKey?.trim()) {
-    const { provider, apiKey } = effectiveOpts.userOverride;
-    const streamed = await tryStreamSingleProviderWithKey(
-      provider,
-      apiKey.trim(),
-      effectiveOpts,
-      false,
-      safeOnDelta
-    );
-    if (streamed.text) {
-      return {
-        text: streamed.text,
-        aiSource: "personal_key",
-        provider,
-        model: streamed.model,
-      };
-    }
-
-    // Automatic non-streaming fallback only if nothing was streamed yet & key wasn't rejected/rate-limited
-    if (!emittedAny && !streamed.authError && !streamed.rateLimited && !effectiveOpts.signal?.aborted) {
-      const nonStream = await runSingleProviderWithKey(provider, apiKey.trim(), effectiveOpts, false);
-      if (nonStream.text) {
-        safeOnDelta(nonStream.text);
-        return {
-          text: nonStream.text,
-          aiSource: "personal_key",
-          provider,
-          model: nonStream.model,
-        };
+  // Priority 1: Student's own Key Ring (with automatic 429/404/timeout failover across THEIR keys ONLY)
+  const personalRing: Array<{ provider: PersonalAiProvider; apiKey: string }> = [];
+  if (effectiveOpts.userKeyRing && effectiveOpts.userKeyRing.length > 0) {
+    for (const entry of effectiveOpts.userKeyRing) {
+      if (entry.apiKey?.trim()) {
+        personalRing.push({ provider: entry.provider, apiKey: entry.apiKey.trim() });
       }
     }
+  } else if (effectiveOpts.userOverride?.apiKey?.trim()) {
+    personalRing.push({
+      provider: effectiveOpts.userOverride.provider,
+      apiKey: effectiveOpts.userOverride.apiKey.trim(),
+    });
+  }
 
-    personalKeyError = streamed.authError
-      ? {
-          code: "invalid_key",
-          message:
-            streamed.errorMessage ||
-            `${PERSONAL_AI_PROVIDERS[provider].label} rejected your personal API key.`,
-        }
-      : streamed.rateLimited
-        ? {
-            code: "quota_exceeded",
-            message:
-              streamed.errorMessage ||
-              `${PERSONAL_AI_PROVIDERS[provider].label} rate limit reached on your personal API key.`,
-          }
-        : {
-            code: "error",
-            message:
-              streamed.errorMessage ||
-              `Could not reach ${PERSONAL_AI_PROVIDERS[provider].label} with your personal API key.`,
+  if (personalRing.length > 0) {
+    let firstFailedProvider: PersonalAiProvider | undefined;
+    let lastFailedProvider: PersonalAiProvider = personalRing[0].provider;
+
+    for (let idx = 0; idx < personalRing.length; idx++) {
+      const { provider, apiKey } = personalRing[idx];
+      if (effectiveOpts.signal?.aborted) break;
+
+      if (idx > 0 && firstFailedProvider) {
+        callbacks.onFailover?.({
+          from: firstFailedProvider,
+          to: provider,
+          reason: personalKeyError?.message || "Primary key unavailable",
+        });
+      }
+
+      const streamed = await tryStreamSingleProviderWithKey(
+        provider,
+        apiKey,
+        effectiveOpts,
+        false,
+        safeOnDelta
+      );
+      if (streamed.text) {
+        return {
+          text: streamed.text,
+          aiSource: "personal_key",
+          provider,
+          model: streamed.model,
+          ...(firstFailedProvider && firstFailedProvider !== provider
+            ? { failoverFrom: firstFailedProvider }
+            : {}),
+        };
+      }
+
+      // Automatic non-streaming fallback only if nothing was streamed yet & key wasn't rejected/rate-limited
+      if (
+        !emittedAny &&
+        !streamed.authError &&
+        !streamed.rateLimited &&
+        !effectiveOpts.signal?.aborted
+      ) {
+        const nonStream = await runSingleProviderWithKey(provider, apiKey, effectiveOpts, false);
+        if (nonStream.text) {
+          safeOnDelta(nonStream.text);
+          return {
+            text: nonStream.text,
+            aiSource: "personal_key",
+            provider,
+            model: nonStream.model,
+            ...(firstFailedProvider && firstFailedProvider !== provider
+              ? { failoverFrom: firstFailedProvider }
+              : {}),
           };
+        }
+      }
+
+      lastFailedProvider = provider;
+      if (!firstFailedProvider) firstFailedProvider = provider;
+      personalKeyError = streamed.authError
+        ? {
+            code: "invalid_key",
+            message:
+              streamed.errorMessage ||
+              `${PERSONAL_AI_PROVIDERS[provider].label} rejected your personal API key.`,
+          }
+        : streamed.rateLimited
+          ? {
+              code: "quota_exceeded",
+              message:
+                streamed.errorMessage ||
+                `${PERSONAL_AI_PROVIDERS[provider].label} rate limit reached on your personal API key.`,
+            }
+          : {
+              code: "error",
+              message:
+                streamed.errorMessage ||
+                `Could not reach ${PERSONAL_AI_PROVIDERS[provider].label} with your personal API key.`,
+            };
+
+      // Only fail over before any tokens have been emitted to the user.
+      if (emittedAny) break;
+    }
 
     if (!allowPool) {
       return {
         text: null,
         aiSource: "builtin",
-        provider,
+        provider: lastFailedProvider,
         personalKeyError,
       };
     }

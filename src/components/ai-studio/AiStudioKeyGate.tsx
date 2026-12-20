@@ -40,7 +40,7 @@ const GATE_PROVIDERS: GateProviderOption[] = [
     id: "gemini",
     label: "Google Gemini",
     shortLabel: "Gemini",
-    badge: "Recommended · Free Tier",
+    badge: "Best Overall · 250K+ TPM",
     prefix: "AIza",
     placeholder: "AIzaSy...",
     docsUrl: "https://aistudio.google.com/apikey",
@@ -51,30 +51,47 @@ const GATE_PROVIDERS: GateProviderOption[] = [
       "Copy the full key starting with AIza (no spaces).",
       "Paste it into the box on the left and click Verify & Unlock AI Studio.",
     ],
-    tip: "Free tier needs no credit card and delivers the highest accuracy for end-to-end schemas, diagrams, and code.",
+    tip: "Free tier needs no credit card and delivers high 250K+ TPM limits with top accuracy for schemas, diagrams, and code.",
+  },
+  {
+    id: "nvidia",
+    label: "NVIDIA NIM",
+    shortLabel: "NVIDIA NIM",
+    badge: "Free ~40 RPM · 100+ Models",
+    prefix: "nvapi-",
+    placeholder: "nvapi-...",
+    docsUrl: "https://build.nvidia.com",
+    modelSummary: "DeepSeek V3.1 / Qwen Coder / Llama 3.3 · Free 40 RPM",
+    steps: [
+      "Click Open NVIDIA NIM Key Page below and create a free NVIDIA Developer account.",
+      "Open any model card and click Get API Key (no credit card required).",
+      "Copy the full key starting with nvapi-.",
+      "Paste it into the box on the left and click Verify & Unlock AI Studio.",
+    ],
+    tip: "Best high-usage backup key — add it alongside Gemini for automatic 429 failover inside your personal Key Ring.",
   },
   {
     id: "groq",
     label: "Groq",
     shortLabel: "Groq",
-    badge: "Fastest Free",
+    badge: "Fastest · Free 120B/20B",
     prefix: "gsk_",
     placeholder: "gsk_...",
     docsUrl: "https://console.groq.com/keys",
-    modelSummary: "OpenAI GPT-OSS 120B (via Groq) · Ultra-fast streaming",
+    modelSummary: "OpenAI GPT-OSS 120B/20B (via Groq) · Ultra-fast streaming",
     steps: [
       "Click Open Groq Key Page below and sign in for free (no card required).",
       "Click Create API Key and name it RoleLoop.",
       "Copy the full key starting with gsk_ right away (shown once).",
       "Paste it into the box on the left and click Verify & Unlock AI Studio.",
     ],
-    tip: "Ideal when you want instant token-by-token streaming on 120B open-weight reasoning models.",
+    tip: "Fastest token-by-token streaming on open-weight 120B/20B models. Pair with Eco Saver mode to stretch daily tokens.",
   },
   {
     id: "openrouter",
     label: "OpenRouter",
     shortLabel: "OpenRouter",
-    badge: ":free Models",
+    badge: "Free :free Auto-Router",
     prefix: "sk-or-",
     placeholder: "sk-or-v1-...",
     docsUrl: "https://openrouter.ai/keys",
@@ -85,13 +102,13 @@ const GATE_PROVIDERS: GateProviderOption[] = [
       "Copy the full key starting with sk-or-.",
       "Paste it into the box on the left and click Verify & Unlock AI Studio.",
     ],
-    tip: "Uses OpenRouter's free auto-router and open-weights models without spending balance.",
+    tip: "Great free backup router that automatically picks active :free models when your primary key hits quota.",
   },
   {
     id: "openai",
     label: "OpenAI",
     shortLabel: "OpenAI",
-    badge: "Paid Key",
+    badge: "Paid Credits Optional",
     prefix: "sk-",
     placeholder: "sk-proj-...",
     docsUrl: "https://platform.openai.com/api-keys",
@@ -108,6 +125,7 @@ const GATE_PROVIDERS: GateProviderOption[] = [
 
 function detectProviderByPrefix(raw: string): PersonalAiProviderId | null {
   const k = raw.trim();
+  if (k.startsWith("nvapi-")) return "nvidia";
   if (k.startsWith("AIza")) return "gemini";
   if (k.startsWith("gsk_")) return "groq";
   if (k.startsWith("sk-or-")) return "openrouter";
@@ -188,6 +206,7 @@ export function AiStudioKeyGate({
         provider: json.provider ?? provider,
         maskedHint: json.maskedHint ?? null,
         updatedAt: json.updatedAt ?? new Date().toISOString(),
+        keys: (json as PersonalAiKeyMetaClient).keys,
       };
       setApiKey("");
       window.dispatchEvent(
@@ -265,7 +284,7 @@ export function AiStudioKeyGate({
               <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#70758a]">
                 Choose Provider
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {GATE_PROVIDERS.map((p) => {
                   const active = provider === p.id;
                   return (
@@ -446,6 +465,18 @@ export function AiStudioKeyGate({
                     Google AI Studio (Best Accuracy)
                   </span>
                   <span className="font-mono text-[10px] text-[#8c91a4]">AIza... ↗</span>
+                </a>
+                <a
+                  href="https://build.nvidia.com"
+                  target="_blank"
+                  rel="noreferrer noopener"
+                  className="gi-press flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#18181d] px-3 py-2 text-[#e0e4f2] gi-card-hover no-underline"
+                >
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#818cf8]" />
+                    NVIDIA NIM (Free ~40 RPM Backup)
+                  </span>
+                  <span className="font-mono text-[10px] text-[#8c91a4]">nvapi-... ↗</span>
                 </a>
                 <a
                   href="https://console.groq.com/keys"

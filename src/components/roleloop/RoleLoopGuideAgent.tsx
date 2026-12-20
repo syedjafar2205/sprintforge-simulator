@@ -617,7 +617,7 @@ export function RoleLoopGuideAgent({
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="inline-flex items-center gap-1 rounded-full border border-[#12804a]/40 bg-[#12804a]/10 px-2 py-0.5 font-mono font-bold text-[#12804a] dark:text-emerald-300 truncate">
                   <KeyRound className="h-2.5 w-2.5 shrink-0" />
-                  Your Key ({keyMeta.provider === "gemini" ? "Gemini" : keyMeta.provider === "openrouter" ? "OpenRouter" : keyMeta.provider === "openai" ? "OpenAI" : "Groq"})
+                  Your Key ({keyMeta.provider === "gemini" ? "Gemini" : keyMeta.provider === "nvidia" ? "NVIDIA NIM" : keyMeta.provider === "openrouter" ? "OpenRouter" : keyMeta.provider === "openai" ? "OpenAI" : "Groq"})
                 </span>
                 <button
                   type="button"

@@ -7,6 +7,7 @@ import {
   isValidPersonalAiProvider,
   resolvePersonalAiTenantId,
   savePersonalAiKey,
+  setPreferredPersonalAiProvider,
   testPersonalAiKey,
   type PersonalAiProvider,
 } from "../../../lib/personal-ai-key";
@@ -67,7 +68,7 @@ async function handleUpsert(request: Request) {
     return NextResponse.json(
       {
         error:
-          "Please paste a valid API key (10–256 characters, no spaces). Supported: Groq (gsk_...), Gemini (AIza...), OpenRouter (sk-or-...), OpenAI (sk-...).",
+          "Please paste a valid API key (10–256 characters, no spaces). Supported: Gemini (AIza...), NVIDIA NIM (nvapi-...), Groq (gsk_...), OpenRouter (sk-or-...), OpenAI (sk-...).",
       },
       { status: 400, headers: NO_STORE }
     );
@@ -82,7 +83,7 @@ async function handleUpsert(request: Request) {
   if (requestedProvider) {
     if (!isValidPersonalAiProvider(requestedProvider)) {
       return NextResponse.json(
-        { error: "Unsupported AI provider. Choose Groq, Gemini, OpenRouter, or OpenAI." },
+        { error: "Unsupported AI provider. Choose Gemini, NVIDIA NIM, Groq, OpenRouter, or OpenAI." },
         { status: 400, headers: NO_STORE }
       );
     }
@@ -93,7 +94,7 @@ async function handleUpsert(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Could not auto-detect provider from key prefix. Please select Groq, Gemini, OpenRouter, or OpenAI manually.",
+            "Could not auto-detect provider from key prefix. Please select Gemini, NVIDIA NIM, Groq, OpenRouter, or OpenAI manually.",
         },
         { status: 400, headers: NO_STORE }
       );
@@ -142,6 +143,41 @@ export async function POST(request: Request) {
   return handleUpsert(request);
 }
 
+export async function PATCH(request: Request) {
+  const session = readVerifiedSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json(
+      { error: "Authentication required" },
+      { status: 401, headers: NO_STORE }
+    );
+  }
+  const parsed = await parseBoundedJson<{ preferredProvider?: string }>(request, 4_096);
+  if (!parsed.ok) {
+    return NextResponse.json(
+      { error: parsed.error },
+      { status: parsed.status, headers: NO_STORE }
+    );
+  }
+  const pref = parsed.data.preferredProvider?.trim().toLowerCase() ?? "";
+  if (!isValidPersonalAiProvider(pref)) {
+    return NextResponse.json(
+      { error: "Choose a valid provider (Gemini, NVIDIA NIM, Groq, OpenRouter, or OpenAI)." },
+      { status: 400, headers: NO_STORE }
+    );
+  }
+  const tenantId = resolvePersonalAiTenantId(session);
+  const current = await getPersonalAiKeyMeta(tenantId);
+  const hasProvider = (current.keys ?? []).some((k) => k.provider === pref);
+  if (!hasProvider) {
+    return NextResponse.json(
+      { error: `Add a valid ${pref.toUpperCase()} key to your Key Ring before setting it as primary.` },
+      { status: 400, headers: NO_STORE }
+    );
+  }
+  const meta = await setPreferredPersonalAiProvider(tenantId, session.id, pref);
+  return NextResponse.json({ ok: true, ...meta }, { headers: NO_STORE });
+}
+
 export async function DELETE(request: Request) {
   const session = readVerifiedSessionFromRequest(request);
   if (!session) {
@@ -150,15 +186,25 @@ export async function DELETE(request: Request) {
       { status: 401, headers: NO_STORE }
     );
   }
+  const url = new URL(request.url);
+  const providerParam = url.searchParams.get("provider")?.trim().toLowerCase() ?? "";
+  let targetProvider: PersonalAiProvider | undefined;
+  if (providerParam) {
+    if (!isValidPersonalAiProvider(providerParam)) {
+      return NextResponse.json(
+        { error: "Invalid provider specified." },
+        { status: 400, headers: NO_STORE }
+      );
+    }
+    targetProvider = providerParam;
+  }
   const tenantId = resolvePersonalAiTenantId(session);
-  await deletePersonalAiKey(tenantId);
+  await deletePersonalAiKey(tenantId, targetProvider);
+  const remaining = await getPersonalAiKeyMeta(tenantId);
   return NextResponse.json(
     {
       ok: true,
-      configured: false,
-      provider: null,
-      maskedHint: null,
-      updatedAt: null,
+      ...remaining,
     },
     { headers: NO_STORE }
   );

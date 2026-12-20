@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DELETE as deleteAiKey,
   GET as getAiKey,
+  PATCH as patchAiKey,
   PUT as putAiKey,
 } from "../../src/app/api/ai-key/route";
 import { POST as postAiTutor } from "../../src/app/api/ai-tutor/route";
@@ -142,7 +143,7 @@ describe("Student BYOK Personal AI Key & Hybrid Pro Cloud Routing", () => {
     );
     expect(((await stillThere.json()) as { configured: boolean }).configured).toBe(true);
 
-    // Free A updates key to Gemini (auto-detected)
+    // Free A adds Gemini key -> Multi-provider Key Ring keeps Groq AND promotes Gemini as primary
     const updateRes = await putAiKey(
       new NextRequest("http://localhost/api/ai-key", {
         method: "PUT",
@@ -150,12 +151,18 @@ describe("Student BYOK Personal AI Key & Hybrid Pro Cloud Routing", () => {
         body: JSON.stringify({ apiKey: secretAUpdated, testKey: true }),
       })
     );
-    const updateJson = (await updateRes.json()) as { ok: boolean; provider: string; maskedHint: string };
+    const updateJson = (await updateRes.json()) as {
+      ok: boolean;
+      provider: string;
+      maskedHint: string;
+      keys?: Array<{ provider: string; isPrimary: boolean }>;
+    };
     expect(updateJson.ok).toBe(true);
     expect(updateJson.provider).toBe("gemini");
+    expect(updateJson.keys?.length).toBe(2);
     expect(JSON.stringify(updateJson)).not.toContain(secretAUpdated);
 
-    // Free A deletes their own key cleanly
+    // Free A deletes all keys cleanly
     const delRes = await deleteAiKey(
       new NextRequest("http://localhost/api/ai-key", {
         method: "DELETE",
@@ -169,6 +176,81 @@ describe("Student BYOK Personal AI Key & Hybrid Pro Cloud Routing", () => {
       })
     );
     expect(((await afterDel.json()) as { configured: boolean }).configured).toBe(false);
+  });
+
+  it("supports NVIDIA NIM (nvapi-) auto-detection, redaction, Key Ring preference & selective provider delete", async () => {
+    const student = createTestStudent("keyring@test.in", "Key Ring", false);
+    const geminiKey = "AIzaTEST_KEYRING_GEMINI_111111";
+    const nvidiaKey = "nvapi-TEST_KEYRING_NVIDIA_222222";
+    const groqKey = "gsk_TEST_KEYRING_GROQ_333333";
+
+    expect(redactLogValue(`Error calling with ${nvidiaKey}`)).not.toContain(nvidiaKey);
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          choices: [{ message: { content: "OK" } }],
+          candidates: [{ content: { parts: [{ text: "OK" }] } }],
+        }),
+      })
+    );
+
+    // Save Gemini + NVIDIA NIM + Groq simultaneously
+    for (const apiKey of [geminiKey, nvidiaKey, groqKey]) {
+      const res = await putAiKey(
+        new NextRequest("http://localhost/api/ai-key", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", cookie: student.cookie },
+          body: JSON.stringify({ provider: "auto", apiKey, testKey: true }),
+        })
+      );
+      expect(res.status).toBe(200);
+    }
+
+    const metaRes = await getAiKey(
+      new NextRequest("http://localhost/api/ai-key", { headers: { cookie: student.cookie } })
+    );
+    const metaJson = (await metaRes.json()) as {
+      configured: boolean;
+      provider: string;
+      keys: Array<{ provider: string; isPrimary: boolean; maskedHint: string }>;
+    };
+    expect(metaJson.configured).toBe(true);
+    expect(metaJson.provider).toBe("gemini");
+    expect(metaJson.keys.map((k) => k.provider)).toEqual(["gemini", "nvidia", "groq"]);
+    expect(JSON.stringify(metaJson)).not.toContain(nvidiaKey);
+
+    // Switch preferred primary provider to NVIDIA NIM
+    const patchRes = await patchAiKey(
+      new NextRequest("http://localhost/api/ai-key", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
+        body: JSON.stringify({ preferredProvider: "nvidia" }),
+      })
+    );
+    expect(patchRes.status).toBe(200);
+    const patchJson = (await patchRes.json()) as { provider: string };
+    expect(patchJson.provider).toBe("nvidia");
+
+    // Selectively delete ONLY NVIDIA NIM -> Gemini & Groq remain intact!
+    const delNvidia = await deleteAiKey(
+      new NextRequest("http://localhost/api/ai-key?provider=nvidia", {
+        method: "DELETE",
+        headers: { cookie: student.cookie },
+      })
+    );
+    expect(delNvidia.status).toBe(200);
+    const delJson = (await delNvidia.json()) as {
+      configured: boolean;
+      provider: string;
+      keys: Array<{ provider: string }>;
+    };
+    expect(delJson.configured).toBe(true);
+    expect(delJson.provider).toBe("gemini");
+    expect(delJson.keys.map((k) => k.provider)).toEqual(["gemini", "groq"]);
   });
 
   it("blocks Free students without a personal key from touching shared server GROQ_API_KEY / GEMINI_API_KEY", async () => {

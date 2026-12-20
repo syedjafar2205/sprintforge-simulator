@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  ARCHITECT_TIER_CONFIGS,
   buildArchitectGroundingContext,
   buildArchitectSystemPrompt,
   type ArchitectMode,
@@ -22,12 +23,13 @@ const NO_STORE_HEADERS = {
 };
 
 const VALID_MODES = new Set<ArchitectMode>(["ideas", "architecture", "schema_api", "build_code"]);
-const VALID_TIERS = new Set<ArchitectTier>(["architect", "fast"]);
+const VALID_TIERS = new Set<ArchitectTier>(["architect", "eco", "oneshot", "code_only", "fast"]);
 
 interface ArchitectRequestBody {
   message?: string;
   mode?: ArchitectMode;
   tier?: ArchitectTier;
+  preferredProvider?: string;
   attachActiveProject?: boolean;
   history?: Array<{ role?: string; content?: string }>;
 }
@@ -77,8 +79,8 @@ export async function POST(request: Request) {
   // Strictly server-side BYOK personal API key gate:
   // NO free access, NO offline fallback, and NO RoleLoop shared cloud keys for AI Studio.
   const aiAccess = await resolveUserAiAccess(session);
-  const personalKey = aiAccess.personalKey;
-  if (!personalKey) {
+  const rawRing = aiAccess.personalKeyRing;
+  if (rawRing.length === 0) {
     return NextResponse.json(
       {
         error:
@@ -88,6 +90,18 @@ export async function POST(request: Request) {
       { status: 403, headers: { "Cache-Control": "no-store" } }
     );
   }
+
+  // Optional per-request provider preference (strictly validated against THIS student's own Key Ring)
+  const reqPref = parsed.data.preferredProvider?.trim().toLowerCase() ?? "";
+  const orderedKeyRing =
+    reqPref && rawRing.some((k) => k.provider === reqPref)
+      ? [
+          ...rawRing.filter((k) => k.provider === reqPref),
+          ...rawRing.filter((k) => k.provider !== reqPref),
+        ]
+      : rawRing;
+  const personalKey = orderedKeyRing[0];
+  const tierConfig = ARCHITECT_TIER_CONFIGS[tier];
 
   let attachedProjectNumber: number | null = null;
   let attachedRoleId: RoleId | null = null;
@@ -107,15 +121,15 @@ export async function POST(request: Request) {
     attachedProjectNumber,
     attachedRoleId,
   });
-  const systemPrompt = buildArchitectSystemPrompt(mode, grounding);
+  const systemPrompt = buildArchitectSystemPrompt(mode, grounding, tier);
 
   const historyLines = Array.isArray(parsed.data.history)
     ? parsed.data.history
-        .slice(-6)
+        .slice(-tierConfig.historyTurns)
         .filter((h) => h && typeof h.content === "string" && h.content.trim())
         .map((h) => {
           const speaker = h.role === "assistant" ? "Assistant" : "Student";
-          return `${speaker}: ${sanitizeText(String(h.content), 1600)}`;
+          return `${speaker}: ${sanitizeText(String(h.content), tierConfig.historyChars)}`;
         })
     : [];
 
@@ -168,23 +182,32 @@ export async function POST(request: Request) {
           ...metaBase,
         });
 
-        // Strict BYOK execution: allowSharedCloudPool is ALWAYS false (no shared RoleLoop keys)
+        // Strict BYOK Key-Ring execution: allowSharedCloudPool is ALWAYS false (no shared RoleLoop keys)
         const result = await streamConfiguredLlmDetailed(
           {
             systemPrompt,
             userPrompt,
             tier,
-            maxTokens: tier === "architect" ? 6000 : 1800,
-            temperature: tier === "architect" ? 0.15 : 0.3,
-            timeoutMs: tier === "architect" ? 55_000 : 20_000,
+            maxTokens: tierConfig.maxTokens,
+            temperature: tierConfig.temperature,
+            timeoutMs: tierConfig.timeoutMs,
             jsonMode: false,
-            userOverride: personalKey,
+            userKeyRing: orderedKeyRing,
             allowSharedCloudPool: false,
             signal: request.signal,
           },
           {
             onDelta: (chunk) => {
               send({ type: "delta", text: chunk });
+            },
+            onFailover: ({ from, to }) => {
+              send({
+                type: "meta",
+                aiSource: "personal_key",
+                provider: to,
+                failoverFrom: from,
+                ...metaBase,
+              });
             },
           }
         );
@@ -195,6 +218,7 @@ export async function POST(request: Request) {
             aiSource: "personal_key",
             provider: result.provider ?? personalKey.provider,
             model: result.model ?? null,
+            ...(result.failoverFrom ? { failoverFrom: result.failoverFrom } : {}),
             ...metaBase,
           });
           return;

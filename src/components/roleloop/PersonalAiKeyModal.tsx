@@ -11,18 +11,27 @@ import {
   Loader2,
   ShieldCheck,
   Sparkles,
+  Star,
   Trash2,
   X,
 } from "lucide-react";
 import { useDialogFocusTrap } from "./useDialogFocusTrap";
 
-export type PersonalAiProviderId = "groq" | "gemini" | "openrouter" | "openai";
+export type PersonalAiProviderId = "groq" | "gemini" | "openrouter" | "openai" | "nvidia";
+
+export interface PersonalAiKeyRingEntryClient {
+  provider: PersonalAiProviderId;
+  maskedHint: string;
+  updatedAt: string;
+  isPrimary: boolean;
+}
 
 export interface PersonalAiKeyMetaClient {
   configured: boolean;
   provider: PersonalAiProviderId | null;
   maskedHint: string | null;
   updatedAt: string | null;
+  keys?: PersonalAiKeyRingEntryClient[];
 }
 
 export const AI_KEY_UPDATED_EVENT = "roleloop:ai-key-updated";
@@ -43,20 +52,28 @@ const PROVIDER_OPTIONS: Array<{
   freeTag?: string;
 }> = [
   {
+    id: "gemini",
+    label: "Google Gemini",
+    prefix: "AIza",
+    placeholder: "AIzaSy...",
+    docsUrl: "https://aistudio.google.com/apikey",
+    freeTag: "250K+ TPM",
+  },
+  {
+    id: "nvidia",
+    label: "NVIDIA NIM",
+    prefix: "nvapi-",
+    placeholder: "nvapi-...",
+    docsUrl: "https://build.nvidia.com",
+    freeTag: "40 RPM Free",
+  },
+  {
     id: "groq",
     label: "Groq",
     prefix: "gsk_",
     placeholder: "gsk_...",
     docsUrl: "https://console.groq.com/keys",
-    freeTag: "Free Tier",
-  },
-  {
-    id: "gemini",
-    label: "Google Gemini",
-    prefix: "AIza",
-    placeholder: "AIza...",
-    docsUrl: "https://aistudio.google.com/apikey",
-    freeTag: "Free Tier",
+    freeTag: "Fast Free",
   },
   {
     id: "openrouter",
@@ -64,7 +81,7 @@ const PROVIDER_OPTIONS: Array<{
     prefix: "sk-or-",
     placeholder: "sk-or-v1-...",
     docsUrl: "https://openrouter.ai/keys",
-    freeTag: ":free Models",
+    freeTag: ":free",
   },
   {
     id: "openai",
@@ -77,6 +94,7 @@ const PROVIDER_OPTIONS: Array<{
 
 function detectClientProvider(rawKey: string): PersonalAiProviderId | null {
   const k = rawKey.trim();
+  if (k.startsWith("nvapi-")) return "nvidia";
   if (k.startsWith("gsk_")) return "groq";
   if (k.startsWith("AIza")) return "gemini";
   if (k.startsWith("sk-or-")) return "openrouter";
@@ -105,14 +123,15 @@ export function PersonalAiKeyModal({
     provider: null,
     maskedHint: null,
     updatedAt: null,
+    keys: [],
   });
   const [loadingMeta, setLoadingMeta] = useState(false);
-  const [provider, setProvider] = useState<PersonalAiProviderId>("groq");
+  const [provider, setProvider] = useState<PersonalAiProviderId>("gemini");
   const [autoDetected, setAutoDetected] = useState(false);
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [removing, setRemoving] = useState(false);
+  const [busyProvider, setBusyProvider] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [editing, setEditing] = useState(true);
@@ -142,8 +161,11 @@ export function PersonalAiKeyModal({
         if (!active || !data) return;
         setMeta(data);
         if (data.configured && data.provider) {
-          setProvider(data.provider);
-          setEditing(false);
+          // Suggest next unconnected free provider when opening to expand the Key Ring!
+          const savedSet = new Set((data.keys ?? []).map((k) => k.provider));
+          const nextFree = PROVIDER_OPTIONS.find((p) => p.freeTag && !savedSet.has(p.id));
+          setProvider(nextFree ? nextFree.id : data.provider);
+          setEditing(!data.configured || Boolean(nextFree));
         } else {
           setEditing(true);
         }
@@ -211,15 +233,16 @@ export function PersonalAiKeyModal({
         return;
       }
       const next: PersonalAiKeyMetaClient = {
-        configured: true,
+        configured: Boolean(json.configured ?? true),
         provider: json.provider ?? provider,
         maskedHint: json.maskedHint ?? "••••••",
         updatedAt: json.updatedAt ?? new Date().toISOString(),
+        keys: json.keys ?? meta.keys ?? [],
       };
       notifyUpdated(next);
       setApiKey("");
       setEditing(false);
-      setSuccessMsg(`${getProviderLabel(next.provider)} key verified and saved securely!`);
+      setSuccessMsg(`${getProviderLabel(provider)} key verified and added to your Key Ring!`);
     } catch {
       setErrorMsg("Network error while verifying your API key. Please try again.");
     } finally {
@@ -227,35 +250,88 @@ export function PersonalAiKeyModal({
     }
   };
 
-  const handleRemove = async () => {
-    setRemoving(true);
+  const handleSetPrimary = async (target: PersonalAiProviderId) => {
+    setBusyProvider(`primary:${target}`);
     setErrorMsg(null);
     setSuccessMsg(null);
     try {
-      const res = await fetch("/api/ai-key", { method: "DELETE" });
+      const res = await fetch("/api/ai-key", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ preferredProvider: target }),
+      });
+      const json = (await res.json()) as Partial<PersonalAiKeyMetaClient> & {
+        ok?: boolean;
+        error?: string;
+      };
+      if (!res.ok || !json.ok) {
+        setErrorMsg(json.error || "Could not switch primary key.");
+        return;
+      }
+      notifyUpdated({
+        configured: Boolean(json.configured),
+        provider: json.provider ?? target,
+        maskedHint: json.maskedHint ?? null,
+        updatedAt: json.updatedAt ?? null,
+        keys: json.keys ?? [],
+      });
+      setSuccessMsg(`${getProviderLabel(target)} set as your Primary AI key.`);
+    } catch {
+      setErrorMsg("Network error while updating primary provider.");
+    } finally {
+      setBusyProvider(null);
+    }
+  };
+
+  const handleRemoveProvider = async (target?: PersonalAiProviderId) => {
+    setBusyProvider(target ? `del:${target}` : "del:all");
+    setErrorMsg(null);
+    setSuccessMsg(null);
+    try {
+      const url = target ? `/api/ai-key?provider=${encodeURIComponent(target)}` : "/api/ai-key";
+      const res = await fetch(url, { method: "DELETE" });
+      const json = (await res.json().catch(() => ({}))) as Partial<PersonalAiKeyMetaClient>;
       if (!res.ok) {
         setErrorMsg("Could not remove your API key right now.");
         return;
       }
       const next: PersonalAiKeyMetaClient = {
-        configured: false,
-        provider: null,
-        maskedHint: null,
-        updatedAt: null,
+        configured: Boolean(json.configured),
+        provider: json.provider ?? null,
+        maskedHint: json.maskedHint ?? null,
+        updatedAt: json.updatedAt ?? null,
+        keys: json.keys ?? [],
       };
       notifyUpdated(next);
       setApiKey("");
-      setEditing(true);
-      setSuccessMsg("Personal API key removed.");
+      if (!next.configured) setEditing(true);
+      setSuccessMsg(
+        target
+          ? `${getProviderLabel(target)} key removed from your Key Ring.`
+          : "All personal API keys removed."
+      );
     } catch {
       setErrorMsg("Network error while removing your API key.");
     } finally {
-      setRemoving(false);
+      setBusyProvider(null);
     }
   };
 
   const selectedProviderCfg =
     PROVIDER_OPTIONS.find((p) => p.id === provider) ?? PROVIDER_OPTIONS[0];
+  const savedKeys: PersonalAiKeyRingEntryClient[] =
+    meta.keys && meta.keys.length > 0
+      ? meta.keys
+      : meta.configured && meta.provider
+        ? [
+            {
+              provider: meta.provider,
+              maskedHint: meta.maskedHint ?? "••••••",
+              updatedAt: meta.updatedAt ?? "",
+              isPrimary: true,
+            },
+          ]
+        : [];
 
   return createPortal(
     <div
@@ -270,7 +346,7 @@ export function PersonalAiKeyModal({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="w-full max-w-[460px] max-h-[92dvh] overflow-y-auto overflow-x-hidden rounded-t-2xl sm:rounded-2xl border-2 border-[var(--ink)] bg-[var(--canvas)] shadow-[var(--sh-lg)] text-[var(--ink)] focus:outline-none"
+        className="w-full max-w-[490px] max-h-[92dvh] overflow-y-auto overflow-x-hidden rounded-t-2xl sm:rounded-2xl border-2 border-[var(--ink)] bg-[var(--canvas)] shadow-[var(--sh-lg)] text-[var(--ink)] focus:outline-none"
       >
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-[var(--line-mid)] bg-[var(--canvas)] px-4 py-3.5">
@@ -279,9 +355,9 @@ export function PersonalAiKeyModal({
               <KeyRound className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <h2 className="text-sm font-extrabold truncate">My Personal AI Key</h2>
+              <h2 className="text-sm font-extrabold truncate">My Personal AI Key Ring</h2>
               <p className="text-[11px] text-[var(--ink-3)] truncate">
-                Bring your own free key · Encrypted with AES-256-GCM
+                Auto-failover across your free keys · AES-256-GCM encrypted
               </p>
             </div>
           </div>
@@ -297,12 +373,12 @@ export function PersonalAiKeyModal({
         </div>
 
         <div className="p-4 space-y-4">
-          {/* Status badge */}
+          {/* Status summary */}
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2.5">
             <div className="flex items-center gap-2 min-w-0">
               {loadingMeta ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--ink-3)]" />
-              ) : meta.configured ? (
+              ) : savedKeys.length > 0 ? (
                 <CheckCircle2 className="h-4 w-4 shrink-0 text-[#12804a]" />
               ) : isPro ? (
                 <Sparkles className="h-4 w-4 shrink-0 text-[var(--accent)]" />
@@ -311,22 +387,20 @@ export function PersonalAiKeyModal({
               )}
               <div className="min-w-0">
                 <p className="text-xs font-extrabold truncate">
-                  {meta.configured
-                    ? `Active · ${getProviderLabel(meta.provider)} ${meta.maskedHint ?? ""}`
+                  {savedKeys.length > 0
+                    ? `${savedKeys.length} Key${savedKeys.length > 1 ? "s" : ""} Active · Auto-Failover Enabled`
                     : isPro
-                      ? "Pro Hybrid Cloud Active"
-                      : "Not Set · Using Built-in Guide"}
+                      ? "No Personal Key (Add to Unlock AI Studio)"
+                      : "Not Set · Add Free Keys Below"}
                 </p>
                 <p className="text-[10.5px] text-[var(--ink-3)] leading-snug">
-                  {meta.configured
-                    ? "Priority 1: your key powers AI Help, Tutor & Chat privately."
-                    : isPro
-                      ? "Add a personal key anytime to run on your own quota first."
-                      : "Add a free Groq or Gemini key for live AI answers at ₹0."}
+                  {savedKeys.length > 1
+                    ? "If your primary key hits 429 or times out, Studio automatically switches to your next key."
+                    : "Save 2–3 free keys (Gemini + NVIDIA NIM + Groq) for uninterrupted coding."}
                 </p>
               </div>
             </div>
-            {meta.configured && !editing && (
+            {!editing && (
               <button
                 type="button"
                 onClick={() => {
@@ -336,10 +410,84 @@ export function PersonalAiKeyModal({
                 }}
                 className="shrink-0 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
               >
-                Update Key
+                + Add / Update
               </button>
             )}
           </div>
+
+          {/* Connected Key Ring list */}
+          {savedKeys.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+                Your Key Ring (Auto-Failover Order)
+              </p>
+              {savedKeys.map((entry) => (
+                <div
+                  key={entry.provider}
+                  className={`flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 ${
+                    entry.isPrimary
+                      ? "border-[#12804a]/45 bg-[#12804a]/8"
+                      : "border-[var(--line-mid)] bg-[var(--surface)]"
+                  }`}
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-xs font-extrabold truncate">
+                        {getProviderLabel(entry.provider)}
+                      </span>
+                      {entry.isPrimary && (
+                        <span className="inline-flex items-center gap-0.5 rounded-full bg-[#12804a]/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#12804a] dark:text-emerald-300">
+                          <Star className="h-2.5 w-2.5 fill-current" />
+                          Primary
+                        </span>
+                      )}
+                    </div>
+                    <p className="font-mono text-[10px] text-[var(--ink-3)] truncate">
+                      {entry.maskedHint}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {!entry.isPrimary && (
+                      <button
+                        type="button"
+                        disabled={busyProvider !== null}
+                        onClick={() => void handleSetPrimary(entry.provider)}
+                        className="rounded-md border border-[var(--line-mid)] bg-[var(--canvas)] px-2 py-1 text-[10px] font-bold text-[var(--ink)] hover:border-[var(--accent)] cursor-pointer disabled:opacity-50"
+                      >
+                        {busyProvider === `primary:${entry.provider}` ? "..." : "Set Primary"}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={busyProvider !== null}
+                      onClick={() => {
+                        setProvider(entry.provider);
+                        setEditing(true);
+                        setErrorMsg(null);
+                        setSuccessMsg(null);
+                      }}
+                      className="rounded-md border border-[var(--line-mid)] bg-[var(--canvas)] px-2 py-1 text-[10px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer disabled:opacity-50"
+                    >
+                      Replace
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busyProvider !== null}
+                      onClick={() => void handleRemoveProvider(entry.provider)}
+                      aria-label={`Remove ${getProviderLabel(entry.provider)} key`}
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-red-500/35 bg-red-500/10 text-red-700 dark:text-red-300 hover:bg-red-500/20 cursor-pointer disabled:opacity-50"
+                    >
+                      {busyProvider === `del:${entry.provider}` ? (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3 w-3" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
 
           {errorMsg && (
             <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-700 dark:text-red-300">
@@ -352,13 +500,13 @@ export function PersonalAiKeyModal({
             </div>
           )}
 
-          {/* Save / Update Form */}
+          {/* Add / Update Form */}
           {editing && (
-            <form onSubmit={handleSave} className="space-y-3">
+            <form onSubmit={handleSave} className="space-y-3 border-t border-[var(--line-mid)] pt-3">
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <label className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)]">
-                    AI Provider
+                    Select Provider to Add / Replace
                   </label>
                   {autoDetected && (
                     <span className="font-mono text-[10px] font-bold text-[#12804a]">
@@ -366,9 +514,10 @@ export function PersonalAiKeyModal({
                     </span>
                   )}
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-2 gap-1.5">
                   {PROVIDER_OPTIONS.map((opt) => {
                     const active = provider === opt.id;
+                    const connected = savedKeys.some((k) => k.provider === opt.id);
                     return (
                       <button
                         key={opt.id}
@@ -377,15 +526,18 @@ export function PersonalAiKeyModal({
                           setProvider(opt.id);
                           setAutoDetected(false);
                         }}
-                        className={`flex items-center justify-between gap-1 rounded-xl border px-2.5 py-2 text-left text-xs font-bold transition-colors cursor-pointer ${
+                        className={`flex min-w-0 items-center justify-between gap-1 rounded-xl border px-2.5 py-2 text-left text-[11.5px] font-bold transition-colors cursor-pointer ${
                           active
                             ? "border-[var(--accent)] bg-[var(--accent)]/10 text-[var(--ink)]"
                             : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink-3)]"
                         }`}
                       >
-                        <span className="truncate">{opt.label}</span>
+                        <span className="truncate">
+                          {opt.label}
+                          {connected ? " ✓" : ""}
+                        </span>
                         {opt.freeTag && (
-                          <span className="shrink-0 rounded bg-[#12804a]/15 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#12804a]">
+                          <span className="shrink-0 rounded bg-[#12804a]/15 px-1 py-0.5 font-mono text-[8.5px] font-bold text-[#12804a]">
                             {opt.freeTag}
                           </span>
                         )}
@@ -400,7 +552,7 @@ export function PersonalAiKeyModal({
                   htmlFor="personal-ai-key-input"
                   className="text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)]"
                 >
-                  {meta.configured ? "New API Key (Replaces Current)" : "Paste API Key"}
+                  Paste {selectedProviderCfg.label} API Key
                 </label>
                 <div className="relative">
                   <input
@@ -438,11 +590,11 @@ export function PersonalAiKeyModal({
                   ) : (
                     <>
                       <ShieldCheck className="h-3.5 w-3.5" />
-                      {meta.configured ? "Verify & Update Key" : "Verify & Save Key"}
+                      Verify &amp; Save to Key Ring
                     </>
                   )}
                 </button>
-                {meta.configured && (
+                {savedKeys.length > 0 && (
                   <button
                     type="button"
                     onClick={() => {
@@ -452,67 +604,70 @@ export function PersonalAiKeyModal({
                     }}
                     className="btn !h-10 px-3 text-xs font-bold cursor-pointer"
                   >
-                    Cancel
+                    Done
                   </button>
                 )}
               </div>
             </form>
           )}
 
-          {/* Remove button */}
-          {meta.configured && (
+          {/* Clear all button */}
+          {savedKeys.length > 1 && (
             <div className="flex items-center justify-between gap-2 border-t border-[var(--line-mid)] pt-3">
-              <span className="text-[11px] text-[var(--ink-3)]">
-                Stored encrypted · never shown again in plaintext.
+              <span className="text-[10.5px] text-[var(--ink-3)]">
+                Stored encrypted · never shown in plaintext.
               </span>
               <button
                 type="button"
-                onClick={handleRemove}
-                disabled={removing}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 text-[11px] font-bold text-red-700 dark:text-red-300 hover:bg-red-500/20 cursor-pointer disabled:opacity-60"
+                onClick={() => void handleRemoveProvider()}
+                disabled={busyProvider !== null}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-red-500/35 bg-red-500/10 px-2.5 py-1.5 text-[10.5px] font-bold text-red-700 dark:text-red-300 hover:bg-red-500/20 cursor-pointer disabled:opacity-60"
               >
-                {removing ? (
-                  <Loader2 className="h-3 w-3 animate-spin" />
-                ) : (
-                  <Trash2 className="h-3 w-3" />
-                )}
-                Remove Key
+                <Trash2 className="h-3 w-3" />
+                Clear All Keys
               </button>
             </div>
           )}
 
-          {/* 3-step free key guide */}
-          <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-3 space-y-2">
+          {/* Free key guide */}
+          <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-3 space-y-1.5">
             <p className="text-[11px] font-extrabold text-[var(--ink)]">
-              Get a free AI key in 30 seconds:
+              Best Free Key Ring (₹0, 30 sec each):
             </p>
-            <ol className="list-decimal list-inside space-y-1 text-[11px] text-[var(--ink-2)] leading-relaxed">
-              <li>
-                Open{" "}
-                <a
-                  href="https://console.groq.com/keys"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-bold text-[var(--accent)] underline inline-flex items-center gap-0.5"
-                >
-                  console.groq.com/keys
-                  <ExternalLink className="h-2.5 w-2.5" />
-                </a>{" "}
-                or{" "}
-                <a
-                  href="https://aistudio.google.com/apikey"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-bold text-[var(--accent)] underline inline-flex items-center gap-0.5"
-                >
-                  aistudio.google.com/apikey
-                  <ExternalLink className="h-2.5 w-2.5" />
-                </a>
-                .
-              </li>
-              <li>Sign in with Google and click &ldquo;Create API Key&rdquo; (₹0 free tier).</li>
-              <li>Paste it above — RoleLoop verifies &amp; encrypts it strictly for your account.</li>
-            </ol>
+            <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-[var(--ink-2)]">
+              <a
+                href="https://aistudio.google.com/apikey"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-[var(--accent)] underline inline-flex items-center gap-0.5"
+              >
+                Gemini (AIza...) <ExternalLink className="h-2.5 w-2.5" />
+              </a>
+              <a
+                href="https://build.nvidia.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-[var(--accent)] underline inline-flex items-center gap-0.5"
+              >
+                NVIDIA NIM (nvapi-...) <ExternalLink className="h-2.5 w-2.5" />
+              </a>
+              <a
+                href="https://console.groq.com/keys"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-[var(--accent)] underline inline-flex items-center gap-0.5"
+              >
+                Groq (gsk_...) <ExternalLink className="h-2.5 w-2.5" />
+              </a>
+              <a
+                href="https://openrouter.ai/keys"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-[var(--accent)] underline inline-flex items-center gap-0.5"
+              >
+                OpenRouter (:free) <ExternalLink className="h-2.5 w-2.5" />
+              </a>
+            </div>
           </div>
         </div>
       </div>

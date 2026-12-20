@@ -97,8 +97,9 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await nav.getByRole("link", { name: /^AI Studio/i }).click();
   await page.waitForURL(/\/ai-studio/);
 
-  // 1. Verify mandatory 1st-screen API Key Gate renders (setup guide visible; chat workspace hidden!)
+  // 1. Verify mandatory 1st-screen API Key Gate renders (including NVIDIA NIM card & setup guide; workspace hidden!)
   await expect(page.getByRole("heading", { name: "Unlock RoleLoop AI Studio" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /NVIDIA NIM/i })).toBeVisible();
   await expect(page.getByText(/How to get your Google Gemini key/i)).toBeVisible();
   await expect(page.getByRole("link", { name: /Open Google Gemini Key Page/i })).toBeVisible();
   await expect(page.getByRole("region", { name: "AI Studio conversation" })).toHaveCount(0);
@@ -171,6 +172,19 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await expect(page.getByRole("heading", { name: "RoleLoop AI Studio" })).toBeVisible();
   await expect(page.getByText(/Strict Accuracy · Temp 0.15/i)).toBeVisible();
 
+  // Verify all 5 token-saver / reasoning tiers switch cleanly
+  const tierSelect = page.getByLabel("Reasoning tier");
+  await tierSelect.selectOption("eco");
+  await expect(page.getByText("Eco · Low Quota")).toBeVisible();
+  await tierSelect.selectOption("oneshot");
+  await expect(page.getByText("1-Shot Bundle")).toBeVisible();
+  await tierSelect.selectOption("code_only");
+  await expect(page.getByText("Code Only")).toBeVisible();
+  await tierSelect.selectOption("fast");
+  await expect(page.getByText("Fast Mode")).toBeVisible();
+  await tierSelect.selectOption("architect");
+  await expect(page.getByText("Deep Think · 0.15")).toBeVisible();
+
   // Verify Hide Menus hides all side menus & Show Menus restores them cleanly
   await page.getByRole("button", { name: /^Hide side menus$/i }).click();
   await expect(page.getByRole("button", { name: /^Show side menus$/i })).toBeVisible();
@@ -188,10 +202,17 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await artifactPane.getByRole("tab", { name: /Code Files/i }).click();
   await expect(artifactPane.getByRole("button", { name: /Copy File/i })).toBeVisible();
 
-  // 6. Verify 360x800 & 375x812 mobile viewports have zero horizontal overflow
+  // 6. Verify 360x800 & 375x812 mobile viewports (including Key Ring modal) have zero horizontal overflow
   await page.setViewportSize({ width: 360, height: 800 });
   await page.waitForTimeout(250);
   await assertZeroHorizontalOverflow(page, "360x800 /ai-studio chat");
+
+  await page.getByRole("button", { name: /Key:|Key Ring/i }).click();
+  await expect(page.getByRole("dialog", { name: "My Personal AI API Key" })).toBeVisible();
+  await page.waitForTimeout(200);
+  await assertZeroHorizontalOverflow(page, "360x800 /ai-studio key ring modal");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog", { name: "My Personal AI API Key" })).toHaveCount(0);
 
   await page.getByRole("button", { name: /^Blueprint Artifact/i }).click();
   await page.waitForTimeout(250);

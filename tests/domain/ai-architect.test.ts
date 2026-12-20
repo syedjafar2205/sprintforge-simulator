@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PUT as putAiKey } from "../../src/app/api/ai-key/route";
 import { POST as postAiArchitect } from "../../src/app/api/ai-architect/route";
 import {
+  ARCHITECT_TIER_CONFIGS,
   buildArchitectGroundingContext,
   buildArchitectSystemPrompt,
   buildDeterministicProjectArchitectFallback,
@@ -443,5 +444,91 @@ export function ok() { return true; }
     expect(result.text).toBe("Fallback non-stream ok");
     expect(result.aiSource).toBe("personal_key");
     expect(chunks.join("")).toBe("Fallback non-stream ok");
+  });
+
+  it("configures all 5 ArchitectTier modes with Eco prompt strictly shorter than Architect", () => {
+    const grounding = buildArchitectGroundingContext({ prompt: "Design an e-commerce app" });
+    const fullPrompt = buildArchitectSystemPrompt("architecture", grounding, "architect");
+    const ecoPrompt = buildArchitectSystemPrompt("architecture", grounding, "eco");
+    const oneShotPrompt = buildArchitectSystemPrompt("architecture", grounding, "oneshot");
+    const codeOnlyPrompt = buildArchitectSystemPrompt("architecture", grounding, "code_only");
+
+    expect(Object.keys(ARCHITECT_TIER_CONFIGS)).toEqual([
+      "architect",
+      "eco",
+      "oneshot",
+      "code_only",
+      "fast",
+    ]);
+    expect(ecoPrompt.length).toBeLessThan(fullPrompt.length * 0.5);
+    expect(ARCHITECT_TIER_CONFIGS.eco.maxTokens).toBe(1400);
+    expect(ARCHITECT_TIER_CONFIGS.eco.historyTurns).toBe(2);
+    expect(ARCHITECT_TIER_CONFIGS.oneshot.historyTurns).toBe(1);
+    expect(ARCHITECT_TIER_CONFIGS.code_only.temperature).toBe(0.1);
+    expect(oneShotPrompt).toContain("One-Shot Pack");
+    expect(codeOnlyPrompt).toContain("Code & Schema Only");
+  });
+
+  it("automatically fails over from Gemini 429 to NVIDIA NIM inside the student's own Key Ring (never shared server pool)", async () => {
+    vi.stubEnv("GROQ_API_KEYS", "gsk_SERVER_SHARED_MUST_NEVER_BE_USED");
+    const student = createStudent("failover_ring@test.in", "Failover Ring", false);
+
+    await putAiKey(
+      new NextRequest("http://localhost/api/ai-key", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
+        body: JSON.stringify({ provider: "gemini", apiKey: "AIzaSTUDENT_GEMINI_429_KEY", testKey: false }),
+      })
+    );
+    await putAiKey(
+      new NextRequest("http://localhost/api/ai-key", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
+        body: JSON.stringify({ provider: "nvidia", apiKey: "nvapi-STUDENT_NVIDIA_BACKUP_KEY", testKey: false }),
+      })
+    );
+
+    const fetchSpy = vi.fn().mockImplementation(async (url: string) => {
+      if (String(url).includes("generativelanguage.googleapis.com")) {
+        return new Response(JSON.stringify({ error: { message: "Quota exceeded" } }), {
+          status: 429,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (String(url).includes("integrate.api.nvidia.com")) {
+        return makeSseResponse([
+          `data: ${JSON.stringify({ choices: [{ delta: { content: "## Overview & Ideas\nServed by NVIDIA NIM backup!" } }] })}\n\n`,
+          "data: [DONE]\n\n",
+        ]);
+      }
+      throw new Error(`Unexpected endpoint called: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const res = await postAiArchitect(
+      new NextRequest("http://localhost/api/ai-architect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
+        body: JSON.stringify({
+          message: "Design a habit tracker",
+          mode: "architecture",
+          tier: "eco",
+        }),
+      })
+    );
+    expect(res.status).toBe(200);
+    const events = await readAllSseEvents(res);
+    const done = events.find((e) => e.type === "done");
+    const failoverMeta = events.find((e) => e.type === "meta" && e.failoverFrom === "gemini");
+    const combinedText = events
+      .filter((e) => e.type === "delta" && typeof e.text === "string")
+      .map((e) => String(e.text))
+      .join("");
+
+    expect(failoverMeta?.provider).toBe("nvidia");
+    expect(done?.aiSource).toBe("personal_key");
+    expect(done?.provider).toBe("nvidia");
+    expect(done?.failoverFrom).toBe("gemini");
+    expect(combinedText).toContain("Served by NVIDIA NIM backup!");
   });
 });

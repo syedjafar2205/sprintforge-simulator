@@ -38,6 +38,8 @@ import {
   ARCHITECT_FOLLOWUP_CHIPS,
   ARCHITECT_MODES,
   ARCHITECT_STARTER_PROMPTS,
+  ARCHITECT_TIER_CONFIGS,
+  ARCHITECT_TIER_ORDER,
   parseArchitectBlueprint,
   type ArchitectCodeArtifact,
   type ArchitectMode,
@@ -70,6 +72,7 @@ interface StudioMessage {
   aiSource?: ClientAiSource;
   provider?: string | null;
   model?: string | null;
+  failoverFrom?: string | null;
   personalKeyError?: { code: string; message: string } | null;
   matchedProjectName?: string | null;
   matchedProjectNumber?: number | null;
@@ -149,6 +152,7 @@ function saveThreadsToStorage(threads: StudioThread[]): void {
 
 function getProviderDisplayName(provider: string | null | undefined): string {
   if (provider === "gemini") return "Gemini";
+  if (provider === "nvidia") return "NVIDIA NIM";
   if (provider === "groq") return "Groq";
   if (provider === "openrouter") return "OpenRouter";
   if (provider === "openai") return "OpenAI";
@@ -576,6 +580,8 @@ export function AiArchitectConsole() {
   const [renameDraft, setRenameDraft] = useState("");
 
   const [tier, setTier] = useState<ArchitectTier>("architect");
+  const [useLocalOllama, setUseLocalOllama] = useState(false);
+  const [ollamaModel, setOllamaModel] = useState("qwen2.5-coder:7b");
   const [promptInput, setPromptInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [copiedFileId, setCopiedFileId] = useState<string | null>(null);
@@ -588,6 +594,7 @@ export function AiArchitectConsole() {
     provider: null,
     maskedHint: null,
     updatedAt: null,
+    keys: [],
   });
 
   const abortRef = useRef<AbortController | null>(null);
@@ -937,6 +944,52 @@ export function AiArchitectConsole() {
       };
 
       try {
+        // Optional browser-direct Local Ollama mode (strictly client-side; never touches server SSRF rules)
+        if (useLocalOllama) {
+          patchAssistant({ aiSource: "personal_key", provider: "ollama", model: ollamaModel });
+          const ollamaRes = await fetch("http://localhost:11434/v1/chat/completions", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              model: ollamaModel.trim() || "qwen2.5-coder:7b",
+              temperature: ARCHITECT_TIER_CONFIGS[tier].temperature,
+              messages: [
+                {
+                  role: "system",
+                  content:
+                    "You are RoleLoop AI Studio (Local Ollama). Output structured Markdown blueprints with ## Overview & Ideas, ## Architecture Flow, ## Database Schema & Indexes, ## API Endpoints & Validation, ## Design & Folder Structure, ## Step-by-Step Build Plan, ## Edge Cases & Security Checklist, and ## Starter Code.",
+                },
+                ...historyPayload.slice(-ARCHITECT_TIER_CONFIGS[tier].historyTurns).map((h) => ({
+                  role: h.role,
+                  content: h.content.slice(0, ARCHITECT_TIER_CONFIGS[tier].historyChars),
+                })),
+                { role: "user", content: text },
+              ],
+            }),
+          });
+          if (!ollamaRes.ok) {
+            patchAssistant({
+              content: `⚠️ Local Ollama returned HTTP ${ollamaRes.status}. Ensure Ollama is running on http://localhost:11434 with model "${ollamaModel}" pulled.`,
+              aiSource: "personal_key",
+            });
+            return;
+          }
+          const ollamaJson = (await ollamaRes.json()) as {
+            choices?: Array<{ message?: { content?: string } }>;
+          };
+          const out = ollamaJson.choices?.[0]?.message?.content?.trim() ?? "";
+          patchAssistant({
+            content:
+              out ||
+              "⚠️ Local Ollama returned an empty response. Switch back to Cloud Key Ring or check the selected model.",
+            aiSource: "personal_key",
+            provider: "ollama",
+            model: ollamaModel,
+          });
+          return;
+        }
+
         const response = await fetch("/api/ai-architect", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -1011,6 +1064,7 @@ export function AiArchitectConsole() {
                 aiSource?: ClientAiSource;
                 provider?: string | null;
                 model?: string | null;
+                failoverFrom?: string | null;
                 personalKeyError?: { code: string; message: string } | null;
                 matchedProjectName?: string | null;
                 matchedProjectNumber?: number | null;
@@ -1020,6 +1074,7 @@ export function AiArchitectConsole() {
                 patchAssistant({
                   aiSource: payload.aiSource,
                   provider: payload.provider ?? null,
+                  ...(payload.failoverFrom ? { failoverFrom: payload.failoverFrom } : {}),
                   personalKeyError: payload.personalKeyError ?? null,
                   matchedProjectName: payload.matchedProjectName ?? null,
                   matchedProjectNumber: payload.matchedProjectNumber ?? null,
@@ -1031,6 +1086,7 @@ export function AiArchitectConsole() {
                   aiSource: payload.aiSource,
                   provider: payload.provider ?? null,
                   model: payload.model ?? null,
+                  ...(payload.failoverFrom ? { failoverFrom: payload.failoverFrom } : {}),
                   personalKeyError: payload.personalKeyError ?? null,
                   matchedProjectName: payload.matchedProjectName ?? null,
                   matchedProjectNumber: payload.matchedProjectNumber ?? null,
@@ -1064,7 +1120,7 @@ export function AiArchitectConsole() {
         setStreaming(false);
       }
     },
-    [activeThread, streaming, tier]
+    [activeThread, streaming, tier, useLocalOllama, ollamaModel]
   );
 
   const handleRegenerate = useCallback(() => {
@@ -1377,18 +1433,34 @@ export function AiArchitectConsole() {
               aria-label="Reasoning tier"
               value={tier}
               onChange={(e) => setTier(e.target.value as ArchitectTier)}
-              className="h-7 appearance-none rounded-lg border border-white/10 bg-[#1d1d24] pl-2.5 pr-6 text-[11px] font-medium text-[#d5daeb] focus:border-[#5a4cf5] focus:outline-none cursor-pointer"
+              className="h-7 max-w-[210px] appearance-none rounded-lg border border-white/10 bg-[#1d1d24] pl-2.5 pr-6 text-[11px] font-medium text-[#d5daeb] focus:border-[#5a4cf5] focus:outline-none cursor-pointer sm:max-w-none"
             >
-              <option value="architect">Max Accuracy · 70B/Flash</option>
-              <option value="fast">Fast Chat</option>
+              {ARCHITECT_TIER_ORDER.map((tid) => (
+                <option key={tid} value={tid}>
+                  {ARCHITECT_TIER_CONFIGS[tid].label}
+                </option>
+              ))}
             </select>
             <ChevronDown className="pointer-events-none absolute right-1.5 h-3 w-3 text-[#8c91a4]" />
           </label>
 
           <span className="hidden items-center gap-1 rounded-lg border border-[#2f6bff]/30 bg-[#2f6bff]/10 px-2 py-1 text-[10.5px] font-medium text-[#a9c0ff] sm:inline-flex">
             <ShieldCheck className="h-3 w-3" />
-            {tier === "architect" ? "Deep Think · 0.15" : "Fast Mode"}
+            {ARCHITECT_TIER_CONFIGS[tier].badge}
           </span>
+
+          <button
+            type="button"
+            onClick={() => setUseLocalOllama((o) => !o)}
+            title="Works on laptops with Ollama installed; mobile students use Free Key Ring above."
+            className={`gi-press hidden h-7 items-center gap-1 rounded-lg border px-2 text-[10.5px] font-semibold cursor-pointer md:inline-flex ${
+              useLocalOllama
+                ? "border-[#7c48f0] bg-[#7c48f0]/25 text-white"
+                : "border-white/10 bg-[#1d1d24] text-[#9ba0b2] hover:text-white"
+            }`}
+          >
+            {useLocalOllama ? "Local Ollama: ON" : "Local Ollama"}
+          </button>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -1413,6 +1485,25 @@ export function AiArchitectConsole() {
             </button>
           )}
         </div>
+      </div>
+
+      {/* Compact quota/trimmer hint or optional Ollama model bar */}
+      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#7c8299]">
+        <span className="truncate">
+          {useLocalOllama
+            ? "Browser-direct Ollama (http://localhost:11434) · Unlimited ₹0 on laptops"
+            : ARCHITECT_TIER_CONFIGS[tier].hint}
+        </span>
+        {useLocalOllama && (
+          <input
+            type="text"
+            value={ollamaModel}
+            onChange={(e) => setOllamaModel(e.target.value)}
+            aria-label="Local Ollama model"
+            placeholder="qwen2.5-coder:7b"
+            className="w-36 rounded border border-white/15 bg-[#12131a] px-1.5 py-0.5 font-mono text-[10px] text-white focus:border-[#7c48f0] focus:outline-none"
+          />
+        )}
       </div>
     </form>
   );
@@ -1557,7 +1648,11 @@ export function AiArchitectConsole() {
             className="gi-press inline-flex h-8 items-center gap-2 rounded-full border border-white/12 bg-[#171822]/90 px-3 text-[11px] font-semibold text-white hover:border-[#5a4cf5]/65 cursor-pointer"
           >
             <span className="h-2 w-2 rounded-full bg-[#2f6bff] shadow-[0_0_8px_#2f6bff]" />
-            <span>Key: {getProviderDisplayName(keyMeta.provider)}</span>
+            <span>
+              {(keyMeta.keys?.length ?? 0) > 1
+                ? `Key Ring · ${getProviderDisplayName(keyMeta.provider)} (+${(keyMeta.keys?.length ?? 1) - 1})`
+                : `Key: ${getProviderDisplayName(keyMeta.provider)}`}
+            </span>
             <KeyRound className="h-3 w-3 text-[#9ba0b2]" />
           </button>
         </div>
@@ -1786,8 +1881,13 @@ export function AiArchitectConsole() {
                           </span>
                           <span className="text-xs font-semibold text-white">AI Architect</span>
                           <span className="inline-flex items-center gap-1 rounded-full border border-[#2f6bff]/35 bg-[#2f6bff]/12 px-2 py-0.5 font-mono text-[9.5px] font-semibold text-[#a9c0ff]">
-                            Your AI Key
+                            {msg.provider === "ollama" ? "Local Ollama" : "Your AI Key"}
                           </span>
+                          {msg.failoverFrom && msg.provider && (
+                            <span className="rounded-full border border-[#7c48f0]/40 bg-[#7c48f0]/15 px-2 py-0.5 font-mono text-[9px] font-semibold text-[#d2c8ff]">
+                              Auto-switched: {getProviderDisplayName(msg.failoverFrom)} → {getProviderDisplayName(msg.provider)}
+                            </span>
+                          )}
                           {msg.model && (
                             <span className="hidden rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[9.5px] text-[#8c91a4] sm:inline">
                               {msg.model}

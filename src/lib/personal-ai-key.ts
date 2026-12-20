@@ -5,11 +5,11 @@ import { hydrateUserByIdFromPostgres } from "../repositories/store";
 import {
   deleteCredentialForTenant,
   listCredentialsForTenant,
-  resolveDefaultSecretForTenantProvider,
+  resolveDecryptedSecretForTenant,
   upsertCredentialForTenant,
 } from "../repositories/workflow-store";
 
-export type PersonalAiProvider = "groq" | "gemini" | "openrouter" | "openai";
+export type PersonalAiProvider = "groq" | "gemini" | "openrouter" | "openai" | "nvidia";
 
 export type AiResponseSource = "personal_key" | "cloud_pool" | "builtin";
 
@@ -18,11 +18,19 @@ export interface PersonalAiKeyError {
   message: string;
 }
 
+export interface PersonalAiKeyRingEntry {
+  provider: PersonalAiProvider;
+  maskedHint: string;
+  updatedAt: string;
+  isPrimary: boolean;
+}
+
 export interface PersonalAiKeyMeta {
   configured: boolean;
   provider: PersonalAiProvider | null;
   maskedHint: string | null;
   updatedAt: string | null;
+  keys?: PersonalAiKeyRingEntry[];
 }
 
 export interface PersonalAiProviderConfig {
@@ -38,6 +46,14 @@ export interface PersonalAiProviderConfig {
 }
 
 export const PERSONAL_AI_CREDENTIAL_PREFIX = "rl:personal-ai-key:";
+export const PERSONAL_AI_PREF_NAME = "rl:personal-ai-pref";
+export const PERSONAL_AI_RING_ORDER: PersonalAiProvider[] = [
+  "gemini",
+  "nvidia",
+  "groq",
+  "openrouter",
+  "openai",
+];
 
 /**
  * Hardcoded, allowlisted official provider endpoints ONLY.
@@ -89,6 +105,29 @@ export const PERSONAL_AI_PROVIDERS: Record<PersonalAiProvider, PersonalAiProvide
     architectModels: ["gpt-4.1-mini", "gpt-4o-mini"],
     docsUrl: "https://platform.openai.com/api-keys",
   },
+  nvidia: {
+    id: "nvidia",
+    label: "NVIDIA NIM",
+    keyPrefixHint: "nvapi-...",
+    endpoint: "https://integrate.api.nvidia.com/v1/chat/completions",
+    fastModels: [
+      "qwen/qwen2.5-coder-32b-instruct",
+      "meta/llama-3.3-70b-instruct",
+      "nvidia/llama-3.3-nemotron-super-49b-v1",
+    ],
+    deepModels: [
+      "deepseek-ai/deepseek-v3.1",
+      "meta/llama-3.3-70b-instruct",
+      "nvidia/llama-3.3-nemotron-super-49b-v1",
+    ],
+    architectModels: [
+      "deepseek-ai/deepseek-v3.1",
+      "qwen/qwen2.5-coder-32b-instruct",
+      "meta/llama-3.3-70b-instruct",
+      "nvidia/llama-3.3-nemotron-super-49b-v1",
+    ],
+    docsUrl: "https://build.nvidia.com",
+  },
 };
 
 export const VALID_PERSONAL_AI_PROVIDERS = new Set<PersonalAiProvider>([
@@ -96,10 +135,12 @@ export const VALID_PERSONAL_AI_PROVIDERS = new Set<PersonalAiProvider>([
   "gemini",
   "openrouter",
   "openai",
+  "nvidia",
 ]);
 
 export function detectPersonalAiProvider(rawKey: string): PersonalAiProvider | null {
   const key = rawKey.trim();
+  if (key.startsWith("nvapi-")) return "nvidia";
   if (key.startsWith("gsk_")) return "groq";
   if (key.startsWith("AIza")) return "gemini";
   if (key.startsWith("sk-or-")) return "openrouter";
@@ -128,26 +169,131 @@ export function resolvePersonalAiTenantId(session: {
   return resolveWorkflowTenantId({ id: session.id, userType: session.type });
 }
 
+async function readPreferredProvider(tenantId: string): Promise<PersonalAiProvider | null> {
+  const all = await listCredentialsForTenant(tenantId);
+  const pref = all.find(
+    (c) => c.provider === "personal_ai" && c.name === PERSONAL_AI_PREF_NAME
+  );
+  if (!pref) return null;
+  const decrypted = await resolveDecryptedSecretForTenant(tenantId, pref.id).catch(() => null);
+  const candidate = decrypted?.secret?.trim().toLowerCase();
+  return isValidPersonalAiProvider(candidate) ? candidate : null;
+}
+
+function orderKeyRecordsByPreference<T extends { provider: PersonalAiProvider; updatedAt: string }>(
+  records: T[],
+  preferred: PersonalAiProvider | null
+): T[] {
+  return [...records].sort((a, b) => {
+    if (preferred) {
+      if (a.provider === preferred && b.provider !== preferred) return -1;
+      if (b.provider === preferred && a.provider !== preferred) return 1;
+    }
+    const ia = PERSONAL_AI_RING_ORDER.indexOf(a.provider);
+    const ib = PERSONAL_AI_RING_ORDER.indexOf(b.provider);
+    if (ia !== ib) return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    return (b.updatedAt || "").localeCompare(a.updatedAt || "");
+  });
+}
+
 export async function getPersonalAiKeyMeta(tenantId: string): Promise<PersonalAiKeyMeta> {
   const all = await listCredentialsForTenant(tenantId);
-  const mine = all
-    .filter((c) => c.provider === "personal_ai" && c.name.startsWith(PERSONAL_AI_CREDENTIAL_PREFIX))
-    .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
-  const active = mine[0];
-  if (!active) {
+  const keyRecords = all.filter(
+    (c) => c.provider === "personal_ai" && c.name.startsWith(PERSONAL_AI_CREDENTIAL_PREFIX)
+  );
+  // Deduplicate to latest 1 record per provider
+  const byProvider = new Map<PersonalAiProvider, (typeof keyRecords)[number]>();
+  for (const rec of keyRecords) {
+    const prov = parseProviderFromCredentialName(rec.name);
+    if (!prov) continue;
+    const prev = byProvider.get(prov);
+    if (!prev || (rec.updatedAt || "").localeCompare(prev.updatedAt || "") > 0) {
+      byProvider.set(prov, rec);
+    }
+  }
+  const preferred = await readPreferredProvider(tenantId);
+  const mapped = Array.from(byProvider.entries()).map(([provider, rec]) => ({
+    provider,
+    maskedHint: rec.maskedHint,
+    updatedAt: rec.updatedAt,
+  }));
+  const ordered = orderKeyRecordsByPreference(mapped, preferred);
+  const primary = ordered[0];
+  if (!primary) {
     return {
       configured: false,
       provider: null,
       maskedHint: null,
       updatedAt: null,
+      keys: [],
     };
   }
   return {
     configured: true,
-    provider: parseProviderFromCredentialName(active.name) ?? "groq",
-    maskedHint: active.maskedHint,
-    updatedAt: active.updatedAt,
+    provider: primary.provider,
+    maskedHint: primary.maskedHint,
+    updatedAt: primary.updatedAt,
+    keys: ordered.map((item, idx) => ({
+      ...item,
+      isPrimary: idx === 0,
+    })),
   };
+}
+
+export async function resolvePersonalAiKeyRing(
+  tenantId: string
+): Promise<
+  Array<{
+    provider: PersonalAiProvider;
+    apiKey: string;
+    maskedHint: string;
+    credentialId: string;
+  }>
+> {
+  const all = await listCredentialsForTenant(tenantId);
+  const keyRecords = all.filter(
+    (c) => c.provider === "personal_ai" && c.name.startsWith(PERSONAL_AI_CREDENTIAL_PREFIX)
+  );
+  const byProvider = new Map<PersonalAiProvider, (typeof keyRecords)[number]>();
+  for (const rec of keyRecords) {
+    const prov = parseProviderFromCredentialName(rec.name);
+    if (!prov) continue;
+    const prev = byProvider.get(prov);
+    if (!prev || (rec.updatedAt || "").localeCompare(prev.updatedAt || "") > 0) {
+      byProvider.set(prov, rec);
+    }
+  }
+
+  const preferred = await readPreferredProvider(tenantId);
+  const orderedMeta = orderKeyRecordsByPreference(
+    Array.from(byProvider.entries()).map(([provider, rec]) => ({
+      provider,
+      rec,
+      updatedAt: rec.updatedAt,
+    })),
+    preferred
+  );
+
+  const ring: Array<{
+    provider: PersonalAiProvider;
+    apiKey: string;
+    maskedHint: string;
+    credentialId: string;
+  }> = [];
+  for (const entry of orderedMeta) {
+    const decrypted = await resolveDecryptedSecretForTenant(tenantId, entry.rec.id).catch(
+      () => null
+    );
+    const apiKey = decrypted?.secret?.trim() ?? "";
+    if (!apiKey) continue;
+    ring.push({
+      provider: entry.provider,
+      apiKey,
+      maskedHint: entry.rec.maskedHint,
+      credentialId: entry.rec.id,
+    });
+  }
+  return ring;
 }
 
 export async function resolvePersonalAiKey(
@@ -158,26 +304,8 @@ export async function resolvePersonalAiKey(
   maskedHint: string;
   credentialId: string;
 } | null> {
-  const metaList = (await listCredentialsForTenant(tenantId))
-    .filter((c) => c.provider === "personal_ai" && c.name.startsWith(PERSONAL_AI_CREDENTIAL_PREFIX))
-    .sort((a, b) => (b.updatedAt || "").localeCompare(a.updatedAt || ""));
-  const active = metaList[0];
-  if (!active) return null;
-
-  const decrypted = await resolveDefaultSecretForTenantProvider(tenantId, "personal_ai");
-  if (!decrypted || !decrypted.secret || decrypted.id !== active.id) {
-    return null;
-  }
-  const provider =
-    parseProviderFromCredentialName(active.name) ??
-    detectPersonalAiProvider(decrypted.secret) ??
-    "groq";
-  return {
-    provider,
-    apiKey: decrypted.secret.trim(),
-    maskedHint: active.maskedHint,
-    credentialId: active.id,
-  };
+  const ring = await resolvePersonalAiKeyRing(tenantId);
+  return ring[0] ?? null;
 }
 
 export async function savePersonalAiKey(params: {
@@ -185,41 +313,84 @@ export async function savePersonalAiKey(params: {
   createdBy: string;
   provider: PersonalAiProvider;
   apiKey: string;
+  setAsPrimary?: boolean;
 }): Promise<PersonalAiKeyMeta> {
   const cleanKey = sanitizeText(params.apiKey.trim(), 256);
-  // Replace any prior personal chat key for this tenant cleanly
-  const existing = (await listCredentialsForTenant(params.tenantId)).filter(
-    (c) => c.provider === "personal_ai" && c.name.startsWith(PERSONAL_AI_CREDENTIAL_PREFIX)
+  const targetName = buildCredentialName(params.provider);
+  // Multi-provider Key Ring: replace ONLY prior key for THIS provider, keeping all others intact!
+  const sameProviderExisting = (await listCredentialsForTenant(params.tenantId)).filter(
+    (c) => c.provider === "personal_ai" && c.name === targetName
   );
   const stored = await upsertCredentialForTenant({
     tenantId: params.tenantId,
     createdBy: params.createdBy,
-    name: buildCredentialName(params.provider),
+    name: targetName,
     provider: "personal_ai",
     secretValue: cleanKey,
   });
-  for (const old of existing) {
+  for (const old of sameProviderExisting) {
     if (old.id !== stored.id) {
       await deleteCredentialForTenant(params.tenantId, old.id);
     }
   }
-  return {
-    configured: true,
-    provider: params.provider,
-    maskedHint: stored.maskedHint,
-    updatedAt: stored.updatedAt,
-  };
+  if (params.setAsPrimary) {
+    await setPreferredPersonalAiProvider(params.tenantId, params.createdBy, params.provider);
+  }
+  return getPersonalAiKeyMeta(params.tenantId);
 }
 
-export async function deletePersonalAiKey(tenantId: string): Promise<boolean> {
-  const existing = (await listCredentialsForTenant(tenantId)).filter(
-    (c) => c.provider === "personal_ai" && c.name.startsWith(PERSONAL_AI_CREDENTIAL_PREFIX)
+export async function setPreferredPersonalAiProvider(
+  tenantId: string,
+  createdBy: string,
+  provider: PersonalAiProvider
+): Promise<PersonalAiKeyMeta> {
+  const existingPrefs = (await listCredentialsForTenant(tenantId)).filter(
+    (c) => c.provider === "personal_ai" && c.name === PERSONAL_AI_PREF_NAME
   );
+  const saved = await upsertCredentialForTenant({
+    tenantId,
+    createdBy,
+    name: PERSONAL_AI_PREF_NAME,
+    provider: "personal_ai",
+    secretValue: provider,
+  });
+  for (const old of existingPrefs) {
+    if (old.id !== saved.id) {
+      await deleteCredentialForTenant(tenantId, old.id);
+    }
+  }
+  return getPersonalAiKeyMeta(tenantId);
+}
+
+export async function deletePersonalAiKey(
+  tenantId: string,
+  provider?: PersonalAiProvider
+): Promise<boolean> {
+  const all = await listCredentialsForTenant(tenantId);
+  const existing = all.filter((c) => {
+    if (c.provider !== "personal_ai") return false;
+    if (provider) {
+      return c.name === buildCredentialName(provider);
+    }
+    return c.name.startsWith(PERSONAL_AI_CREDENTIAL_PREFIX) || c.name === PERSONAL_AI_PREF_NAME;
+  });
   if (existing.length === 0) return false;
   let removed = false;
   for (const rec of existing) {
     const ok = await deleteCredentialForTenant(tenantId, rec.id);
     if (ok) removed = true;
+  }
+  // If user removed their preferred provider specifically, clear preference cleanly
+  if (provider) {
+    const pref = await readPreferredProvider(tenantId);
+    if (pref === provider) {
+      const prefRecs = all.filter(
+        (c) => c.provider === "personal_ai" && c.name === PERSONAL_AI_PREF_NAME
+      );
+      for (const rec of prefRecs) {
+        await deleteCredentialForTenant(tenantId, rec.id);
+      }
+    }
   }
   return removed;
 }
@@ -228,6 +399,7 @@ export function sanitizePersonalAiKeyErrorMessage(raw: string): string {
   return raw
     .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [REDACTED]")
     .replace(/\b(gsk_[A-Za-z0-9_-]{8,})\b/g, "[REDACTED]")
+    .replace(/\b(nvapi-[A-Za-z0-9_-]{8,})\b/g, "[REDACTED]")
     .replace(/\b(AIza[A-Za-z0-9_-]{8,})\b/g, "[REDACTED]")
     .replace(/\b(sk-or-(?:v1-)?[A-Za-z0-9_-]{8,})\b/g, "[REDACTED]")
     .replace(/\b(sk-[A-Za-z0-9_-]{12,})\b/g, "[REDACTED]")
@@ -295,16 +467,24 @@ export async function discoverActiveProviderModel(
         .filter(Boolean)
         .filter(
           (id) =>
-            !/whisper|tts|audio|guard|embed|moderation|image|dall-e|sora|realtime|transcribe/i.test(
+            !/whisper|tts|audio|guard|embed|moderation|image|dall-e|sora|realtime|transcribe|rerank|vision|reward|nemoretriever|clip|ocr|parse|translate|safety/i.test(
               id
             )
         );
       const preferred =
-        ids.find((id) => /gpt-oss-120b/i.test(id)) ??
-        ids.find((id) => /qwen.*27b|qwen.*32b|70b/i.test(id)) ??
-        ids.find((id) => /gpt-oss-20b|gpt-4\.1-mini|gpt-4o-mini/i.test(id)) ??
-        ids[0] ??
-        null;
+        provider === "nvidia"
+          ? ids.find((id) => /^deepseek-ai\/deepseek-/i.test(id)) ??
+            ids.find((id) => /^qwen\/qwen.*coder/i.test(id)) ??
+            ids.find((id) => /^meta\/llama-3\.3-70b-instruct$/i.test(id)) ??
+            ids.find((id) => /^nvidia\/llama-3\.3-nemotron-super/i.test(id)) ??
+            ids.find((id) => /^qwen\/qwen/i.test(id)) ??
+            ids[0] ??
+            null
+          : ids.find((id) => /gpt-oss-120b/i.test(id)) ??
+            ids.find((id) => /qwen.*27b|qwen.*32b|70b/i.test(id)) ??
+            ids.find((id) => /gpt-oss-20b|gpt-4\.1-mini|gpt-4o-mini/i.test(id)) ??
+            ids[0] ??
+            null;
       return { status: res.status, modelId: preferred, count: ids.length };
     }
 
@@ -495,6 +675,7 @@ export async function resolveUserAiAccess(session: VerifiedSessionPayload): Prom
   isPro: boolean;
   tenantId: string;
   personalKey: { provider: PersonalAiProvider; apiKey: string; maskedHint: string } | null;
+  personalKeyRing: Array<{ provider: PersonalAiProvider; apiKey: string; maskedHint: string }>;
 }> {
   const dbUser =
     session.type === "student" ? await hydrateUserByIdFromPostgres(session.id) : undefined;
@@ -502,16 +683,16 @@ export async function resolveUserAiAccess(session: VerifiedSessionPayload): Prom
     dbUser ? getUserPlanStatus(dbUser).hasProAccess : session.planState === "pro"
   );
   const tenantId = resolvePersonalAiTenantId(session);
-  const personal = await resolvePersonalAiKey(tenantId).catch(() => null);
+  const ringFull = await resolvePersonalAiKeyRing(tenantId).catch(() => []);
+  const personalKeyRing = ringFull.map((entry) => ({
+    provider: entry.provider,
+    apiKey: entry.apiKey,
+    maskedHint: entry.maskedHint,
+  }));
   return {
     isPro,
     tenantId,
-    personalKey: personal
-      ? {
-          provider: personal.provider,
-          apiKey: personal.apiKey,
-          maskedHint: personal.maskedHint,
-        }
-      : null,
+    personalKey: personalKeyRing[0] ?? null,
+    personalKeyRing,
   };
 }

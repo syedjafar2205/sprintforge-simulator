@@ -3,7 +3,85 @@ import { ROLE_CATALOG } from "./roles";
 import type { RoleId } from "./types";
 
 export type ArchitectMode = "ideas" | "architecture" | "schema_api" | "build_code";
-export type ArchitectTier = "architect" | "fast";
+export type ArchitectTier = "architect" | "eco" | "oneshot" | "code_only" | "fast";
+
+export interface ArchitectTierConfig {
+  id: ArchitectTier;
+  label: string;
+  badge: string;
+  hint: string;
+  maxTokens: number;
+  temperature: number;
+  timeoutMs: number;
+  historyTurns: number;
+  historyChars: number;
+}
+
+export const ARCHITECT_TIER_CONFIGS: Record<ArchitectTier, ArchitectTierConfig> = {
+  architect: {
+    id: "architect",
+    label: "Max Accuracy · 70B/Flash",
+    badge: "Deep Think · 0.15",
+    hint: "Full 8-section architecture, DDL, REST APIs & runnable code",
+    maxTokens: 6000,
+    temperature: 0.15,
+    timeoutMs: 55_000,
+    historyTurns: 6,
+    historyChars: 1600,
+  },
+  eco: {
+    id: "eco",
+    label: "Eco Saver · ~70% Less Tokens",
+    badge: "Eco · Low Quota",
+    hint: "Trims history to 2 short turns to stretch tight free TPM/TPD limits",
+    maxTokens: 1400,
+    temperature: 0.15,
+    timeoutMs: 25_000,
+    historyTurns: 2,
+    historyChars: 450,
+  },
+  oneshot: {
+    id: "oneshot",
+    label: "One-Shot Pack · 1 Call = Full Project",
+    badge: "1-Shot Bundle",
+    hint: "Idea + flow + SQL + APIs + 5-day plan + 1 starter file in one call",
+    maxTokens: 4200,
+    temperature: 0.15,
+    timeoutMs: 50_000,
+    historyTurns: 1,
+    historyChars: 350,
+  },
+  code_only: {
+    id: "code_only",
+    label: "Code & Schema Only · Zero Fluff",
+    badge: "Code Only",
+    hint: "Outputs runnable files, SQL DDL & short inline notes only",
+    maxTokens: 2200,
+    temperature: 0.1,
+    timeoutMs: 35_000,
+    historyTurns: 2,
+    historyChars: 600,
+  },
+  fast: {
+    id: "fast",
+    label: "Fast Chat",
+    badge: "Fast Mode",
+    hint: "Quick explanations & Q&A",
+    maxTokens: 1800,
+    temperature: 0.3,
+    timeoutMs: 20_000,
+    historyTurns: 4,
+    historyChars: 900,
+  },
+};
+
+export const ARCHITECT_TIER_ORDER: ArchitectTier[] = [
+  "architect",
+  "eco",
+  "oneshot",
+  "code_only",
+  "fast",
+];
 
 export interface ArchitectCodeArtifact {
   id: string;
@@ -195,8 +273,64 @@ export function buildArchitectGroundingContext(params: {
 
 export function buildArchitectSystemPrompt(
   mode: ArchitectMode,
-  grounding: ArchitectGroundingContext
+  grounding: ArchitectGroundingContext,
+  tier: ArchitectTier = "architect"
 ): string {
+  // Eco Saver: compact, token-minimized prompt (~70% fewer input tokens)
+  if (tier === "eco") {
+    return `You are RoleLoop AI Studio (Eco Saver). Give concise, high-accuracy, zero-fluff engineering answers. Mode: ${mode}.
+Rules: PostgreSQL 16+, parameterized SQL, exact matching table/column names, integer paise for money, no fake packages, no TODO stubs.
+Keep each section crisp (bullets/code only):
+## Overview & Ideas
+## Architecture Flow
+## Database Schema & Indexes
+## API Endpoints & Validation
+## Design & Folder Structure
+## Step-by-Step Build Plan
+## Edge Cases & Security Checklist
+## Starter Code
+Context:
+${grounding.contextSummary.slice(0, 600)}`;
+  }
+
+  // Code & Schema Only: zero prose fluff
+  if (tier === "code_only") {
+    return `You are RoleLoop AI Studio (Code & Schema Only). Output ONLY runnable code blocks (filename on first comment line), PostgreSQL 16+ DDL/indexes, directory tree, and concise inline edge-case notes. ZERO long prose paragraphs or intros.
+Rules: Parameterized SQL ($1, $2), integer paise for money, exact column/table consistency across SQL and APIs, status codes 200/201/400/401/403/409, zero TODO stubs, no fake packages.
+Place blocks under these minimal headings so the Artifact viewer splits them:
+## Database Schema & Indexes
+## Design & Folder Structure
+## Edge Cases & Security Checklist
+## Starter Code
+Context:
+${grounding.contextSummary.slice(0, 700)}`;
+  }
+
+  // One-Shot Pack: 1 call = full end-to-end project pack (saves 5-6 follow-ups!)
+  if (tier === "oneshot") {
+    return `You are RoleLoop AI Studio (One-Shot Pack). Deliver a COMPLETE, self-contained project blueprint in ONE single response so the student needs ZERO follow-up calls.
+Rules: State assumptions in 2 lines. Use PostgreSQL 16+, parameterized SQL, integer paise, exact matching table/column names across SQL/API/code, no fake packages, no TODO stubs.
+Include ALL 8 compact, dense headings:
+## Overview & Ideas
+(1-paragraph problem + MVP vs V2 + stack)
+## Architecture Flow
+(Compact ASCII/Mermaid flow + boundaries)
+## Database Schema & Indexes
+(Core PostgreSQL tables + CHECK/UNIQUE + composite indexes)
+## API Endpoints & Validation
+(Key routes + JSON shapes + 200/201/400/401/403/409)
+## Design & Folder Structure
+(Clean folder tree + mobile 360px layout note)
+## Step-by-Step Build Plan
+(Day 1 to Day 5 crisp checklist)
+## Edge Cases & Security Checklist
+(Empty/0/negative/idempotency/IDOR/XSS + 2-bullet Accuracy & Consistency Check)
+## Starter Code
+(EXACTLY 1 complete, runnable end-to-end starter file with filename comment)
+Context:
+${grounding.contextSummary}`;
+  }
+
   const modeFocus =
     mode === "ideas"
       ? "Prioritize distinct, resume-worthy project ideas with realistic MVP vs V2 scope, real user pain points, recommended tech stack, and end-to-end architecture blueprints."

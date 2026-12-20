@@ -40,7 +40,8 @@ export type WorkflowProviderId =
   | "messages_v1"
   | "local_v1"
   | "http_bearer"
-  | "oauth2_token";
+  | "oauth2_token"
+  | "personal_ai";
 
 export type WorkflowStatus = "draft" | "published";
 export type WorkflowRunStatus =

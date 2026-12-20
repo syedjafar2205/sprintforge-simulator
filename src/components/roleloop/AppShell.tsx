@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, Download, FolderKanban, GraduationCap, HelpCircle, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, Sparkles, Terminal, Trophy, Users, Workflow, Wrench, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, Download, FolderKanban, GraduationCap, HelpCircle, KeyRound, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, Sparkles, Terminal, Trophy, Users, Workflow, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import { TOTAL_VISUAL_LESSONS, VISUAL_TRACK_CATALOG } from "../../domain/visual-syllabus/catalog";
 import {
@@ -32,6 +32,11 @@ import { SESSION_AUTH_EVENT } from "./SessionGuard";
 import { useDialogFocusTrap } from "./useDialogFocusTrap";
 import { RoleLoopSticker } from "./RoleLoopSticker";
 import { ThemeToggle, Label, Mark } from "./ui";
+import {
+  AI_KEY_UPDATED_EVENT,
+  OPEN_AI_KEY_MODAL_EVENT,
+  type PersonalAiKeyMetaClient,
+} from "./PersonalAiKeyModal";
 
 const HELP_COPILOT_TOGGLE_EVENT = "roleloop:toggle-help-copilot";
 
@@ -45,6 +50,10 @@ const PricingPlansSection = dynamic(
 );
 const RoleLoopGuideAgent = dynamic(
   () => import("./RoleLoopGuideAgent").then((m) => m.RoleLoopGuideAgent),
+  { ssr: false }
+);
+const PersonalAiKeyModal = dynamic(
+  () => import("./PersonalAiKeyModal").then((m) => m.PersonalAiKeyModal),
   { ssr: false }
 );
 
@@ -449,6 +458,13 @@ export function AppShell({
     razorpayConfigured?: boolean;
   } | null>(null);
   const [helpModalOpen, setHelpModalOpen] = useState(false);
+  const [aiKeyModalOpen, setAiKeyModalOpen] = useState(false);
+  const [aiKeyMeta, setAiKeyMeta] = useState<PersonalAiKeyMetaClient>({
+    configured: false,
+    provider: null,
+    maskedHint: null,
+    updatedAt: null,
+  });
   const [idleWarningOpen, setIdleWarningOpen] = useState(false);
   const [idleRefreshing, setIdleRefreshing] = useState(false);
   const upgradeDialogRef = useRef<HTMLDivElement | null>(null);
@@ -759,6 +775,28 @@ export function AppShell({
   }
 
   const effectiveUser = currentUser ?? savedUser;
+
+  useEffect(() => {
+    const onOpenModal = () => setAiKeyModalOpen(true);
+    const onKeyUpdated = (ev: Event) => {
+      const custom = ev as CustomEvent<PersonalAiKeyMetaClient>;
+      if (custom.detail) setAiKeyMeta(custom.detail);
+    };
+    window.addEventListener(OPEN_AI_KEY_MODAL_EVENT, onOpenModal);
+    window.addEventListener(AI_KEY_UPDATED_EVENT, onKeyUpdated);
+    if (effectiveUser?.id) {
+      fetch("/api/ai-key", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: PersonalAiKeyMetaClient | null) => {
+          if (data) setAiKeyMeta(data);
+        })
+        .catch(() => {});
+    }
+    return () => {
+      window.removeEventListener(OPEN_AI_KEY_MODAL_EVENT, onOpenModal);
+      window.removeEventListener(AI_KEY_UPDATED_EVENT, onKeyUpdated);
+    };
+  }, [effectiveUser?.id]);
   const isAuthenticatedShell =
     Boolean(effectiveUser) && !isPublicUnauthenticatedPath(pathname);
 
@@ -1204,8 +1242,35 @@ export function AppShell({
         </div>
       </div>
 
-      {/* Compact Pinned Footer: Plan & Billing + Log Out (Help lives in Top Header Bar) */}
+      {/* Compact Pinned Footer: My AI Key + Plan & Billing + Log Out (Help lives in Top Header Bar) */}
       <div className="shrink-0 border-t border-white/15 bg-[var(--sidebar-bg)] p-2 space-y-1.5">
+        <button
+          type="button"
+          onClick={() => {
+            setMobileOpen(false);
+            setAiKeyModalOpen(true);
+          }}
+          aria-label="My AI Key"
+          className="w-full flex items-center justify-between gap-2 rounded-[8px] border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-2.5 py-1.5 text-white/95 text-[13px] font-bold transition-colors cursor-pointer"
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            <KeyRound
+              className={`h-4 w-4 shrink-0 ${
+                aiKeyMeta.configured ? "text-emerald-300" : "text-indigo-200"
+              }`}
+            />
+            <span className="truncate">My AI Key</span>
+          </span>
+          <span
+            className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[9px] font-extrabold uppercase tracking-wider ${
+              aiKeyMeta.configured
+                ? "bg-emerald-400/20 text-emerald-200 border border-emerald-300/30"
+                : "bg-white/12 text-white/80"
+            }`}
+          >
+            {aiKeyMeta.configured ? "Active" : "Add"}
+          </span>
+        </button>
         <Link
           href="/pricing"
           onClick={() => {
@@ -1464,6 +1529,20 @@ export function AppShell({
               </div>
             )}
             <ThemeToggle className="hidden min-[400px]:inline-flex !h-8 sm:!h-9 !px-2 sm:!px-2.5 text-xs sm:text-[13px]" />
+            <button
+              type="button"
+              onClick={() => setAiKeyModalOpen(true)}
+              aria-label="My AI Key"
+              title={aiKeyMeta.configured ? "Update Personal AI API Key" : "Add Free Personal AI API Key"}
+              className={`hidden sm:inline-flex btn press !h-8 sm:!h-9 !px-2 sm:!px-2.5 text-xs sm:text-[13px] font-bold items-center gap-1.5 ${
+                aiKeyMeta.configured
+                  ? "!border-[#12804a]/45 !bg-[#12804a]/10 !text-[#12804a] dark:!text-emerald-300"
+                  : ""
+              }`}
+            >
+              <KeyRound className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden xl:inline">{aiKeyMeta.configured ? "AI Key ✓" : "AI Key"}</span>
+            </button>
             <button
               type="button"
               onClick={() => setHelpModalOpen(true)}
@@ -1764,6 +1843,12 @@ export function AppShell({
         hideFloatingOnMobile
         onOpenSupport={() => setHelpModalOpen(true)}
         onOpenPricing={() => void openUpgradeModal()}
+      />
+      <PersonalAiKeyModal
+        open={aiKeyModalOpen}
+        onClose={() => setAiKeyModalOpen(false)}
+        isPro={!isProLocked}
+        onChanged={setAiKeyMeta}
       />
     </div>
   );

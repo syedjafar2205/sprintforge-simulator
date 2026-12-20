@@ -22,7 +22,9 @@ export async function GET(request: Request) {
   const auth = await authorizeWorkflowTenant(request);
   if (!auth.ok) return auth.response;
 
-  const credentials = await listCredentialsForTenant(auth.tenantId);
+  const credentials = (await listCredentialsForTenant(auth.tenantId)).filter(
+    (c) => c.provider !== "personal_ai"
+  );
   return NextResponse.json({ ok: true, credentials });
 }
 
@@ -93,6 +95,12 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Missing credential id." }, { status: 400 });
   }
 
+  const existing = (await listCredentialsForTenant(auth.tenantId)).find(
+    (c) => c.id === credentialId && c.provider !== "personal_ai"
+  );
+  if (!existing) {
+    return NextResponse.json({ error: "Credential not found in workspace." }, { status: 404 });
+  }
   const deleted = await deleteCredentialForTenant(auth.tenantId, credentialId);
   if (!deleted) {
     return NextResponse.json({ error: "Credential not found in workspace." }, { status: 404 });

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AiSourceBadge, type ClientAiSource } from "../../roleloop/AiSourceBadge";
 import {
   AlertTriangle,
   BookOpen,
@@ -166,6 +167,8 @@ interface TutorReplyState {
   examples: Array<{ label: string; detail: string }>;
   commonMistake: string;
   source?: string;
+  aiSource?: ClientAiSource;
+  personalKeyError?: { code: string; message: string } | null;
 }
 
 function stripBackticks(text: string): string {
@@ -596,9 +599,19 @@ export function BeginnerExplainCard({
         }),
       });
       if (res.ok) {
-        const data = (await res.json()) as { source?: string; reply?: TutorReplyState };
+        const data = (await res.json()) as {
+          source?: string;
+          aiSource?: ClientAiSource;
+          personalKeyError?: { code: string; message: string };
+          reply?: TutorReplyState;
+        };
         if (data.reply) {
-          setAiReply({ ...data.reply, source: data.source });
+          setAiReply({
+            ...data.reply,
+            source: data.source,
+            aiSource: data.aiSource ?? (data.source === "groq" ? "cloud_pool" : "builtin"),
+            personalKeyError: data.personalKeyError ?? null,
+          });
           return;
         }
       }
@@ -1023,9 +1036,11 @@ export function BeginnerExplainCard({
         <div className="rounded-xl border border-[#4F46E5]/30 border-l-4 border-l-[#4F46E5] bg-[var(--surface)] p-3.5 space-y-2 text-[11.5px] shadow-[var(--sh-sm)]">
           <div className="flex flex-wrap items-center justify-between gap-1">
             <strong className="text-[var(--ink)]">{stripBackticks(aiReply.headline)}</strong>
-            <span className="font-mono text-[9.5px] font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
-              {aiReply.source === "groq" ? "AI Tutor (Live)" : "Guided Breakdown"}
-            </span>
+            <AiSourceBadge
+              aiSource={aiReply.aiSource ?? (aiReply.source === "groq" ? "cloud_pool" : aiReply.source === "personal_key" ? "personal_key" : "builtin")}
+              personalKeyError={aiReply.personalKeyError}
+              compact
+            />
           </div>
           <p className="text-[var(--ink-2)] leading-relaxed">{stripBackticks(aiReply.analogy)}</p>
           {aiReply.examples.map((ex) => (

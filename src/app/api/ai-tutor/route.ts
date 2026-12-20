@@ -4,7 +4,8 @@ import {
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../domain/security";
-import { callConfiguredLlm } from "../../../lib/llm-client";
+import { callConfiguredLlmDetailed } from "../../../lib/llm-client";
+import { resolveUserAiAccess } from "../../../lib/personal-ai-key";
 import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -224,7 +225,14 @@ export async function POST(request: Request) {
     body.correctOption ? `Correct Answer: ${sanitizeText(body.correctOption, 200)}` : "",
   ].filter(Boolean);
 
-  const rawLlm = await callConfiguredLlm({
+  const aiAccess = await resolveUserAiAccess(session);
+  const metaFlags = {
+    hasPersonalKey: Boolean(aiAccess.personalKey),
+    canUseSharedHybrid: aiAccess.isPro,
+    personalKeyProvider: aiAccess.personalKey?.provider ?? null,
+  };
+
+  const llmResult = await callConfiguredLlmDetailed({
     systemPrompt: buildSystemPrompt(mode),
     userPrompt: userPromptParts.join("\n\n"),
     timeoutMs: 4800,
@@ -234,11 +242,13 @@ export async function POST(request: Request) {
     tier: mode === "debug_code" || mode === "review_code" || mode === "improve_resume_bullet" ? "deep" : "fast",
     preferGroq: true,
     cacheKey,
+    userOverride: aiAccess.personalKey ?? undefined,
+    allowSharedCloudPool: aiAccess.isPro,
   });
 
-  if (rawLlm) {
+  if (llmResult.text) {
     try {
-      const stripped = rawLlm
+      const stripped = llmResult.text
         .replace(/^```(?:json)?\s*/i, "")
         .replace(/```$/i, "")
         .trim();
@@ -277,7 +287,14 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           ok: true,
-          source: "groq",
+          source:
+            llmResult.aiSource === "personal_key"
+              ? "personal_key"
+              : llmResult.provider ?? "groq",
+          aiSource: llmResult.aiSource,
+          provider: llmResult.provider ?? null,
+          ...metaFlags,
+          ...(llmResult.personalKeyError ? { personalKeyError: llmResult.personalKeyError } : {}),
           reply: {
             headline:
               typeof llmJson.headline === "string" && llmJson.headline.trim()
@@ -306,6 +323,9 @@ export async function POST(request: Request) {
     {
       ok: true,
       source: "builtin",
+      aiSource: "builtin",
+      ...metaFlags,
+      ...(llmResult.personalKeyError ? { personalKeyError: llmResult.personalKeyError } : {}),
       reply: fallback,
     },
     { headers: NO_STORE }

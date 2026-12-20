@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { AiSourceBadge, type ClientAiSource } from "../roleloop/AiSourceBadge";
 import {
   AlertTriangle,
   Award,
@@ -158,7 +159,7 @@ export function QualifierClient({
   const lastTabSwitchAtRef = useRef(0);
   const [mobilePaletteOpen, setMobilePaletteOpen] = useState(false);
   const [mcqTutorByQ, setMcqTutorByQ] = useState<
-    Record<string, { headline: string; analogy: string; examples: Array<{ label: string; detail: string }>; commonMistake: string; source?: string }>
+    Record<string, { headline: string; analogy: string; examples: Array<{ label: string; detail: string }>; commonMistake: string; source?: string; aiSource?: ClientAiSource; personalKeyError?: { code: string; message: string } | null }>
   >({});
   const [mcqTutorLoadingId, setMcqTutorLoadingId] = useState<string | null>(null);
   const [qfTourOpen, setQfTourOpen, closeQfTour] = useFirstTimeScreenTour(
@@ -1655,10 +1656,20 @@ export function QualifierClient({
                                 if (res.ok) {
                                   const d = (await res.json()) as {
                                     source?: string;
+                                    aiSource?: ClientAiSource;
+                                    personalKeyError?: { code: string; message: string };
                                     reply?: { headline: string; analogy: string; examples: Array<{ label: string; detail: string }>; commonMistake: string };
                                   };
                                   if (d.reply) {
-                                    setMcqTutorByQ((p) => ({ ...p, [q.id]: { ...d.reply!, source: d.source } }));
+                                    setMcqTutorByQ((p) => ({
+                                      ...p,
+                                      [q.id]: {
+                                        ...d.reply!,
+                                        source: d.source,
+                                        aiSource: d.aiSource ?? (d.source === "groq" ? "cloud_pool" : "builtin"),
+                                        personalKeyError: d.personalKeyError ?? null,
+                                      },
+                                    }));
                                   }
                                 }
                               } finally {
@@ -1723,9 +1734,11 @@ export function QualifierClient({
                         <div className="rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] px-3.5 py-2.5 text-xs space-y-1">
                           <div className="flex items-center justify-between gap-2">
                             <strong className="text-[var(--ink)]">{mcqTutorByQ[q.id]!.headline}</strong>
-                            <span className="font-mono text-[10px] text-[var(--ink-3)]">
-                              {mcqTutorByQ[q.id]!.source === "groq" ? "AI Tutor" : "Guided Breakdown"}
-                            </span>
+                            <AiSourceBadge
+                              aiSource={mcqTutorByQ[q.id]!.aiSource ?? (mcqTutorByQ[q.id]!.source === "groq" ? "cloud_pool" : mcqTutorByQ[q.id]!.source === "personal_key" ? "personal_key" : "builtin")}
+                              personalKeyError={mcqTutorByQ[q.id]!.personalKeyError}
+                              compact
+                            />
                           </div>
                           <p className="text-[var(--ink-2)]">{mcqTutorByQ[q.id]!.analogy}</p>
                           {mcqTutorByQ[q.id]!.examples.map((ex) => (

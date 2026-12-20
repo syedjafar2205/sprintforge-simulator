@@ -5,7 +5,8 @@ import {
   sanitizeText,
 } from "../../../../domain/security";
 import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
-import { callConfiguredLlm } from "../../../../lib/llm-client";
+import { callConfiguredLlmDetailed } from "../../../../lib/llm-client";
+import { resolveUserAiAccess } from "../../../../lib/personal-ai-key";
 import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import {
   ensurePostgresSeededOnce,
@@ -76,6 +77,15 @@ export async function POST(request: Request) {
     let followUpQuestion = `In ${sanitizeText(body.projectName ?? ws.projectTrack.name, 80)}, what single failure mode or edge case would break your design first under 10x traffic?`;
     let followUpHint = "Discuss boundary validation, idempotency, database locks, or fallback latency.";
 
+    const aiAccess = await resolveUserAiAccess(session);
+    const metaFlags = {
+      hasPersonalKey: Boolean(aiAccess.personalKey),
+      canUseSharedHybrid: aiAccess.isPro,
+      personalKeyProvider: aiAccess.personalKey?.provider ?? null,
+    };
+    let aiSource: "personal_key" | "cloud_pool" | "builtin" = "builtin";
+    let personalKeyError: { code: string; message: string } | undefined;
+
     if (Array.isArray(body.qaPairs) && body.qaPairs.length > 0) {
       const qaText = body.qaPairs
         .slice(0, 4)
@@ -85,7 +95,7 @@ export async function POST(request: Request) {
         )
         .join("\n\n");
 
-      const llmRaw = await callConfiguredLlm({
+      const llmResult = await callConfiguredLlmDetailed({
         systemPrompt: `You are a tough yet supportive Indian Tier-1 SDE Interviewer grading a student's mock interview answers.
 Respond ONLY with valid JSON:
 {
@@ -107,11 +117,15 @@ Respond ONLY with valid JSON:
         jsonMode: true,
         tier: "deep",
         preferGroq: true,
+        userOverride: aiAccess.personalKey ?? undefined,
+        allowSharedCloudPool: aiAccess.isPro,
       });
+      aiSource = llmResult.aiSource;
+      personalKeyError = llmResult.personalKeyError;
 
-      if (llmRaw) {
+      if (llmResult.text) {
         try {
-          const stripped = llmRaw
+          const stripped = llmResult.text
             .replace(/^```(?:json)?\s*/i, "")
             .replace(/```$/i, "")
             .trim();
@@ -159,6 +173,9 @@ Respond ONLY with valid JSON:
     return NextResponse.json({
       record: saved,
       scores: listStudentInterviewScores(session.id),
+      aiSource,
+      ...metaFlags,
+      ...(personalKeyError ? { personalKeyError } : {}),
       evaluation: {
         total: finalScore,
         feedback: finalFeedback,

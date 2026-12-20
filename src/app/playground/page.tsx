@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { AiSourceBadge, type ClientAiSource } from "../../components/roleloop/AiSourceBadge";
 import {
   BookmarkPlus,
   Bug,
@@ -291,6 +292,8 @@ export default function ZeroInstallPlaygroundPage() {
     examples: Array<{ label: string; detail: string }>;
     complexityTip: string;
     source?: string;
+    aiSource?: ClientAiSource;
+    personalKeyError?: { code: string; message: string } | null;
   } | null>(null);
   const [previewMode, setPreviewMode] = useState<"mobile" | "desktop">("mobile");
   const [rightPanelTab, setRightPanelTab] = useState<"console" | "explain" | "debug">("console");
@@ -723,6 +726,9 @@ export default function ZeroInstallPlaygroundPage() {
       });
       if (res.ok) {
         const json = (await res.json()) as {
+          source?: string;
+          aiSource?: ClientAiSource;
+          personalKeyError?: { code: string; message: string };
           reply?: {
             headline: string;
             analogy: string;
@@ -732,7 +738,12 @@ export default function ZeroInstallPlaygroundPage() {
           };
         };
         if (json.reply) {
-          setAiReview(json.reply);
+          setAiReview({
+            ...json.reply,
+            source: json.source ?? json.reply.source,
+            aiSource: json.aiSource ?? (json.source === "groq" ? "cloud_pool" : "builtin"),
+            personalKeyError: json.personalKeyError ?? null,
+          });
           return;
         }
       }
@@ -1676,9 +1687,11 @@ export default function ZeroInstallPlaygroundPage() {
                     {aiReview.headline}
                   </span>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
-                      {aiReview.source === "groq" ? "AI Tutor (Free)" : "Guided Feedback"}
-                    </span>
+                    <AiSourceBadge
+                      aiSource={aiReview.aiSource ?? (aiReview.source === "groq" ? "cloud_pool" : aiReview.source === "personal_key" ? "personal_key" : "builtin")}
+                      personalKeyError={aiReview.personalKeyError}
+                      compact
+                    />
                     <button
                       type="button"
                       onClick={() => setAiReview(null)}

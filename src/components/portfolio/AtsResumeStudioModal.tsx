@@ -2,6 +2,7 @@
 
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { AiSourceBadge, type ClientAiMeta } from "../roleloop/AiSourceBadge";
 import {
   ArrowDown,
   ArrowUp,
@@ -93,6 +94,7 @@ export function AtsResumeStudioModal({
   const [jdInput, setJdInput] = useState("");
   const [selectedPresetId, setSelectedPresetId] = useState("");
   const [improvingItemId, setImprovingItemId] = useState<string | null>(null);
+  const [aiBulletMeta, setAiBulletMeta] = useState<Record<string, ClientAiMeta>>({});
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const sheetInnerRef = useRef<HTMLDivElement | null>(null);
 
@@ -347,8 +349,17 @@ export function AtsResumeStudioModal({
       });
       if (res.ok) {
         const json = (await res.json()) as {
+          aiSource?: ClientAiMeta["aiSource"];
+          personalKeyError?: ClientAiMeta["personalKeyError"];
           reply?: { analogy?: string; examples?: Array<{ detail: string }> };
         };
+        setAiBulletMeta((prev) => ({
+          ...prev,
+          [item.id]: {
+            aiSource: json.aiSource ?? "builtin",
+            personalKeyError: json.personalKeyError ?? null,
+          },
+        }));
         const improved = json.reply?.analogy?.trim();
         const extra = json.reply?.examples?.[0]?.detail?.trim();
         if (improved) {
@@ -1229,6 +1240,15 @@ export function AtsResumeStudioModal({
                           Improve Bullet (AI)
                         </button>
                       </div>
+                      {aiBulletMeta[item.id] && (
+                        <div className="pt-1">
+                          <AiSourceBadge
+                            aiSource={aiBulletMeta[item.id].aiSource}
+                            personalKeyError={aiBulletMeta[item.id].personalKeyError}
+                            compact
+                          />
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

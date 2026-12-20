@@ -7,7 +7,8 @@ import {
 } from "../../../../domain/security";
 import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
-import { callConfiguredLlm } from "../../../../lib/llm-client";
+import { callConfiguredLlmDetailed } from "../../../../lib/llm-client";
+import { resolveUserAiAccess } from "../../../../lib/personal-ai-key";
 import {
   ensurePostgresSeededOnce,
   flushPendingPgWrites,
@@ -118,6 +119,15 @@ export async function POST(request: Request) {
       Boolean(body.autoReplyType) || body.includeBotReply !== false;
     let replyMsg = null;
     let replyMode: "llm" | "builtin" = "builtin";
+    const aiAccess = await resolveUserAiAccess(session);
+    const metaFlags = {
+      hasPersonalKey: Boolean(aiAccess.personalKey),
+      canUseSharedHybrid: aiAccess.isPro,
+      personalKeyProvider: aiAccess.personalKey?.provider ?? null,
+    };
+    let aiSource: "personal_key" | "cloud_pool" | "builtin" = "builtin";
+    let personalKeyError: { code: string; message: string } | undefined;
+
     if (shouldBotReply) {
       const taskTitle = sanitizeText(
         body.taskTitle ?? ws.dailyState.todayTask?.title ?? ws.projectTrack.name,
@@ -152,7 +162,7 @@ export async function POST(request: Request) {
                   "You are Arjun, a pragmatic Senior Tech Lead inside a simulated IT sprint squad room. Reply concisely in 2-3 practical sentences with concrete implementation, SQL, or debugging guidance tied to the student's active project and task.",
               };
 
-      const aiText = await callConfiguredLlm({
+      const llmResult = await callConfiguredLlmDetailed({
         systemPrompt: persona.personaInstruction,
         userPrompt: [
           `Project: ${ws.projectTrack.name}`,
@@ -164,8 +174,12 @@ export async function POST(request: Request) {
         timeoutMs: 4200,
         maxTokens: 240,
         temperature: 0.4,
+        userOverride: aiAccess.personalKey ?? undefined,
+        allowSharedCloudPool: aiAccess.isPro,
       });
-      if (aiText) {
+      aiSource = llmResult.aiSource;
+      personalKeyError = llmResult.personalKeyError;
+      if (llmResult.text) {
         usedLlm = true;
         replyMode = "llm";
         replyMsg = postSquadMessage({
@@ -174,7 +188,7 @@ export async function POST(request: Request) {
           senderName: persona.senderName,
           roleBadge: persona.roleBadge,
           badgeColor: persona.badgeColor,
-          text: sanitizeText(aiText, 900),
+          text: sanitizeText(llmResult.text, 900),
           isAutoReply: true,
         });
       }
@@ -206,6 +220,9 @@ export async function POST(request: Request) {
       userMessage: userMsg,
       replyMessage: replyMsg,
       replyMode,
+      aiSource,
+      ...metaFlags,
+      ...(personalKeyError ? { personalKeyError } : {}),
       messages: listSquadMessages(channel),
     });
   } catch (err) {

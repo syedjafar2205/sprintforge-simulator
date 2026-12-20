@@ -25,6 +25,10 @@ export function redactLogValue(value: unknown, depth = 0): unknown {
     return trimmed
       .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, "Bearer [REDACTED]")
       .replace(/\b(rzp_(?:live|test)_[A-Za-z0-9]+)\b/g, "[REDACTED_KEY]")
+      .replace(/\b(gsk_[A-Za-z0-9_-]{12,})\b/g, "[REDACTED_KEY]")
+      .replace(/\b(AIza[A-Za-z0-9_-]{12,})\b/g, "[REDACTED_KEY]")
+      .replace(/\b(sk-or-(?:v1-)?[A-Za-z0-9_-]{12,})\b/g, "[REDACTED_KEY]")
+      .replace(/\b(sk-[A-Za-z0-9_-]{16,})\b/g, "[REDACTED_KEY]")
       .replace(/\b(v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)\b/g, "[REDACTED_SESSION]");
   }
   if (typeof value === "number" || typeof value === "boolean") return value;

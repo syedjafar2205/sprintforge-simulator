@@ -11,6 +11,7 @@ import {
   Copy,
   GripHorizontal,
   History,
+  KeyRound,
   Maximize2,
   MessageSquarePlus,
   Minimize2,
@@ -19,6 +20,20 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import {
+  AI_KEY_UPDATED_EVENT,
+  dispatchOpenAiKeyModal,
+  type PersonalAiKeyMetaClient,
+} from "./PersonalAiKeyModal";
+import {
+  generateWithBrowserLlm,
+  getBrowserLlmStatus,
+  loadBrowserLlm,
+  subscribeBrowserLlmStatus,
+  unloadBrowserLlm,
+  type BrowserLlmStatus,
+} from "../../lib/browser-llm";
+import { AiSourceBadge, type ClientAiSource } from "./AiSourceBadge";
 import {
   answerHelpQuestion,
   getQuickHelpChipsForPath,
@@ -36,6 +51,8 @@ interface ChatTurn {
   id: string;
   question?: string;
   reply: HelpReply;
+  aiSource?: ClientAiSource;
+  personalKeyError?: { code: string; message: string } | null;
 }
 
 interface ChatThread {
@@ -122,6 +139,14 @@ export function RoleLoopGuideAgent({
   const [viewport, setViewport] = useState<GuideViewportSize>({ width: 1280, height: 800 });
   const [query, setQuery] = useState("");
   const [thinking, setThinking] = useState(false);
+  const [keyMeta, setKeyMeta] = useState<PersonalAiKeyMetaClient>({
+    configured: false,
+    provider: null,
+    maskedHint: null,
+    updatedAt: null,
+  });
+  const [browserLlm, setBrowserLlm] = useState<BrowserLlmStatus>(() => getBrowserLlmStatus());
+  const [enginePref, setEnginePref] = useState<"auto" | "browser">("auto");
   const [threads, setThreads] = useState<ChatThread[]>(() => [
     createWelcomeThread(pathname, userContext),
   ]);
@@ -202,6 +227,31 @@ export function RoleLoopGuideAgent({
     window.addEventListener("resize", syncViewport);
     return () => window.removeEventListener("resize", syncViewport);
   }, []);
+
+  useEffect(() => {
+    const unsub = subscribeBrowserLlmStatus(setBrowserLlm);
+    return unsub;
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    fetch("/api/ai-key", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: PersonalAiKeyMetaClient | null) => {
+        if (active && data) setKeyMeta(data);
+      })
+      .catch(() => {});
+    const onUpdated = (ev: Event) => {
+      const custom = ev as CustomEvent<PersonalAiKeyMetaClient>;
+      if (custom.detail) setKeyMeta(custom.detail);
+    };
+    window.addEventListener(AI_KEY_UPDATED_EVENT, onUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener(AI_KEY_UPDATED_EVENT, onUpdated);
+    };
+  }, [open]);
 
   useEffect(() => {
     if (!activeThreadId && threads[0]?.id) {
@@ -316,13 +366,22 @@ export function RoleLoopGuideAgent({
     });
   }
 
-  function appendTurnToThread(targetThreadId: string, question: string, reply: HelpReply) {
+  function appendTurnToThread(
+    targetThreadId: string,
+    question: string,
+    reply: HelpReply,
+    aiSource?: ClientAiSource,
+    personalKeyError?: { code: string; message: string } | null
+  ) {
     const turnId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     setThreads((prev) =>
       prev.map((th) => {
         if (th.id !== targetThreadId) return th;
         const isDefaultTitle = th.title === "New Help Chat";
-        const nextTurns = [...th.turns.slice(-11), { id: turnId, question, reply }];
+        const nextTurns = [
+          ...th.turns.slice(-11),
+          { id: turnId, question, reply, aiSource, personalKeyError },
+        ];
         return {
           ...th,
           title: isDefaultTitle ? question.slice(0, 42) : th.title,
@@ -358,9 +417,46 @@ export function RoleLoopGuideAgent({
         }),
       });
       if (res.ok) {
-        const json = (await res.json()) as { reply?: HelpReply };
+        const json = (await res.json()) as {
+          reply?: HelpReply;
+          aiSource?: ClientAiSource;
+          personalKeyError?: { code: string; message: string };
+        };
         if (json.reply) {
-          appendTurnToThread(targetId, clean, json.reply);
+          let finalReply = json.reply;
+          let finalSource: ClientAiSource = json.aiSource ?? (json.reply.mode === "llm" ? "cloud_pool" : "builtin");
+
+          // Tier 2 Pro-only in-browser WebGPU fallback when cloud pool fell back to builtin
+          if (
+            userContext?.isPro &&
+            finalSource === "builtin" &&
+            enginePref === "browser" &&
+            browserLlm.ready
+          ) {
+            const localGen = await generateWithBrowserLlm({
+              isPro: true,
+              systemPrompt:
+                "You are RoleLoop AI Copilot. Answer concisely in 2-4 crisp sentences for a software engineering student.",
+              userPrompt: `Page: ${pathname}\nQuestion: ${clean}`,
+            });
+            if (localGen) {
+              finalReply = {
+                ...finalReply,
+                title: clean.slice(0, 64),
+                answer: localGen,
+                mode: "llm",
+              };
+              finalSource = "browser_llm";
+            }
+          }
+
+          appendTurnToThread(
+            targetId,
+            clean,
+            finalReply,
+            finalSource,
+            json.personalKeyError ?? null
+          );
           return;
         }
       }
@@ -370,7 +466,7 @@ export function RoleLoopGuideAgent({
       setThinking(false);
     }
 
-    appendTurnToThread(targetId, clean, instantLocal);
+    appendTurnToThread(targetId, clean, instantLocal, "builtin");
   }
 
   const placement = computeGuidePopupPlacement({ pos, viewport, expanded });
@@ -422,6 +518,19 @@ export function RoleLoopGuideAgent({
             <div className="flex items-center gap-1 shrink-0">
               <button
                 type="button"
+                onClick={dispatchOpenAiKeyModal}
+                aria-label="Manage personal AI API key"
+                title={keyMeta.configured ? "Update Personal AI Key" : "Add Free Personal AI Key"}
+                className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                  keyMeta.configured
+                    ? "border-[#12804a]/45 bg-[#12804a]/10 text-[#12804a]"
+                    : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
+                }`}
+              >
+                <KeyRound className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
                 onClick={() => setShowThreads((s) => !s)}
                 aria-label="Toggle chat history"
                 title="Past chats"
@@ -464,6 +573,83 @@ export function RoleLoopGuideAgent({
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
+          </div>
+
+          {/* Compact AI Engine Status Bar (BYOK / Pro Hybrid Cloud / WebGPU) */}
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-1.5 border-b border-[var(--line-soft)] bg-[var(--paper-2)] px-3 py-1.5 text-[10px]">
+            {keyMeta.configured ? (
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#12804a]/40 bg-[#12804a]/10 px-2 py-0.5 font-mono font-bold text-[#12804a] dark:text-emerald-300 truncate">
+                  <KeyRound className="h-2.5 w-2.5 shrink-0" />
+                  Your Key ({keyMeta.provider === "gemini" ? "Gemini" : keyMeta.provider === "openrouter" ? "OpenRouter" : keyMeta.provider === "openai" ? "OpenAI" : "Groq"})
+                </span>
+                <button
+                  type="button"
+                  onClick={dispatchOpenAiKeyModal}
+                  className="font-bold text-[var(--accent)] hover:underline cursor-pointer shrink-0"
+                >
+                  Update Key
+                </button>
+              </div>
+            ) : userContext?.isPro ? (
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2 py-0.5 font-mono font-bold text-[var(--accent)] shrink-0">
+                  <Sparkles className="h-2.5 w-2.5" />
+                  Auto Hybrid Cloud
+                </span>
+                <button
+                  type="button"
+                  onClick={dispatchOpenAiKeyModal}
+                  className="font-bold text-[var(--ink-2)] hover:text-[var(--accent)] underline cursor-pointer shrink-0"
+                >
+                  + Key
+                </button>
+                {browserLlm.supported && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (browserLlm.ready) {
+                        void unloadBrowserLlm();
+                        setEnginePref("auto");
+                      } else {
+                        setEnginePref("browser");
+                        void loadBrowserLlm({ isPro: true });
+                      }
+                    }}
+                    className="rounded-full border border-[var(--line-mid)] bg-[var(--surface)] px-2 py-0.5 font-bold text-[var(--ink-2)] hover:border-[var(--accent)] cursor-pointer shrink-0"
+                  >
+                    {browserLlm.loading
+                      ? `WebGPU ${browserLlm.progress}%`
+                      : browserLlm.ready
+                        ? "Unload WebGPU"
+                        : "WebGPU AI"}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-2 w-full min-w-0">
+                <button
+                  type="button"
+                  onClick={dispatchOpenAiKeyModal}
+                  className="inline-flex items-center gap-1 font-bold text-[var(--accent)] hover:underline cursor-pointer truncate"
+                >
+                  <KeyRound className="h-3 w-3 shrink-0" />
+                  Built-in Guide · Add Free AI Key
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenPricing}
+                  className="shrink-0 rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2 py-0.5 font-bold text-[var(--accent)] hover:bg-[var(--accent)]/20 cursor-pointer"
+                >
+                  Upgrade
+                </button>
+              </div>
+            )}
+            {userContext?.isPro && browserLlm.error && (
+              <p className="w-full text-[9.5px] text-amber-700 dark:text-amber-300 leading-snug">
+                {browserLlm.error}
+              </p>
+            )}
           </div>
 
           {showThreads ? (
@@ -589,6 +775,16 @@ export function RoleLoopGuideAgent({
                             <p className="text-[11.5px] font-medium text-[var(--ink)] leading-relaxed whitespace-pre-line">
                               {renderRichText(turn.reply.answer)}
                             </p>
+                          )}
+
+                          {turn.question && (turn.aiSource || turn.personalKeyError) && (
+                            <div className="pt-0.5">
+                              <AiSourceBadge
+                                aiSource={turn.aiSource ?? (turn.reply.mode === "llm" ? "cloud_pool" : "builtin")}
+                                personalKeyError={turn.personalKeyError}
+                                compact
+                              />
+                            </div>
                           )}
 
                           {turn.reply.codeExample && (

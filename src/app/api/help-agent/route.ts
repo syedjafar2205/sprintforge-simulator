@@ -7,10 +7,12 @@ import {
   type HelpReply,
   type HelpUserContext,
 } from "../../../domain/help-agent";
-import { getUserPlanStatus } from "../../../domain/plans";
 import { parseBoundedJson, readVerifiedSessionFromRequest } from "../../../domain/security";
-import { callConfiguredLlm } from "../../../lib/llm-client";
-import { hydrateUserByIdFromPostgres } from "../../../repositories/store";
+import { callConfiguredLlmDetailed, type LlmCallResult } from "../../../lib/llm-client";
+import {
+  resolveUserAiAccess,
+  type PersonalAiProvider,
+} from "../../../lib/personal-ai-key";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -58,8 +60,12 @@ async function queryExternalLlm(
   message: string,
   pathname: string,
   ctx?: HelpUserContext,
-  history?: Array<{ question?: string; title?: string }>
-): Promise<HelpReply | null> {
+  history?: Array<{ question?: string; title?: string }>,
+  access?: {
+    isPro: boolean;
+    personalKey: { provider: PersonalAiProvider; apiKey: string } | null;
+  }
+): Promise<{ reply: HelpReply | null; llmResult: LlmCallResult }> {
 
   const userPrompt = [
     `Current page: ${pathname}`,
@@ -78,19 +84,22 @@ async function queryExternalLlm(
     .filter(Boolean)
     .join("\n");
 
-  try {
-    const rawJsonText = await callConfiguredLlm({
-      systemPrompt: SYSTEM_PROMPT,
-      userPrompt,
-      timeoutMs: 6000,
-      maxTokens: 900,
-      temperature: 0.35,
-      jsonMode: true,
-      tier: "fast",
-      preferGroq: true,
-    });
+  const llmResult = await callConfiguredLlmDetailed({
+    systemPrompt: SYSTEM_PROMPT,
+    userPrompt,
+    timeoutMs: 6000,
+    maxTokens: 900,
+    temperature: 0.35,
+    jsonMode: true,
+    tier: "fast",
+    preferGroq: true,
+    userOverride: access?.personalKey ?? undefined,
+    allowSharedCloudPool: Boolean(access?.isPro),
+  });
 
-    if (!rawJsonText) return null;
+  try {
+    const rawJsonText = llmResult.text;
+    if (!rawJsonText) return { reply: null, llmResult };
     const stripped = rawJsonText
       .replace(/^```(?:json)?\s*/i, "")
       .replace(/```$/i, "")
@@ -113,7 +122,9 @@ async function queryExternalLlm(
       typeof parsed.answer === "string" && parsed.answer.trim().length > 0
         ? parsed.answer.trim().slice(0, 1200)
         : undefined;
-    if (!parsed.title?.trim() || (steps.length === 0 && !answerText)) return null;
+    if (!parsed.title?.trim() || (steps.length === 0 && !answerText)) {
+      return { reply: null, llmResult };
+    }
 
     const codeExample =
       parsed.codeExample &&
@@ -135,16 +146,19 @@ async function queryExternalLlm(
       : undefined;
 
     return {
-      title: parsed.title.trim().slice(0, 140),
-      answer: answerText,
-      steps,
-      codeExample,
-      followUps,
-      actions: buildActionsForRoute(parsed.suggestedRoute),
-      mode: "llm",
+      reply: {
+        title: parsed.title.trim().slice(0, 140),
+        answer: answerText,
+        steps,
+        codeExample,
+        followUps,
+        actions: buildActionsForRoute(parsed.suggestedRoute),
+        mode: "llm",
+      },
+      llmResult,
     };
   } catch {
-    return null;
+    return { reply: null, llmResult };
   }
 }
 
@@ -179,20 +193,14 @@ export async function POST(request: Request) {
 
   const message = (parsed.data.message ?? "").trim().slice(0, 500);
   const pathname = (parsed.data.pathname ?? "/").trim().slice(0, 120);
-  const dbUser =
-    session.type === "student"
-      ? await hydrateUserByIdFromPostgres(session.id)
-      : undefined;
-  const serverIsPro = dbUser
-    ? getUserPlanStatus(dbUser).hasProAccess
-    : session.planState === "pro";
-  const effectiveIsPro = Boolean(serverIsPro);
+  const aiAccess = await resolveUserAiAccess(session);
+  const effectiveIsPro = aiAccess.isPro;
   const ctx: HelpUserContext = {
     ...(parsed.data.context ?? {}),
     isPro: effectiveIsPro,
   };
 
-  // Try real LLM first when configured (skipping trivial greetings so greetings stay instant)
+  // Priority 1: Personal API Key (Free & Pro) -> Priority 2: Shared Cloud Pool (Pro only) -> Priority 3: Built-in
   const localReply = applyProFilterToReply(
     answerHelpQuestion(message, pathname, ctx),
     effectiveIsPro
@@ -200,20 +208,49 @@ export async function POST(request: Request) {
   const isSimpleGreeting =
     /^(hi+|hello+|hey+|thanks|thank you|ok|bye)[!.]*$/i.test(message);
 
-  if (!isSimpleGreeting) {
-    const llmReply = await queryExternalLlm(
+  const metaFlags = {
+    hasPersonalKey: Boolean(aiAccess.personalKey),
+    canUseSharedHybrid: effectiveIsPro,
+    personalKeyProvider: aiAccess.personalKey?.provider ?? null,
+  };
+
+  if (!isSimpleGreeting && (aiAccess.personalKey || effectiveIsPro)) {
+    const { reply: llmReply, llmResult } = await queryExternalLlm(
       message,
       pathname,
       ctx,
-      parsed.data.history
+      parsed.data.history,
+      aiAccess
     );
     if (llmReply) {
       return NextResponse.json(
-        { reply: applyProFilterToReply(llmReply, effectiveIsPro) },
+        {
+          reply: applyProFilterToReply(llmReply, effectiveIsPro),
+          aiSource: llmResult.aiSource,
+          provider: llmResult.provider ?? null,
+          ...metaFlags,
+          ...(llmResult.personalKeyError ? { personalKeyError: llmResult.personalKeyError } : {}),
+        },
         { headers: NO_STORE }
       );
     }
+    return NextResponse.json(
+      {
+        reply: localReply,
+        aiSource: "builtin",
+        ...metaFlags,
+        ...(llmResult.personalKeyError ? { personalKeyError: llmResult.personalKeyError } : {}),
+      },
+      { headers: NO_STORE }
+    );
   }
 
-  return NextResponse.json({ reply: localReply }, { headers: NO_STORE });
+  return NextResponse.json(
+    {
+      reply: localReply,
+      aiSource: "builtin",
+      ...metaFlags,
+    },
+    { headers: NO_STORE }
+  );
 }

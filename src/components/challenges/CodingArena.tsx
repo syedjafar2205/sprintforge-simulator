@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { AiSourceBadge, type ClientAiSource } from "../roleloop/AiSourceBadge";
 import {
   ArrowLeft,
   ArrowRight,
@@ -181,6 +182,8 @@ interface ArenaAiTutorReply {
   commonMistake: string;
   complexityTip: string;
   source?: string;
+  aiSource?: ClientAiSource;
+  personalKeyError?: { code: string; message: string } | null;
 }
 
 interface OaFinalReport {
@@ -733,11 +736,21 @@ export function CodingArena({
         }),
       });
       if (res.ok) {
-        const data = (await res.json()) as { source?: string; reply?: ArenaAiTutorReply };
+        const data = (await res.json()) as {
+          source?: string;
+          aiSource?: ClientAiSource;
+          personalKeyError?: { code: string; message: string };
+          reply?: ArenaAiTutorReply;
+        };
         if (data.reply) {
           setAiTutorByQ((prev) => ({
             ...prev,
-            [q.id]: { ...data.reply!, source: data.source },
+            [q.id]: {
+              ...data.reply!,
+              source: data.source,
+              aiSource: data.aiSource ?? (data.source === "groq" ? "cloud_pool" : "builtin"),
+              personalKeyError: data.personalKeyError ?? null,
+            },
           }));
           return;
         }
@@ -1920,9 +1933,11 @@ export function CodingArena({
                   <div className="rounded-[var(--r-sm)] border-l-4 border-[var(--accent)] bg-[var(--paper-2)] p-3 space-y-1.5 text-xs">
                     <div className="flex flex-wrap items-center justify-between gap-1">
                       <strong className="text-[var(--ink)]">{aiTutorReply.headline}</strong>
-                      <span className="font-mono text-[9.5px] font-bold text-[var(--ink-3)]">
-                        {aiTutorReply.source === "groq" ? "AI Tutor" : "Guided Breakdown"}
-                      </span>
+                      <AiSourceBadge
+                        aiSource={aiTutorReply.aiSource ?? (aiTutorReply.source === "groq" ? "cloud_pool" : aiTutorReply.source === "personal_key" ? "personal_key" : "builtin")}
+                        personalKeyError={aiTutorReply.personalKeyError}
+                        compact
+                      />
                     </div>
                     <p className="text-[var(--ink-2)] leading-relaxed">{aiTutorReply.analogy}</p>
                     {aiTutorReply.examples.map((ex) => (
@@ -2186,9 +2201,11 @@ export function CodingArena({
                     <Sparkles className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
                     {aiTutorReply.headline}
                   </span>
-                  <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
-                    {aiTutorReply.source === "groq" ? "AI Tutor" : "Guided Breakdown"}
-                  </span>
+                  <AiSourceBadge
+                    aiSource={aiTutorReply.aiSource ?? (aiTutorReply.source === "groq" ? "cloud_pool" : aiTutorReply.source === "personal_key" ? "personal_key" : "builtin")}
+                    personalKeyError={aiTutorReply.personalKeyError}
+                    compact
+                  />
                 </div>
                 <p className="text-xs text-[var(--ink-2)] leading-relaxed">{aiTutorReply.analogy}</p>
                 <div className="space-y-1">

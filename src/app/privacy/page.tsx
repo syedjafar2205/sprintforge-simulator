@@ -58,12 +58,12 @@ const PRIVACY_SECTIONS: PrivacySection[] = [
     num: "02",
     title: "Personal BYOK AI Keys",
     body: [
-      "RoleLoop lets students optionally connect their own Bring-Your-Own-Key (BYOK) API keys for Groq, Gemini, OpenRouter, or OpenAI to power in-workspace AI guidance.",
+      "RoleLoop lets students optionally connect their own Bring-Your-Own-Key (BYOK) API keys for Google Gemini, NVIDIA NIM, Groq, OpenRouter, or OpenAI to power in-workspace AI guidance and RoleLoop AI Studio.",
     ],
     bullets: [
       "Every BYOK key is encrypted at rest using AES-256-GCM before storage and is strictly isolated per student account.",
       "Stored keys are never returned in plaintext to the browser, API responses, logs, or other users after saving.",
-      "When you ask an AI question using your connected key, RoleLoop decrypts it transiently in memory solely to forward your request to your chosen AI provider (Groq, Gemini, OpenRouter, or OpenAI).",
+      "When you ask an AI question using your connected key, RoleLoop decrypts it transiently in memory solely to forward your request to your chosen AI provider (Google Gemini, NVIDIA NIM, Groq, OpenRouter, or OpenAI).",
       "RoleLoop does not share your personal API key across accounts or use it for background training. You can replace or permanently remove your key anytime from your settings.",
     ],
   },
@@ -97,8 +97,8 @@ const PRIVACY_SECTIONS: PrivacySection[] = [
         .
       </>,
       <>
-        <strong>Resend / SMTP Email Relay</strong> — Transactional delivery of 6-digit OTP
-        verification codes, password resets, and critical account notices.
+        <strong>Resend / Brevo / SMTP Email Relay</strong> — Transactional delivery (with automatic
+        failover) of 6-digit OTP verification codes, password resets, and critical account notices.
       </>,
       <>
         <strong>jsDelivr CDN</strong> — Serves open-source browser WebAssembly runtimes (Pyodide,
@@ -111,6 +111,12 @@ const PRIVACY_SECTIONS: PrivacySection[] = [
       <>
         <strong>Google / GitHub OAuth (Optional)</strong> — Used only when you choose to sign in
         via Google or GitHub instead of email and password.
+      </>,
+      <>
+        <strong>Self-Hosted Typography</strong> — Web fonts (<code>Inter</code> and{" "}
+        <code>JetBrains Mono</code>) are bundled directly at build time via{" "}
+        <code>next/font/google</code> so browsers do not ping external Google Fonts servers at
+        runtime.
       </>,
       "Public portfolio views (/portfolio/<handle>) and campus recruiter boards (/recruiter/<batch>) expose only verified learning proofs and student portfolio identifiers configured for showcase.",
     ],

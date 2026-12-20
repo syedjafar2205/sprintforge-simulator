@@ -831,7 +831,7 @@ export function LaunchExperience({
                       muted
                       loop
                       playsInline
-                      preload="auto"
+                      preload="metadata"
                       disablePictureInPicture
                       disableRemotePlayback
                       aria-label="Inside RoleLoop Live Walkthrough"

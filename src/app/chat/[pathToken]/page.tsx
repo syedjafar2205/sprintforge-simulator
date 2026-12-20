@@ -1,10 +1,18 @@
 import React from "react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { LiveAgentChatView } from "../../../components/workflows/LiveAgentChatView";
 import { issueWorkflowUiToken } from "../../../domain/workflows/public-ui-token";
 import { lookupPublishedFormByPathToken } from "../../../repositories/workflow-store";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Live AI Agent Chat — RoleLoop",
+  description:
+    "Interactive published AI workflow chat endpoint hosted on RoleLoop.",
+  robots: { index: false, follow: false },
+};
 
 export default async function PublicWorkflowChatPage({
   params,

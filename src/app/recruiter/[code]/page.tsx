@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, Label } from "../../../components/roleloop/ui";
 import { RecruiterShortlistClient } from "../../../components/recruiter/RecruiterShortlistClient";
@@ -6,6 +7,19 @@ import {
   getRecruiterShortlistByCode,
   hydrateInstitutionFromPostgres,
 } from "../../../repositories/store";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ code: string }>;
+}): Promise<Metadata> {
+  const { code } = await params;
+  const cleanCode = decodeURIComponent(code || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 40) || "Campus";
+  return {
+    title: `${cleanCode} Recruiter Shortlist | RoleLoop`,
+    description: `Rank verified RoleLoop campus cohort candidates from ${cleanCode} by completed sprint tasks, coding proofs, and job description match.`,
+  };
+}
 
 export default async function RecruiterShortlistPage({
   params,

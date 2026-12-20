@@ -23,7 +23,10 @@ export async function generateMetadata({
   const { trackId } = await params;
   const meta = VISUAL_TRACK_CATALOG.find((t) => t.id === trackId);
   if (!meta) {
-    return { title: "Track Not Found | RoleLoop" };
+    return {
+      title: "Track Not Found | RoleLoop",
+      description: "The requested visual learning track could not be found. Browse all 18 interactive RoleLoop courses.",
+    };
   }
   return {
     title: `${meta.name} Visual Course (${meta.lessonCount} Lessons) | RoleLoop`,

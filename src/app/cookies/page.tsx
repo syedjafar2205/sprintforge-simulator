@@ -53,6 +53,30 @@ const STORAGE_KEYS = [
     duration: "Until cleared",
   },
   {
+    name: "roleloop_sidebar_collapsed_sections",
+    type: "localStorage",
+    category: "Preference",
+    purpose:
+      "Remembers which sidebar groups (AI Suite, Learn, Practice, Get Hired) you expanded or collapsed.",
+    duration: "Until cleared",
+  },
+  {
+    name: "roleloop_ai_studio_threads_v1",
+    type: "localStorage",
+    category: "Functional",
+    purpose:
+      "Stores your saved RoleLoop AI Studio project conversation threads locally in your browser (never includes raw API keys).",
+    duration: "Until deleted / cleared",
+  },
+  {
+    name: "roleloop_pwa_installed",
+    type: "localStorage",
+    category: "Preference",
+    purpose:
+      "Hides the install-app button once you have installed RoleLoop on your home screen or desktop.",
+    duration: "Until cleared",
+  },
+  {
     name: "roleloop_user",
     type: "localStorage",
     category: "Functional",

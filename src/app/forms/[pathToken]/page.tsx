@@ -1,10 +1,18 @@
 import React from "react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { HostedFormView } from "../../../components/workflows/HostedFormView";
 import { issueWorkflowUiToken } from "../../../domain/workflows/public-ui-token";
 import { lookupPublishedFormByPathToken } from "../../../repositories/workflow-store";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Hosted Workflow Form — RoleLoop",
+  description:
+    "Submit input to trigger a published RoleLoop automated workflow.",
+  robots: { index: false, follow: false },
+};
 
 export default async function PublicWorkflowFormPage({
   params,

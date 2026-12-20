@@ -156,12 +156,21 @@ export default function PressPage() {
             </div>
           </div>
 
-          <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--canvas)] p-4 flex items-center gap-3 text-xs font-medium text-[var(--ink-2)]">
-            <Sparkles className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-            <span>
-              Usage note: Preserve generous clear space around the RoleLoop emblem and avoid altering
-              the cobalt/yellow two-tone wordmark contrast.
-            </span>
+          <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--canvas)] p-4 flex items-start gap-3 text-xs font-medium text-[var(--ink-2)]">
+            <Sparkles className="h-4 w-4 shrink-0 text-[var(--accent)] mt-0.5" />
+            <div className="space-y-1">
+              <p>
+                Usage note: Preserve generous clear space around the RoleLoop emblem and avoid altering
+                the cobalt/yellow two-tone wordmark contrast.
+              </p>
+              <p className="text-[11px] text-[var(--ink-3)]">
+                <strong>Open-Source &amp; Media Licensing:</strong> Typography uses{" "}
+                <code>Inter</code> and <code>JetBrains Mono</code> (SIL Open Font License 1.1,
+                self-hosted via <code>next/font/google</code>). UI icons use{" "}
+                <code>lucide-react</code> (ISC License). All RoleLoop logos, isometric diagrams,
+                stickers, and product walkthrough media are original RoleLoop assets.
+              </p>
+            </div>
           </div>
         </section>
       </div>

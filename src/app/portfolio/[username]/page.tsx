@@ -1,4 +1,5 @@
 import React from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { ShieldCheck, Lock, CheckCircle2 } from "lucide-react";
@@ -18,6 +19,19 @@ import {
   hydratePortfolioByUsernameFromPostgres,
 } from "../../../repositories/store";
 import { listPublishedWorkflowDemosForTenant } from "../../../repositories/workflow-store";
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ username: string }>;
+}): Promise<Metadata> {
+  const { username } = await params;
+  const cleanHandle = decodeURIComponent(username || "").replace(/[^a-zA-Z0-9._-]/g, "").slice(0, 40) || "Student";
+  return {
+    title: `@${cleanHandle} — Verified Engineering Portfolio | RoleLoop`,
+    description: `Inspect verified engineering deliverables, coding challenge proofs, SQL & API work, and ATS readiness metrics for @${cleanHandle} on RoleLoop.`,
+  };
+}
 
 export default async function PortfolioPage({
   params,

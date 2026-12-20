@@ -28,6 +28,8 @@ import {
   Sparkles,
   Trophy,
   Users,
+  Volume2,
+  VolumeX,
   Wrench,
   X,
 } from "lucide-react";
@@ -173,6 +175,7 @@ export function LaunchExperience({
   const [demoVideoOpen, setDemoVideoOpen] = useState(false);
   const [heroControlsVisible, setHeroControlsVisible] = useState(false);
   const [heroVideoPlaying, setHeroVideoPlaying] = useState(true);
+  const [heroVideoMuted, setHeroVideoMuted] = useState(true);
   const heroVideoRef = useRef<HTMLVideoElement>(null);
   const heroUserPausedRef = useRef(false);
   const heroPausedByModalRef = useRef(false);
@@ -264,6 +267,22 @@ export function LaunchExperience({
       heroUserPausedRef.current = true;
       vid.pause();
       setHeroVideoPlaying(false);
+    }
+  }
+
+  function handleToggleHeroMute(e: React.MouseEvent) {
+    e.stopPropagation();
+    setHeroControlsVisible(true);
+    const vid = heroVideoRef.current;
+    if (!vid) return;
+    const nextMuted = !vid.muted;
+    vid.muted = nextMuted;
+    setHeroVideoMuted(nextMuted);
+    if (!nextMuted && vid.paused) {
+      heroUserPausedRef.current = false;
+      const p = vid.play();
+      if (p && typeof p.catch === "function") p.catch(() => {});
+      setHeroVideoPlaying(true);
     }
   }
 
@@ -828,16 +847,17 @@ export function LaunchExperience({
                       src="/demo-walkthrough.mp4"
                       poster="/demo-poster.jpg"
                       autoPlay
-                      muted
+                      muted={heroVideoMuted}
                       loop
                       playsInline
                       preload="metadata"
                       disablePictureInPicture
                       disableRemotePlayback
-                      aria-label="Inside RoleLoop Live Walkthrough"
+                      aria-label="Inside RoleLoop 4K Launch Walkthrough"
                       onPlay={() => setHeroVideoPlaying(true)}
                       onPause={() => setHeroVideoPlaying(false)}
-                      className="rl-hero-inline-video w-full aspect-video max-h-[56svh] sm:max-h-[68svh] object-contain block bg-[#0F1020]"
+                      onVolumeChange={(e) => setHeroVideoMuted(e.currentTarget.muted)}
+                      className="rl-hero-inline-video w-full aspect-video max-h-[56svh] sm:max-h-[68svh] object-contain block bg-[#070913]"
                     />
                     {heroControlsVisible && (
                       <div
@@ -868,13 +888,26 @@ export function LaunchExperience({
                         >
                           <RotateCcw className="h-3 w-3 shrink-0" />
                         </button>
+                        <button
+                          type="button"
+                          onClick={handleToggleHeroMute}
+                          aria-label={heroVideoMuted ? "Unmute calm soundtrack" : "Mute walkthrough audio"}
+                          title={heroVideoMuted ? "Turn calm sound on" : "Mute sound"}
+                          className="inline-flex h-9 w-9 sm:h-6 sm:w-6 items-center justify-center rounded-full border border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink)] hover:bg-[#EEF2FF] hover:text-[#4F46E5] dark:hover:bg-[#312E81]/60 dark:hover:text-[#C7D2FE] cursor-pointer transition-colors"
+                        >
+                          {heroVideoMuted ? (
+                            <VolumeX className="h-3 w-3 shrink-0" />
+                          ) : (
+                            <Volume2 className="h-3 w-3 shrink-0" />
+                          )}
+                        </button>
                       </div>
                     )}
                   </div>
 
                   <div className="border-t border-[var(--line-mid)] bg-[var(--paper-2)] px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-[var(--ink-2)]">
                     <span className="leading-snug">
-                      Visual Hub · 176 AI Lessons · AI Workflows · System Design Sim · 125 Projects · Qualifier · ATS Portfolio
+                      4K · 18 Visual Tracks · AI Studio &amp; Key Ring · Workflows · 125 Projects · Mobile PWA
                     </span>
                     <button
                       type="button"
@@ -1749,7 +1782,7 @@ export function LaunchExperience({
                   Inside RoleLoop
                 </Mark>
                 <span className="text-xs sm:text-sm font-bold text-[var(--ink)] truncate">
-                  Visual Hub → AI &amp; Agents → AI Workflows → Coding Arena → My Work → Portfolio
+                  Visual Hub → AI Studio → AI Workflows → Browser IDE → 125 Projects → Mobile PWA
                 </span>
               </div>
               <button
@@ -1762,7 +1795,7 @@ export function LaunchExperience({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="bg-[#0F1020] flex-1 min-h-0 flex items-center justify-center overflow-hidden">
+            <div className="bg-[#070913] flex-1 min-h-0 flex items-center justify-center overflow-hidden">
               <video
                 src="/demo-walkthrough.mp4"
                 poster="/demo-poster.jpg"
@@ -1774,17 +1807,17 @@ export function LaunchExperience({
                 preload="metadata"
                 disableRemotePlayback
                 aria-label="RoleLoop Demo Walkthrough Video"
-                className="w-full h-full max-h-[68dvh] aspect-video object-contain block bg-[#0F1020]"
+                className="w-full h-full max-h-[68dvh] aspect-video object-contain block bg-[#070913]"
               />
             </div>
             <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3 border-t border-[var(--line-mid)] bg-[var(--paper-2)] px-3 sm:px-4 py-2.5 shrink-0">
               <p className="text-[11px] sm:text-xs font-semibold text-[var(--ink-2)]">
-                Recorded live in RoleLoop — 57s 4K 60fps walkthrough. Track 1 (57 SQL lessons) &amp; Project 1 Days 1–5 are free.
+                42s True 4K (3840×2160) film with calm ambient sound — unmute to listen. Track 1 (57 SQL lessons) &amp; Project 1 Days 1–5 are free.
               </p>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <a
                   href="/demo-walkthrough.mp4"
-                  download="RoleLoop-Launch-4K-60fps.mp4"
+                  download="RoleLoop-Launch-4K.mp4"
                   className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 h-8 text-xs font-bold text-[var(--ink)] hover:bg-[#EEF2FF] hover:text-[#4F46E5] hover:border-[#4F46E5]/30 dark:hover:bg-[#312E81]/50 dark:hover:text-[#C7D2FE] transition-colors no-underline"
                 >
                   <Download className="h-3.5 w-3.5 shrink-0" />

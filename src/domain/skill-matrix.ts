@@ -48,27 +48,27 @@ export function computeEvidenceSkillMatrix(
 ): EvidenceSkillMatrixResult {
   const topics = input.masteredTopicIds ?? [];
 
-  const sqlLessons = countTopicsMatching(topics, /^(sql|data_eng|db)/i);
-  const dsaLessons = countTopicsMatching(topics, /^(algo|java|python|dsa)/i);
-  const backendLessons = countTopicsMatching(topics, /^(backend|api|node|js_react)/i);
-  const gitLessons = countTopicsMatching(topics, /^(git|devops|linux|cloud)/i);
-  const qaSecLessons = countTopicsMatching(topics, /^(qa|sec|cyber|test)/i);
-  const sysDesignLessons = countTopicsMatching(topics, /^(sd-|sysdesign|core_cs)/i);
-  const aiLessons = countTopicsMatching(topics, /^(ai-|agent|llm|rag)/i);
+  const sqlLessons = countTopicsMatching(topics, /^(sql|de-|data_eng|db)/i);
+  const dsaLessons = countTopicsMatching(topics, /^(algo|java|py-|python|dsa)/i);
+  const backendLessons = countTopicsMatching(topics, /^(be-|backend|api|node|js-|ts-|react-|js_react)/i);
+  const gitLessons = countTopicsMatching(topics, /^(git|devops|linux|cl-|cloud)/i);
+  const qaSecLessons = countTopicsMatching(topics, /^(qa|sec|cy-|cyber|test)/i);
+  const sysDesignLessons = countTopicsMatching(topics, /^(sd-|sysdesign|cs-|core_cs)/i);
+  const aiLessons = countTopicsMatching(topics, /^(ai-|aiac-|aiops-|agm-|agmcp-|advm-|adv-|ops-|story-|agent|ml-|llm-|rag)/i);
 
   const skills: SkillCompetencyItem[] = [
     {
       id: "sql-databases",
       label: "SQL & Databases",
       level:
-        sqlLessons >= 5 && input.dailyDeliverablesCount >= 2
+        sqlLessons >= 5
           ? "verified"
-          : sqlLessons >= 1 || input.dailyDeliverablesCount >= 1
+          : sqlLessons >= 1
             ? "practicing"
             : "not_started",
       evidenceSummary:
         sqlLessons > 0
-          ? `${sqlLessons} SQL/DB lessons mastered · ${input.dailyDeliverablesCount} sprint deliverables`
+          ? `${sqlLessons} SQL/DB lessons mastered`
           : "No SQL visual lessons or DB sprint checks completed yet",
       practiceHref: "/learn?track=sql",
       practiceLabel: "Practice SQL Track",

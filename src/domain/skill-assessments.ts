@@ -23,7 +23,7 @@ export const SKILL_ASSESSMENTS: SkillAssessmentSpec[] = [
   {
     id: "java-fundamentals",
     title: "Java Fundamentals",
-    subtitle: "Verify your core Java syntax, types, loops, methods & arrays in under 20 minutes.",
+    subtitle: "Verify your core Java syntax, types, loops, methods & arrays in 25 minutes.",
     overview:
       "Mastery of Java fundamentals is essential for campus placements and enterprise backend roles. This assessment tests variables, control flow, arrays, strings, collections basics, and clean problem-solving in Java 17.",
     icon: "java",
@@ -169,7 +169,7 @@ export const SKILL_ASSESSMENTS: SkillAssessmentSpec[] = [
     title: "Must-Do 75 DSA & Algorithms",
     subtitle: "High-frequency sliding window, two pointers, hash maps, trees & DP patterns.",
     overview:
-      "Designed around the exact coding patterns asked in Cloud Scale Tech, Google, Product Craft, Enterprise Digital OA, and Specialist Tech OA online assessments. Prove your speed and edge-case accuracy.",
+      "Designed around the exact coding patterns asked in Cloud Scale Tech, Big Tech Pattern, Product Craft, Enterprise Digital OA, and Specialist Tech OA online assessments. Prove your speed and edge-case accuracy.",
     icon: "dsa",
     durationMinutes: 45,
     maxAttempts: 3,

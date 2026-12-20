@@ -25,9 +25,112 @@ interface HiddenExpectedRule {
 
 const GITHUB_PR_REGEX = /^https:\/\/github\.com\/[^/\s]+\/[^/\s]+\/pull\/\d+$/i;
 
+function escapeRegex(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+const EXACT_WORD_KEYWORDS = new Set([
+  "0",
+  "ci",
+  "rate",
+  "table",
+  "pass",
+  "green",
+  "db",
+  "ok",
+  "os",
+  "pr",
+  "ac",
+  "env",
+  "log",
+  "fail",
+  "edge",
+  "flow",
+  "rule",
+  "then",
+  "when",
+  "put",
+  "get",
+  "post",
+  "zero",
+  "auth",
+  "unit",
+  "spec",
+  "test",
+  "role",
+  "cart",
+  "must",
+  "need",
+  "edit",
+  "list",
+  "open",
+  "done",
+  "slow",
+  "bad",
+  "gap",
+  "age",
+]);
+
+function matchesKeyword(lowerText: string, keyword: string): boolean {
+  const kw = keyword.toLowerCase();
+  const trimmedKw = kw.trim();
+  if (!trimmedKw) return false;
+
+  // Keywords with spaces or symbols (e.g. "get ", "/api/", "out of stock", "0 ")
+  if (/[^a-z0-9]/.test(trimmedKw) || kw !== trimmedKw) {
+    if (trimmedKw === "0" && kw.endsWith(" ")) {
+      return /\b0\b/.test(lowerText);
+    }
+    if (kw.endsWith(" ") && /^[a-z0-9]+$/.test(trimmedKw)) {
+      return new RegExp(`\\b${escapeRegex(trimmedKw)}(?=\\s)`, "i").test(lowerText);
+    }
+    if (/\s/.test(trimmedKw)) {
+      const phrase = trimmedKw.split(/\s+/).map(escapeRegex).join("\\s+");
+      return new RegExp(`(?:^|[^a-z0-9_])${phrase}(?:$|[^a-z0-9_])`, "i").test(lowerText);
+    }
+    return lowerText.includes(trimmedKw);
+  }
+
+  const escaped = escapeRegex(trimmedKw);
+
+  if (/^\d+$/.test(trimmedKw)) {
+    if (trimmedKw === "0") {
+      return /\b0\b/.test(lowerText);
+    }
+    // Allow unit suffixes like "360px" while preventing "200" inside "2000"
+    return new RegExp(`(?:^|[^0-9])${escaped}(?:$|[^0-9])`).test(lowerText);
+  }
+
+  if (trimmedKw === "pass") {
+    return /\bpass(?:ed|es|ing)?\b/.test(lowerText);
+  }
+  if (trimmedKw === "fail") {
+    return /\bfail(?:ed|s|ing|ure|ures)?\b/.test(lowerText);
+  }
+  if (trimmedKw === "log") {
+    return /\blog(?:s|ged|ging)?\b/.test(lowerText);
+  }
+  if (trimmedKw === "rate") {
+    return /\brate(?:s|d)?\b/.test(lowerText);
+  }
+  if (trimmedKw === "table") {
+    return /\btable(?:s)?\b/.test(lowerText);
+  }
+  if (trimmedKw === "sanitize") {
+    return /\bsanitiz\w*\b/.test(lowerText);
+  }
+  if (EXACT_WORD_KEYWORDS.has(trimmedKw)) {
+    return new RegExp(`\\b${escaped}\\b`).test(lowerText);
+  }
+
+  // Default: require start-of-word boundary so stems like "validat"/"idempoten" match
+  // "validation"/"idempotency" without matching unrelated mid-word substrings.
+  return new RegExp(`\\b${escaped}`).test(lowerText);
+}
+
 function hasAny(text: string, keywords: string[]): boolean {
   const lower = text.toLowerCase();
-  return keywords.some((k) => lower.includes(k));
+  return keywords.some((k) => matchesKeyword(lower, k));
 }
 
 /**
@@ -131,7 +234,8 @@ const HIDDEN_ROLE_RULES: Record<RoleId, HiddenExpectedRule[]> = {
     {
       label: "Status codes & payload schema",
       check: ({ notes }) =>
-        hasAny(notes, ["200", "201", "400", "404", "409", "schema", "{", "json"]),
+        hasAny(notes, ["200", "201", "400", "404", "409", "schema", "json"]) ||
+        /\{\s*["']?[a-zA-Z_][a-zA-Z0-9_]*["']?\s*(?:,|:\s*[^}\n]+)/.test(notes),
       errorMessage: "Missing HTTP status codes or response schema fields.",
       suggestion:
         "Document success & error status codes (e.g., 200 OK, 400 Bad Request) and response fields.",
@@ -355,21 +459,32 @@ export function evaluateSubmission(
 /**
  * Detects repetitive key-mashing or non-meaningful filler (e.g. "qqqqqqqqq..." or "< 4 words").
  */
-export function detectNonsenseSubmission(rawText: string): string | null {
+export function detectNonsenseSubmission(rawText: string, inputMode?: string): string | null {
   const trimmed = rawText.trim();
-  if (/(.)\1{6,}/.test(trimmed.replace(/\s+/g, ""))) {
+  const compactForRepeats = trimmed
+    .replace(/\s+/g, "")
+    .replace(/[-=_*]{7,}/g, "")
+    .replace(/[1-9]0{6,}/g, "100");
+  if (/(.)\1{6,}/.test(compactForRepeats)) {
     return "Your answer contains repeated characters. Write real explanation or code in your own words.";
   }
   const uniqueChars = new Set(trimmed.toLowerCase().replace(/\s+/g, "")).size;
   if (trimmed.length >= 15 && uniqueChars < 6) {
     return "Your answer needs real sentence variety or code syntax rather than repeated characters.";
   }
-  const tokens = trimmed.match(/[a-zA-Z0-9_]+/g) ?? [];
-  if (tokens.length < 4) {
+  const isSql = inputMode === "sql";
+  const tokens = trimmed.match(isSql ? /[a-zA-Z0-9_]+|\*/g : /[a-zA-Z0-9_]+/g) ?? [];
+  const minTokens = isSql ? 3 : 4;
+  if (tokens.length < minTokens) {
     return "Write a complete sentence or working code snippet (at least a few clear words or statements).";
   }
   return null;
 }
+
+const MISSING_TABLE_ERROR_RE =
+  /(?:Table|Relation|Joined relation)\s+"[^"]+"\s+does not exist\./i;
+const SQL_STATEMENT_RE =
+  /\b(SELECT|INSERT\s+INTO|UPDATE|DELETE\s+FROM|CREATE\s+TABLE|CREATE\s+INDEX)\b/i;
 
 /**
  * Evaluates a daily task submission (code, SQL query, test cases, or everyday sentence)
@@ -395,7 +510,8 @@ export function evaluateDailyTaskItem(params: {
   const errors: string[] = [];
   const suggestions: string[] = [];
 
-  if (text.length < spec.minLength) {
+  const tooShort = text.length < spec.minLength;
+  if (tooShort) {
     errors.push(
       `Submission is too short (${text.length} chars; write at least ${spec.minLength} characters explaining or coding your answer).`
     );
@@ -404,31 +520,48 @@ export function evaluateDailyTaskItem(params: {
     );
   }
 
-  const nonsenseReason = detectNonsenseSubmission(text);
+  const nonsenseReason = detectNonsenseSubmission(text, spec.inputMode);
   if (nonsenseReason) {
     errors.push(nonsenseReason);
     suggestions.push("Click Super Hint to inspect step-by-step guidance, then write your own solution below.");
   }
 
+  let patternFailures = 0;
   if (!nonsenseReason) {
     for (const rule of spec.requiredPatterns) {
       if (!hasAny(text, rule.keywords)) {
         errors.push(rule.explanation);
         suggestions.push(rule.hint);
+        patternFailures += 1;
       }
     }
   }
 
-  if (spec.inputMode === "sql" && text.length >= spec.minLength && !nonsenseReason) {
+  let sqlFailed = false;
+  if (spec.inputMode === "sql" && !tooShort && !nonsenseReason) {
     const sqlRes = executeSandboxSql(text);
     if (!sqlRes.ok && sqlRes.error) {
-      errors.push(`SQL Execution Error: ${sqlRes.error}`);
-      suggestions.push("Fix the SQL syntax or table name and test in DB Studio (Company Tools -> DB Studio).");
+      const isMissingNonSeededTable =
+        MISSING_TABLE_ERROR_RE.test(sqlRes.error) && SQL_STATEMENT_RE.test(text);
+      if (isMissingNonSeededTable) {
+        suggestions.push(
+          `SQL structure parsed, though ${sqlRes.error} If this table belongs to your project schema, add a CREATE TABLE statement first or verify against seeded tables in DB Studio.`
+        );
+      } else {
+        sqlFailed = true;
+        errors.push(`SQL Execution Error: ${sqlRes.error}`);
+        suggestions.push("Fix the SQL syntax or table name and test in DB Studio (Company Tools -> DB Studio).");
+      }
     }
   }
 
-  const totalChecks = spec.requiredPatterns.length + 1;
-  const passedCount = Math.max(0, totalChecks - errors.length);
+  const totalChecks =
+    1 + spec.requiredPatterns.length + (spec.inputMode === "sql" ? 1 : 0);
+  const failedCategories =
+    (tooShort || Boolean(nonsenseReason) ? 1 : 0) +
+    patternFailures +
+    (sqlFailed ? 1 : 0);
+  const passedCount = Math.max(0, totalChecks - failedCategories);
   const score = Math.round((passedCount / totalChecks) * 100);
 
   return {

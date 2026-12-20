@@ -128,6 +128,80 @@ export function createInitialGitSession(scenarioId: string): GitSandboxSession {
   };
 }
 
+function stripCodeComments(content: string): string {
+  let out = "";
+  let i = 0;
+  let inQuote: "'" | '"' | "`" | null = null;
+  while (i < content.length) {
+    const ch = content[i];
+    const next = content[i + 1];
+    if (inQuote) {
+      out += ch;
+      if (ch === "\\" && i + 1 < content.length) {
+        out += content[i + 1];
+        i += 2;
+        continue;
+      }
+      if (ch === inQuote) {
+        inQuote = null;
+      }
+      i += 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === "`") {
+      inQuote = ch;
+      out += ch;
+      i += 1;
+      continue;
+    }
+    if (ch === "/" && next === "/") {
+      while (i < content.length && content[i] !== "\n") {
+        i += 1;
+      }
+      continue;
+    }
+    if (ch === "/" && next === "*") {
+      i += 2;
+      while (i < content.length && !(content[i] === "*" && content[i + 1] === "/")) {
+        i += 1;
+      }
+      i += 2;
+      out += " ";
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
+function generateCommitSha(
+  existingCommits: GitSandboxSession["commits"],
+  seed: string
+): string {
+  const existing = new Set(existingCommits.map((c) => c.sha));
+  let attempt = existingCommits.length;
+  while (true) {
+    const input = `${seed}#${attempt}`;
+    let hash = 0x811c9dc5;
+    for (let i = 0; i < input.length; i += 1) {
+      hash ^= input.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    const sha = (hash >>> 0).toString(16).padStart(8, "0").slice(0, 7);
+    if (!existing.has(sha)) return sha;
+    attempt += 1;
+  }
+}
+
+function flipConflictMarkersForRebase(content: string, replayedBranch: string): string {
+  return content.replace(
+    /<<<<<<< HEAD\r?\n([\s\S]*?)\r?\n=======\r?\n([\s\S]*?)\r?\n>>>>>>> main/,
+    (_match, featureBlock: string, mainBlock: string) =>
+      `<<<<<<< HEAD\n${mainBlock}\n=======\n${featureBlock}\n>>>>>>> ${replayedBranch}`
+  );
+}
+
 export function verifyConflictFreeContent(
   scenario: GitMergeScenario,
   content: string
@@ -146,8 +220,9 @@ export function verifyConflictFreeContent(
       };
     }
   }
+  const codeWithoutComments = stripCodeComments(content);
   for (const req of scenario.mustContain) {
-    if (!content.includes(req)) {
+    if (!codeWithoutComments.includes(req)) {
       return {
         ok: false,
         reason: `Missing required fix \`${req}\`. Check the hint below.`,
@@ -194,6 +269,8 @@ export function runGitCommand(
 
   if (cmd === "git status") {
     const conflictCheck = verifyConflictFreeContent(sc, session.fileContent);
+    const branchCommits = session.commits.filter((c) => c.branch === session.currentBranch);
+    const unpushedCount = session.pushed ? 0 : branchCommits.length;
     const lines = [`On branch ${session.currentBranch}`];
     if (session.currentBranch === "main") {
       lines.push(`Next step: create a feature branch -> git checkout -b ${sc.targetBranch}`);
@@ -202,14 +279,16 @@ export function runGitCommand(
     } else if (!conflictCheck.ok) {
       lines.push(`Unmerged paths: both modified: ${sc.conflictFilePath}`);
       lines.push(`Reason: ${conflictCheck.reason}`);
-    } else if (session.stagedFiles.length === 0 && !session.pushed) {
-      lines.push(`Changes not staged for commit: modified: ${sc.conflictFilePath}`);
-      lines.push("Next step: run `git add .`");
-    } else if (!session.pushed && session.commits.length < 2) {
+    } else if (session.stagedFiles.length > 0) {
       lines.push(`Changes to be committed: modified: ${sc.conflictFilePath}`);
       lines.push('Next step: run `git commit -m "fix: resolve merge conflict"`');
-    } else if (!session.pushed) {
-      lines.push(`Your branch is ahead of 'origin/${session.currentBranch}' by 1 commit.`);
+    } else if (unpushedCount === 0 && !session.pushed) {
+      lines.push(`Changes not staged for commit: modified: ${sc.conflictFilePath}`);
+      lines.push("Next step: run `git add .`");
+    } else if (unpushedCount > 0) {
+      lines.push(
+        `Your branch is ahead of 'origin/${session.currentBranch}' by ${unpushedCount} ${unpushedCount === 1 ? "commit" : "commits"}.`
+      );
       lines.push(`Next step: run \`git push origin ${session.currentBranch}\``);
     } else {
       lines.push("nothing to commit, working tree clean (Synced with origin!)");
@@ -218,9 +297,12 @@ export function runGitCommand(
   }
 
   if (cmd === "git log" || cmd === "git log --oneline") {
+    const reachableCommits = session.commits.filter(
+      (c) => c.branch === "main" || c.branch === session.currentBranch
+    );
     return {
       next: session,
-      output: session.commits
+      output: reachableCommits
         .slice()
         .reverse()
         .map((c) => `${c.sha} (${c.branch}) ${c.message}`)
@@ -232,6 +314,12 @@ export function runGitCommand(
   if (checkoutMatch) {
     const branch = checkoutMatch[1];
     const hasFlagB = /\s-b\s/.test(cmd);
+    if (hasFlagB && session.branches.includes(branch)) {
+      return {
+        next: session,
+        output: `fatal: a branch named '${branch}' already exists`,
+      };
+    }
     if (!hasFlagB && !session.branches.includes(branch)) {
       return {
         next: session,
@@ -256,11 +344,21 @@ export function runGitCommand(
     }
     const check = verifyConflictFreeContent(sc, session.fileContent);
     if (!check.ok) {
+      const rebasedContent = flipConflictMarkersForRebase(
+        session.fileContent,
+        session.currentBranch
+      );
       return {
-        next: { ...session, mergedMain: true, conflictResolved: false },
+        next: {
+          ...session,
+          mergedMain: true,
+          conflictResolved: false,
+          fileContent: rebasedContent,
+        },
         output: [
           `Rebasing (1/1) onto main...`,
           `CONFLICT (content): Merge conflict in ${sc.conflictFilePath}`,
+          `HEAD shows 'main'; bottom section shows replayed '${session.currentBranch}' commit.`,
           "Resolve markers in the file editor below, then run `git add .` and `git rebase --continue`.",
         ].join("\n"),
       };
@@ -278,14 +376,20 @@ export function runGitCommand(
         output: "No changes staged for rebase. Resolve conflicts and run `git add .` first.",
       };
     }
-    const sha = "r9b2e41";
-    const msg = `rebase: replay ${sc.targetBranch} onto main`;
+    const msg = `rebase: replay ${session.currentBranch} onto main`;
+    const sha = generateCommitSha(session.commits, `${session.currentBranch}:${msg}`);
     const nextCommits = [
-      ...session.commits.filter((c) => c.sha !== sha),
+      ...session.commits,
       { sha, branch: session.currentBranch, message: msg },
     ];
     return {
-      next: { ...session, commits: nextCommits, conflictResolved: true },
+      next: {
+        ...session,
+        commits: nextCommits,
+        stagedFiles: [],
+        pushed: false,
+        conflictResolved: true,
+      },
       output: `[detached HEAD ${sha}] ${msg}\nSuccessfully rebased and updated refs/heads/${session.currentBranch}.`,
     };
   }
@@ -299,14 +403,24 @@ export function runGitCommand(
       };
     }
     const sourceSha = cherryMatch[1];
-    const sha = `cp${sourceSha.slice(0, 5)}`;
+    const sourceCommit = session.commits.find((c) => c.sha === sourceSha);
+    if (!sourceCommit) {
+      return {
+        next: session,
+        output: `fatal: bad revision '${sourceSha}'`,
+      };
+    }
+    const baseSha = `cp${sourceSha.slice(0, 5)}`;
+    const sha = session.commits.some((c) => c.sha === baseSha)
+      ? generateCommitSha(session.commits, `${session.currentBranch}:cp:${sourceSha}`)
+      : baseSha;
     const msg = `cherry-pick: apply commit ${sourceSha}`;
     const nextCommits = [
-      ...session.commits.filter((c) => c.sha !== sha),
+      ...session.commits,
       { sha, branch: session.currentBranch, message: msg },
     ];
     return {
-      next: { ...session, commits: nextCommits },
+      next: { ...session, commits: nextCommits, pushed: false },
       output: `[${session.currentBranch} ${sha}] ${msg}\n 1 file cherry-picked cleanly.`,
     };
   }
@@ -319,6 +433,12 @@ export function runGitCommand(
       };
     }
     const check = verifyConflictFreeContent(sc, session.fileContent);
+    if (session.mergedMain && check.ok) {
+      return {
+        next: session,
+        output: "Already up to date.",
+      };
+    }
     if (!check.ok) {
       return {
         next: { ...session, mergedMain: true, conflictResolved: false },
@@ -335,11 +455,24 @@ export function runGitCommand(
     };
   }
 
-  if (/^git\s+add\s+(\.|[a-zA-Z0-9._/-]+)$/.test(cmd)) {
+  const addMatch = cmd.match(/^git\s+add\s+(\.|-[aA]|[a-zA-Z0-9._/-]+)$/);
+  if (addMatch) {
     if (session.currentBranch === "main") {
       return {
         next: session,
         output: `Blocked: never commit directly on 'main'. Run: git checkout -b ${sc.targetBranch}`,
+      };
+    }
+    const rawTarget = addMatch[1];
+    const normalizedTarget = rawTarget.replace(/^\.\//, "");
+    if (
+      rawTarget !== "." &&
+      rawTarget !== "-A" &&
+      normalizedTarget !== sc.conflictFilePath
+    ) {
+      return {
+        next: session,
+        output: `fatal: pathspec '${rawTarget}' did not match any files`,
       };
     }
     if (!session.mergedMain) {
@@ -374,33 +507,93 @@ export function runGitCommand(
       };
     }
     const msg = commitMatch[1].trim();
-    const sha = "f4e9d12";
+    const sha = generateCommitSha(session.commits, `${session.currentBranch}:${msg}`);
     const nextCommits = [
-      ...session.commits.filter((c) => c.sha !== sha),
+      ...session.commits,
       { sha, branch: session.currentBranch, message: msg },
     ];
     return {
-      next: { ...session, commits: nextCommits },
+      next: { ...session, commits: nextCommits, stagedFiles: [], pushed: false },
       output: `[${session.currentBranch} ${sha}] ${msg}\n 1 file changed, conflict resolved`,
     };
   }
 
-  if (/^git\s+push(?:\s+origin\s+[a-zA-Z0-9._/-]+)?$/.test(cmd)) {
+  const pushMatch = cmd.match(/^git\s+push(?:\s+origin\s+([a-zA-Z0-9._/:+-]+))?$/);
+  if (pushMatch) {
+    const rawRef = pushMatch[1];
+    let srcRef = session.currentBranch;
+    let dstRef = session.currentBranch;
+    if (rawRef) {
+      const parts = rawRef.split(":");
+      if (parts.length > 2) {
+        return {
+          next: session,
+          output: `error: invalid refspec '${rawRef}'.`,
+        };
+      }
+      if (parts.length === 2) {
+        srcRef = parts[0].replace(/^refs\/heads\//, "");
+        dstRef = parts[1].replace(/^refs\/heads\//, "");
+      } else {
+        const cleanRef = parts[0].replace(/^refs\/heads\//, "");
+        srcRef = cleanRef;
+        dstRef = cleanRef;
+      }
+      if (dstRef === "main") {
+        return {
+          next: session,
+          output: "remote: error: direct push to protected branch 'main' is blocked.",
+        };
+      }
+      if (srcRef === "HEAD") {
+        srcRef = session.currentBranch;
+      } else if (srcRef !== session.currentBranch) {
+        return {
+          next: session,
+          output: `error: src refspec '${srcRef}' does not match current branch '${session.currentBranch}'.`,
+        };
+      }
+      if (dstRef !== session.currentBranch) {
+        return {
+          next: session,
+          output: `error: refspec '${rawRef}' does not match current branch '${session.currentBranch}'.`,
+        };
+      }
+    }
     if (session.currentBranch === "main") {
       return {
         next: session,
         output: "remote: error: direct push to protected branch 'main' is blocked.",
       };
     }
-    if (session.commits.length < 2) {
+    const branchCommits = session.commits.filter((c) => c.branch === session.currentBranch);
+    if (branchCommits.length === 0) {
       return {
         next: session,
         output: 'Everything up-to-date. You need a local commit (`git commit -m "..."`) before pushing.',
       };
     }
+    const conflictCheck = verifyConflictFreeContent(sc, session.fileContent);
+    const solvedNow =
+      session.currentBranch !== "main" &&
+      session.mergedMain &&
+      conflictCheck.ok &&
+      session.stagedFiles.length === 0;
+    if (!solvedNow) {
+      const reason = !session.mergedMain
+        ? "Branch has not merged 'main' yet."
+        : !conflictCheck.ok
+          ? conflictCheck.reason
+          : "Uncommitted staged changes remain; run `git commit` first.";
+      return {
+        next: { ...session, pushed: true },
+        output: `To https://github.com/roleloop-squad/sprint-app.git\n * [new branch] ${session.currentBranch} -> ${dstRef}\nCI Check Failed: ${reason}`,
+        solvedNow: false,
+      };
+    }
     return {
       next: { ...session, pushed: true },
-      output: `To https://github.com/roleloop-squad/sprint-app.git\n * [new branch] ${session.currentBranch} -> ${session.currentBranch}\nPR CI Passed ✓ Scenario Complete!`,
+      output: `To https://github.com/roleloop-squad/sprint-app.git\n * [new branch] ${session.currentBranch} -> ${dstRef}\nPR CI Passed ✓ Scenario Complete!`,
       solvedNow: true,
     };
   }

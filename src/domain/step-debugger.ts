@@ -116,10 +116,24 @@ interface PyDict {
 interface PyFunction {
   __pyFunc: true;
   name: string;
-  params: Array<{ name: string; defaultExpr?: string }>;
+  params: Array<{ name: string; hasDefault: boolean; defaultValue?: PyValue }>;
   body: PyStmt[];
   closure: PyScope;
+  native?: (args: PyValue[]) => PyValue;
 }
+
+const PY_MATH_FUNCS: Record<string, (args: PyValue[]) => PyValue> = {
+  sqrt: (args) => Math.sqrt(Number(args[0] ?? 0)),
+  floor: (args) => Math.floor(Number(args[0] ?? 0)),
+  ceil: (args) => Math.ceil(Number(args[0] ?? 0)),
+  fabs: (args) => Math.abs(Number(args[0] ?? 0)),
+  pow: (args) => Math.pow(Number(args[0] ?? 0), Number(args[1] ?? 1)),
+};
+
+const PY_MATH_CONSTS: Record<string, number> = {
+  pi: Math.PI,
+  e: Math.E,
+};
 
 interface PyScope {
   parent: PyScope | null;
@@ -190,7 +204,37 @@ function pyEqual(a: PyValue, b: PyValue): boolean {
   if (isPyTuple(a) && isPyTuple(b)) {
     return a.items.length === b.items.length && a.items.every((item, idx) => pyEqual(item, b.items[idx]));
   }
+  if (isPyDict(a) && isPyDict(b)) {
+    if (a.entries.length !== b.entries.length) return false;
+    return a.entries.every(([k, v]) => {
+      const other = b.entries.find(([ok]) => ok === k);
+      return other !== undefined && pyEqual(v, other[1]);
+    });
+  }
+  if (
+    (typeof a === "boolean" && typeof b === "number") ||
+    (typeof a === "number" && typeof b === "boolean")
+  ) {
+    return Number(a) === Number(b);
+  }
   return a === b;
+}
+
+function comparePyValues(a: PyValue, b: PyValue): number {
+  if (typeof a === "string" && typeof b === "string") {
+    return a < b ? -1 : a > b ? 1 : 0;
+  }
+  if (isPyTuple(a) && isPyTuple(b)) {
+    const len = Math.min(a.items.length, b.items.length);
+    for (let i = 0; i < len; i++) {
+      const cmp = comparePyValues(a.items[i], b.items[i]);
+      if (cmp !== 0) return cmp;
+    }
+    return a.items.length - b.items.length;
+  }
+  const na = Number(a);
+  const nb = Number(b);
+  return na < nb ? -1 : na > nb ? 1 : 0;
 }
 
 function pyToIterable(v: PyValue): PyValue[] {
@@ -362,7 +406,7 @@ function recordPyStep(
   });
 }
 
-function evalPyExpr(expr: string, ctx: PyExecCtx): PyValue {
+function evalPyExpr(expr: string, ctx: PyExecCtx, allowTopLevelTuple = false): PyValue {
   const tokens = tokenizePyExpr(expr);
   if (tokens.length === 0) return null;
   let pos = 0;
@@ -395,7 +439,30 @@ function evalPyExpr(expr: string, ctx: PyExecCtx): PyValue {
           j++;
         }
         const inner = template.slice(idx + 1, j - 1);
-        const colonIdx = inner.indexOf(":");
+        let colonIdx = -1;
+        let innerDepth = 0;
+        let innerQuote: string | null = null;
+        for (let c = 0; c < inner.length; c++) {
+          const ch = inner[c];
+          if (innerQuote) {
+            if (ch === "\\" && c + 1 < inner.length) {
+              c++;
+              continue;
+            }
+            if (ch === innerQuote) innerQuote = null;
+            continue;
+          }
+          if (ch === '"' || ch === "'") {
+            innerQuote = ch;
+            continue;
+          }
+          if ("([{".includes(ch)) innerDepth++;
+          else if (")]}".includes(ch)) innerDepth = Math.max(0, innerDepth - 1);
+          else if (ch === ":" && innerDepth === 0) {
+            colonIdx = c;
+            break;
+          }
+        }
         const exprPart = colonIdx !== -1 ? inner.slice(0, colonIdx) : inner;
         const fmtPart = colonIdx !== -1 ? inner.slice(colonIdx + 1) : "";
         const val = evalPyExpr(exprPart, ctx);
@@ -439,12 +506,8 @@ function evalPyExpr(expr: string, ctx: PyExecCtx): PyValue {
     while (peek()?.type === "id" && peek()?.value === "or") {
       consume();
       if (pyTruthiness(left)) {
-        // Short-circuit: consume RHS tokens without evaluating side-effects if simple, or parse & discard?
-        // Actually parsing and evaluating right side only when false is proper Python semantics;
-        // skipping tokens accurately needs parsing without eval. Let's support clean short-circuit via parseAnd only when needed:
-        // Wait: to advance `pos` past RHS safely, evaluate or skip: for pure beginner expressions, skip balanced tokens at `or` precedence:
-        skipUntilLowerOrEnd(["or"]);
-        return left;
+        skipUntilLowerOrEnd(["or", "if"]);
+        continue;
       }
       left = parseAnd();
     }
@@ -472,8 +535,8 @@ function evalPyExpr(expr: string, ctx: PyExecCtx): PyValue {
     while (peek()?.type === "id" && peek()?.value === "and") {
       consume();
       if (!pyTruthiness(left)) {
-        skipUntilLowerOrEnd(["or", "and"]);
-        return left;
+        skipUntilLowerOrEnd(["or", "and", "if"]);
+        continue;
       }
       left = parseNot();
     }
@@ -526,7 +589,8 @@ function evalPyExpr(expr: string, ctx: PyExecCtx): PyValue {
         if (typeof right === "string" && typeof left === "string") {
           found = right.includes(left);
         } else if (isPyDict(right)) {
-          found = right.entries.some(([k]) => k === String(left));
+          const keyStr = typeof left === "string" ? left : formatPyValue(left, true);
+          found = right.entries.some(([k]) => k === keyStr);
         } else {
           found = pyToIterable(right).some((item) => pyEqual(item, left));
         }
@@ -547,6 +611,7 @@ function evalPyExpr(expr: string, ctx: PyExecCtx): PyValue {
       if (op === "+") {
         if (typeof left === "string" && typeof right === "string") left = left + right;
         else if (Array.isArray(left) && Array.isArray(right)) left = [...left, ...right];
+        else if (isPyTuple(left) && isPyTuple(right)) left = { __pyTuple: true, items: [...left.items, ...right.items] };
         else left = Number(left) + Number(right);
       } else {
         left = Number(left) - Number(right);
@@ -563,10 +628,28 @@ function evalPyExpr(expr: string, ctx: PyExecCtx): PyValue {
       if (op === "*") {
         if (typeof left === "string" && typeof right === "number") {
           left = left.repeat(Math.max(0, Math.floor(right)));
+        } else if (typeof left === "number" && typeof right === "string") {
+          left = right.repeat(Math.max(0, Math.floor(left)));
         } else if (Array.isArray(left) && typeof right === "number") {
+          const count = Math.max(0, Math.floor(right));
           const out: PyValue[] = [];
-          for (let k = 0; k < Math.floor(right); k++) out.push(...left);
+          for (let k = 0; k < count; k++) out.push(...left);
           left = out;
+        } else if (typeof left === "number" && Array.isArray(right)) {
+          const count = Math.max(0, Math.floor(left));
+          const out: PyValue[] = [];
+          for (let k = 0; k < count; k++) out.push(...right);
+          left = out;
+        } else if (isPyTuple(left) && typeof right === "number") {
+          const count = Math.max(0, Math.floor(right));
+          const out: PyValue[] = [];
+          for (let k = 0; k < count; k++) out.push(...left.items);
+          left = { __pyTuple: true, items: out };
+        } else if (typeof left === "number" && isPyTuple(right)) {
+          const count = Math.max(0, Math.floor(left));
+          const out: PyValue[] = [];
+          for (let k = 0; k < count; k++) out.push(...right.items);
+          left = { __pyTuple: true, items: out };
         } else {
           left = Number(left) * Number(right);
         }
@@ -862,7 +945,18 @@ function evalPyExpr(expr: string, ctx: PyExecCtx): PyValue {
     throw new Error(`Unexpected token '${t.value}'.`);
   }
 
-  return parseTernary();
+  function parseTopLevel(): PyValue {
+    const first = parseTernary();
+    if (!allowTopLevelTuple || !match("punc", ",")) return first;
+    const items: PyValue[] = [first];
+    while (pos < tokens.length) {
+      items.push(parseTernary());
+      if (!match("punc", ",")) break;
+    }
+    return { __pyTuple: true, items };
+  }
+
+  return parseTopLevel();
 }
 
 function evalPyTokenSlice(tokens: PyToken[], ctx: PyExecCtx): PyValue {
@@ -922,12 +1016,7 @@ function callPyMethod(
   ctx: PyExecCtx
 ): PyValue {
   if (base && typeof base === "object" && "__pyMath" in base) {
-    const x = Number(args[0] ?? 0);
-    if (method === "sqrt") return Math.sqrt(x);
-    if (method === "floor") return Math.floor(x);
-    if (method === "ceil") return Math.ceil(x);
-    if (method === "fabs") return Math.abs(x);
-    if (method === "pow") return Math.pow(x, Number(args[1] ?? 1));
+    if (method in PY_MATH_FUNCS) return PY_MATH_FUNCS[method](args);
     throw new Error(`math.${method} is not supported in tracer.`);
   }
   if (Array.isArray(base)) {
@@ -954,7 +1043,7 @@ function callPyMethod(
       return null;
     }
     if (method === "sort") {
-      base.sort((a, b) => (Number(a) < Number(b) ? -1 : Number(a) > Number(b) ? 1 : 0));
+      base.sort(comparePyValues);
       return null;
     }
     if (method === "reverse") {
@@ -972,7 +1061,9 @@ function callPyMethod(
     if (method === "lower") return base.toLowerCase();
     if (method === "strip") return base.trim();
     if (method === "split") {
-      return args.length > 0 ? base.split(String(args[0])) : base.trim().split(/\s+/);
+      if (args.length > 0) return base.split(String(args[0]));
+      const trimmed = base.trim();
+      return trimmed.length === 0 ? [] : trimmed.split(/\s+/);
     }
     if (method === "join") {
       return pyToIterable(args[0] ?? []).map((x) => formatPyValue(x, true)).join(base);
@@ -1033,10 +1124,13 @@ function callPyBuiltin(
       step = Number(args[2]);
     }
     if (step === 0) throw new Error("ValueError: range() arg 3 must not be zero");
+    const MAX_RANGE_ITEMS = 2000;
     const out: number[] = [];
     for (let k = start; step > 0 ? k < stop : k > stop; k += step) {
+      if (out.length >= MAX_RANGE_ITEMS) {
+        throw new Error(`ValueError: range() exceeds step tracer limit (${MAX_RANGE_ITEMS} items)`);
+      }
       out.push(k);
-      if (out.length > 500) break;
     }
     return out;
   }
@@ -1059,15 +1153,28 @@ function callPyBuiltin(
     const factor = Math.pow(10, digits);
     return Math.round(val * factor) / factor;
   }
-  if (name === "int") return Math.trunc(Number(args[0] ?? 0));
+  if (name === "int") {
+    if (args.length >= 2) {
+      const base = Math.trunc(Number(args[1]));
+      if (base !== 0 && (base < 2 || base > 36)) {
+        throw new Error("ValueError: int() base must be >= 2 and <= 36, or 0");
+      }
+      const parsed = parseInt(String(args[0]).trim(), base);
+      if (Number.isNaN(parsed)) {
+        throw new Error(`ValueError: invalid literal for int() with base ${base}: '${String(args[0])}'`);
+      }
+      return parsed;
+    }
+    return Math.trunc(Number(args[0] ?? 0));
+  }
   if (name === "float") return Number(args[0] ?? 0);
   if (name === "str") return formatPyValue(args[0] ?? "", true);
   if (name === "bool") return pyTruthiness(args[0] ?? false);
   if (name === "list") return [...pyToIterable(args[0] ?? [])];
   if (name === "sorted") {
-    const rev = Boolean(keyword.reverse);
+    const rev = keyword.reverse !== undefined ? pyTruthiness(keyword.reverse) : false;
     const copy = [...pyToIterable(args[0] ?? [])];
-    copy.sort((a, b) => (Number(a) < Number(b) ? -1 : Number(a) > Number(b) ? 1 : 0));
+    copy.sort(comparePyValues);
     if (rev) copy.reverse();
     return copy;
   }
@@ -1100,6 +1207,9 @@ function callPyCallable(
   if (!isPyFunc(callee)) {
     throw new Error("Object is not callable.");
   }
+  if (callee.native) {
+    return callee.native(args);
+  }
   if (ctx.callDepth >= 40) {
     throw new Error("Maximum recursion depth reached (40).");
   }
@@ -1110,8 +1220,8 @@ function callPyCallable(
       fnScope.vars.set(p.name, args[i]);
     } else if (p.name in keyword) {
       fnScope.vars.set(p.name, keyword[p.name]);
-    } else if (p.defaultExpr !== undefined) {
-      fnScope.vars.set(p.name, evalPyExpr(p.defaultExpr, ctx));
+    } else if (p.hasDefault) {
+      fnScope.vars.set(p.name, p.defaultValue as PyValue);
     } else {
       throw new Error(`TypeError: ${callee.name}() missing argument '${p.name}'`);
     }
@@ -1131,7 +1241,7 @@ function callPyCallable(
 }
 
 type PyStmt =
-  | { kind: "import"; line: number; raw: string; module: string }
+  | { kind: "import"; line: number; raw: string; module: string; imports?: Array<{ orig: string; local: string }> }
   | { kind: "def"; line: number; raw: string; name: string; params: Array<{ name: string; defaultExpr?: string }>; body: PyStmt[] }
   | { kind: "if"; line: number; raw: string; branches: Array<{ line: number; raw: string; cond: string | null; body: PyStmt[] }> }
   | { kind: "for"; line: number; raw: string; targets: string[]; iterExpr: string; body: PyStmt[] }
@@ -1141,7 +1251,7 @@ type PyStmt =
   | { kind: "continue"; line: number; raw: string }
   | { kind: "pass"; line: number; raw: string }
   | { kind: "aug"; line: number; raw: string; target: string; op: string; expr: string }
-  | { kind: "assign"; line: number; raw: string; targets: string[]; expr: string }
+  | { kind: "assign"; line: number; raw: string; targetGroups: string[][]; expr: string }
   | { kind: "subAssign"; line: number; raw: string; objExpr: string; keyExpr: string; expr: string }
   | { kind: "expr"; line: number; raw: string; expr: string };
 
@@ -1225,10 +1335,23 @@ function parsePySingleLineStmt(lineNumber: number, trimmed: string): PyStmt {
     return { kind: "return", line: lineNumber, raw: trimmed, expr: expr || null };
   }
   if (/^(?:import|from)\s+/.test(trimmed)) {
-    const m = trimmed.match(/^(?:from\s+([A-Za-z0-9_.]+)\s+import|import\s+([A-Za-z0-9_.]+))/);
-    return { kind: "import", line: lineNumber, raw: trimmed, module: m?.[1] || m?.[2] || "" };
+    const fromMatch = trimmed.match(/^from\s+([A-Za-z0-9_.]+)\s+import\s+(.+)$/);
+    if (fromMatch) {
+      const imports = fromMatch[2]
+        .split(",")
+        .map((part) => {
+          const [origRaw, localRaw] = part.trim().split(/\s+as\s+/);
+          const orig = (origRaw ?? "").trim();
+          const local = (localRaw ?? orig).trim();
+          return orig ? { orig, local } : null;
+        })
+        .filter((x): x is { orig: string; local: string } => x !== null);
+      return { kind: "import", line: lineNumber, raw: trimmed, module: fromMatch[1], imports };
+    }
+    const impMatch = trimmed.match(/^import\s+([A-Za-z0-9_.]+)/);
+    return { kind: "import", line: lineNumber, raw: trimmed, module: impMatch?.[1] || "" };
   }
-  const aug = trimmed.match(/^([A-Za-z_]\w*)\s*(\+=|-=|\*=|\/=|\/\/=|%=)\s*(.+)$/);
+  const aug = trimmed.match(/^([A-Za-z_]\w*)\s*(\+=|-=|\*=|\*\*=|\/=|\/\/=|%=)\s*(.+)$/);
   if (aug) {
     return { kind: "aug", line: lineNumber, raw: trimmed, target: aug[1], op: aug[2], expr: aug[3].trim() };
   }
@@ -1243,10 +1366,10 @@ function parsePySingleLineStmt(lineNumber: number, trimmed: string): PyStmt {
       expr: subAssign[3].trim(),
     };
   }
-  // Standard assignment: x = expr or a, b = expr (outside quotes/brackets)
+  // Standard assignment: x = expr, a, b = expr, or chained a = b = expr (outside quotes/brackets)
   let depth = 0;
   let quote: string | null = null;
-  let assignEqIdx = -1;
+  const assignEqPositions: number[] = [];
   for (let i = 0; i < trimmed.length; i++) {
     const ch = trimmed[i];
     if (quote) {
@@ -1272,18 +1395,28 @@ function parsePySingleLineStmt(lineNumber: number, trimmed: string): PyStmt {
       trimmed[i - 1] !== "<" &&
       trimmed[i - 1] !== ">"
     ) {
-      assignEqIdx = i;
-      break;
+      assignEqPositions.push(i);
     }
   }
-  if (assignEqIdx !== -1) {
-    const lhs = trimmed.slice(0, assignEqIdx).trim();
-    const rhs = trimmed.slice(assignEqIdx + 1).trim();
-    // Strip optional Python variable type annotation `x: int = 5`
-    const cleanLhs = lhs.includes(":") ? lhs.slice(0, lhs.indexOf(":")).trim() : lhs;
-    const targets = splitTopLevelCommas(cleanLhs);
-    if (targets.length > 0 && targets.every((t) => /^[A-Za-z_]\w*$/.test(t))) {
-      return { kind: "assign", line: lineNumber, raw: trimmed, targets, expr: rhs };
+  if (assignEqPositions.length > 0) {
+    const targetGroups: string[][] = [];
+    let start = 0;
+    let valid = true;
+    for (const eqIdx of assignEqPositions) {
+      const lhs = trimmed.slice(start, eqIdx).trim();
+      // Strip optional Python variable type annotation `x: int = 5`
+      const cleanLhs = lhs.includes(":") ? lhs.slice(0, lhs.indexOf(":")).trim() : lhs;
+      const targets = splitTopLevelCommas(cleanLhs);
+      if (targets.length === 0 || !targets.every((t) => /^[A-Za-z_]\w*$/.test(t))) {
+        valid = false;
+        break;
+      }
+      targetGroups.push(targets);
+      start = eqIdx + 1;
+    }
+    if (valid) {
+      const rhs = trimmed.slice(start).trim();
+      return { kind: "assign", line: lineNumber, raw: trimmed, targetGroups, expr: rhs };
     }
   }
   return { kind: "expr", line: lineNumber, raw: trimmed, expr: trimmed };
@@ -1479,15 +1612,52 @@ function execPyBlock(stmts: PyStmt[], ctx: PyExecCtx): PySignal {
       return { kind: "continue" };
     }
     if (stmt.kind === "import") {
-      if (stmt.module === "math") ctx.mathImported = true;
+      if (stmt.module === "math") {
+        ctx.mathImported = true;
+        if (stmt.imports && stmt.imports.length > 0) {
+          for (const { orig, local } of stmt.imports) {
+            if (orig === "*") {
+              for (const [fnName, fnImpl] of Object.entries(PY_MATH_FUNCS)) {
+                ctx.scope.vars.set(fnName, {
+                  __pyFunc: true,
+                  name: fnName,
+                  params: [],
+                  body: [],
+                  closure: ctx.scope,
+                  native: fnImpl,
+                });
+              }
+              for (const [constName, constVal] of Object.entries(PY_MATH_CONSTS)) {
+                ctx.scope.vars.set(constName, constVal);
+              }
+            } else if (orig in PY_MATH_FUNCS) {
+              ctx.scope.vars.set(local, {
+                __pyFunc: true,
+                name: orig,
+                params: [],
+                body: [],
+                closure: ctx.scope,
+                native: PY_MATH_FUNCS[orig],
+              });
+            } else if (orig in PY_MATH_CONSTS) {
+              ctx.scope.vars.set(local, PY_MATH_CONSTS[orig]);
+            }
+          }
+        }
+      }
       recordPyStep(ctx, stmt.line, stmt.raw, `Imported module '${stmt.module}'.`);
       continue;
     }
     if (stmt.kind === "def") {
+      const evaluatedParams = stmt.params.map((p) =>
+        p.defaultExpr !== undefined
+          ? { name: p.name, hasDefault: true, defaultValue: evalPyExpr(p.defaultExpr, ctx) }
+          : { name: p.name, hasDefault: false }
+      );
       const fn: PyFunction = {
         __pyFunc: true,
         name: stmt.name,
-        params: stmt.params,
+        params: evaluatedParams,
         body: stmt.body,
         closure: ctx.scope,
       };
@@ -1496,18 +1666,21 @@ function execPyBlock(stmts: PyStmt[], ctx: PyExecCtx): PySignal {
       continue;
     }
     if (stmt.kind === "return") {
-      const val = stmt.expr ? evalPyExpr(stmt.expr, ctx) : null;
+      const val = stmt.expr ? evalPyExpr(stmt.expr, ctx, true) : null;
       recordPyStep(ctx, stmt.line, stmt.raw, `Returns ${formatPyValue(val, false)}.`);
       return { kind: "return", value: val };
     }
     if (stmt.kind === "assign") {
-      const val = evalPyExpr(stmt.expr, ctx);
-      assignPyTargets(stmt.targets, val, ctx.scope);
+      const val = evalPyExpr(stmt.expr, ctx, true);
+      for (const targets of stmt.targetGroups) {
+        assignPyTargets(targets, val, ctx.scope);
+      }
+      const label = stmt.targetGroups.map((g) => g.join(", ")).join(" = ");
       recordPyStep(
         ctx,
         stmt.line,
         stmt.raw,
-        `Set ${stmt.targets.join(", ")} = ${formatPyValue(val, false)}.`
+        `Set ${label} = ${formatPyValue(val, false)}.`
       );
       continue;
     }
@@ -1515,9 +1688,14 @@ function execPyBlock(stmts: PyStmt[], ctx: PyExecCtx): PySignal {
       const looked = pyScopeLookup(ctx.scope, stmt.objExpr);
       if (!looked.found) throw new Error(`NameError: '${stmt.objExpr}' is not defined`);
       const key = evalPyExpr(stmt.keyExpr, ctx);
-      const val = evalPyExpr(stmt.expr, ctx);
+      const val = evalPyExpr(stmt.expr, ctx, true);
       if (Array.isArray(looked.value)) {
-        looked.value[Number(key)] = val;
+        const idx = Number(key);
+        const real = idx < 0 ? looked.value.length + idx : idx;
+        if (!Number.isInteger(real) || real < 0 || real >= looked.value.length) {
+          throw new Error("IndexError: list assignment index out of range");
+        }
+        looked.value[real] = val;
       } else if (isPyDict(looked.value)) {
         const keyStr = typeof key === "string" ? key : formatPyValue(key, true);
         const existing = looked.value.entries.findIndex(([k]) => k === keyStr);
@@ -1545,9 +1723,19 @@ function execPyBlock(stmts: PyStmt[], ctx: PyExecCtx): PySignal {
         else next = Number(next) + Number(rhs);
       } else if (stmt.op === "-=") next = Number(next) - Number(rhs);
       else if (stmt.op === "*=") next = Number(next) * Number(rhs);
-      else if (stmt.op === "/=") next = Number(next) / Number(rhs);
-      else if (stmt.op === "//=") next = Math.floor(Number(next) / Number(rhs));
-      else if (stmt.op === "%=") next = Number(next) % Number(rhs);
+      else if (stmt.op === "**=") next = Math.pow(Number(next), Number(rhs));
+      else if (stmt.op === "/=") {
+        if (Number(rhs) === 0) throw new Error("ZeroDivisionError: division by zero");
+        next = Number(next) / Number(rhs);
+      } else if (stmt.op === "//=") {
+        if (Number(rhs) === 0) throw new Error("ZeroDivisionError: integer division by zero");
+        next = Math.floor(Number(next) / Number(rhs));
+      } else if (stmt.op === "%=") {
+        const b = Number(rhs);
+        if (b === 0) throw new Error("ZeroDivisionError: modulo by zero");
+        const a = Number(next);
+        next = ((a % b) + b) % b;
+      }
       ctx.scope.vars.set(stmt.target, next);
       recordPyStep(
         ctx,
@@ -1585,7 +1773,7 @@ function execPyBlock(stmts: PyStmt[], ctx: PyExecCtx): PySignal {
       continue;
     }
     if (stmt.kind === "for") {
-      const items = pyToIterable(evalPyExpr(stmt.iterExpr, ctx));
+      const items = pyToIterable(evalPyExpr(stmt.iterExpr, ctx, true));
       for (const item of items) {
         assignPyTargets(stmt.targets, item, ctx.scope);
         recordPyStep(
@@ -1718,6 +1906,99 @@ interface JsTok {
   line: number;
 }
 
+function splitTsParams(raw: string): string[] {
+  const parts: string[] = [];
+  let start = 0;
+  let angle = 0;
+  let paren = 0;
+  let bracket = 0;
+  let brace = 0;
+  let quote: string | null = null;
+  for (let i = 0; i < raw.length; i++) {
+    const ch = raw[i];
+    if (quote) {
+      if (ch === "\\" && i + 1 < raw.length) {
+        i++;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "<") angle++;
+    else if (ch === ">" && raw[i - 1] !== "=") angle = Math.max(0, angle - 1);
+    else if (ch === "(") paren++;
+    else if (ch === ")") paren = Math.max(0, paren - 1);
+    else if (ch === "[") bracket++;
+    else if (ch === "]") bracket = Math.max(0, bracket - 1);
+    else if (ch === "{") brace++;
+    else if (ch === "}") brace = Math.max(0, brace - 1);
+    else if (ch === "," && angle === 0 && paren === 0 && bracket === 0 && brace === 0) {
+      parts.push(raw.slice(start, i));
+      start = i + 1;
+    }
+  }
+  parts.push(raw.slice(start));
+  return parts;
+}
+
+function stripSingleTsParam(p: string): string {
+  let angle = 0;
+  let paren = 0;
+  let bracket = 0;
+  let brace = 0;
+  let quote: string | null = null;
+  let colon = -1;
+  let eq = -1;
+  for (let i = 0; i < p.length; i++) {
+    const ch = p[i];
+    if (quote) {
+      if (ch === "\\" && i + 1 < p.length) {
+        i++;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === "`") {
+      quote = ch;
+      continue;
+    }
+    if (ch === "<") angle++;
+    else if (ch === ">" && p[i - 1] !== "=") angle = Math.max(0, angle - 1);
+    else if (ch === "(") paren++;
+    else if (ch === ")") paren = Math.max(0, paren - 1);
+    else if (ch === "[") bracket++;
+    else if (ch === "]") bracket = Math.max(0, bracket - 1);
+    else if (ch === "{") brace++;
+    else if (ch === "}") brace = Math.max(0, brace - 1);
+    else if (angle === 0 && paren === 0 && bracket === 0 && brace === 0) {
+      if (ch === ":" && colon === -1 && eq === -1) {
+        colon = i;
+      } else if (
+        ch === "=" &&
+        eq === -1 &&
+        p[i + 1] !== ">" &&
+        p[i + 1] !== "=" &&
+        p[i - 1] !== "=" &&
+        p[i - 1] !== "!" &&
+        p[i - 1] !== "<" &&
+        p[i - 1] !== ">"
+      ) {
+        eq = i;
+      }
+    }
+  }
+  if (colon === -1) return p;
+  if (eq !== -1 && eq > colon) {
+    return `${p.slice(0, colon).replace(/\?\s*$/, "")} ${p.slice(eq)}`;
+  }
+  return p.slice(0, colon).replace(/\?\s*$/, "");
+}
+
 function stripTypeScriptPreserveLines(code: string): string {
   // Preserve newlines when removing `interface Foo { ... }` blocks
   let out = "";
@@ -1770,18 +2051,7 @@ function stripTypeScriptPreserveLines(code: string): string {
       if (!prefix.includes("function") && tail.trim() === "{") {
         return full;
       }
-      const stripped = params
-        .split(",")
-        .map((p) => {
-          const colon = p.indexOf(":");
-          if (colon === -1) return p;
-          const eq = p.indexOf("=");
-          if (eq !== -1 && eq > colon) {
-            return `${p.slice(0, colon).replace(/\?\s*$/, "")} ${p.slice(eq)}`;
-          }
-          return p.slice(0, colon).replace(/\?\s*$/, "");
-        })
-        .join(",");
+      const stripped = splitTsParams(params).map(stripSingleTsParam).join(",");
       return `${prefix}(${stripped})${tail}`;
     }
   );
@@ -1980,19 +2250,82 @@ function collectJsVariables(tokens: JsTok[]): string[] {
     const t = tokens[i];
     if (t.type !== "id") continue;
     if ((t.value === "const" || t.value === "let" || t.value === "var") && tokens[i + 1]) {
-      const next = tokens[i + 1];
-      if (next.type === "id" && !skip.has(next.value) && !BANNED_JS_IDENTIFIERS.has(next.value)) {
-        vars.add(next.value);
-      } else if (next.type === "punc" && (next.value === "{" || next.value === "[")) {
-        const close = next.value === "{" ? "}" : "]";
-        let k = i + 2;
-        while (k < tokens.length && tokens[k].value !== close) {
-          if (tokens[k].type === "id" && !skip.has(tokens[k].value) && !BANNED_JS_IDENTIFIERS.has(tokens[k].value)) {
-            vars.add(tokens[k].value);
-          }
+      let k = i + 1;
+      while (k < tokens.length) {
+        const declStart = tokens[k];
+        if (!declStart) break;
+        if (declStart.type === "id" && !skip.has(declStart.value) && !BANNED_JS_IDENTIFIERS.has(declStart.value)) {
+          vars.add(declStart.value);
           k++;
+        } else if (declStart.type === "punc" && (declStart.value === "{" || declStart.value === "[")) {
+          const isObj = declStart.value === "{";
+          let depth = 1;
+          k++;
+          let inDefault = false;
+          while (k < tokens.length && depth > 0) {
+            const tk = tokens[k];
+            if (tk.value === "{" || tk.value === "[" || tk.value === "(") {
+              depth++;
+            } else if (tk.value === "}" || tk.value === "]" || tk.value === ")") {
+              depth--;
+              if (depth === 0) {
+                k++;
+                break;
+              }
+              if (depth === 1) inDefault = false;
+            } else if (depth === 1) {
+              if (tk.value === ",") {
+                inDefault = false;
+              } else if (tk.value === "=") {
+                inDefault = true;
+              } else if (
+                !inDefault &&
+                tk.type === "id" &&
+                !(isObj && tokens[k + 1]?.value === ":") &&
+                !skip.has(tk.value) &&
+                !BANNED_JS_IDENTIFIERS.has(tk.value)
+              ) {
+                vars.add(tk.value);
+              }
+            }
+            k++;
+          }
+        } else {
+          break;
         }
+        // Skip optional initializer expression until `,` or statement end at depth 0
+        if (tokens[k]?.value === "=") {
+          k++;
+          let depth = 0;
+          const prevCont = new Set([".", "?.", ",", "+", "-", "*", "/", "%", "=", "+=", "-=", "*=", "/=", "&&", "||", "??", "?", ":", "=>", "===", "!==", "==", "!=", "<", "<=", ">", ">="]);
+          const nextCont = new Set([".", "?.", ",", ")", "]", "}", "&&", "||", "??", "?", ":", ";"]);
+          while (k < tokens.length) {
+            const tk = tokens[k];
+            if (depth === 0) {
+              if (tk.value === "," || tk.value === ";" || tk.value === ")" || tk.value === "]" || tk.value === "}") break;
+              const prevTk = tokens[k - 1];
+              if (
+                prevTk &&
+                tk.line > prevTk.line &&
+                !(prevTk.type === "punc" && prevCont.has(prevTk.value)) &&
+                !(tk.type === "punc" && nextCont.has(tk.value))
+              ) {
+                break;
+              }
+            }
+            if (tk.value === "(" || tk.value === "[" || tk.value === "{") depth++;
+            else if (tk.value === ")" || tk.value === "]" || tk.value === "}") depth = Math.max(0, depth - 1);
+            k++;
+          }
+        }
+        if (tokens[k]?.value === ",") {
+          k++;
+          continue;
+        }
+        break;
       }
+      i = k - 1;
+      continue;
     }
     if (t.value === "function") {
       const openIdx = tokens.findIndex((tk, idx) => idx > i && tk.value === "(");
@@ -2048,7 +2381,16 @@ function tokensToJsString(slice: JsTok[]): string {
         prev.value === "new" ||
         prev.value === "typeof" ||
         prev.value === "throw";
-      if (needSpace || opSpace) out += " ";
+      const signSpace =
+        (prev.type === "punc" &&
+          (prev.value === "+" || prev.value === "++") &&
+          cur.type === "punc" &&
+          (cur.value === "+" || cur.value === "++")) ||
+        (prev.type === "punc" &&
+          (prev.value === "-" || prev.value === "--") &&
+          cur.type === "punc" &&
+          (cur.value === "-" || cur.value === "--"));
+      if (needSpace || opSpace || signSpace) out += " ";
     }
     out += cur.value;
   }
@@ -2177,6 +2519,21 @@ function instrumentJsTokens(tokens: JsTok[], varNames: string[]): string {
       return `while (__condTrace(${whileLine}, (${condJs}), ${JSON.stringify(condJs)}, () => ${snapExpr}, true)) { ${bodyJs} } `;
     }
 
+    // do ... while
+    if (cur.type === "id" && cur.value === "do") {
+      pos++;
+      const bodyJs = parseBlockOrSingle();
+      if (tokens[pos]?.type === "id" && tokens[pos].value === "while") {
+        const whileLine = tokens[pos].line;
+        pos++;
+        const condTokens = readBalanced("(", ")");
+        const condJs = tokensToJsString(condTokens);
+        if (tokens[pos]?.value === ";") pos++;
+        return `do { ${bodyJs} } while (__condTrace(${whileLine}, (${condJs}), ${JSON.stringify(condJs)}, () => ${snapExpr}, true)); `;
+      }
+      return `{ ${bodyJs} } `;
+    }
+
     // for
     if (cur.type === "id" && cur.value === "for") {
       const forLine = cur.line;
@@ -2225,6 +2582,11 @@ function instrumentJsTokens(tokens: JsTok[], varNames: string[]): string {
     if (cur.type === "id" && cur.value === "return") {
       const retLine = cur.line;
       pos++;
+      // Honor JavaScript ASI: newline immediately after `return` means bare return
+      if (pos >= tokens.length || tokens[pos].line > retLine || tokens[pos].value === ";" || tokens[pos].value === "}") {
+        if (tokens[pos]?.value === ";") pos++;
+        return `{ __trace(${retLine}, ${snapExpr}, "Returns from function"); return; } `;
+      }
       const exprTokens = readSimpleStmtTokens();
       const exprJs = tokensToJsString(exprTokens).trim();
       if (exprJs) {
@@ -2270,7 +2632,8 @@ function instrumentJsTokens(tokens: JsTok[], varNames: string[]): string {
   return output;
 }
 
-function traceJavaScript(code: string): StepTraceResult {
+function traceJavaScript(code: string, options?: { javaPrintMode?: boolean }): StepTraceResult {
+  const javaPrintMode = Boolean(options?.javaPrintMode);
   const cleaned = stripTypeScriptPreserveLines(code.replace(/\r\n/g, "\n"));
   const rawLines = code.replace(/\r\n/g, "\n").split("\n");
   if (!cleaned.trim()) {
@@ -2314,6 +2677,8 @@ function traceJavaScript(code: string): StepTraceResult {
 
   const steps: StepTraceFrame[] = [];
   const outputs: string[] = [];
+  let lineBuffer = "";
+  const currentOutputs = (): string[] => (lineBuffer ? [...outputs, lineBuffer] : [...outputs]);
 
   const __fmt = (val: unknown) => formatTraceValue(val);
   const __trace = (lineNumber: number, variables: Record<string, string>, note: string) => {
@@ -2323,7 +2688,7 @@ function traceJavaScript(code: string): StepTraceResult {
       lineNumber,
       codeLine: (rawLines[lineNumber - 1] ?? "").trim(),
       variables,
-      outputSoFar: [...outputs],
+      outputSoFar: currentOutputs(),
       note,
     });
   };
@@ -2346,7 +2711,23 @@ function traceJavaScript(code: string): StepTraceResult {
   };
 
   const sandboxConsole = {
-    log: (...args: unknown[]) => outputs.push(args.map(formatConsoleArg).join(" ")),
+    log: (...args: unknown[]) => {
+      const text = args.map(formatConsoleArg).join(" ");
+      if (javaPrintMode) {
+        outputs.push(lineBuffer + text);
+        lineBuffer = "";
+      } else {
+        outputs.push(text);
+      }
+    },
+    debug: (...args: unknown[]) => {
+      const text = args.map(formatConsoleArg).join(" ");
+      if (javaPrintMode) {
+        lineBuffer += text;
+      } else {
+        outputs.push(text);
+      }
+    },
     info: (...args: unknown[]) => outputs.push(args.map(formatConsoleArg).join(" ")),
     warn: (...args: unknown[]) => outputs.push(`WARN: ${args.map(formatConsoleArg).join(" ")}`),
     error: (...args: unknown[]) => outputs.push(`ERROR: ${args.map(formatConsoleArg).join(" ")}`),
@@ -2429,6 +2810,392 @@ function traceJavaScript(code: string): StepTraceResult {
  * 3. JAVA & SQL STEP TRACE BUILDERS
  * ========================================================================== */
 
+function countJavaBraces(line: string, state: { inBlockComment: boolean }): number {
+  let delta = 0;
+  let i = 0;
+  while (i < line.length) {
+    if (state.inBlockComment) {
+      const end = line.indexOf("*/", i);
+      if (end === -1) break;
+      state.inBlockComment = false;
+      i = end + 2;
+      continue;
+    }
+    const ch = line[i];
+    if (ch === "/" && line[i + 1] === "/") break;
+    if (ch === "/" && line[i + 1] === "*") {
+      state.inBlockComment = true;
+      i += 2;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      const q = ch;
+      i++;
+      while (i < line.length) {
+        if (line[i] === "\\" && i + 1 < line.length) {
+          i += 2;
+          continue;
+        }
+        if (line[i] === q) {
+          i++;
+          break;
+        }
+        i++;
+      }
+      continue;
+    }
+    if (ch === "{") delta++;
+    else if (ch === "}") delta--;
+    i++;
+  }
+  return delta;
+}
+
+function replaceJavaPrintCallsOutsideStrings(line: string): string {
+  let out = "";
+  let i = 0;
+  while (i < line.length) {
+    const ch = line[i];
+    if (ch === "/" && line[i + 1] === "/") {
+      out += line.slice(i);
+      break;
+    }
+    if (ch === '"' || ch === "'") {
+      const q = ch;
+      let j = i + 1;
+      while (j < line.length) {
+        if (line[j] === "\\" && j + 1 < line.length) {
+          j += 2;
+          continue;
+        }
+        if (line[j] === q) {
+          j++;
+          break;
+        }
+        j++;
+      }
+      out += line.slice(i, j);
+      i = j;
+      continue;
+    }
+    const rest = line.slice(i);
+    const printlnMatch = rest.match(/^System\.out\.println\s*\(/);
+    if (printlnMatch && (i === 0 || !/[A-Za-z0-9_$]/.test(line[i - 1]))) {
+      out += "console.log(";
+      i += printlnMatch[0].length;
+      continue;
+    }
+    const printMatch = rest.match(/^System\.out\.print\s*\(/);
+    if (printMatch && (i === 0 || !/[A-Za-z0-9_$]/.test(line[i - 1]))) {
+      out += "console.debug(";
+      i += printMatch[0].length;
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+function stripOuterParens(expr: string): string {
+  let s = expr.trim();
+  while (s.startsWith("(") && s.endsWith(")")) {
+    let depth = 0;
+    let wrapsAll = true;
+    for (let i = 0; i < s.length - 1; i++) {
+      if (s[i] === "(") depth++;
+      else if (s[i] === ")") depth--;
+      if (depth === 0) {
+        wrapsAll = false;
+        break;
+      }
+    }
+    if (!wrapsAll) break;
+    s = s.slice(1, -1).trim();
+  }
+  return s;
+}
+
+function isJavaIntExpr(
+  rawExpr: string,
+  intVars: Set<string>,
+  intArrayVars: Set<string>,
+  floatVars: Set<string>
+): boolean {
+  const s = stripOuterParens(rawExpr);
+  if (!s) return false;
+  if (/\(\s*(?:double|float)\s*\)/.test(s) || s.includes('"')) return false;
+  if (/^Math\.trunc\s*\([\s\S]*\)$/.test(s)) return true;
+  if (/^[+-]?\d+[lL]?$/.test(s)) return true;
+  if (/^[A-Za-z_]\w*$/.test(s)) return intVars.has(s) && !floatVars.has(s);
+  const arrMatch = s.match(/^([A-Za-z_]\w*)\s*\[[\s\S]+\]$/);
+  if (arrMatch) return intArrayVars.has(arrMatch[1]);
+
+  // Scan atoms in a simple arithmetic expression
+  let i = 0;
+  let sawIntAtom = false;
+  while (i < s.length) {
+    const ch = s[i];
+    if (/\s/.test(ch) || "+-*/%()".includes(ch)) {
+      i++;
+      continue;
+    }
+    if (/[0-9]/.test(ch) || ch === ".") {
+      let j = i;
+      while (j < s.length && /[0-9._a-zA-Z]/.test(s[j])) j++;
+      const numTok = s.slice(i, j);
+      if (/[.fFdDeE]/.test(numTok)) return false;
+      sawIntAtom = true;
+      i = j;
+      continue;
+    }
+    if (/[A-Za-z_]/.test(ch)) {
+      let j = i;
+      while (j < s.length && /[A-Za-z0-9_.]/.test(s[j])) j++;
+      const id = s.slice(i, j);
+      if (id === "Math.trunc" && s[j] === "(") {
+        let depth = 1;
+        j++;
+        while (j < s.length && depth > 0) {
+          if (s[j] === "(") depth++;
+          else if (s[j] === ")") depth--;
+          j++;
+        }
+        sawIntAtom = true;
+        i = j;
+        continue;
+      }
+      if (s[j] === "[") {
+        let depth = 1;
+        j++;
+        while (j < s.length && depth > 0) {
+          if (s[j] === "[") depth++;
+          else if (s[j] === "]") depth--;
+          j++;
+        }
+        if (!intArrayVars.has(id)) return false;
+        sawIntAtom = true;
+        i = j;
+        continue;
+      }
+      if (floatVars.has(id) || !intVars.has(id)) return false;
+      sawIntAtom = true;
+      i = j;
+      continue;
+    }
+    return false;
+  }
+  return sawIntAtom;
+}
+
+function extractLeftJavaOperand(src: string, endExclusive: number): { start: number; text: string } {
+  let i = endExclusive - 1;
+  while (i >= 0 && /\s/.test(src[i])) i--;
+  if (i < 0) return { start: endExclusive, text: "" };
+  const end = i + 1;
+
+  if (src[i] === ")" || src[i] === "]") {
+    const close = src[i];
+    const open = close === ")" ? "(" : "[";
+    let depth = 1;
+    i--;
+    while (i >= 0 && depth > 0) {
+      if (src[i] === close) depth++;
+      else if (src[i] === open) depth--;
+      i--;
+    }
+    // Include preceding identifier for arr[i] or Math.trunc(...)
+    while (i >= 0 && /\s/.test(src[i])) {
+      if (close === ")" && src[i - 1] !== ")" && /[A-Za-z0-9_.]/.test(src[i - 1] ?? "")) i--;
+      else break;
+    }
+    if (i >= 0 && /[A-Za-z0-9_.]/.test(src[i])) {
+      while (i >= 0 && /[A-Za-z0-9_.]/.test(src[i])) i--;
+    }
+    const start = i + 1;
+    return { start, text: src.slice(start, end) };
+  }
+
+  while (i >= 0 && /[A-Za-z0-9_.]/.test(src[i])) i--;
+  const start = i + 1;
+  return { start, text: src.slice(start, end) };
+}
+
+function extractRightJavaOperand(src: string, startIdx: number): { end: number; text: string } {
+  let i = startIdx;
+  while (i < src.length && /\s/.test(src[i])) i++;
+  const start = i;
+  if (src[i] === "+" || src[i] === "-") {
+    i++;
+    while (i < src.length && /\s/.test(src[i])) i++;
+  }
+  if (i >= src.length) return { end: startIdx, text: "" };
+  if (src[i] === "(") {
+    let depth = 1;
+    i++;
+    while (i < src.length && depth > 0) {
+      if (src[i] === "(") depth++;
+      else if (src[i] === ")") depth--;
+      i++;
+    }
+    return { end: i, text: src.slice(start, i) };
+  }
+  while (i < src.length && /[A-Za-z0-9_.]/.test(src[i])) i++;
+  if (src[i] === "(") {
+    let depth = 1;
+    i++;
+    while (i < src.length && depth > 0) {
+      if (src[i] === "(") depth++;
+      else if (src[i] === ")") depth--;
+      i++;
+    }
+  } else if (src[i] === "[") {
+    let depth = 1;
+    i++;
+    while (i < src.length && depth > 0) {
+      if (src[i] === "[") depth++;
+      else if (src[i] === "]") depth--;
+      i++;
+    }
+  }
+  return { end: i, text: src.slice(start, i) };
+}
+
+function rewriteJavaIntDivision(
+  line: string,
+  intVars: Set<string>,
+  intArrayVars: Set<string>,
+  floatVars: Set<string>
+): string {
+  // Handle compound integer division `intVar /= rhs`
+  const divAssign = line.match(/^(\s*)([A-Za-z_]\w*)\s*\/=\s*([^;]+);(.*)$/);
+  if (
+    divAssign &&
+    intVars.has(divAssign[2]) &&
+    isJavaIntExpr(divAssign[3], intVars, intArrayVars, floatVars)
+  ) {
+    return `${divAssign[1]}${divAssign[2]} = Math.trunc((${divAssign[2]}) / (${divAssign[3].trim()}));${divAssign[4]}`;
+  }
+
+  let out = "";
+  let i = 0;
+  while (i < line.length) {
+    const ch = line[i];
+    if (ch === "/" && line[i + 1] === "/") {
+      out += line.slice(i);
+      break;
+    }
+    if (ch === "/" && line[i + 1] === "*") {
+      const end = line.indexOf("*/", i + 2);
+      if (end === -1) {
+        out += line.slice(i);
+        break;
+      }
+      out += line.slice(i, end + 2);
+      i = end + 2;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      const q = ch;
+      let j = i + 1;
+      while (j < line.length) {
+        if (line[j] === "\\" && j + 1 < line.length) {
+          j += 2;
+          continue;
+        }
+        if (line[j] === q) {
+          j++;
+          break;
+        }
+        j++;
+      }
+      out += line.slice(i, j);
+      i = j;
+      continue;
+    }
+    if (ch === "/" && line[i + 1] !== "=") {
+      const left = extractLeftJavaOperand(out, out.length);
+      const right = extractRightJavaOperand(line, i + 1);
+      const beforeLeft = out.slice(0, left.start).trimEnd();
+      const leftHasFloatCast = /\(\s*(?:double|float)\s*\)$/.test(beforeLeft);
+      if (
+        !leftHasFloatCast &&
+        isJavaIntExpr(left.text, intVars, intArrayVars, floatVars) &&
+        isJavaIntExpr(right.text, intVars, intArrayVars, floatVars)
+      ) {
+        out = `${out.slice(0, left.start)}Math.trunc((${left.text.trim()}) / (${right.text.trim()}))`;
+        i = right.end;
+        continue;
+      }
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+function stripJavaFloatCastsOutsideStrings(line: string): string {
+  let out = "";
+  let i = 0;
+  while (i < line.length) {
+    const ch = line[i];
+    if (ch === "/" && line[i + 1] === "/") {
+      out += line.slice(i);
+      break;
+    }
+    if (ch === '"' || ch === "'") {
+      const q = ch;
+      let j = i + 1;
+      while (j < line.length) {
+        if (line[j] === "\\" && j + 1 < line.length) {
+          j += 2;
+          continue;
+        }
+        if (line[j] === q) {
+          j++;
+          break;
+        }
+        j++;
+      }
+      out += line.slice(i, j);
+      i = j;
+      continue;
+    }
+    const rest = line.slice(i);
+    const castMatch = rest.match(/^\(\s*(?:double|float)\s*\)\s*/);
+    if (castMatch) {
+      i += castMatch[0].length;
+      continue;
+    }
+    out += ch;
+    i++;
+  }
+  return out;
+}
+
+function collectJavaDeclaredTypes(
+  line: string,
+  intVars: Set<string>,
+  intArrayVars: Set<string>,
+  floatVars: Set<string>
+): void {
+  for (const m of line.matchAll(/\b(?:int|long)\[\]\s+([A-Za-z_]\w*)/g)) {
+    intArrayVars.add(m[1]);
+  }
+  for (const m of line.matchAll(/\b(?:int|long)\s+([^;(){]+?)(?=[;):]|$)/g)) {
+    for (const part of m[1].split(",")) {
+      const name = part.split("=")[0].trim();
+      if (/^[A-Za-z_]\w*$/.test(name)) intVars.add(name);
+    }
+  }
+  for (const m of line.matchAll(/\b(?:double|float)\s+([^;(){]+?)(?=[;):]|$)/g)) {
+    for (const part of m[1].split(",")) {
+      const name = part.split("=")[0].trim();
+      if (/^[A-Za-z_]\w*$/.test(name)) floatVars.add(name);
+    }
+  }
+}
+
 function traceJava(code: string): StepTraceResult {
   const normalized = code.replace(/\r\n/g, "\n");
   const lines = normalized.split("\n");
@@ -2459,30 +3226,38 @@ function traceJava(code: string): StepTraceResult {
     const mainIdx = lines.findIndex((l) => /\bpublic\s+static\s+void\s+main\b/.test(l));
     if (mainIdx !== -1) {
       // Translate simple beginner Java lines inside main() to line-aligned JS for deterministic variable stepping
-      let mainBraceDepth = 1;
+      const braceState = { inBlockComment: false };
+      let mainBraceDepth = countJavaBraces(lines[mainIdx], braceState);
+      let seenMainOpen = mainBraceDepth > 0;
+      const intVars = new Set<string>();
+      const intArrayVars = new Set<string>();
+      const floatVars = new Set<string>();
       const jsShadowLines: string[] = lines.map((line, idx) => {
-        if (idx <= mainIdx || mainBraceDepth <= 0) return "";
+        if (idx <= mainIdx || (seenMainOpen && mainBraceDepth <= 0)) return "";
+        const delta = countJavaBraces(line, braceState);
+        if (!seenMainOpen) {
+          mainBraceDepth += delta;
+          if (mainBraceDepth > 0) seenMainOpen = true;
+          return "";
+        }
         const t = line.trim();
+        mainBraceDepth += delta;
+        if (mainBraceDepth <= 0) {
+          return "";
+        }
         if (!t || t.startsWith("//")) return "";
-        let converted = line
-          .replace(/\bSystem\.out\.println\s*\(/g, "console.log(")
-          .replace(/\bSystem\.out\.print\s*\(/g, "console.log(")
+        collectJavaDeclaredTypes(line, intVars, intArrayVars, floatVars);
+        let converted = replaceJavaPrintCallsOutsideStrings(line)
           .replace(/\b(?:int|long|double|float)\[\]\s+([A-Za-z_]\w*)\s*=\s*\{([^}]*)\}/g, "let $1 = [$2]")
           .replace(/\bString\[\]\s+([A-Za-z_]\w*)\s*=\s*\{([^}]*)\}/g, "let $1 = [$2]")
           .replace(/\b(?:int|long|double|float|boolean|String)\s+([A-Za-z_]\w*)\s*=/g, "let $1 =")
           .replace(/\bfor\s*\(\s*(?:int|long|double|String)\s+([A-Za-z_]\w*)\s*:\s*([^)]+)\)/g, "for (let $1 of $2)");
-
-        for (const ch of converted) {
-          if (ch === "{") mainBraceDepth++;
-          else if (ch === "}") mainBraceDepth--;
-        }
-        if (mainBraceDepth <= 0) {
-          return "";
-        }
+        converted = rewriteJavaIntDivision(converted, intVars, intArrayVars, floatVars);
+        converted = stripJavaFloatCastsOutsideStrings(converted);
         return converted;
       });
       // Remove unmatched final class closing brace if balanced
-      const res = traceJavaScript(jsShadowLines.join("\n"));
+      const res = traceJavaScript(jsShadowLines.join("\n"), { javaPrintMode: true });
       if (res.supported && res.steps.length > 0) {
         return {
           supported: true,
@@ -2532,6 +3307,19 @@ function traceJava(code: string): StepTraceResult {
   return { supported: true, steps };
 }
 
+function sqlExecutionRank(trimmed: string): number {
+  if (/^(?:WITH|EXPLAIN|CREATE|INSERT|UPDATE|DELETE)\b/i.test(trimmed)) return 0;
+  if (/^FROM\b/i.test(trimmed)) return 1;
+  if (/^(?:(?:INNER|LEFT|RIGHT|FULL|CROSS)(?:\s+OUTER)?\s+)?JOIN\b/i.test(trimmed)) return 2;
+  if (/^WHERE\b/i.test(trimmed)) return 3;
+  if (/^GROUP\s+BY\b/i.test(trimmed)) return 4;
+  if (/^HAVING\b/i.test(trimmed)) return 5;
+  if (/^SELECT\b/i.test(trimmed)) return 6;
+  if (/^ORDER\s+BY\b/i.test(trimmed)) return 7;
+  if (/^(?:LIMIT|OFFSET)\b/i.test(trimmed)) return 8;
+  return 9;
+}
+
 function traceSql(code: string): StepTraceResult {
   const lines = code.replace(/\r\n/g, "\n").split("\n");
   const nonEmpty = lines
@@ -2543,7 +3331,7 @@ function traceSql(code: string): StepTraceResult {
   }
 
   const hasSqlKeyword = nonEmpty.some((l) =>
-    /\b(SELECT|FROM|WHERE|JOIN|GROUP\s+BY|ORDER\s+BY|CREATE\s+TABLE|CREATE\s+(?:UNIQUE\s+)?INDEX|INSERT\s+INTO|UPDATE|DELETE\s+FROM|WITH|EXPLAIN)\b/i.test(
+    /\b(SELECT|FROM|WHERE|JOIN|GROUP\s+BY|HAVING|ORDER\s+BY|LIMIT|CREATE\s+TABLE|CREATE\s+(?:UNIQUE\s+)?INDEX|INSERT\s+INTO|UPDATE|DELETE\s+FROM|WITH|EXPLAIN)\b/i.test(
       l.trimmed
     )
   );
@@ -2555,31 +3343,63 @@ function traceSql(code: string): StepTraceResult {
     };
   }
 
+  const isSelectQuery =
+    nonEmpty.some((l) => /^SELECT\b/i.test(l.trimmed)) &&
+    nonEmpty.some((l) =>
+      /^(?:FROM|(?:INNER|LEFT|RIGHT|FULL|CROSS)(?:\s+OUTER)?\s+JOIN|JOIN|WHERE|GROUP\s+BY|HAVING|ORDER\s+BY|LIMIT)\b/i.test(
+        l.trimmed
+      )
+    );
+  const ordered = isSelectQuery
+    ? [...nonEmpty].sort(
+        (a, b) => sqlExecutionRank(a.trimmed) - sqlExecutionRank(b.trimmed) || a.lineNumber - b.lineNumber
+      )
+    : nonEmpty;
+
+  const clauseEnd =
+    "(?:\\s+(?:(?:INNER|LEFT|RIGHT|FULL|CROSS)(?:\\s+OUTER)?\\s+)?JOIN\\b|\\s+WHERE\\b|\\s+GROUP\\s+BY\\b|\\s+HAVING\\b|\\s+ORDER\\s+BY\\b|\\s+LIMIT\\b|\\s+OFFSET\\b|\\s+UNION\\b|\\s+EXCEPT\\b|\\s+INTERSECT\\b|\\s+WINDOW\\b|;|$)";
+  const notAliasKw =
+    "(?!WHERE\\b|INNER\\b|LEFT\\b|RIGHT\\b|FULL\\b|CROSS\\b|JOIN\\b|ON\\b|GROUP\\b|HAVING\\b|ORDER\\b|LIMIT\\b|OFFSET\\b|UNION\\b|SET\\b|VALUES\\b)";
+  const fromRegex = new RegExp(`\\bFROM\\s+([A-Za-z_][\\w.]*(?:\\s+(?:AS\\s+)?${notAliasKw}[A-Za-z_]\\w*)?)`, "i");
+  const joinRegex = new RegExp(`\\bJOIN\\s+([A-Za-z_][\\w.]*(?:\\s+(?:AS\\s+)?${notAliasKw}[A-Za-z_]\\w*)?)`, "i");
+  const whereRegex = new RegExp(`\\bWHERE\\s+(.+?)${clauseEnd}`, "i");
+  const groupRegex = new RegExp(`\\bGROUP\\s+BY\\s+(.+?)${clauseEnd}`, "i");
+  const havingRegex = new RegExp(`\\bHAVING\\s+(.+?)${clauseEnd}`, "i");
+  const orderRegex = new RegExp(`\\bORDER\\s+BY\\s+(.+?)${clauseEnd}`, "i");
+  const limitRegex = new RegExp(`\\bLIMIT\\s+(.+?)${clauseEnd}`, "i");
+  const selectRegex = new RegExp(`\\bSELECT\\s+(.+?)(?:\\s+FROM\\b|;|$)`, "i");
+
   const steps: StepTraceFrame[] = [];
   const tableState: Record<string, string> = {};
   const outputSoFar: string[] = [];
 
-  for (const item of nonEmpty) {
+  for (const item of ordered) {
     if (steps.length >= MAX_TRACE_STEPS) break;
     const t = item.trimmed;
     const exp = explainCodeLine(t, "sql");
 
-    const fromMatch = t.match(/\bFROM\s+([A-Za-z_][\w.]*(?:\s+(?:AS\s+)?[A-Za-z_]\w*)?)/i);
+    const fromMatch = t.match(fromRegex);
     if (fromMatch) tableState.source_table = fromMatch[1];
 
-    const joinMatch = t.match(/\bJOIN\s+([A-Za-z_][\w.]*(?:\s+(?:AS\s+)?[A-Za-z_]\w*)?)/i);
+    const joinMatch = t.match(joinRegex);
     if (joinMatch) tableState.joined_with = joinMatch[1];
 
-    const whereMatch = t.match(/\bWHERE\s+(.+?)(?:;|$)/i);
+    const whereMatch = t.match(whereRegex);
     if (whereMatch) tableState.active_filter = whereMatch[1].trim();
 
-    const groupMatch = t.match(/\bGROUP\s+BY\s+(.+?)(?:;|$)/i);
+    const groupMatch = t.match(groupRegex);
     if (groupMatch) tableState.grouped_by = groupMatch[1].trim();
 
-    const orderMatch = t.match(/\bORDER\s+BY\s+(.+?)(?:;|$)/i);
+    const havingMatch = t.match(havingRegex);
+    if (havingMatch) tableState.having_filter = havingMatch[1].trim();
+
+    const orderMatch = t.match(orderRegex);
     if (orderMatch) tableState.sorted_by = orderMatch[1].trim();
 
-    const selectMatch = t.match(/^SELECT\s+(.+?)(?:\s+FROM\b|;|$)/i);
+    const limitMatch = t.match(limitRegex);
+    if (limitMatch) tableState.row_limit = limitMatch[1].trim();
+
+    const selectMatch = t.match(selectRegex);
     if (selectMatch) tableState.selected_columns = selectMatch[1].trim();
 
     const createTbl = t.match(/^CREATE\s+TABLE(?:\s+IF\s+NOT\s+EXISTS)?\s+([A-Za-z_][\w.]*)/i);

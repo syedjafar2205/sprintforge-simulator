@@ -21,12 +21,12 @@ export const ALL_COMPANY_TOOLS: ToolTab[] = [
 
 export const TOOL_OWNER_HINT: Record<ToolTab, string> = {
   jira: "All Roles",
-  github: "Frontend / Backend / QA / DevOps / Security",
+  github: "Frontend / Backend / QA / DevOps / Security / Solution Designer / Ops",
   figma: "UI/UX & Frontend",
   contentful: "BA / PO / Frontend",
-  db: "Backend / Data Eng / DevOps",
-  postman: "Backend / QA / Data Eng / Ops",
-  sentry: "Scrum / Test Lead / Security / Ops",
+  db: "Backend / Data Eng / DevOps / Security / Ops / Solution Designer",
+  postman: "Backend / QA / Data Eng / Ops / Security / DevOps / Solution Designer",
+  sentry: "Scrum / Test Lead / Security / DevOps / Ops",
 };
 
 export const TOOL_GUIDES: Record<

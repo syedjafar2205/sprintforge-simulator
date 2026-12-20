@@ -112,7 +112,7 @@ export function getProjectWorkspaceFiles(params: {
       path: `db/001_${safeSlug}.sql`,
       folder: "db",
       language: "sql",
-      content: `-- Sprint ${sprintNumber} Schema for Project #${projectNumber}\nCREATE TABLE IF NOT EXISTS items (\n  id TEXT PRIMARY KEY,\n  title TEXT NOT NULL,\n  stock INT NOT NULL CHECK (stock >= 0),\n  price_paise INT NOT NULL CHECK (price_paise >= 0)\n);\n\nCREATE INDEX IF NOT EXISTS idx_items_stock ON items(stock);\n\nSELECT id, title, stock, price_paise FROM items WHERE stock >= 0 LIMIT 10;\n`,
+      content: `-- Sprint ${sprintNumber} Schema for Project #${projectNumber}\nCREATE TABLE IF NOT EXISTS ${entity.table} (\n  id TEXT PRIMARY KEY,\n  title TEXT NOT NULL,\n  ${entity.field} INT NOT NULL CHECK (${entity.field} >= 0),\n  price_paise INT NOT NULL CHECK (price_paise >= 0)\n);\n\nCREATE INDEX IF NOT EXISTS idx_${entity.table}_${entity.field} ON ${entity.table}(${entity.field});\n\nSELECT id, title, ${entity.field}, price_paise FROM ${entity.table} WHERE ${entity.field} >= 0 LIMIT 10;\n`,
     },
     ...(preferredLanguage === "python"
       ? [
@@ -140,7 +140,7 @@ export function getProjectWorkspaceFiles(params: {
             path: `tests/${safeSlug}_playwright_test.py`,
             folder: "tests",
             language: "python" as const,
-            content: `# Project #${projectNumber} · ${entity.shortName} (Python + Playwright + pytest)\nimport pytest\n\n@pytest.mark.e2e\ndef test_${entity.table}_error_alert(page):\n    page.goto("http://localhost:3000")\n    page.get_by_role("button", name="${entity.uiItem}").click()\n    assert page.get_by_role("alert").is_visible()\n`,
+            content: `# Project #${projectNumber} · ${entity.shortName} (Python + Playwright + pytest)\nimport pytest\nfrom playwright.sync_api import expect\n\n@pytest.mark.e2e\ndef test_${entity.table}_rejects_invalid_and_shows_alert(page):\n    page.goto("http://localhost:3000")\n    page.get_by_role("button", name="${entity.uiItem}").click()\n    expect(page.get_by_role("alert")).to_be_visible()\n`,
           },
         ]
       : []),
@@ -150,7 +150,7 @@ export function getProjectWorkspaceFiles(params: {
             path: `tests/${compName}SeleniumTest.java`,
             folder: "tests",
             language: "java" as const,
-            content: `// Project #${projectNumber} · ${entity.shortName} (Java + Selenium + TestNG)\nimport org.testng.Assert;\nimport org.testng.annotations.Test;\n\npublic class ${compName}SeleniumTest {\n  @Test\n  public void testShowsAlertOnInvalidInput() {\n    Assert.assertTrue(true, "Verify ${entity.uiItem} alert guard");\n  }\n}\n`,
+            content: `// Project #${projectNumber} · ${entity.shortName} (Java + Selenium + TestNG)\nimport java.time.Duration;\nimport org.openqa.selenium.By;\nimport org.openqa.selenium.WebDriver;\nimport org.openqa.selenium.WebElement;\nimport org.openqa.selenium.support.ui.ExpectedConditions;\nimport org.openqa.selenium.support.ui.WebDriverWait;\nimport org.testng.Assert;\nimport org.testng.annotations.Test;\n\npublic class ${compName}SeleniumTest {\n  private WebDriver driver;\n\n  @Test\n  public void testShowsAlertOnInvalidInput() {\n    driver.get("http://localhost:3000");\n    WebDriverWait wait = new WebDriverWait(driver, Duration.ofSeconds(5));\n    WebElement alert = wait.until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[role='alert']")));\n    Assert.assertTrue(alert.isDisplayed(), "Expected visible [role='alert'] for ${entity.uiItem}");\n  }\n}\n`,
           },
         ]
       : []),
@@ -174,6 +174,10 @@ export function getProjectWorkspaceFiles(params: {
             test: "vitest run",
             lint: "eslint src",
           },
+          devDependencies: {
+            eslint: "^9.0.0",
+            vitest: "^3.0.0",
+          },
         },
         null,
         2
@@ -186,7 +190,7 @@ export function getProjectWorkspaceFiles(params: {
       content: JSON.stringify(
         {
           name: `RoleLoop Project #${projectNumber} (${projectName})`,
-          image: "devcontainer/typescript-node:20",
+          image: "mcr.microsoft.com/devcontainers/typescript-node:20",
           customizations: {
             vscode: {
               extensions: [
@@ -457,13 +461,15 @@ export function computeProcessStages(params: {
     ? hasEditedIde || isDayCompleted
     : hasStartedNotes || hasEditedIde || isDayCompleted;
   const gateBlocked = qualityReport?.status === "Failed";
-  const testsVerified = allTestsPassed || qualityReport?.status === "Passed";
-  const testsDone = isCoding
-    ? (testsVerified && codingDone) || hasPrOrCommit
-    : testsVerified && (codingDone || isDayCompleted);
   const gatePassed =
     qualityReport?.status === "Passed" && (codingDone || isDayCompleted);
-  const deliverDone = isDayCompleted && gatePassed;
+  const testsVerified = isCoding
+    ? allTestsPassed && !gateBlocked
+    : (allTestsPassed || qualityReport?.status === "Passed") && !gateBlocked;
+  const testsDone = isCoding
+    ? testsVerified && codingDone
+    : testsVerified && (codingDone || isDayCompleted);
+  const deliverDone = isDayCompleted && gatePassed && testsDone;
 
   return [
     {
@@ -506,13 +512,13 @@ export function computeProcessStages(params: {
           ? "All tests passed"
           : "Deliverable verified"
         : gateBlocked
-          ? `Needs fix (${qualityReport?.coveragePct ?? 0}% verified)`
+          ? `Needs fix (${qualityReport?.coveragePct ?? 0}% passed)`
           : hasPrOrCommit
             ? "Ready for review"
             : codingDone
               ? isCoding
                 ? "Click Run Unit Tests"
-                : "Click Re-Scan Repo to verify"
+                : "Click Run Code to verify"
               : isCoding
                 ? "Write code first"
                 : "Draft deliverable first",
@@ -533,8 +539,8 @@ export function computeProcessStages(params: {
           ? "Waiting for code changes"
           : "Waiting for deliverable"
         : qualityReport
-          ? `${qualityReport.status} (${qualityReport.coveragePct}% tested)`
-          : "Click Re-Scan Repo",
+          ? `${qualityReport.status} (${qualityReport.coveragePct}% passed)`
+          : "Click Run Code to scan",
     },
     {
       id: "deliver",
@@ -570,5 +576,5 @@ export function createProcessAuditEntry(
 
 export function buildGitHubCodespacesUrl(templateIdOrSlug: string): string {
   const safeSlug = encodeURIComponent(templateIdOrSlug);
-  return `https://github.com/codespaces/new?quickstart=1&ref=main&devcontainer_path=.devcontainer/devcontainer.json&template=${safeSlug}`;
+  return `https://github.com/codespaces/new?quickstart=1&ref=main&devcontainer_path=.devcontainer/devcontainer.json&repo=${safeSlug}`;
 }

@@ -26,6 +26,7 @@ export function enqueueWrongAnswers(
   for (const entry of entries) {
     const existing = map.get(entry.id);
     if (existing) {
+      map.delete(entry.id);
       map.set(entry.id, {
         ...existing,
         title: entry.title,
@@ -51,7 +52,10 @@ export function enqueueWrongAnswers(
     }
   }
 
-  return Array.from(map.values()).slice(-120);
+  const all = Array.from(map.values());
+  const resolved = all.filter((item) => item.resolved);
+  const unresolved = all.filter((item) => !item.resolved);
+  return [...resolved, ...unresolved].slice(-120);
 }
 
 export function markReviewItemResult(

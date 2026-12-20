@@ -79,7 +79,7 @@ export function advanceSubtask(
 }
 
 /**
- * Peer code review gate: prevents self-review and requires CI not failed.
+ * Peer code review gate: prevents self-review and requires CI passed or not_required.
  */
 export function approvePeerReview(
   subtask: Subtask,
@@ -91,8 +91,12 @@ export function approvePeerReview(
   if (subtask.assigneeId && subtask.assigneeId === reviewerUserId) {
     throw new Error("Self-review is not allowed; another teammate must approve");
   }
-  if (subtask.ciStatus === "failed") {
-    throw new Error("Cannot approve peer review while CI checks are failing");
+  if (subtask.ciStatus !== "passed" && subtask.ciStatus !== "not_required") {
+    throw new Error(
+      subtask.ciStatus === "failed"
+        ? "Cannot approve peer review while CI checks are failing"
+        : "Cannot approve peer review while CI checks are still pending"
+    );
   }
   return {
     ...subtask,
@@ -117,8 +121,14 @@ export function reportBugOnStory(
   },
   reporterId: string
 ): { subtasks: Subtask[]; bugSubtask: Subtask } {
+  const isPrimaryRoleSubtask = (st: Subtask) =>
+    st.storyId === story.id &&
+    st.roleId === targetRole &&
+    st.status !== "bug_rework" &&
+    !st.id.startsWith("bug-");
+
   const updatedSubtasks = subtasks.map((st) => {
-    if (st.storyId === story.id && st.roleId === targetRole) {
+    if (isPrimaryRoleSubtask(st)) {
       return {
         ...st,
         status: "in_progress" as const,
@@ -128,14 +138,21 @@ export function reportBugOnStory(
     return st;
   });
 
+  const bugDetails = [
+    bugReport.steps ? `Steps: ${bugReport.steps}` : "",
+    bugReport.expected ? `Expected: ${bugReport.expected}` : "",
+    bugReport.actual ? `Actual: ${bugReport.actual}` : "",
+  ]
+    .filter(Boolean)
+    .join(" | ");
+
+  const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const bugSubtask: Subtask = {
-    id: `bug-${story.id}-${Date.now()}`,
+    id: `bug-${story.id}-${uniqueSuffix}`,
     storyId: story.id,
     roleId: targetRole,
-    title: `[BUG] ${bugReport.title} (reported by ${reporterId})`,
-    assigneeId:
-      updatedSubtasks.find((s) => s.storyId === story.id && s.roleId === targetRole)
-        ?.assigneeId ?? null,
+    title: `[BUG] ${bugReport.title}${bugDetails ? ` — ${bugDetails}` : ""} (reported by ${reporterId})`,
+    assigneeId: updatedSubtasks.find(isPrimaryRoleSubtask)?.assigneeId ?? null,
     status: "bug_rework",
     isFallbackSimulated: false,
     reworkCount: 1,
@@ -191,27 +208,41 @@ export function computeStoryStatus(subtasks: Subtask[]): StoryStatus {
   const hasOpenBug = subtasks.some((s) => s.status === "bug_rework");
   if (hasOpenBug) return "in_sprint";
 
-  const design = subtasks.find((s) => s.roleId === "designer");
-  if (design && design.status !== "done") return "ready_for_design";
+  const requiredSubtasks = subtasks.filter((s) => !s.id.startsWith("bug-"));
 
-  const devAndQaRoles = new Set<RoleId>([
+  const preDevRoles = new Set<RoleId>(["ba", "po", "ui_ux", "designer"]);
+  if (requiredSubtasks.some((s) => preDevRoles.has(s.roleId) && s.status !== "done")) {
+    return "ready_for_design";
+  }
+
+  const buildAndVerifyRoles = new Set<RoleId>([
+    "scrum_master",
+    "data_eng",
     "frontend",
     "backend",
+    "security",
     "manual_qa",
     "auto_qa",
     "test_lead",
   ]);
-  const devAndQa = subtasks.filter((s) => devAndQaRoles.has(s.roleId));
-  if (devAndQa.some((s) => s.status !== "done")) {
+  if (
+    requiredSubtasks.some(
+      (s) => buildAndVerifyRoles.has(s.roleId) && s.status !== "done"
+    ) ||
+    subtasks.some((s) => s.id.startsWith("bug-") && s.status !== "done")
+  ) {
     return "in_sprint";
   }
 
-  const prod = subtasks.find((s) => s.roleId === "prod_ops");
-  if (prod && prod.status !== "done") {
+  const releaseRoles = new Set<RoleId>(["devops", "prod_ops"]);
+  if (requiredSubtasks.some((s) => releaseRoles.has(s.roleId) && s.status !== "done")) {
     return "ready_for_release";
   }
 
-  return "deployed";
+  return requiredSubtasks.every((s) => s.status === "done") &&
+    subtasks.every((s) => s.status === "done")
+    ? "deployed"
+    : "in_sprint";
 }
 
 /**

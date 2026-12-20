@@ -315,7 +315,7 @@ export function VisualStudioShell({
         masteredLessonsCount: completedIds.length,
         bugDrillsSolvedCount: cloudBugSolvedCount,
         completedSprintDaysCount: cloudSprintDaysCount,
-        codingOrQuizCount: cloudOaPassedCount + (completedIds.length > 0 ? 1 : 0),
+        codingOrQuizCount: cloudOaPassedCount,
       }),
     [completedIds.length, cloudBugSolvedCount, cloudSprintDaysCount, cloudOaPassedCount]
   );

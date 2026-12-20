@@ -35,10 +35,186 @@ function gradeFromIssues(
   return "B";
 }
 
+function stripLineCommentsAndStrings(line: string, isPython: boolean): string {
+  let out = "";
+  let inQuote: "'" | '"' | "`" | null = null;
+  let escaped = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    const next = line[i + 1];
+    if (inQuote) {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (ch === "\\") {
+        escaped = true;
+        continue;
+      }
+      if (ch === inQuote) {
+        inQuote = null;
+        out += ch;
+      }
+      continue;
+    }
+    if (!isPython && ch === "/" && next === "/") {
+      break;
+    }
+    if (isPython && ch === "#") {
+      break;
+    }
+    if (ch === "'" || ch === '"' || (!isPython && ch === "`")) {
+      inQuote = ch;
+      out += ch;
+      continue;
+    }
+    out += ch;
+  }
+  return out;
+}
+
+function stripTrailingComment(line: string, isPython: boolean): string {
+  let inQuote: "'" | '"' | "`" | null = null;
+  let escaped = false;
+  for (let i = 0; i < line.length; i += 1) {
+    const ch = line[i];
+    const next = line[i + 1];
+    if (inQuote) {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (ch === "\\") {
+        escaped = true;
+        continue;
+      }
+      if (ch === inQuote) {
+        inQuote = null;
+      }
+      continue;
+    }
+    if (!isPython && ch === "/" && next === "/") {
+      return line.slice(0, i);
+    }
+    if (isPython && ch === "#") {
+      return line.slice(0, i);
+    }
+    if (!isPython && ch === "/" && next === "*") {
+      const end = line.indexOf("*/", i + 2);
+      if (end === -1) return line.slice(0, i);
+      i = end + 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || (!isPython && ch === "`")) {
+      inQuote = ch;
+    }
+  }
+  return line;
+}
+
+function stripBlockComments(text: string): string {
+  return text.replace(/\/\*[\s\S]*?\*\//g, (match) =>
+    match.replace(/[^\n]/g, " ")
+  );
+}
+
+function extractBraceBlock(lines: string[], startIdx: number): string {
+  let depth = 0;
+  let started = false;
+  const collected: string[] = [];
+  for (let i = startIdx; i < lines.length; i += 1) {
+    const line = lines[i];
+    collected.push(line);
+    const cleaned = stripLineCommentsAndStrings(line, false);
+    const opens = (cleaned.match(/\{/g) || []).length;
+    const closes = (cleaned.match(/\}/g) || []).length;
+    if (opens > 0) started = true;
+    depth += opens - closes;
+    if (started && depth <= 0) {
+      break;
+    }
+  }
+  return collected.join("\n");
+}
+
+function extractPythonIndentBlock(lines: string[], startIdx: number): string {
+  const startLine = lines[startIdx] ?? "";
+  const baseIndent = startLine.length - startLine.trimStart().length;
+  const collected: string[] = [startLine];
+  for (let i = startIdx + 1; i < lines.length; i += 1) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (!trimmed) {
+      collected.push(line);
+      continue;
+    }
+    const indent = line.length - line.trimStart().length;
+    if (indent <= baseIndent) break;
+    collected.push(line);
+  }
+  return collected.join("\n");
+}
+
+function isInsideTryBlock(
+  codeOnlyLines: string[],
+  targetIdx: number,
+  isPython: boolean
+): boolean {
+  if (isPython) {
+    const targetLine = codeOnlyLines[targetIdx] ?? "";
+    const targetIndent = targetLine.length - targetLine.trimStart().length;
+    for (let i = targetIdx - 1; i >= 0; i -= 1) {
+      const line = codeOnlyLines[i];
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      const indent = line.length - line.trimStart().length;
+      if (indent < targetIndent) {
+        if (/^try\s*:/.test(trimmed)) return true;
+        if (/^(def|class|async\s+def)\b/.test(trimmed)) return false;
+      }
+    }
+    return false;
+  }
+
+  let depth = 0;
+  for (let i = targetIdx; i >= 0; i -= 1) {
+    const line = codeOnlyLines[i];
+    const cleaned = stripLineCommentsAndStrings(line, false);
+    if (i === targetIdx) {
+      if (/\btry\s*\{/.test(cleaned)) return true;
+    }
+    const opens = (cleaned.match(/\{/g) || []).length;
+    const closes = (cleaned.match(/\}/g) || []).length;
+    if (i < targetIdx) {
+      depth += closes - opens;
+      if (depth < 0) {
+        if (/\btry\s*\{/.test(cleaned)) return true;
+        depth = 0;
+      } else if (depth === 0 && /\btry\s*\{/.test(cleaned)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function redactSecretSnippet(snippet: string): string {
+  return snippet
+    .replace(/sk_(?:live|test)_[A-Za-z0-9]+/g, "[REDACTED]")
+    .replace(/\bsk-[A-Za-z0-9\-_]{12,}/g, "[REDACTED]")
+    .replace(/AIza[0-9A-Za-z\-_]{20,}/g, "[REDACTED]")
+    .replace(/ghp_[A-Za-z0-9]{20,}/g, "[REDACTED]")
+    .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----/g, "[REDACTED_PRIVATE_KEY]")
+    .replace(
+      /(\b(?:apiKey|api_key|secretKey|secret_key|clientSecret|client_secret|jwtSecret|dbPassword|password)\b\s*[:=]\s*["'])[^"'\s]+(["'])/gi,
+      "$1[REDACTED]$2"
+    );
+}
+
 function normalizeCodeLine(line: string): string {
   return line
-    .replace(/\/\/.*$/, "")
-    .replace(/#.*$/, "")
+    .replace(/(?<!:)\/\/.*$/, "")
+    .replace(/(^|\s)#.*$/, "$1")
     .trim()
     .replace(/\s+/g, " ");
 }
@@ -97,7 +273,6 @@ function scanCodeFile(file: ScannableFile): {
   }
 
   const lines = file.content.split(/\r?\n/);
-  const fullText = file.content;
   const issues: QualityIssue[] = [];
   let codeLines = 0;
   let hotspots = 0;
@@ -105,7 +280,6 @@ function scanCodeFile(file: ScannableFile): {
   const isJsLike =
     file.language === "ts" ||
     file.language === "tsx" ||
-    file.language === "html" ||
     lowerPath.endsWith(".js") ||
     lowerPath.endsWith(".jsx") ||
     lowerPath.endsWith(".ts") ||
@@ -118,8 +292,10 @@ function scanCodeFile(file: ScannableFile): {
     lowerPath.endsWith(".test.tsx") ||
     lowerPath.endsWith("_test.py");
 
-  const hasFileTryOrCatch =
-    /\btry\s*[\{:]/.test(fullText) || /\.catch\s*\(/.test(fullText);
+  const blockCommentStripped = isPython ? file.content : stripBlockComments(file.content);
+  const codeOnlyLines = blockCommentStripped
+    .split(/\r?\n/)
+    .map((l) => stripTrailingComment(l, isPython));
 
   // Track brace nesting & long functions cleanly
   let braceDepth = 0;
@@ -131,16 +307,26 @@ function scanCodeFile(file: ScannableFile): {
     const lineNum = idx + 1;
     const trimmed = rawLine.trim();
     if (!trimmed) return;
-    codeLines += 1;
     if (isCommentLine(trimmed)) return;
+    const codeLine = codeOnlyLines[idx] ?? rawLine;
+    const codeTrimmed = codeLine.trim();
+    if (!codeTrimmed) return;
+    codeLines += 1;
 
-    // 1. SQL string concatenation / template interpolation
+    // 1. SQL string concatenation / template interpolation / formatting
     if (
-      (/(['"`])\s*(SELECT|INSERT|UPDATE|DELETE)\b[\s\S]*\$\{/.test(rawLine) ||
-        /(['"`])\s*(SELECT|INSERT|UPDATE|DELETE)\b[^'"`\n]*['"`]\s*\+\s*[a-zA-Z_]/.test(
-          rawLine
+      (/(['"`])\s*(?:WITH\b[\s\S]*\bSELECT|SELECT|INSERT|UPDATE|DELETE)\b[\s\S]*\$\{/i.test(
+        codeLine
+      ) ||
+        /(['"`])\s*(?:WITH\b[^'"`\n]*\bSELECT|SELECT|INSERT|UPDATE|DELETE)\b[^'"`\n]*['"`]\s*\+\s*[a-zA-Z_]/i.test(
+          codeLine
         ) ||
-        /\bf["'](SELECT|INSERT|UPDATE|DELETE)\b[^"']*\{[a-zA-Z_]/.test(rawLine)) &&
+        /\bf["']\s*(?:WITH\b[^"']*\bSELECT|SELECT|INSERT|UPDATE|DELETE)\b[^"']*\{[a-zA-Z_]/i.test(
+          codeLine
+        ) ||
+        /["']\s*(?:WITH\b[^"']*\bSELECT|SELECT|INSERT|UPDATE|DELETE)\b[^"']*["']\s*(?:\.format\s*\(|%\s*[a-zA-Z_(])/i.test(
+          codeLine
+        )) &&
       !isTestFile
     ) {
       issues.push({
@@ -159,7 +345,7 @@ function scanCodeFile(file: ScannableFile): {
     }
 
     // 2. eval() or new Function()
-    if (/\beval\s*\(/.test(rawLine) || /\bnew\s+Function\s*\(/.test(rawLine)) {
+    if (/\beval\s*\(/.test(codeLine) || /\bnew\s+Function\s*\(/.test(codeLine)) {
       issues.push({
         id: `${file.path}:${lineNum}:RL-SEC-002`,
         filePath: file.path,
@@ -177,8 +363,11 @@ function scanCodeFile(file: ScannableFile): {
 
     // 3. XSS sinks
     if (
-      /dangerouslySetInnerHTML/.test(rawLine) ||
-      /\.innerHTML\s*=/.test(rawLine)
+      /dangerouslySetInnerHTML/.test(codeLine) ||
+      /\.innerHTML\s*=/.test(codeLine) ||
+      /\.outerHTML\s*=/.test(codeLine) ||
+      /\bdocument\.write\s*\(/.test(codeLine) ||
+      /\.insertAdjacentHTML\s*\(/.test(codeLine)
     ) {
       issues.push({
         id: `${file.path}:${lineNum}:RL-SEC-003`,
@@ -189,7 +378,7 @@ function scanCodeFile(file: ScannableFile): {
         rule: "RL-SEC-003",
         title: "Unsanitized HTML injection sink (XSS risk)",
         beginnerHint:
-          "Prefer safe JSX / textContent rendering instead of raw innerHTML or dangerouslySetInnerHTML.",
+          "Prefer safe JSX / textContent rendering instead of raw innerHTML, outerHTML, document.write, insertAdjacentHTML, or dangerouslySetInnerHTML.",
         snippet: trimmed.slice(0, 90),
       });
       hotspots += 1;
@@ -197,13 +386,15 @@ function scanCodeFile(file: ScannableFile): {
 
     // 4. Hardcoded secrets / tokens / passwords
     if (
-      (/sk_live_[A-Za-z0-9]{10,}/.test(rawLine) ||
-        /AIza[0-9A-Za-z\-_]{20,}/.test(rawLine) ||
-        /ghp_[A-Za-z0-9]{20,}/.test(rawLine) ||
-        /\b(apiKey|api_key|secretKey|secret_key|jwtSecret|dbPassword|password)\b\s*[:=]\s*["'][^"'\s]{6,}["']/i.test(
-          rawLine
+      (/sk_(?:live|test)_[A-Za-z0-9]{10,}/.test(codeLine) ||
+        /\bsk-[A-Za-z0-9\-_]{12,}/.test(codeLine) ||
+        /AIza[0-9A-Za-z\-_]{20,}/.test(codeLine) ||
+        /ghp_[A-Za-z0-9]{20,}/.test(codeLine) ||
+        /-----BEGIN [A-Z ]*PRIVATE KEY-----/.test(codeLine) ||
+        /\b(apiKey|api_key|secretKey|secret_key|clientSecret|client_secret|jwtSecret|dbPassword|password)\b\s*[:=]\s*["'][^"'\s]{6,}["']/i.test(
+          codeLine
         )) &&
-      !/process\.env|os\.environ|placeholder|example/i.test(rawLine)
+      !/process\.env|os\.environ|<your[_-]?|your[_-]?api[_-]?key/i.test(codeLine)
     ) {
       issues.push({
         id: `${file.path}:${lineNum}:RL-SEC-004`,
@@ -215,20 +406,21 @@ function scanCodeFile(file: ScannableFile): {
         title: "Hardcoded secret or credential literal detected",
         beginnerHint:
           "Move secrets and passwords into environment variables (process.env.KEY) instead of committing literal strings.",
-        snippet: trimmed.slice(0, 90),
+        snippet: redactSecretSnippet(codeTrimmed).slice(0, 90),
       });
       hotspots += 1;
     }
 
-    // 5. Mutating API handler missing input/auth validation
+    // 5. Mutating API handler missing input/auth validation in its enclosing handler block
     if (
       !isTestFile &&
-      (/\bexport\s+async\s+function\s+(POST|PUT|PATCH|DELETE)\b/.test(rawLine) ||
-        /\bapp\.(post|put|patch|delete)\s*\(/.test(rawLine))
+      (/\bexport\s+async\s+function\s+(POST|PUT|PATCH|DELETE)\b/.test(codeLine) ||
+        /\bapp\.(post|put|patch|delete)\s*\(/.test(codeLine))
     ) {
+      const handlerBlock = extractBraceBlock(codeOnlyLines, idx);
       const hasGuard =
         /\b400\b|\b401\b|\b403\b|\bauth\b|\bsession\b|\btoken\b|\bvalidate|\bif\s*\(/.test(
-          fullText
+          handlerBlock
         );
       if (!hasGuard) {
         issues.push({
@@ -247,8 +439,12 @@ function scanCodeFile(file: ScannableFile): {
       }
     }
 
-    // 6. Unguarded JSON.parse
-    if (!isTestFile && /\bJSON\.parse\s*\(/.test(rawLine) && !hasFileTryOrCatch) {
+    // 6. Unguarded JSON.parse (scoped to enclosing try/catch block)
+    if (
+      !isTestFile &&
+      /\bJSON\.parse\s*\(/.test(codeLine) &&
+      !isInsideTryBlock(codeOnlyLines, idx, isPython)
+    ) {
       issues.push({
         id: `${file.path}:${lineNum}:RL-REL-001`,
         filePath: file.path,
@@ -263,27 +459,33 @@ function scanCodeFile(file: ScannableFile): {
       });
     }
 
-    // 7. Unhandled async fetch
-    if (!isTestFile && /\bfetch\s*\(/.test(rawLine) && !hasFileTryOrCatch) {
-      issues.push({
-        id: `${file.path}:${lineNum}:RL-REL-002`,
-        filePath: file.path,
-        line: lineNum,
-        category: "reliability",
-        severity: "medium",
-        rule: "RL-REL-002",
-        title: "Async fetch() lacks error handling",
-        beginnerHint:
-          "Wrap fetch() in try/catch or attach .catch() and verify response.ok before reading JSON.",
-        snippet: trimmed.slice(0, 90),
-      });
+    // 7. Unhandled async fetch (scoped to enclosing try/catch or chained .catch)
+    if (!isTestFile && /\bfetch\s*\(/.test(codeLine)) {
+      const callChainWindow = codeOnlyLines.slice(idx, idx + 5).join("\n");
+      const hasLocalCatch =
+        isInsideTryBlock(codeOnlyLines, idx, isPython) ||
+        /\.catch\s*\(/.test(callChainWindow);
+      if (!hasLocalCatch) {
+        issues.push({
+          id: `${file.path}:${lineNum}:RL-REL-002`,
+          filePath: file.path,
+          line: lineNum,
+          category: "reliability",
+          severity: "medium",
+          rule: "RL-REL-002",
+          title: "Async fetch() lacks error handling",
+          beginnerHint:
+            "Wrap fetch() in try/catch or attach .catch() and verify response.ok before reading JSON.",
+          snippet: trimmed.slice(0, 90),
+        });
+      }
     }
 
     // 8. Empty catch block on line or next line
-    const nextTrimmed = (lines[idx + 1] ?? "").trim();
+    const nextTrimmed = (codeOnlyLines[idx + 1] ?? "").trim();
     if (
-      /\bcatch\s*(\([^)]*\))?\s*\{\s*\}/.test(rawLine) ||
-      (/\bcatch\s*(\([^)]*\))?\s*\{\s*$/.test(trimmed) && nextTrimmed === "}")
+      /\bcatch\s*(\([^)]*\))?\s*\{\s*\}/.test(codeLine) ||
+      (/\bcatch\s*(\([^)]*\))?\s*\{\s*$/.test(codeTrimmed) && nextTrimmed === "}")
     ) {
       issues.push({
         id: `${file.path}:${lineNum}:RL-REL-003`,
@@ -299,10 +501,12 @@ function scanCodeFile(file: ScannableFile): {
       });
     }
 
-    // 9. Infinite while(true) without break or return nearby
-    if (/\bwhile\s*\(\s*true\s*\)/.test(rawLine) || /\bwhile\s+True\s*:/.test(rawLine)) {
-      const lookahead = lines.slice(idx, idx + 12).join("\n");
-      if (!/\bbreak\b|\breturn\b|\braise\b|\bthrow\b/.test(lookahead)) {
+    // 9. Infinite while(true) without break or return inside its full loop block
+    if (/\bwhile\s*\(\s*true\s*\)/.test(codeLine) || /\bwhile\s+True\s*:/.test(codeLine)) {
+      const loopBody = isPython
+        ? extractPythonIndentBlock(codeOnlyLines, idx)
+        : extractBraceBlock(codeOnlyLines, idx);
+      if (!/\bbreak\b|\breturn\b|\braise\b|\bthrow\b/.test(loopBody)) {
         issues.push({
           id: `${file.path}:${lineNum}:RL-REL-004`,
           filePath: file.path,
@@ -323,15 +527,16 @@ function scanCodeFile(file: ScannableFile): {
       if (
         functionStartLine === null &&
         /(\bfunction\b|\basync\s+function\b|\bdef\b|=>\s*\{|(public|private)\s+\w+.*\{)/.test(
-          rawLine
+          codeLine
         )
       ) {
         functionStartLine = lineNum;
         functionDepth = braceDepth;
       }
 
-      const opens = (rawLine.match(/\{/g) || []).length;
-      const closes = (rawLine.match(/\}/g) || []).length;
+      const braceSafeLine = stripLineCommentsAndStrings(codeLine, false);
+      const opens = (braceSafeLine.match(/\{/g) || []).length;
+      const closes = (braceSafeLine.match(/\}/g) || []).length;
       braceDepth = Math.max(0, braceDepth + opens - closes);
 
       if (braceDepth >= 5 && lineNum - deepNestFlaggedAtLine >= 6) {
@@ -510,11 +715,13 @@ export function analyzeCodeQuality(
   }
 
   const testResults = options?.testResults;
-  let coveragePct = 0;
-  if (testResults && testResults.length > 0) {
-    const passed = testResults.filter((t) => t.passed).length;
-    coveragePct = Math.round((passed / testResults.length) * 1000) / 10;
-  }
+  const hasTestsRun = Boolean(testResults && testResults.length > 0);
+  const totalTests = hasTestsRun ? testResults!.length : 0;
+  const passedTestsCount = hasTestsRun ? testResults!.filter((t) => t.passed).length : 0;
+  const failedTestsCount = totalTests - passedTestsCount;
+  // Backwards-compatible field name: reflects test pass rate (%), not instrumented line coverage.
+  const coveragePct =
+    totalTests > 0 ? Math.round((passedTestsCount / totalTests) * 1000) / 10 : 0;
 
   const securityIssues = allIssues.filter((i) => i.category === "security").length;
   const reliabilityBugs = allIssues.filter((i) => i.category === "reliability").length;
@@ -528,17 +735,16 @@ export function analyzeCodeQuality(
       (i.severity === "high" || i.severity === "blocker")
   ).length;
 
-  const hasTestsRun = Boolean(testResults && testResults.length > 0);
   const hasBlockingIssues =
     securityIssues > 0 ||
     reliabilityHigh > 0 ||
     duplicationPct > 15 ||
     maintainabilitySmells >= 5;
-  const failedTests = hasTestsRun && coveragePct < 60;
+  const failedTests = hasTestsRun && failedTestsCount > 0;
   const status: QualityGateReport["status"] =
     hasBlockingIssues || failedTests
       ? "Failed"
-      : hasTestsRun && coveragePct >= 60
+      : hasTestsRun && failedTestsCount === 0
         ? "Passed"
         : "Pending Review";
 
@@ -584,7 +790,7 @@ export function analyzeCodeQuality(
     securityHotspots,
     acceptedIssues: 0,
     coveragePct,
-    linesToCover: Math.max(8, Math.round(linesOfCode * 0.45)),
+    linesToCover: totalTests,
     duplicationPct,
     duplicationLines: dup.duplicationLines,
     newIssuesCount: allIssues.length,

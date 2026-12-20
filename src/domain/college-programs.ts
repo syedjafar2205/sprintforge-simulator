@@ -62,7 +62,7 @@ export const COLLEGE_PROGRAM_CATALOG: Record<CollegeProgramType, CollegeProgramS
     durationLabel: "3 & 4 Years",
     durationYears: 4,
     yearsList: ["1st Year", "2nd Year", "3rd Year", "4th Year"],
-    courses: [...BTECH_COURSES.slice(0, 6), ...DEGREE_COURSES.slice(0, 4)],
+    courses: [...BTECH_COURSES, ...DEGREE_COURSES],
     sampleCsvRows:
       "name,email,department,graduationYear\nAsha Nair,asha.nair@univ.ac.in,CSE,2026\nSneha Kulkarni,sneha.k@univ.ac.in,BCA,2026\nDivya Sharma,divya.s@univ.ac.in,B.Com Computers,2027",
   },

@@ -46,8 +46,6 @@ const JD_SKILL_RULES: JdSkillRule[] = [
     skill: "SQL, PostgreSQL & Query Tuning",
     jdTerms: ["sql", "postgres", "postgresql", "database", "index", "join", "query", "schema", "rdbms"],
     proofTerms: ["sql", "postgres", "schema", "index", "db", "data"],
-    alwaysVerifiedIf: (c) =>
-      c.oaPassedCount >= 1 ? `Verified via ${c.oaPassedCount} OA hidden test solutions` : null,
     recommendedHref: "/learn?track=sql&phase=1",
     recommendedLabel: "Practice SQL Track",
   },
@@ -55,8 +53,6 @@ const JD_SKILL_RULES: JdSkillRule[] = [
     skill: "React, TypeScript & Responsive Frontend",
     jdTerms: ["react", "next", "nextjs", "typescript", "javascript", "frontend", "css", "tailwind", "ui", "responsive"],
     proofTerms: ["frontend", "react", "ui", "ux", "responsive", "mobile", "figma"],
-    alwaysVerifiedIf: (c) =>
-      c.currentProjectNumber >= 1 ? `Built live responsive work in Project ${c.currentProjectNumber}` : null,
     recommendedHref: "/learn?track=js_react&phase=1",
     recommendedLabel: "Study JS & React Track",
   },
@@ -67,7 +63,7 @@ const JD_SKILL_RULES: JdSkillRule[] = [
     alwaysVerifiedIf: (c) =>
       c.oaPassedCount > 0 ? `${c.oaPassedCount} OA judges passed (100% hidden tests)` : null,
     recommendedHref: "/playground",
-    recommendedLabel: "Solve 30 OA Judges",
+    recommendedLabel: "Solve 40 OA Judges",
   },
   {
     skill: "Security, Auth & OWASP Hygiene",
@@ -99,26 +95,37 @@ const JD_SKILL_RULES: JdSkillRule[] = [
     alwaysVerifiedIf: (c) =>
       c.interviewAverageScore !== null
         ? `${c.interviewAverageScore}% Mock STAR Interview average`
-        : `${c.rolesCoveredCount}/14 agile squad roles practiced`,
-    recommendedHref: "/workspace?tab=interview",
+        : c.rolesCoveredCount > 0
+          ? `${c.rolesCoveredCount}/14 agile squad roles practiced`
+          : null,
+    recommendedHref: "/interviews",
     recommendedLabel: "Complete STAR Interview",
   },
 ];
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function hasTerm(text: string, term: string): boolean {
+  const pattern = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(term)}(?=$|[^a-z0-9])`, "i");
+  return pattern.test(text);
+}
 
 export function analyzeJdMatch(
   jdText: string,
   signals: JdCandidateSignals
 ): JdMatchReport {
-  const lowerJd = jdText.trim().toLowerCase();
-  const corpus = signals.resumeBullets.join(" \n ").toLowerCase();
+  const normalizedJd = jdText.trim();
+  const corpus = signals.resumeBullets.join(" \n ");
 
   const relevantRules = JD_SKILL_RULES.filter((r) =>
-    r.jdTerms.some((term) => lowerJd.includes(term))
+    r.jdTerms.some((term) => hasTerm(normalizedJd, term))
   );
   const rulesToScore = relevantRules.length > 0 ? relevantRules : JD_SKILL_RULES.slice(0, 5);
 
   const items: JdSkillGap[] = rulesToScore.map((rule) => {
-    const bulletMatch = rule.proofTerms.some((t) => corpus.includes(t));
+    const bulletMatch = rule.proofTerms.some((t) => hasTerm(corpus, t));
     const signalEvidence = rule.alwaysVerifiedIf?.(signals) ?? null;
     if (bulletMatch || signalEvidence) {
       return {

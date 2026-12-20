@@ -62,7 +62,7 @@ export function computeGuidePopupPlacement(params: {
   expanded: boolean;
 }): GuidePopupPlacement {
   const vw = Math.max(320, params.viewport.width);
-  const vh = Math.max(320, params.viewport.height);
+  const vh = Math.max(240, params.viewport.height);
   const { width: triggerW, height: triggerH, margin } = getGuideTriggerDimensions(vw);
   const gap = 10;
 
@@ -79,9 +79,11 @@ export function computeGuidePopupPlacement(params: {
   const triggerCenterY = triggerTop + triggerH / 2;
 
   const isCompactViewport = vw < 640;
-  const topClearance = isCompactViewport ? Math.max(margin, 60) : margin;
-  const bottomClearance = isCompactViewport ? Math.max(margin, 74) : margin;
-  const maxUsableHeight = Math.max(240, vh - topClearance - bottomClearance);
+  const isShortViewport = vh < 380;
+  const topClearance = isCompactViewport ? Math.max(margin, isShortViewport ? 44 : 60) : margin;
+  const bottomClearance = isCompactViewport ? Math.max(margin, isShortViewport ? 44 : 74) : margin;
+  const availableVertical = Math.max(0, vh - topClearance - bottomClearance);
+  const maxUsableHeight = Math.max(140, Math.min(availableVertical, vh - margin * 2));
 
   const desiredWidth = isCompactViewport
     ? vw - margin * 2
@@ -93,8 +95,8 @@ export function computeGuidePopupPlacement(params: {
   const desiredHeight = isCompactViewport
     ? Math.min(520, maxUsableHeight, Math.round(vh * 0.72))
     : params.expanded
-      ? Math.min(640, Math.round(vh * 0.8))
-      : Math.min(540, Math.round(vh * 0.74));
+      ? Math.min(640, maxUsableHeight, Math.round(vh * 0.8))
+      : Math.min(540, maxUsableHeight, Math.round(vh * 0.74));
 
   const spaceBelow = Math.max(0, vh - bottomClearance - (triggerBottom + gap));
   const spaceAbove = Math.max(0, triggerTop - gap - topClearance);
@@ -104,7 +106,9 @@ export function computeGuidePopupPlacement(params: {
     triggerCenterY < vh / 2 || spaceBelow > spaceAbove ? "below" : "above";
 
   const availableInChosenHalf = openDirection === "below" ? spaceBelow : spaceAbove;
-  const minUsableHeight = isCompactViewport ? Math.min(280, maxUsableHeight) : 320;
+  const minUsableHeight = isCompactViewport
+    ? Math.min(280, maxUsableHeight)
+    : Math.min(320, maxUsableHeight);
   const canFitBesideTrigger = availableInChosenHalf >= Math.min(desiredHeight, minUsableHeight);
 
   let height = Math.round(Math.min(desiredHeight, maxUsableHeight));
@@ -126,7 +130,8 @@ export function computeGuidePopupPlacement(params: {
         : Math.round(Math.max(topClearance, triggerBottom - height));
   }
 
-  top = Math.round(Math.min(Math.max(topClearance, top), vh - bottomClearance - height));
+  const maxTop = Math.max(topClearance, vh - bottomClearance - height);
+  top = Math.round(Math.min(Math.max(topClearance, top), maxTop));
 
   const rawLeft = triggerCenterX < vw / 2 ? triggerLeft : triggerRight - width;
   const left = Math.round(Math.min(Math.max(margin, rawLeft), vw - margin - width));

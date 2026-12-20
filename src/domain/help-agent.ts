@@ -230,7 +230,7 @@ function findProjectAnswer(q: string, ctx?: HelpUserContext): HelpReply | null {
       }
     }
   }
-  if (!targetNum || targetNum < 1 || targetNum > 100) return null;
+  if (!targetNum || targetNum < 1 || targetNum > 125) return null;
 
   const spec = getDetailedProjectSpec(targetNum);
   return {
@@ -320,7 +320,7 @@ function findTrackAnswer(q: string): HelpReply | null {
         steps: [
           `Contains **${t.moduleCount} structured modules** (${t.lessonCount} step-by-step animated lessons).`,
           t.id === "sql"
-            ? "Track 1 (SQL & Databases) is **100% FREE** from Day 1 — tap Browse Topics inside Visual Learning Hub."
+            ? "Track 1 (SQL & Databases) is **100% FREE** from Day 1 — tap Explore Topics inside Visual Learning Hub."
             : "Included in **RoleLoop Pro (₹199/mo)** and all active Campus Licenses.",
         ],
         actions: [
@@ -394,8 +394,7 @@ const SYNONYM_MAP: Record<string, string> = {
   cert: "portfolio",
   pdf: "portfolio",
   download: "portfolio",
-  compnay: "tools",
-  company: "tools",
+  compnay: "company",
   interveiw: "interview",
   voice: "interview",
   mic: "interview",
@@ -433,7 +432,6 @@ const SYNONYM_MAP: Record<string, string> = {
   ci: "audit",
   gate: "audit",
   quality: "audit",
-  security: "audit",
   standups: "standup",
   interview: "interview",
   interviews: "interview",
@@ -525,9 +523,9 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     boostPaths: ["/learn"],
     title: "Using Visual Learning Hub & Topics",
     steps: [
-      "1. Tap the bright yellow 'Browse Topics' button at the top of Visual Learning Hub to jump straight to any module or lesson.",
+      "1. Tap the bright yellow 'Explore Topics' button at the top of Visual Learning Hub to jump straight to any module or lesson.",
       "2. Track 1 (SQL & Databases — 57 lessons) is 100% FREE from Day 1.",
-      "3. Tracks 2–12 (Java, Python, System Design, React, DevOps, ML, LLM) unlock with RoleLoop Pro (₹199/mo).",
+      "3. The other 17 tracks (18 tracks total, including Java, Python, System Design, React, DevOps, ML, LLM & Core CS) unlock with RoleLoop Pro (₹199/mo).",
     ],
     actions: [
       { label: "Open Visual Learning Hub", href: "/learn" },
@@ -541,8 +539,8 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     boostPaths: ["/workspace"],
     title: "How to Solve & Submit Today's Workspace Task",
     steps: [
-      "1. Read the short problem summary and 3 checklist steps under 'What You Need to Do'.",
-      "2. Edit the code inside the dark editor on the right and tap 'Run Code' or 'Run Unit Tests'.",
+      "1. Read the short problem summary and 3 checklist steps inside your task brief.",
+      "2. Edit the code inside the editor on the right and tap 'Run Code' or 'Run Unit Tests'.",
       "3. Once tests look good, click 'Submit Work' below the editor to save your progress and mark Day 1 complete.",
     ],
     actions: [{ label: "Go to My Role Workspace", href: "/workspace" }],
@@ -567,7 +565,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     boostPaths: ["/workspace", "/flow"],
     title: "Choosing or Switching Between 14 Team Roles",
     steps: [
-      "1. Tap 'Explore Other Roles' at the top right of My Role Workspace.",
+      "1. Open My Work (/workspace) or My Team (/flow) to view available team roles.",
       "2. On Free Starter, you work through Days 1–5 on your chosen role (and unlock multi-role switching after Sprint 1 or with Pro).",
       "3. With RoleLoop Pro or a Campus code, you can switch across all 14 IT team roles anytime.",
     ],
@@ -584,7 +582,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     title: "When Does Day 2 (Next Day) Unlock?",
     steps: [
       "1. Each project runs on a 5-day Express pace (~15–20 mins/day) so beginners finish a full project by Day 5.",
-      "2. Right after passing today's task, click 'Unlock Day N+1 Now' when available for self-paced advance — otherwise Day 2 unlocks at 04:00 AM IST.",
+      "2. Right after passing today's task, use the next-day unlock action when available for self-paced advance — otherwise Day 2 unlocks at 04:00 AM IST.",
       "3. While waiting, you can practice free snippets in Coding Playground or watch Visual Lessons.",
     ],
     actions: [
@@ -597,27 +595,30 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     phrases: ["code audit", "ci gate", "quality gate", "security grade"],
     keywords: ["audit", "grade", "coverage", "reliability", "owasp", "quality"],
     boostPaths: ["/workspace"],
-    title: "How 2. Code Audit & CI Gate Works",
+    title: "How Code Audit & CI Gate Works",
     steps: [
-      "1. Click the '2. Code Audit & CI Gate' tab at the top of My Role Workspace.",
-      "2. It scans your code for security issues, unhandled errors, and test pass status.",
-      "3. Run unit tests in Daily Work first, then click 'Re-run Audit Scan' to confirm Grade A before shipping.",
+      "1. Open My Work (/workspace) and edit your starter files in the built-in IDE.",
+      "2. Running code automatically scans for security issues, unhandled errors, and test pass status.",
+      "3. Confirm all unit tests pass and zero security/reliability blockers remain before shipping.",
     ],
-    actions: [{ label: "Open Code Audit Tab", href: "/workspace?tab=quality" }],
+    actions: [
+      { label: "Open My Work", href: "/workspace" },
+      { label: "Open Coding Playground", href: "/playground" },
+    ],
   },
   {
     id: "standup-chat",
     phrases: ["squad chat", "daily standup", "peer review", "team chat"],
     keywords: ["standup", "chat", "squad", "message", "review", "peer"],
     boostPaths: ["/workspace"],
-    title: "Using Standup & Squad Chat Tabs",
+    title: "Using Standup & Squad Chat",
     steps: [
-      "1. Open 'Standup' in Workspace to share what you finished today and see what your 14-slot squad shipped.",
-      "2. Open 'Squad Chat' to discuss blockers or review teammate tasks.",
+      "1. Open your team's Squad Workspace (/groups/[groupId]/workspace) to post daily standups and track what your 14-slot squad shipped.",
+      "2. Use Squad Chat inside your group workspace to discuss blockers or review teammate PRs.",
       "3. Note: Team Standup, Squad Chat, and Mock Interview unlock with RoleLoop Pro (₹199/mo).",
     ],
     actions: [
-      { label: "Open Standup Tab", href: "/workspace?tab=standups" },
+      { label: "Open My Work", href: "/workspace" },
       { label: "Upgrade to Pro (₹199/mo)", action: "open_pricing" },
     ],
   },
@@ -628,12 +629,13 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     boostPaths: ["/workspace", "/playground"],
     title: "Mock Interview & 360 Coding Arena Challenges",
     steps: [
-      "1. In Workspace, open the 'Mock Interview' tab to practice role-specific behavioral and architecture answers.",
+      "1. Open Interview Prep (/interviews) to practice role-specific behavioral and architecture answers.",
       "2. Open Coding Arena (/challenges) to solve 360 real-time Python, Java & SQL problems (120 per language) with hidden test cases.",
       "3. Both unlock completely with RoleLoop Pro (from ₹199/mo) or a Campus license.",
     ],
     actions: [
-      { label: "Open Coding Playground", href: "/playground" },
+      { label: "Open Interview Prep", href: "/interviews" },
+      { label: "Open Coding Arena", href: "/challenges" },
       { label: "See Pro Plan", action: "open_pricing" },
     ],
   },
@@ -646,7 +648,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     steps: [
       "1. Open Coding Playground from the left sidebar.",
       "2. Pick your language (Java 17, Python 3.12, JS/TS, SQL, or HTML/CSS) — all 5 consoles are 100% FREE.",
-      "3. Tap one of the 'First 5-Line Programs' buttons for an instant starter, then tap 'Run Code' to see live output.",
+      "3. Pick one of the 5-line starter buttons for an instant snippet, then tap 'Run Code' to see live output.",
     ],
     actions: [{ label: "Open Coding Playground", href: "/playground" }],
   },
@@ -674,7 +676,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     title: "Coding Arena & Top 75 Placement Pattern Ladder",
     steps: [
       "1. Open Coding Arena directly under Essential Steps in the left sidebar.",
-      "2. Pick Python, Java, or SQL — click 'Must-Do (25)' for a curated 75-problem placement ladder or step through Easy, Medium & Hard.",
+      "2. Pick Python, Java, or SQL — click 'Must-Do 75' for a curated 75-problem placement ladder or step through Easy, Medium & Hard.",
       "3. Pro (₹199/mo) unlocks all 360 Basic-to-Pro problems, test cases, and step-by-step explanations.",
     ],
     actions: [
@@ -684,12 +686,12 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
   },
   {
     id: "exams-bank",
-    phrases: ["coding exam", "40 exams", "120 questions", "auto-graded"],
-    keywords: ["exam", "40", "120", "question", "oa", "challenge"],
+    phrases: ["coding exam", "40 exams", "360 questions", "360 challenges", "auto-graded"],
+    keywords: ["exam", "40", "360", "question", "oa", "challenge"],
     boostPaths: ["/playground"],
     title: "40 Auto-Graded Exams & 360 Coding Challenges",
     steps: [
-      "1. In Coding Playground, switch 'Practice Workspace' to 'Coding Exam' for 40 Auto-Graded timed exams.",
+      "1. In Coding Playground, switch to Coding Exam mode for 40 Auto-Graded timed exams.",
       "2. Open Coding Arena (/challenges) for 360 Basic-to-Pro coding problems across Python, Java, and SQL.",
       "3. Upgrade to RoleLoop Pro (₹199/mo, ₹499/3mo, or ₹1,199/yr) to unlock all assessments and challenges and save verified scores to your portfolio.",
     ],
@@ -759,7 +761,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     title: "Daily Streak, XP & Campus Leaderboard",
     steps: [
       "1. Every shipped sprint day, Coding Arena solve, visual lesson, and Qualifier pass builds your real Streak & XP score.",
-      "2. Open Qualifier Test and tap 'Campus XP Rank →' to view My College Top 10 & All Campus rankings.",
+      "2. Open Qualifier Test and tap 'XP Rank' to view My College Top 10 & All Campus rankings.",
       "3. After passing any Qualifier Mock or Coding Arena problem, share your score card via Copy, WhatsApp, or LinkedIn.",
     ],
     actions: [
@@ -771,14 +773,14 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     id: "mock-interview-voice",
     phrases: ["mock interview", "voice mic", "speak button", "follow up probe"],
     keywords: ["interview", "voice", "mic", "speak", "grader"],
-    boostPaths: ["/workspace"],
+    boostPaths: ["/interviews"],
     title: "Technical & Voice Mock Interviewer (Pro)",
     steps: [
-      "1. Open My Role Workspace and switch to the Mock Interview tab to drill 3 role-specific + STAR questions on your shipped work.",
+      "1. Open Interview Prep (/interviews) to drill role-specific + STAR questions on your shipped work.",
       "2. Click 'Speak' above any answer box in Chrome/Edge (HTTPS or localhost) to dictate live with your mic, then click 'Stop Mic'.",
       "3. Submit to receive structured engineering rubric scoring, a realistic Interviewer Follow-Up Probe, and verified portfolio credit.",
     ],
-    actions: [{ label: "Open Workspace", href: "/workspace" }],
+    actions: [{ label: "Open Interview Prep", href: "/interviews" }],
   },
   {
     id: "core-cs-track",
@@ -788,7 +790,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     title: "Visual Core CS Track (OS, DBMS, CN & OOPs)",
     steps: [
       "1. Open Visual Learning Hub and select 'Core CS (OS, DBMS, CN & OOPs)' from the Tech Track dropdown.",
-      "2. Step through 16 animated architecture & memory lessons covering Processes vs Threads, Deadlocks, MVCC/ACID, B+ Trees, TCP/TLS, and Runtime Polymorphism.",
+      "2. Step through 17 animated architecture & memory lessons covering Processes vs Threads, Deadlocks, MVCC/ACID, B+ Trees, TCP/TLS, and Runtime Polymorphism.",
       "3. Test yourself immediately with the 8-question Core CS Rapid-Fire Interview Quiz below the canvas.",
     ],
     actions: [{ label: "Open Core CS Visuals", href: "/learn?track=core_cs" }],
@@ -797,15 +799,15 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     id: "sidebar-tools",
     phrases: ["more company tools", "125 real projects", "100-project roadmap", "team workflow", "delivery flow", "company tools", "what is company tools"],
     keywords: ["sidebar", "menu", "roadmap", "flow", "workflow", "tools", "125", "100"],
-    title: "Essential Steps & More Company Tools",
+    title: "Sidebar Groups & Company Tools",
     steps: [
-      "1. Essential Steps (top of left sidebar): Visual Learning Hub, AI & Agentic AI, Coding Arena, Coding Playground, My Role Workspace, and Verified Portfolio.",
-      "2. More Company Tools (5): Team Workflow, 125 Real Projects, Company Tools Lab (Sprint Board, PR Review, SQL Lab, API Tester & Bug Monitor), Qualifier Test, and Plan & Billing.",
-      "3. On mobile phones, tap the menu button (≡) at the top left to switch tools anytime.",
+      "1. Learn: Visual Learning Hub, AI & Agentic AI, and Coding Playground. Practice: Coding Arena, My Projects, My Team, My Work, and Work Tools.",
+      "2. Create: AI Workflows & Agent Guide. Get Hired: Qualifier Test, Interview Prep & My Portfolio (plus Plan & Billing).",
+      "3. On mobile phones, tap the menu button (≡) at the top left to switch sections anytime.",
     ],
     actions: [
-      { label: "Open Company Tools", href: "/tools" },
-      { label: "125 Real Projects", href: "/workspace?tab=roadmap" },
+      { label: "Open Work Tools", href: "/tools" },
+      { label: "Open My Projects", href: "/workspace?tab=roadmap" },
     ],
   },
   {
@@ -816,7 +818,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     title: "Code Editor Controls (Smart Editor, Expand & Reset)",
     steps: [
       "1. Your code saves automatically in your browser as you type (Auto-save).",
-      "2. Tap 'Smart Editor' on desktop for VS Code-style syntax highlighting, or 'Expand Editor' above the task to make the coding window full width.",
+      "2. Tap 'Smart Editor' on desktop for VS Code-style syntax highlighting with full code editing support.",
       "3. Want a clean start? Click 'Reset' inside the top-right bar of the editor.",
     ],
     actions: [{ label: "Open Workspace", href: "/workspace" }],
@@ -838,7 +840,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     keywords: ["mobile", "screen", "responsive", "scroll", "tab", "drawer"],
     title: "Tips for Using RoleLoop on Mobile Phones",
     steps: [
-      "1. Inside Workspace, use the 'All | Ticket | Code & Output' pill toggle above the brief to switch smoothly between reading the task and typing code.",
+      "1. Inside My Work, use the compact view toggle above the brief to switch smoothly between reading the task and typing code.",
       "2. Tap the top-left ≡ menu icon to open navigation anytime.",
       "3. You can drag this 'Ask Help' button to any corner that keeps your code clearly visible.",
     ],
@@ -985,6 +987,10 @@ function getPageName(pathname: string): string {
   if (pathname.startsWith("/playground")) return "Coding Playground";
   if (pathname.startsWith("/flow")) return "Team Workflow";
   if (pathname.startsWith("/tools")) return "Company Tools";
+  if (pathname.startsWith("/workflows")) return "AI Workflows";
+  if (pathname.startsWith("/agent-guide")) return "Agent Guide";
+  if (pathname.startsWith("/qualifier")) return "Qualifier Test";
+  if (pathname.startsWith("/interviews")) return "Interview Prep";
   if (pathname.startsWith("/portfolio")) return "Verified Portfolio";
   if (pathname.startsWith("/pricing")) return "Plans & Billing";
   return "Home";
@@ -1031,8 +1037,45 @@ export function getQuickHelpChipsForPath(
   if (pathname.startsWith("/playground")) {
     return [
       { label: "How do I run code?", query: "run code playground" },
-      { label: "How do Exams & 360 Qs work?", query: "40 exams 120 questions" },
+      { label: "How do Exams & 360 Qs work?", query: "40 exams 360 questions" },
       { label: "Where are 5-line starters?", query: "5-line" },
+    ];
+  }
+  if (pathname.startsWith("/workflows")) {
+    return [
+      { label: "What is Agentic AI?", query: "agentic ai" },
+      { label: "How do AI Live Labs work?", query: "run live ai test" },
+      { label: "See 14-Role Team Workflow", query: "delivery flow" },
+    ];
+  }
+  if (pathname.startsWith("/agent-guide")) {
+    return [
+      { label: "How does RAG work?", query: "ai academy" },
+      { label: "What is Agentic AI?", query: "agentic ai" },
+      { label: "Open Coding Playground", query: "playground" },
+    ];
+  }
+  if (pathname.startsWith("/qualifier")) {
+    return [
+      { label: "How does XP Rank work?", query: "xp leaderboard" },
+      { label: "How do Exams & 360 Qs work?", query: "40 exams 360 questions" },
+      { label: "Open Interview Prep", query: "mock interview" },
+    ];
+  }
+  if (pathname.startsWith("/interviews")) {
+    return [
+      { label: "How does voice mock interview work?", query: "voice mic mock interview" },
+      { label: "Open Coding Arena", query: "coding arena" },
+      { label: "How does ATS Resume PDF work?", query: "ats resume" },
+    ];
+  }
+  if (pathname.startsWith("/pricing")) {
+    return [
+      { label: "Shared college Wi-Fi limit?", query: "wifi limit campus code" },
+      { label: "How do I start Day 1?", query: "start day 1" },
+      ...(isPro
+        ? [{ label: "Open Coding Arena", query: "coding arena" }]
+        : [{ label: "What is free vs ₹199 Pro?", query: "what is free vs pro" }]),
     ];
   }
   if (pathname.startsWith("/flow")) {
@@ -1080,10 +1123,6 @@ export function applyProFilterToReply(
   const cleanPricingCopy = (line: string): string =>
     line
       .replace(
-        /Free Starter lets you solve 15 Easy challenges \(5 per language\);\s*Pro \(₹199\/mo\) unlocks all 360\.?/gi,
-        "Your active Pro access unlocks all 360 Basic-to-Pro problems, hidden test cases, and step-by-step explanations."
-      )
-      .replace(
         /Pro \(₹199\/mo\) unlocks all 360[^.]*\./gi,
         "All 360 problems, hidden test cases, and step-by-step explanations are unlocked on your Pro account."
       )
@@ -1098,10 +1137,6 @@ export function applyProFilterToReply(
       .replace(
         /Both unlock completely with RoleLoop Pro \([^)]+\)[^.]*\./gi,
         "Both Mock Interview and Coding Arena are unlocked on your Pro account."
-      )
-      .replace(
-        /['"]What is free vs ₹199 Pro\?['"],?\s*/gi,
-        ""
       );
 
   const filteredActions = reply.actions?.filter(
@@ -1113,10 +1148,18 @@ export function applyProFilterToReply(
       )
   );
 
+  const filteredFollowUps = reply.followUps?.filter(
+    (fu) => !/free vs|₹199|\bpro plan\b|unlock pro|upgrade to pro|pricing/i.test(fu)
+  );
+
   return {
     ...reply,
     answer: reply.answer ? cleanPricingCopy(reply.answer) : reply.answer,
     steps: reply.steps.map(cleanPricingCopy),
+    followUps:
+      filteredFollowUps && filteredFollowUps.length > 0
+        ? filteredFollowUps
+        : undefined,
     actions:
       filteredActions && filteredActions.length > 0
         ? filteredActions
@@ -1181,9 +1224,9 @@ export function checkAllMessages(
   const contextGreeting = pathname.startsWith("/workspace")
     ? `You're in My Role Workspace${ctx?.projectNumber ? ` (Project #${ctx.projectNumber})` : ""}${ctx?.activeRoleName ? ` as ${ctx.activeRoleName}` : ""}. Need help running tests or submitting today's task?`
     : pathname.startsWith("/learn")
-      ? "You're in Visual Learning Hub! Tap yellow 'Browse Topics' to jump to any module, or click 'Practice Coding' to try code live."
+      ? "You're in Visual Learning Hub! Tap yellow 'Explore Topics' to jump to any module, or click 'Practice Coding' to try code live."
       : pathname.startsWith("/playground")
-        ? "You're in Coding Playground! Pick a language or tap a 'First 5-Line Program' button to run code right away."
+        ? "You're in Coding Playground! Pick a language or tap a 5-line starter button to run code right away."
         : "You're in RoleLoop! Tell me what you want to do next—start Day 1, watch a visual lesson, join a squad room, or understand any tech word.";
 
   registerResponse(
@@ -1241,7 +1284,7 @@ export function checkAllMessages(
     {
       title: "I'm RoleLoop Help Guide Bot",
       steps: [
-        "1. Navigation Help: Ask where any feature lives (Topics, 40 Exams, 120 Qs, Squad Rooms, Roadmap, Qualifier Test).",
+        "1. Navigation Help: Ask where any feature lives (Topics, 40 Exams, 360 Qs, Squad Rooms, Roadmap, Qualifier Test).",
         "2. Task Troubleshooting: Ask how to run unit tests, unlock Day 2, use Super Hint, or fix Java/Python/SQL setup.",
         "3. Plain-English Tech Terms: Ask 'What is SQL?', 'What is HTTP 400?', or 'What is a PR?' for simple everyday examples.",
       ],
@@ -1451,6 +1494,10 @@ export function checkAllMessages(
     if (specificRole && bestMatch.probability < 55) {
       return specificRole;
     }
+    const specificTrack = findTrackAnswer(q);
+    if (specificTrack && bestMatch.probability < 55) {
+      return specificTrack;
+    }
     return bestMatch.reply;
   }
 
@@ -1463,15 +1510,19 @@ export function checkAllMessages(
   const trackReply = findTrackAnswer(q);
   if (trackReply) return trackReply;
 
-  // Fallback to Plain-English tech term glossary lookup
+  // Fallback to Plain-English tech term glossary lookup with word boundaries
+  const matchesTerm = (haystack: string, needle: string): boolean => {
+    const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, "i").test(haystack);
+  };
   const glossaryHit = PLAIN_ENGLISH_GLOSSARY.find(
     (term) =>
-      q.includes(term.id.replace(/-/g, " ")) ||
+      matchesTerm(q, term.id.replace(/-/g, " ")) ||
       term.term
         .toLowerCase()
         .split(/[\s,/()]+/)
-        .some((part) => part.length >= 3 && (q.includes(part) || normalizedTokens.includes(part))) ||
-      term.matchWords.some((kw) => kw.length >= 2 && q.includes(kw.toLowerCase()))
+        .some((part) => part.length >= 3 && (matchesTerm(q, part) || normalizedTokens.includes(part))) ||
+      term.matchWords.some((kw) => kw.length >= 2 && matchesTerm(q, kw.toLowerCase()))
   );
 
   if (glossaryHit) {

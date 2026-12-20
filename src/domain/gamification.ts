@@ -32,8 +32,10 @@ export function computeStudentStreakAndXp(input: StudentXpInput): StudentStreakA
     lessons * 10 +
     Math.max(0, roles - 1) * 35;
 
-  // Compute an honest streak grounded in distinct shipped sprint days & coding milestones
-  const activityUnits = shipped + Math.floor(solved / 3) + mocks + Math.floor(lessons / 5);
+  // Activity milestone count derived from completed work units (not raw calendar-day login history).
+  // Kept under `streakDays` for backwards compatibility with existing dashboard & portfolio consumers.
+  const activityUnits =
+    shipped + Math.floor(solved / 3) + exams + mocks + Math.floor(lessons / 5);
   const streakDays = activityUnits === 0 ? 0 : Math.min(30, Math.max(1, activityUnits));
 
   const rankLabel =
@@ -56,11 +58,15 @@ export function buildQualifierShareCardText(params: {
   qualified: boolean;
   aptitudeScore: number;
   codingScore: number;
+  aptitudeTotal?: number;
+  codingTotal?: number;
 }): string {
   const status = params.qualified ? "QUALIFIED ✓" : "COMPLETED";
+  const aptitudeTotal = params.aptitudeTotal ?? 15;
+  const codingTotal = params.codingTotal ?? 15;
   return [
     `RoleLoop Placement Qualifier #${params.mockNumber} — ${status}`,
-    `${params.title}: ${params.score}/${params.total} (Aptitude ${params.aptitudeScore}/15 · Coding ${params.codingScore}/15)`,
+    `${params.title}: ${params.score}/${params.total} (Aptitude ${params.aptitudeScore}/${aptitudeTotal} · Coding ${params.codingScore}/${codingTotal})`,
     `Practice Visual Core CS + 360 Coding Challenges + Live Company Sprints on RoleLoop Pro: https://www.roleloop.in/mock-tests`,
   ].join("\n");
 }

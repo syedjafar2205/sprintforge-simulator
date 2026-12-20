@@ -110,7 +110,7 @@ const ROLE_PROMPT_BANK: Record<RoleId, RoleQuestionBank> = {
       {
         prompt: "How did you design mobile-first layouts for 360px viewports with loading, empty, and error states?",
         whyAsked: "Most college apps only design desktop happy-paths and break badly on phones.",
-        conceptDeepDive: "Every screen requires 4 states (Default, Loading skeleton, Empty CTA, Inline Error) plus touch targets >= 36px and 0px horizontal overflow.",
+        conceptDeepDive: "Every screen requires 4 states (Default, Loading skeleton, Empty CTA, Inline Error) plus touch targets >= 44px and 0px horizontal overflow.",
         keywords: ["360px", "mobile", "loading", "empty", "error", "skeleton", "contrast", "overflow"],
         sample: "Designed 360px single-column grids with skeleton loaders, helpful empty states, inline validation alerts, and zero horizontal scroll.",
       },
@@ -310,7 +310,7 @@ const ROLE_PROMPT_BANK: Record<RoleId, RoleQuestionBank> = {
       {
         prompt: "How do you migrate a live PostgreSQL table (adding NOT NULL columns or indexes) with zero production downtime?",
         whyAsked: "Tests expand-and-contract zero-downtime DDL knowledge.",
-        conceptDeepDive: "Use `CREATE INDEX CONCURRENTLY`, add nullable column -> dual-write + backfill batches -> validate constraint `NOT VALID` -> enforce `NOT NULL`.",
+        conceptDeepDive: "Use `CREATE INDEX CONCURRENTLY`, add nullable column + `CHECK (col IS NOT NULL) NOT VALID` -> dual-write + backfill batches -> `VALIDATE CONSTRAINT` -> `SET NOT NULL`.",
         keywords: ["concurrently", "nullable", "backfill", "zero", "downtime", "constraint", "lock"],
         sample: "Used expand-and-contract: added nullable column, dual-wrote, backfilled in batches, and built indexes CONCURRENTLY without blocking reads/writes.",
       },

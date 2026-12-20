@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import {
   buildArchitectGroundingContext,
   buildArchitectSystemPrompt,
-  buildDeterministicProjectArchitectFallback,
   type ArchitectMode,
   type ArchitectTier,
 } from "../../../domain/ai-architect";
@@ -75,8 +74,20 @@ export async function POST(request: Request) {
   const tier: ArchitectTier =
     parsed.data.tier && VALID_TIERS.has(parsed.data.tier) ? parsed.data.tier : "architect";
 
-  // Strictly server-side entitlement + BYOK encrypted key resolution
+  // Strictly server-side BYOK personal API key gate:
+  // NO free access, NO offline fallback, and NO RoleLoop shared cloud keys for AI Studio.
   const aiAccess = await resolveUserAiAccess(session);
+  const personalKey = aiAccess.personalKey;
+  if (!personalKey) {
+    return NextResponse.json(
+      {
+        error:
+          "Connect a valid personal API key to unlock RoleLoop AI Studio. RoleLoop does not provide shared keys for AI Studio.",
+        code: "api_key_required",
+      },
+      { status: 403, headers: { "Cache-Control": "no-store" } }
+    );
+  }
 
   let attachedProjectNumber: number | null = null;
   let attachedRoleId: RoleId | null = null;
@@ -117,9 +128,9 @@ export async function POST(request: Request) {
     .join("\n\n");
 
   const metaBase = {
-    hasPersonalKey: Boolean(aiAccess.personalKey),
-    canUseSharedHybrid: aiAccess.isPro,
-    personalKeyProvider: aiAccess.personalKey?.provider ?? null,
+    hasPersonalKey: true,
+    canUseSharedHybrid: false,
+    personalKeyProvider: personalKey.provider,
     matchedProjectNumber: grounding.matchedProject?.projectNumber ?? null,
     matchedProjectName: grounding.matchedProject?.name ?? null,
   };
@@ -149,87 +160,57 @@ export async function POST(request: Request) {
       request.signal.addEventListener("abort", onAbort, { once: true });
 
       try {
-        // Inform client of resolved routing metadata immediately
+        // Inform client of resolved routing metadata immediately (strictly BYOK personal key only)
         send({
           type: "meta",
-          aiSource: aiAccess.personalKey
-            ? "personal_key"
-            : aiAccess.isPro
-              ? "cloud_pool"
-              : "builtin",
-          provider: aiAccess.personalKey?.provider ?? null,
+          aiSource: "personal_key",
+          provider: personalKey.provider,
           ...metaBase,
         });
 
-        // Priority 1 (BYOK) -> Priority 2 (Pro Cloud Pool) -> Priority 3 (Built-in deterministic)
-        if (aiAccess.personalKey || aiAccess.isPro) {
-          const result = await streamConfiguredLlmDetailed(
-            {
-              systemPrompt,
-              userPrompt,
-              tier,
-              maxTokens: tier === "architect" ? 3600 : 1200,
-              temperature: tier === "architect" ? 0.25 : 0.4,
-              timeoutMs: tier === "architect" ? 35_000 : 14_000,
-              jsonMode: false,
-              userOverride: aiAccess.personalKey ?? undefined,
-              allowSharedCloudPool: aiAccess.isPro,
-              signal: request.signal,
+        // Strict BYOK execution: allowSharedCloudPool is ALWAYS false (no shared RoleLoop keys)
+        const result = await streamConfiguredLlmDetailed(
+          {
+            systemPrompt,
+            userPrompt,
+            tier,
+            maxTokens: tier === "architect" ? 6000 : 1800,
+            temperature: tier === "architect" ? 0.15 : 0.3,
+            timeoutMs: tier === "architect" ? 55_000 : 20_000,
+            jsonMode: false,
+            userOverride: personalKey,
+            allowSharedCloudPool: false,
+            signal: request.signal,
+          },
+          {
+            onDelta: (chunk) => {
+              send({ type: "delta", text: chunk });
             },
-            {
-              onDelta: (chunk) => {
-                send({ type: "delta", text: chunk });
-              },
-            }
-          );
-
-          if (result.text) {
-            send({
-              type: "done",
-              aiSource: result.aiSource,
-              provider: result.provider ?? null,
-              model: result.model ?? null,
-              ...metaBase,
-              ...(result.personalKeyError ? { personalKeyError: result.personalKeyError } : {}),
-            });
-            return;
           }
+        );
 
-          // Graceful deterministic blueprint fallback if personal key failed or pool cooled down
-          const fallbackMd = buildDeterministicProjectArchitectFallback({
-            prompt: message,
-            mode,
-            grounding,
-          });
-          send({
-            type: "meta",
-            aiSource: "builtin",
-            provider: result.provider ?? null,
-            ...metaBase,
-            ...(result.personalKeyError ? { personalKeyError: result.personalKeyError } : {}),
-          });
-          send({ type: "delta", text: fallbackMd });
+        if (result.text) {
           send({
             type: "done",
-            aiSource: "builtin",
-            provider: result.provider ?? null,
+            aiSource: "personal_key",
+            provider: result.provider ?? personalKey.provider,
+            model: result.model ?? null,
             ...metaBase,
-            ...(result.personalKeyError ? { personalKeyError: result.personalKeyError } : {}),
           });
           return;
         }
 
-        // Non-Pro without personal key: NEVER touch shared server pool; serve crisp deterministic blueprint
-        const fallbackMd = buildDeterministicProjectArchitectFallback({
-          prompt: message,
-          mode,
-          grounding,
-        });
-        send({ type: "delta", text: fallbackMd });
+        // Do NOT fall back to offline blueprints or RoleLoop shared keys.
+        const errInfo = result.personalKeyError ?? {
+          code: "error" as const,
+          message:
+            "Your personal API key did not return a response. Please verify or replace your key.",
+        };
         send({
-          type: "done",
-          aiSource: "builtin",
-          provider: null,
+          type: "error",
+          code: errInfo.code,
+          message: errInfo.message,
+          personalKeyError: errInfo,
           ...metaBase,
         });
       } catch (err) {

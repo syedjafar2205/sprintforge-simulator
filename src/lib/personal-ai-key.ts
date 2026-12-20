@@ -257,10 +257,14 @@ export async function testPersonalAiKey(
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(7000),
+          signal: AbortSignal.timeout(10_000),
           body: JSON.stringify({
             contents: [{ role: "user", parts: [{ text: "Reply OK" }] }],
-            generationConfig: { maxOutputTokens: 4, temperature: 0 },
+            generationConfig: {
+              maxOutputTokens: 16,
+              temperature: 0,
+              thinkingConfig: { thinkingBudget: 0 },
+            },
           }),
         }
       );
@@ -277,17 +281,43 @@ export async function testPersonalAiKey(
       res = await fetch(cfg.endpoint, {
         method: "POST",
         headers,
-        signal: AbortSignal.timeout(7000),
+        signal: AbortSignal.timeout(10_000),
         body: JSON.stringify({
           model,
-          max_tokens: 4,
+          max_tokens: 8,
           temperature: 0,
           messages: [{ role: "user", content: "Reply OK" }],
         }),
       });
     }
 
-    if (res.ok) return { ok: true };
+    if (res.ok) {
+      // Confirm the upstream returned a real JSON model payload (not an HTML error/proxy page).
+      if (typeof res.json === "function") {
+        const body = (await res.json().catch(() => null)) as {
+          choices?: Array<{ message?: { content?: string } }>;
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          error?: unknown;
+        } | null;
+        if (!body || body.error) {
+          return {
+            ok: false,
+            code: "invalid_key",
+            message: `${cfg.label} returned an invalid response for this API key.`,
+          };
+        }
+        const hasChoice = Array.isArray(body.choices) && body.choices.length > 0;
+        const hasCandidate = Array.isArray(body.candidates) && body.candidates.length > 0;
+        if (!hasChoice && !hasCandidate) {
+          return {
+            ok: false,
+            code: "invalid_key",
+            message: `${cfg.label} did not return a valid completion for this API key.`,
+          };
+        }
+      }
+      return { ok: true };
+    }
     if (res.status === 401 || res.status === 403) {
       return {
         ok: false,

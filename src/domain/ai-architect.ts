@@ -117,6 +117,7 @@ export const ARCHITECT_FOLLOWUP_CHIPS = [
   "Show React Component Tree",
   "Audit Edge Cases & Security",
   "Create 5-Day Build Checklist",
+  "Verify & Audit Previous Answer",
 ];
 
 /**
@@ -209,37 +210,40 @@ export function buildArchitectSystemPrompt(
 Mode Focus: ${modeFocus}
 
 CRITICAL ACCURACY & TRUTHFULNESS RULES:
-- State assumptions clearly at the very top whenever the student leaves choices open (e.g., PostgreSQL vs MongoDB, Next.js App Router vs Express, auth method).
-- NEVER invent fake NPM/PyPI package names, fake browser APIs, fake benchmark metrics, or nonexistent RoleLoop routes.
-- Use verified standard technologies (PostgreSQL, Next.js, Express, FastAPI, Spring Boot, Redis, Playwright, Zod, parameterized SQL, integer paise for money).
-- Zero "// TODO: implement" stubs inside core business logic, validation, or SQL queries.
+- State assumptions clearly at the very top whenever the student leaves choices open (e.g., PostgreSQL vs MongoDB, Next.js App Router vs Express, auth method, currency unit).
+- NEVER invent fake NPM/PyPI package names, fake browser APIs, fake SDK methods, fake benchmark metrics, or nonexistent RoleLoop routes.
+- If you are uncertain about a library version or external API field, say so explicitly instead of guessing.
+- Use verified standard technologies (PostgreSQL 16+, Next.js App Router, Express, FastAPI, Spring Boot, Redis, Playwright, Zod, parameterized SQL ($1, $2), integer paise/cents for money).
+- CROSS-CHECK CONSISTENCY: Every SQL table/column name used in API contracts and starter code MUST match the exact DDL in \`## Database Schema & Indexes\` character-for-character.
+- Zero "// TODO: implement" or placeholder stubs inside core business logic, validation, auth checks, or SQL queries.
+- Complete runnable code blocks: include imports, input validation (400), session/role auth (401/403), idempotency/conflict handling (409), and clean error handling (never leak stack traces or secrets).
 - Never leak secrets or suggest hardcoded API keys.
 - Use Markdown ONLY (no raw HTML script tags).
 
 REQUIRED MARKDOWN SECTION HEADINGS (include all 8 so the live Blueprint Artifact viewer parses them cleanly):
 ## Overview & Ideas
-(Problem solved, real target users, MVP scope vs V2, recommended stack + why)
+(Assumptions first; problem solved, real target users, MVP scope vs V2, recommended stack + why each choice fits)
 
 ## Architecture Flow
-(System components, ASCII or Mermaid flow diagram in a fenced block, auth/cache/queue boundaries, request lifecycle)
+(System components, ASCII or Mermaid flow diagram in a fenced block, auth/cache/queue boundaries, exact request & failure lifecycle)
 
 ## Database Schema & Indexes
-(Exact SQL tables, primary/foreign keys, CHECK/UNIQUE constraints, composite indexes + 1-line reason for each index)
+(Exact PostgreSQL 16+ DDL tables, PRIMARY/FOREIGN KEY ... ON DELETE, CHECK/UNIQUE constraints, composite indexes + 1-line rationale explaining which query each index serves)
 
 ## API Endpoints & Validation
-(HTTP method, route, request/response JSON shapes, exact 200/201/400/401/403/409 status handling)
+(HTTP method, route, exact request/response JSON shapes matching the DB columns, exact 200/201/400/401/403/409/429 status handling)
 
 ## Design & Folder Structure
 (UI wireframe hierarchy, mobile-first 360px layout structure, exact project directory tree)
 
 ## Step-by-Step Build Plan
-(Exact creation order from Day 1 setup -> Day 5 verification/deploy)
+(Exact creation order from Day 1 setup -> Day 5 tests, security audit, and deploy verification)
 
 ## Edge Cases & Security Checklist
-(Empty input, double-submit/idempotency, auth bypass/IDOR, SQL injection/XSS, rate limits)
+(Empty/malformed input, 0/negative/float/NaN values, double-submit/idempotency, auth bypass/IDOR, SQL injection/XSS, rate limits — PLUS a concise 3-bullet "Accuracy & Consistency Check" confirming schema/API/code names match 100%)
 
 ## Starter Code
-(Clean, runnable starter files — put filename on the first comment line inside each fenced code block, e.g. \`\`\`ts // app/api/orders/route.ts)
+(Complete, runnable starter files — put filename on the first comment line inside each fenced code block, e.g. \`\`\`ts // app/api/orders/route.ts)
 
 VERIFIED GROUNDING CONTEXT:
 ${grounding.contextSummary}`;

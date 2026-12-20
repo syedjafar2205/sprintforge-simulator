@@ -11,18 +11,62 @@ async function assertZeroHorizontalOverflow(page: Page, label: string) {
   ).toBeLessThanOrEqual(metrics.innerWidth + 2);
 }
 
-test("AI Studio (/ai-studio): sidebar nav, BYOK key modal, blueprint streaming & mobile zero overflow", async ({
+const SAMPLE_BLUEPRINT_MD = `## Overview & Ideas
+Assumptions: PostgreSQL 16+, Next.js App Router, integer paise currency.
+- Problem: Reliable order checkout without double charges.
+
+## Architecture Flow
+\`\`\`text
+[Client] -> [API Route] -> [PostgreSQL]
+\`\`\`
+
+## Database Schema & Indexes
+\`\`\`sql -- db/001_orders.sql
+CREATE TABLE orders (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  amount_paise INTEGER NOT NULL CHECK (amount_paise >= 0),
+  idempotency_key TEXT UNIQUE NOT NULL
+);
+CREATE INDEX idx_orders_user ON orders (user_id);
+\`\`\`
+
+## API Endpoints & Validation
+- POST /api/orders -> 201 Created / 400 / 401 / 409
+
+## Design & Folder Structure
+\`\`\`text
+app/
+├── db/001_orders.sql
+└── src/app/api/orders/route.ts
+\`\`\`
+
+## Step-by-Step Build Plan
+1. Day 1: Apply SQL schema and constraints.
+
+## Edge Cases & Security Checklist
+- [ ] Reject duplicate idempotency_key with HTTP 409.
+- [ ] Accuracy & Consistency Check: orders table columns match API contract.
+
+## Starter Code
+\`\`\`ts // src/app/api/orders/route.ts
+export async function POST() {
+  return new Response(JSON.stringify({ ok: true }), { status: 201 });
+}
+\`\`\``;
+
+test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on valid key, streams 8/8 blueprints & mobile zero overflow", async ({
   page,
 }) => {
   test.setTimeout(120000);
   const pageErrors: string[] = [];
   page.on("pageerror", (err) => pageErrors.push(err.message));
 
-  const ip = `198.51.104.${(Date.now() % 200) + 10}`;
+  const ip = `198.51.105.${(Date.now() % 200) + 10}`;
   await page.context().setExtraHTTPHeaders({ "x-forwarded-for": ip });
 
-  // Register a fresh student (Free Starter — verifies deterministic Blueprint Artifact without needing external LLM keys)
-  const email = `studio_${Date.now()}@testmail.in`;
+  // Register a fresh student
+  const email = `studio_gate_${Date.now()}@testmail.in`;
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await page.locator("header").getByRole("button", { name: /^Sign Up \/ Sign In$/i }).click();
@@ -50,34 +94,96 @@ test("AI Studio (/ai-studio): sidebar nav, BYOK key modal, blueprint streaming &
 
   // Navigate to Create -> AI Studio via desktop sidebar
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(nav.getByRole("link", { name: /^AI Studio/i })).toBeVisible();
   await nav.getByRole("link", { name: /^AI Studio/i }).click();
   await page.waitForURL(/\/ai-studio/);
 
+  // 1. Verify mandatory 1st-screen API Key Gate renders (setup guide visible; chat workspace hidden!)
+  await expect(page.getByRole("heading", { name: "Unlock RoleLoop AI Studio" })).toBeVisible();
+  await expect(page.getByText(/How to get your Google Gemini key/i)).toBeVisible();
+  await expect(page.getByRole("link", { name: /Open Google Gemini Key Page/i })).toBeVisible();
+  await expect(page.getByRole("region", { name: "AI Studio conversation" })).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Blueprint Artifact Inspector" })).toHaveCount(0);
+
+  // Verify Gate Screen mobile fit before unlocking
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.waitForTimeout(250);
+  await assertZeroHorizontalOverflow(page, "360x800 /ai-studio key gate");
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // 2. Submitting an INVALID key keeps AI Studio strictly locked
+  await page.route("**/api/ai-key", async (route) => {
+    const req = route.request();
+    if (req.method() === "PUT") {
+      const body = req.postDataJSON() as { apiKey?: string; testKey?: boolean };
+      expect(body.testKey).toBe(true);
+      if (body.apiKey?.includes("INVALID")) {
+        await route.fulfill({
+          status: 400,
+          contentType: "application/json",
+          body: JSON.stringify({
+            ok: false,
+            code: "invalid_key",
+            error: "Google Gemini rejected this API key (HTTP 400).",
+          }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          configured: true,
+          provider: "gemini",
+          maskedHint: "AIza••••9988",
+          updatedAt: new Date().toISOString(),
+        }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.locator("#ai-studio-gate-key").fill("AIzaINVALID_TEST_KEY_0000");
+  await page.getByRole("button", { name: /Verify & Unlock AI Studio/i }).click();
+  await expect(
+    page.getByRole("region", { name: "Connect personal API key" }).getByRole("alert")
+  ).toContainText(/rejected this API key/i);
+  await expect(page.getByRole("region", { name: "AI Studio conversation" })).toHaveCount(0);
+
+  // 3. Mock SSE stream on /api/ai-architect once unlocked with a VALID key
+  await page.route("**/api/ai-architect", async (route) => {
+    const sseBody = [
+      `data: ${JSON.stringify({ type: "meta", aiSource: "personal_key", provider: "gemini", hasPersonalKey: true, canUseSharedHybrid: false })}\n\n`,
+      `data: ${JSON.stringify({ type: "delta", text: SAMPLE_BLUEPRINT_MD })}\n\n`,
+      `data: ${JSON.stringify({ type: "done", aiSource: "personal_key", provider: "gemini", model: "gemini-2.5-flash", hasPersonalKey: true, canUseSharedHybrid: false })}\n\n`,
+    ].join("");
+    await route.fulfill({
+      status: 200,
+      contentType: "text/event-stream; charset=utf-8",
+      body: sseBody,
+    });
+  });
+
+  // 4. Submitting a VALID key immediately unlocks full AI Studio workspace
+  await page.locator("#ai-studio-gate-key").fill("AIzaVALID_DEMO_KEY_12349988");
+  await page.getByRole("button", { name: /Verify & Unlock AI Studio/i }).click();
   await expect(page.getByRole("heading", { name: "RoleLoop AI Studio" })).toBeVisible();
-  await expect(page.getByLabel("Reasoning tier")).toBeVisible();
+  await expect(page.getByText(/Strict Accuracy · Temp 0.15/i)).toBeVisible();
 
-  // Open PersonalAiKeyModal from Studio header & verify close
-  await page.getByRole("button", { name: /^My API Key$/i }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toBeHidden();
-
-  // Submit a project architecture prompt via starter card
+  // 5. Submit prompt & verify Blueprint Artifact tabs populate cleanly (8/8 sections)
   await page.getByRole("button", { name: /Audit Project #1 Architecture/i }).click();
-  await expect(page.getByText(/Built-in Starter Blueprint/i)).toBeVisible({ timeout: 15000 });
-  await expect(page.getByText("8/8 sections")).toBeVisible({ timeout: 10000 });
+  await expect(page.getByText("8/8 sections")).toBeVisible({ timeout: 15000 });
 
-  // Verify Blueprint Artifact tabs populate cleanly
   const artifactPane = page.getByRole("complementary", { name: "Blueprint Artifact Inspector" });
   await artifactPane.getByRole("tab", { name: /Schema & APIs/i }).click();
   await expect(artifactPane.getByRole("heading", { name: "Database Schema & Indexes" })).toBeVisible();
   await artifactPane.getByRole("tab", { name: /Code Files/i }).click();
   await expect(artifactPane.getByRole("button", { name: /Copy File/i })).toBeVisible();
 
-  // Verify 360x800 & 375x812 mobile viewports have zero horizontal overflow
+  // 6. Verify 360x800 & 375x812 mobile viewports have zero horizontal overflow
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(250);
   await assertZeroHorizontalOverflow(page, "360x800 /ai-studio chat");
 
   await page.getByRole("button", { name: /^Blueprint Artifact/i }).click();

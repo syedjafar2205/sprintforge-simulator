@@ -635,9 +635,9 @@ async function tryStreamSingleProviderWithKey(
 ): Promise<ProviderAttemptResult> {
   const cfg = PERSONAL_AI_PROVIDERS[providerId];
   const models = getModelsForTier(providerId, opts.tier);
-  const timeoutMs = opts.timeoutMs ?? (opts.tier === "architect" ? 35_000 : 12_000);
-  const maxTokens = opts.maxTokens ?? (opts.tier === "architect" ? 3600 : 750);
-  const temperature = opts.temperature ?? (opts.tier === "architect" ? 0.25 : 0.45);
+  const timeoutMs = opts.timeoutMs ?? (opts.tier === "architect" ? 55_000 : 12_000);
+  const maxTokens = opts.maxTokens ?? (opts.tier === "architect" ? 6000 : 750);
+  const temperature = opts.temperature ?? (opts.tier === "architect" ? 0.15 : 0.45);
   let lastRes: ProviderAttemptResult = { text: null, rateLimited: false, authError: false };
 
   for (const model of models) {
@@ -659,10 +659,13 @@ async function tryStreamSingleProviderWithKey(
             headers: { "Content-Type": "application/json" },
             signal: buildAbortSignal(timeoutMs, opts.signal),
             body: JSON.stringify({
+              systemInstruction: {
+                parts: [{ text: opts.systemPrompt }],
+              },
               contents: [
                 {
                   role: "user",
-                  parts: [{ text: `${opts.systemPrompt}\n\n${opts.userPrompt}` }],
+                  parts: [{ text: opts.userPrompt }],
                 },
               ],
               generationConfig,
@@ -678,26 +681,38 @@ async function tryStreamSingleProviderWithKey(
           headers["HTTP-Referer"] = "https://www.roleloop.in";
           headers["X-Title"] = "RoleLoop";
         }
-        const body: Record<string, unknown> = {
-          model,
-          temperature,
-          max_tokens: maxTokens,
-          stream: true,
-          messages: [
-            { role: "system", content: opts.systemPrompt },
-            { role: "user", content: opts.userPrompt },
-          ],
+        const buildPayload = (tokens: number) => {
+          const payload: Record<string, unknown> = {
+            model,
+            temperature,
+            max_tokens: tokens,
+            stream: true,
+            messages: [
+              { role: "system", content: opts.systemPrompt },
+              { role: "user", content: opts.userPrompt },
+            ],
+          };
+          // Never force response_format JSON for Markdown architect mode (prevents OpenRouter :free 400s)
+          if (opts.jsonMode && opts.tier !== "architect") {
+            payload.response_format = { type: "json_object" };
+          }
+          return payload;
         };
-        // Never force response_format JSON for Markdown architect mode (prevents OpenRouter :free 400s)
-        if (opts.jsonMode && opts.tier !== "architect") {
-          body.response_format = { type: "json_object" };
-        }
         res = await fetch(cfg.endpoint, {
           method: "POST",
           headers,
           signal: buildAbortSignal(timeoutMs, opts.signal),
-          body: JSON.stringify(body),
+          body: JSON.stringify(buildPayload(maxTokens)),
         });
+        // Retry cleanly at 3600 tokens if a provider caps max_tokens lower than 6000
+        if (res.status === 400 && maxTokens > 3600) {
+          res = await fetch(cfg.endpoint, {
+            method: "POST",
+            headers,
+            signal: buildAbortSignal(timeoutMs, opts.signal),
+            body: JSON.stringify(buildPayload(3600)),
+          });
+        }
       }
 
       if (res.status === 429) {

@@ -13,12 +13,12 @@ import {
   Copy,
   Database,
   Download,
-  ExternalLink,
   FileCode2,
   GitBranch,
   KeyRound,
   Layers,
   ListChecks,
+  Loader2,
   Maximize2,
   Minimize2,
   PanelLeft,
@@ -26,6 +26,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  ShieldCheck,
   Sparkles,
   Square,
   Trash2,
@@ -40,8 +41,6 @@ import {
   type ArchitectMode,
   type ArchitectTier,
 } from "../../domain/ai-architect";
-import { getUserPlanStatus } from "../../domain/plans";
-import type { User } from "../../domain/types";
 import {
   AiSourceBadge,
   type ClientAiSource,
@@ -51,6 +50,7 @@ import {
   dispatchOpenAiKeyModal,
   type PersonalAiKeyMetaClient,
 } from "../roleloop/PersonalAiKeyModal";
+import { AiStudioKeyGate } from "./AiStudioKeyGate";
 
 const THREADS_STORAGE_KEY = "roleloop_ai_studio_threads_v1";
 const MAX_THREADS = 25;
@@ -491,9 +491,9 @@ export function AiArchitectConsole() {
   const [promptInput, setPromptInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [copiedFileId, setCopiedFileId] = useState<string | null>(null);
-  const [showFreeKeyGuide, setShowFreeKeyGuide] = useState(false);
 
-  const [isPro, setIsPro] = useState(false);
+  const [checkingKey, setCheckingKey] = useState(true);
+  const [gateError, setGateError] = useState<string | null>(null);
   const [keyMeta, setKeyMeta] = useState<PersonalAiKeyMetaClient>({
     configured: false,
     provider: null,
@@ -503,7 +503,6 @@ export function AiArchitectConsole() {
 
   const abortRef = useRef<AbortController | null>(null);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
-  const popoverRef = useRef<HTMLDivElement | null>(null);
 
   // Hydrate saved threads from localStorage on mount
   useEffect(() => {
@@ -528,69 +527,50 @@ export function AiArchitectConsole() {
     }
   }, [threads]);
 
-  // Fetch key metadata & user plan status, and listen to live key updates
-  const refreshKeyAndPlan = useCallback(async () => {
-    try {
-      const cachedRaw =
-        typeof window !== "undefined" ? window.localStorage.getItem("roleloop_user") : null;
-      if (cachedRaw) {
-        const parsed = JSON.parse(cachedRaw) as User;
-        setIsPro(getUserPlanStatus(parsed).hasProAccess);
-      }
-    } catch {
-      // ignore
-    }
-
+  // Fetch personal API key status strictly from server & lock Studio until verified
+  const refreshKeyMeta = useCallback(async () => {
     try {
       const res = await fetch("/api/ai-key", { cache: "no-store" });
       if (res.ok) {
         const data = (await res.json()) as PersonalAiKeyMetaClient;
         setKeyMeta(data);
+        if (data.configured) setGateError(null);
+      } else {
+        setKeyMeta({
+          configured: false,
+          provider: null,
+          maskedHint: null,
+          updatedAt: null,
+        });
       }
     } catch {
-      // ignore network error
-    }
-
-    try {
-      const verifyRes = await fetch("/api/auth/verify", { cache: "no-store" });
-      if (verifyRes.ok) {
-        const verifyData = (await verifyRes.json()) as { user?: User };
-        if (verifyData?.user) {
-          setIsPro(getUserPlanStatus(verifyData.user).hasProAccess);
-        }
-      }
-    } catch {
-      // ignore
+      // Keep locked cleanly on network error
+    } finally {
+      setCheckingKey(false);
     }
   }, []);
 
   useEffect(() => {
-    void refreshKeyAndPlan();
+    void refreshKeyMeta();
     const onKeyUpdated = (event: Event) => {
       const custom = event as CustomEvent<PersonalAiKeyMetaClient>;
       if (custom.detail) {
         setKeyMeta(custom.detail);
+        if (custom.detail.configured) {
+          setGateError(null);
+        } else {
+          abortRef.current?.abort();
+          setStreaming(false);
+        }
       } else {
-        void refreshKeyAndPlan();
+        void refreshKeyMeta();
       }
     };
     window.addEventListener(AI_KEY_UPDATED_EVENT, onKeyUpdated);
     return () => {
       window.removeEventListener(AI_KEY_UPDATED_EVENT, onKeyUpdated);
     };
-  }, [refreshKeyAndPlan]);
-
-  // Close free key helper popover on outside click
-  useEffect(() => {
-    if (!showFreeKeyGuide) return;
-    const onClickOutside = (e: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        setShowFreeKeyGuide(false);
-      }
-    };
-    document.addEventListener("mousedown", onClickOutside);
-    return () => document.removeEventListener("mousedown", onClickOutside);
-  }, [showFreeKeyGuide]);
+  }, [refreshKeyMeta]);
 
   const activeThread = useMemo(
     () => threads.find((t) => t.id === activeThreadId) ?? threads[0] ?? null,
@@ -631,12 +611,7 @@ export function AiArchitectConsole() {
     );
   }, [parsedBlueprint.codeFiles, selectedCodeId]);
 
-  const headerAiSource: ClientAiSource = useMemo(() => {
-    if (latestAssistantMessage?.aiSource) return latestAssistantMessage.aiSource;
-    if (keyMeta.configured) return "personal_key";
-    if (isPro) return "cloud_pool";
-    return "builtin";
-  }, [latestAssistantMessage?.aiSource, keyMeta.configured, isPro]);
+  const headerAiSource: ClientAiSource = "personal_key";
 
   const activeModeMeta = useMemo(
     () =>
@@ -861,10 +836,26 @@ export function AiArchitectConsole() {
         });
 
         if (!response.ok) {
-          const errJson = (await response.json().catch(() => ({}))) as { error?: string };
+          const errJson = (await response.json().catch(() => ({}))) as {
+            error?: string;
+            code?: string;
+          };
+          if (response.status === 403 && errJson.code === "api_key_required") {
+            const msg =
+              errJson.error ||
+              "Connect a valid personal API key to unlock RoleLoop AI Studio.";
+            setGateError(msg);
+            setKeyMeta({
+              configured: false,
+              provider: null,
+              maskedHint: null,
+              updatedAt: null,
+            });
+            return;
+          }
           patchAssistant({
-            content: `⚠️ ${errJson.error || `Request failed (HTTP ${response.status}). Please sign in and try again.`}`,
-            aiSource: "builtin",
+            content: `⚠️ ${errJson.error || `Request failed (HTTP ${response.status}). Please verify your personal API key and try again.`}`,
+            aiSource: "personal_key",
           });
           return;
         }
@@ -931,7 +922,11 @@ export function AiArchitectConsole() {
                 });
               } else if (payload.type === "error") {
                 patchAssistant({
-                  append: `\n\n⚠️ ${payload.message || "Stream interrupted."}`,
+                  personalKeyError: payload.personalKeyError ?? {
+                    code: "error",
+                    message: payload.message || "Your API key returned an error.",
+                  },
+                  append: `\n\n⚠️ ${payload.message || "Stream interrupted. Check or replace your personal API key."}`,
                 });
               }
             } catch {
@@ -1199,6 +1194,33 @@ export function AiArchitectConsole() {
     </div>
   );
 
+  // Mandatory 1st-screen loading & API Key Gate — studio NEVER renders without a valid personal key
+  if (checkingKey) {
+    return (
+      <div
+        className="flex min-h-[calc(100dvh-64px)] w-full items-center justify-center bg-[var(--paper-2)] p-6"
+        aria-busy="true"
+      >
+        <div className="flex items-center gap-2.5 rounded-2xl border-2 border-[var(--ink)] bg-[var(--surface)] px-5 py-3.5 text-xs font-black text-[var(--ink)] shadow-[var(--sh-sm)]">
+          <Loader2 className="h-4 w-4 animate-spin text-[var(--accent)]" />
+          Checking your personal API key...
+        </div>
+      </div>
+    );
+  }
+
+  if (!keyMeta.configured) {
+    return (
+      <AiStudioKeyGate
+        initialError={gateError}
+        onUnlocked={(meta) => {
+          setGateError(null);
+          setKeyMeta(meta);
+        }}
+      />
+    );
+  }
+
   return (
     <div className="flex h-[calc(100dvh-64px)] w-full min-w-0 max-w-full flex-col overflow-hidden bg-[var(--paper-2)] pb-[68px] lg:pb-0">
       {/* Top Studio Header */}
@@ -1254,83 +1276,21 @@ export function AiArchitectConsole() {
             <ChevronDown className="pointer-events-none absolute right-1.5 h-3.5 w-3.5 text-[var(--ink-3)]" />
           </label>
 
-          {/* Compact Get Free Key in 30s Helper Popover */}
-          <div className="relative" ref={popoverRef}>
-            <button
-              type="button"
-              onClick={() => setShowFreeKeyGuide((o) => !o)}
-              className="hidden h-8 items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--paper)] px-2 text-[11px] font-bold text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)] sm:inline-flex cursor-pointer"
-            >
-              Get Free Key in 30s
-            </button>
-            {showFreeKeyGuide && (
-              <div className="absolute right-0 top-10 z-50 w-72 rounded-xl border-2 border-[var(--ink)] bg-[var(--surface)] p-3 text-xs shadow-[var(--sh-lg)]">
-                <p className="font-black text-[var(--ink)]">
-                  Get a Free Personal API Key in 30s
-                </p>
-                <p className="mt-1 text-[11px] text-[var(--ink-2)]">
-                  Stored with AES-256-GCM encryption strictly under your account.
-                </p>
-                <div className="mt-2.5 space-y-2">
-                  <a
-                    href="https://aistudio.google.com/apikey"
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="flex items-center justify-between rounded-lg border border-[var(--line-mid)] bg-[var(--paper)] px-2.5 py-2 hover:border-[var(--accent)] no-underline"
-                  >
-                    <div>
-                      <div className="font-bold text-[var(--ink)]">Google AI Studio</div>
-                      <div className="font-mono text-[10px] text-[var(--ink-3)]">
-                        AIza... · Best Accuracy
-                      </div>
-                    </div>
-                    <ExternalLink className="h-3.5 w-3.5 text-[var(--accent)]" />
-                  </a>
-                  <a
-                    href="https://console.groq.com/keys"
-                    target="_blank"
-                    rel="noreferrer noopener"
-                    className="flex items-center justify-between rounded-lg border border-[var(--line-mid)] bg-[var(--paper)] px-2.5 py-2 hover:border-[var(--accent)] no-underline"
-                  >
-                    <div>
-                      <div className="font-bold text-[var(--ink)]">Groq Console</div>
-                      <div className="font-mono text-[10px] text-[var(--ink-3)]">
-                        gsk_... · Fastest Speed
-                      </div>
-                    </div>
-                    <ExternalLink className="h-3.5 w-3.5 text-[var(--accent)]" />
-                  </a>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowFreeKeyGuide(false);
-                    dispatchOpenAiKeyModal();
-                  }}
-                  className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--ink)] px-3 py-1.5 text-[11px] font-bold text-[var(--surface)] cursor-pointer"
-                >
-                  <KeyRound className="h-3.5 w-3.5" />
-                  Paste & Verify Key Now
-                </button>
-              </div>
-            )}
-          </div>
+          {/* Precision Accuracy Indicator */}
+          {tier === "architect" && (
+            <span className="hidden h-8 items-center gap-1 rounded-lg border border-emerald-600/35 bg-emerald-500/10 px-2 text-[10.5px] font-bold text-emerald-800 dark:text-emerald-300 md:inline-flex">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Strict Accuracy · Temp 0.15
+            </span>
+          )}
 
           <button
             type="button"
             onClick={dispatchOpenAiKeyModal}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-bold transition-colors cursor-pointer ${
-              keyMeta.configured
-                ? "border-[#12804a]/45 bg-[#12804a]/10 text-[#12804a] dark:text-emerald-300"
-                : "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
-            }`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#12804a]/45 bg-[#12804a]/10 px-2.5 text-[11px] font-bold text-[#12804a] dark:text-emerald-300 transition-colors hover:bg-[#12804a]/20 cursor-pointer"
           >
             <KeyRound className="h-3.5 w-3.5" />
-            <span>
-              {keyMeta.configured
-                ? `Key: ${getProviderDisplayName(keyMeta.provider)}`
-                : "My API Key"}
-            </span>
+            <span>Key: {getProviderDisplayName(keyMeta.provider)}</span>
           </button>
         </div>
 
@@ -1392,25 +1352,6 @@ export function AiArchitectConsole() {
             artifactExpanded ? "hidden" : mobilePane === "chat" ? "flex" : "hidden lg:flex"
           }`}
         >
-          {/* Optional Key Status / Offline Banner */}
-          {!keyMeta.configured && !isPro && (
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11.5px] text-[var(--ink)]">
-              <div className="flex min-w-0 items-center gap-1.5">
-                <KeyRound className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-300" />
-                <span className="min-w-0 break-words">
-                  Offline starter blueprints active. Add a free Gemini or Groq key for live custom AI architecture.
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={dispatchOpenAiKeyModal}
-                className="shrink-0 rounded-lg border border-[var(--ink)] bg-[var(--ink)] px-2.5 py-1 text-[10.5px] font-black text-[var(--surface)] cursor-pointer"
-              >
-                Add Free API Key (30 sec)
-              </button>
-            </div>
-          )}
-
           <div
             ref={chatScrollRef}
             className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-5"

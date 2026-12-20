@@ -4,6 +4,7 @@ import { PUT as putAiKey } from "../../src/app/api/ai-key/route";
 import { POST as postAiArchitect } from "../../src/app/api/ai-architect/route";
 import {
   buildArchitectGroundingContext,
+  buildArchitectSystemPrompt,
   buildDeterministicProjectArchitectFallback,
   parseArchitectBlueprint,
 } from "../../src/domain/ai-architect";
@@ -63,7 +64,7 @@ async function readAllSseEvents(res: Response): Promise<Array<Record<string, unk
     .map((line) => JSON.parse(line.slice(5).trim()) as Record<string, unknown>);
 }
 
-describe("RoleLoop AI Studio — Grounding, Parser & Hybrid SSE Routing", () => {
+describe("RoleLoop AI Studio — Strict BYOK Gate, Zero Shared Keys & High Accuracy", () => {
   beforeEach(() => {
     clearLlmCache();
     resetStoreForTests();
@@ -125,13 +126,12 @@ export function ok() { return true; }
     expect(parsed.sections.apiEndpoints).toContain("POST /api/rides");
     expect(parsed.sections.buildPlan).toContain("Day 1");
     expect(parsed.sections.edgeCasesSecurity).toContain("Idempotency");
-    // Directory tree with ├── └── should NOT appear in runnable codeFiles
     expect(parsed.codeFiles.some((f) => f.code.includes("├──"))).toBe(false);
     expect(parsed.codeFiles.some((f) => f.filename === "db/001_rides.sql")).toBe(true);
     expect(parsed.codeFiles.some((f) => f.filename === "src/app/api/rides/route.ts")).toBe(true);
   });
 
-  it("grounds prompts against projects-100.ts and roles.ts", () => {
+  it("grounds prompts against projects-100.ts and roles.ts with strict cross-consistency rules", () => {
     const g1 = buildArchitectGroundingContext({
       prompt: "Audit my Project #1 architecture for concurrency & edge cases",
       attachedRoleId: "backend",
@@ -139,6 +139,11 @@ export function ok() { return true; }
     expect(g1.matchedProject?.projectNumber).toBe(1);
     expect(g1.matchedRole?.id).toBe("backend");
     expect(g1.contextSummary).toContain("Project #1");
+
+    const sysPrompt = buildArchitectSystemPrompt("architecture", g1);
+    expect(sysPrompt).toContain("CROSS-CHECK CONSISTENCY");
+    expect(sysPrompt).toContain("PostgreSQL 16+");
+    expect(sysPrompt).toContain("Accuracy & Consistency Check");
 
     const g2 = buildArchitectGroundingContext({
       prompt: "Explain DocuTruth RAG citation rules",
@@ -166,51 +171,45 @@ export function ok() { return true; }
     expect(res.status).toBe(401);
   });
 
-  it("Free student WITHOUT personal key NEVER calls shared server pool and receives deterministic blueprint", async () => {
-    vi.stubEnv("GROQ_API_KEY", "gsk_SERVER_SHARED_SHOULD_NOT_BE_CALLED");
-    vi.stubEnv("GEMINI_API_KEY", "AIzaSERVER_SHARED_SHOULD_NOT_BE_CALLED");
+  it("blocks Free AND Pro users without a personal API key with HTTP 403 and NEVER touches shared server keys", async () => {
+    vi.stubEnv("GROQ_API_KEYS", "gsk_SERVER_SHARED_SHOULD_NOT_BE_CALLED");
+    vi.stubEnv("GEMINI_API_KEYS", "AIzaSERVER_SHARED_SHOULD_NOT_BE_CALLED");
 
     const fetchSpy = vi.fn();
     vi.stubGlobal("fetch", fetchSpy);
 
-    const freeStudent = createStudent("free_nostudio@test.in", "Free NoKey", false);
-    const res = await postAiArchitect(
-      new NextRequest("http://localhost/api/ai-architect", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", cookie: freeStudent.cookie },
-        body: JSON.stringify({
-          message: "Design Project #1 architecture",
-          mode: "architecture",
-          tier: "architect",
-        }),
-      })
-    );
-    expect(res.status).toBe(200);
+    const freeStudent = createStudent("free_locked@test.in", "Free Locked", false);
+    const proStudent = createStudent("pro_locked@test.in", "Pro Locked", true);
+
+    for (const student of [freeStudent, proStudent]) {
+      const res = await postAiArchitect(
+        new NextRequest("http://localhost/api/ai-architect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", cookie: student.cookie },
+          body: JSON.stringify({
+            message: "Design Project #1 architecture",
+            mode: "architecture",
+            tier: "architect",
+          }),
+        })
+      );
+      expect(res.status).toBe(403);
+      const json = (await res.json()) as { code?: string; error?: string };
+      expect(json.code).toBe("api_key_required");
+    }
+
     expect(fetchSpy).not.toHaveBeenCalled();
-
-    const events = await readAllSseEvents(res);
-    const done = events.find((e) => e.type === "done");
-    const combinedText = events
-      .filter((e) => e.type === "delta" && typeof e.text === "string")
-      .map((e) => String(e.text))
-      .join("");
-
-    expect(done?.aiSource).toBe("builtin");
-    expect(done?.hasPersonalKey).toBe(false);
-    expect(done?.canUseSharedHybrid).toBe(false);
-    expect(combinedText).toContain("## Overview & Ideas");
-    expect(combinedText).toContain("Offline Mode");
   });
 
-  it("Free student WITH personal Groq key streams using llama-3.3-70b-versatile with NO response_format JSON mode", async () => {
+  it("streams with personal Groq key using llama-3.3-70b-versatile, temp 0.15, max_tokens 6000, and NO shared pool", async () => {
     vi.stubEnv("GROQ_API_KEY", "gsk_SERVER_SHARED_KEY_UNUSED");
-    const freeStudent = createStudent("free_byok_studio@test.in", "Free BYOK", false);
+    const student = createStudent("byok_groq@test.in", "BYOK Groq", false);
     const personalKey = "gsk_PERSONAL_STUDENT_STUDIO_KEY_9988";
 
     const putRes = await putAiKey(
       new NextRequest("http://localhost/api/ai-key", {
         method: "PUT",
-        headers: { "Content-Type": "application/json", cookie: freeStudent.cookie },
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
         body: JSON.stringify({ provider: "groq", apiKey: personalKey, testKey: false }),
       })
     );
@@ -223,6 +222,8 @@ export function ok() { return true; }
         `Bearer ${personalKey}`
       );
       expect(parsedBody.model).toBe("llama-3.3-70b-versatile");
+      expect(parsedBody.max_tokens).toBe(6000);
+      expect(parsedBody.temperature).toBe(0.15);
       expect(parsedBody.stream).toBe(true);
       expect(parsedBody.response_format).toBeUndefined();
 
@@ -237,7 +238,7 @@ export function ok() { return true; }
     const res = await postAiArchitect(
       new NextRequest("http://localhost/api/ai-architect", {
         method: "POST",
-        headers: { "Content-Type": "application/json", cookie: freeStudent.cookie },
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
         body: JSON.stringify({
           message: "Design a habit tracker SaaS",
           mode: "architecture",
@@ -257,21 +258,36 @@ export function ok() { return true; }
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(done?.aiSource).toBe("personal_key");
     expect(done?.provider).toBe("groq");
+    expect(done?.canUseSharedHybrid).toBe(false);
     expect(done?.model).toBe("llama-3.3-70b-versatile");
     expect(combinedText).toContain("Live BYOK response!");
   });
 
-  it("Verified Pro student WITHOUT personal key prioritizes Gemini gemini-2.5-flash SSE in architect mode", async () => {
-    vi.stubEnv("GEMINI_API_KEYS", "AIzaSHARED_PRO_GEMINI_KEY_1122");
-    vi.stubEnv("GROQ_API_KEYS", "gsk_SHARED_PRO_GROQ_KEY_3344");
+  it("streams personal Gemini key using native systemInstruction and gemini-2.5-flash SSE", async () => {
+    const student = createStudent("byok_gemini@test.in", "BYOK Gemini", false);
+    const personalKey = "AIzaPERSONAL_STUDENT_GEMINI_KEY_1122";
 
-    const proStudent = createStudent("pro_studio@test.in", "Pro Studio", true);
+    await putAiKey(
+      new NextRequest("http://localhost/api/ai-key", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
+        body: JSON.stringify({ provider: "gemini", apiKey: personalKey, testKey: false }),
+      })
+    );
 
-    const fetchSpy = vi.fn().mockImplementation(async (url: string) => {
+    const fetchSpy = vi.fn().mockImplementation(async (url: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? "{}")) as {
+        systemInstruction?: { parts?: Array<{ text?: string }> };
+        generationConfig?: { maxOutputTokens?: number; temperature?: number };
+      };
       expect(url).toContain("generativelanguage.googleapis.com");
       expect(url).toContain("gemini-2.5-flash:streamGenerateContent?alt=sse");
+      expect(body.systemInstruction?.parts?.[0]?.text).toContain("CROSS-CHECK CONSISTENCY");
+      expect(body.generationConfig?.maxOutputTokens).toBe(6000);
+      expect(body.generationConfig?.temperature).toBe(0.15);
+
       return makeSseResponse([
-        `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: "## Overview & Ideas\nPro Gemini stream!" }] } }] })}\n\n`,
+        `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: "## Overview & Ideas\nGemini accurate!" }] } }] })}\n\n`,
       ]);
     });
     vi.stubGlobal("fetch", fetchSpy);
@@ -279,27 +295,87 @@ export function ok() { return true; }
     const res = await postAiArchitect(
       new NextRequest("http://localhost/api/ai-architect", {
         method: "POST",
-        headers: { "Content-Type": "application/json", cookie: proStudent.cookie },
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
         body: JSON.stringify({
-          message: "Design a scalable ride booking system",
+          message: "Design a ride booking backend",
           mode: "architecture",
           tier: "architect",
         }),
       })
     );
     expect(res.status).toBe(200);
+    const events = await readAllSseEvents(res);
+    expect(events.find((e) => e.type === "done")?.provider).toBe("gemini");
+  });
+
+  it("emits an SSE error (NO offline fallback, NO shared pool) when a saved personal key is rejected", async () => {
+    vi.stubEnv("GROQ_API_KEYS", "gsk_SERVER_SHARED_UNUSED");
+    const student = createStudent("byok_revoked@test.in", "BYOK Revoked", true);
+
+    await putAiKey(
+      new NextRequest("http://localhost/api/ai-key", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
+        body: JSON.stringify({ provider: "groq", apiKey: "gsk_REVOKED_KEY_123456", testKey: false }),
+      })
+    );
+
+    const fetchSpy = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: { message: "Invalid API Key" } }), {
+        status: 401,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const res = await postAiArchitect(
+      new NextRequest("http://localhost/api/ai-architect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
+        body: JSON.stringify({
+          message: "Design a payment API",
+          mode: "architecture",
+          tier: "architect",
+        }),
+      })
+    );
+    expect(res.status).toBe(200);
+    expect(fetchSpy).toHaveBeenCalledTimes(1); // NEVER retried with shared pool
 
     const events = await readAllSseEvents(res);
-    const done = events.find((e) => e.type === "done");
-    const combinedText = events
-      .filter((e) => e.type === "delta" && typeof e.text === "string")
-      .map((e) => String(e.text))
-      .join("");
+    const errEvent = events.find((e) => e.type === "error");
+    const deltas = events.filter((e) => e.type === "delta");
+    expect(errEvent?.code).toBe("invalid_key");
+    expect(deltas.length).toBe(0);
+  });
 
-    expect(done?.aiSource).toBe("cloud_pool");
-    expect(done?.provider).toBe("gemini");
-    expect(done?.canUseSharedHybrid).toBe(true);
-    expect(combinedText).toContain("Pro Gemini stream!");
+  it("rejects spoofed 200 OK empty payloads during live key verification on PUT /api/ai-key", async () => {
+    const student = createStudent("spoof_key@test.in", "Spoof Key", false);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({}), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        })
+      )
+    );
+
+    const res = await putAiKey(
+      new NextRequest("http://localhost/api/ai-key", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
+        body: JSON.stringify({
+          provider: "gemini",
+          apiKey: "AIzaSPOOFED_KEY_VALUE_12345",
+          testKey: true,
+        }),
+      })
+    );
+    expect(res.status).toBe(400);
+    const json = (await res.json()) as { ok?: boolean; code?: string };
+    expect(json.ok).toBe(false);
+    expect(json.code).toBe("invalid_key");
   });
 
   it("falls back cleanly to non-streaming call when SSE stream emits empty chunks", async () => {

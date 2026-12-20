@@ -79,6 +79,7 @@ export function StudentAuthCard({
   const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState("");
   const [saveLogin, setSaveLogin] = useState(false);
+  const [acceptedPolicy, setAcceptedPolicy] = useState(false);
   const [signupStep, setSignupStep] = useState<"credentials" | "otp">("credentials");
   const [otp, setOtp] = useState("");
   const [otpMessage, setOtpMessage] = useState<string | null>(null);
@@ -159,6 +160,12 @@ export function StudentAuthCard({
       );
       return;
     }
+    if (!acceptedPolicy) {
+      setError(
+        "Please confirm you are 18+ (or 16–17 with parent/college consent) and agree to the Terms, Privacy & Cookie Policy."
+      );
+      return;
+    }
     const ok = await requestSignupOtp(cleanEmail);
     if (ok) {
       setSignupStep("otp");
@@ -168,6 +175,12 @@ export function StudentAuthCard({
   async function handleVerifySignup(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
+    if (!acceptedPolicy) {
+      setError(
+        "Please confirm you are 18+ (or 16–17 with parent/college consent) and agree to the Terms, Privacy & Cookie Policy."
+      );
+      return;
+    }
     if (!/^\d{6}$/.test(otp.trim())) {
       setError("Enter the 6-digit verification code sent to your email.");
       return;
@@ -399,6 +412,35 @@ export function StudentAuthCard({
                 />
               </div>
 
+              <label className="flex items-start gap-2 text-[11.5px] font-semibold text-[var(--ink-2)] leading-snug cursor-pointer pt-0.5">
+                <input
+                  id="signup-policy-consent"
+                  type="checkbox"
+                  checked={acceptedPolicy}
+                  onChange={(e) => {
+                    setAcceptedPolicy(e.target.checked);
+                    if (error) setError(null);
+                  }}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--accent)]"
+                  required
+                />
+                <span>
+                  I confirm I am 18+ (or 16–17 with parent/college consent) and agree to the{" "}
+                  <Link href="/terms" className="underline font-bold text-[var(--ink)]">
+                    Terms
+                  </Link>
+                  ,{" "}
+                  <Link href="/privacy" className="underline font-bold text-[var(--ink)]">
+                    Privacy
+                  </Link>{" "}
+                  &amp;{" "}
+                  <Link href="/cookies" className="underline font-bold text-[var(--ink)]">
+                    Cookie Policy
+                  </Link>
+                  .
+                </span>
+              </label>
+
               {activeError && (
                 <p className="text-xs font-bold text-[var(--danger)]">
                   {activeError}
@@ -615,20 +657,6 @@ export function StudentAuthCard({
           </form>
         )}
       </Card>
-
-      {mode === "register" && (
-        <p className="text-[11px] font-semibold text-[var(--ink-3)] text-center leading-relaxed px-2">
-          By clicking &quot;Continue&quot;, I agree to RoleLoop&apos;s{" "}
-          <Link href="/terms" className="underline font-bold text-[var(--ink-2)]">
-            Terms of Service
-          </Link>{" "}
-          and{" "}
-          <Link href="/privacy" className="underline font-bold text-[var(--ink-2)]">
-            Privacy Policy
-          </Link>
-          .
-        </p>
-      )}
     </div>
   );
 }

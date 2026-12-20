@@ -24,7 +24,7 @@ export function PublicPageChrome({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-dvh flex flex-col bg-[var(--paper)] text-[var(--ink)]">
+    <div className="min-h-dvh flex flex-col bg-[var(--paper)] text-[var(--ink)] overflow-x-clip">
       {/* Shared RoleLoop Sticky Navigation */}
       <header className="sticky top-0 z-40 border-b border-[var(--line-soft)] bg-[var(--paper)]/92 backdrop-blur-md pt-[env(safe-area-inset-top)]">
         <div className="mx-auto max-w-[1220px] px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
@@ -100,20 +100,25 @@ export function PublicPageChrome({
       </div>
 
       {/* Main Document Content */}
-      <main className="flex-1">{children}</main>
+      <main id="main-content" className="flex-1">{children}</main>
 
       {/* Architectural 4-Column Footer Matching Launch Experience */}
       <footer className="border-t-2 border-[var(--ink)] bg-[var(--paper-2)] py-12 px-4 sm:px-6 mt-12">
         <div className="mx-auto max-w-[1220px]">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
             <div className="md:col-span-4 space-y-3">
-              <RoleLoopBrand size={28} />
+              <Link href="/" aria-label="RoleLoop Home" className="inline-flex items-center no-underline">
+                <RoleLoopBrand size={28} />
+              </Link>
               <p className="text-xs font-medium text-[var(--ink-2)] leading-relaxed max-w-xs">
                 RoleLoop bridges college fundamentals and day-one IT readiness through simulated
                 team sprints, 14 engineering roles, visual tracks, and verified recruiter proof.
               </p>
               <p className="font-mono text-[11px] font-bold text-[var(--ink-3)]">
-                roleloop.in &middot; support@roleloop.in
+                roleloop.in &middot;{" "}
+                <a href="mailto:support@roleloop.in" className="hover:text-[var(--ink)] hover:underline">
+                  support@roleloop.in
+                </a>
               </p>
               <RoleLoopSocialLinks />
             </div>
@@ -211,6 +216,16 @@ export function PublicPageChrome({
                     </Link>
                   </li>
                   <li>
+                    <Link href="/refund" className="hover:text-[var(--ink)] hover:underline">
+                      Refund Policy
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/cookies" className="hover:text-[var(--ink)] hover:underline">
+                      Cookie Policy
+                    </Link>
+                  </li>
+                  <li>
                     <Link href="/security" className="hover:text-[var(--ink)] hover:underline">
                       Compliance &amp; Trust
                     </Link>
@@ -221,7 +236,7 @@ export function PublicPageChrome({
           </div>
 
           <div className="mt-10 pt-5 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-3 text-[11px] font-semibold text-[var(--ink-3)]">
-            <span>&copy; 2026 RoleLoop. All rights reserved.</span>
+            <span>&copy; {new Date().getFullYear()} RoleLoop. All rights reserved.</span>
             <div className="flex flex-wrap items-center gap-4">
               <Link href="/about" className="hover:underline">About</Link>
               <Link href="/security" className="hover:underline">Security</Link>

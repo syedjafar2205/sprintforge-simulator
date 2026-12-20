@@ -50,6 +50,7 @@ export default function OnboardingPage() {
   const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useScreenReady(loaded, "Loading your 10-second setup...");
 
@@ -142,8 +143,9 @@ export default function OnboardingPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || successMessage) return;
     setError(null);
+    setSuccessMessage(null);
 
     if (!name.trim()) {
       setError("Please enter your full name.");
@@ -222,6 +224,8 @@ export default function OnboardingPage() {
           // Fall back to /pricing if network or IP trial limit applies
         }
       }
+      setSuccessMessage("Profile saved! Opening your workspace...");
+      await new Promise((resolve) => window.setTimeout(resolve, 450));
       router.push(nextTarget);
     } catch {
       setError("Network error while saving your profile. Please retry.");
@@ -678,6 +682,16 @@ export default function OnboardingPage() {
               </p>
             )}
 
+            {successMessage && (
+              <p
+                role="status"
+                className="rounded-[var(--r-sm)] border border-emerald-600/40 bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-200 flex items-center gap-2"
+              >
+                <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {successMessage}
+              </p>
+            )}
+
             {/* Desktop / Tablet inline CTA */}
             <div className="hidden sm:block pt-0.5">
               <Button
@@ -685,7 +699,7 @@ export default function OnboardingPage() {
                 variant="accent"
                 accentColor="blue"
                 size="lg"
-                disabled={busy}
+                disabled={busy || Boolean(successMessage)}
                 className="w-full justify-center"
               >
                 {busy ? (
@@ -718,7 +732,7 @@ export default function OnboardingPage() {
           variant="accent"
           accentColor="blue"
           size="lg"
-          disabled={busy}
+          disabled={busy || Boolean(successMessage)}
           className="w-full justify-center !min-h-[46px]"
         >
           {busy ? (

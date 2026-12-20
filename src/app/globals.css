@@ -13,7 +13,7 @@
   --ink: #16182e;
   --ink-rgb: 22 24 46;
   --ink-2: #4a4e69;
-  --ink-3: #6c7293;
+  --ink-3: #555c7d;
   --ink-4: #9499b7;
   --line-soft: rgba(22, 24, 46, 0.10);
   --line-mid: rgba(22, 24, 46, 0.18);
@@ -128,6 +128,20 @@ button,
 [role="button"] {
   user-select: none;
   -webkit-user-select: none;
+}
+
+@layer base {
+  a:focus-visible,
+  button:focus-visible,
+  [role="button"]:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  [tabindex]:not([tabindex="-1"]):focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
 }
 
 /* Native touch horizontal pill tracks without visible desktop scrollbars */
@@ -347,10 +361,19 @@ html[data-theme="dark"] .rl-mobile-tabbar {
   color: var(--accent-fg);
 }
 
+html[data-theme=dark] .btn-primary {
+  background-color: #4f46e5;
+  color: #ffffff;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .btn-primary:hover:not(:disabled) {
     background-color: var(--accent);
     filter: brightness(1.06);
+  }
+  html[data-theme=dark] .btn-primary:hover:not(:disabled) {
+    background-color: #4f46e5;
+    filter: brightness(1.08);
   }
 }
 
@@ -441,6 +464,11 @@ html[data-theme="dark"] .rl-mobile-tabbar {
   outline: none;
   box-shadow: var(--sh-sm);
   border-color: var(--focus);
+}
+
+.rl-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 /* Full-screen blurred route & hydration loader */

@@ -245,6 +245,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("#signup-password")).toHaveAttribute("autocomplete", "off");
   await page.getByLabel("Email", { exact: true }).fill(proEmail);
   await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
+  await page.locator("#signup-policy-consent").check();
   const otpProm = page.waitForResponse(
     (res) => res.url().includes("/api/auth") && res.request().method() === "POST"
   );
@@ -869,6 +870,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
 
   // Trigger email verification OTP from Step 1 Continue
+  await page.locator("#signup-policy-consent").check();
   const otpResponsePromise = page.waitForResponse(
     (res) => res.url().includes("/api/auth") && res.request().method() === "POST"
   );
@@ -1074,6 +1076,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /^Sign up$/i }).click();
   await page.getByLabel("Email", { exact: true }).fill(secondEmail);
   await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
+  await page.locator("#signup-policy-consent").check();
   const otp2Prom = page.waitForResponse(
     (res) => res.url().includes("/api/auth") && res.request().method() === "POST"
   );

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import React, { Suspense } from "react";
 import { ScreenLoaderProvider } from "../components/roleloop/ScreenLoader";
 import { PwaInstallPrompt } from "../components/roleloop/PwaInstallPrompt";
+import { CookieConsentBanner } from "../components/roleloop/CookieConsentBanner";
 import GlobalLoading from "./loading";
 import { buildRoleLoopOrganizationGraph } from "../lib/brand";
 import "./globals.css";
@@ -113,9 +114,16 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-dvh antialiased">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[200] focus:rounded-[var(--r-sm)] focus:border-2 focus:border-[var(--ink)] focus:bg-[var(--accent)] focus:px-4 focus:py-2 focus:text-xs focus:font-extrabold focus:text-[var(--accent-fg)] focus:shadow-[var(--sh-sm)] focus:outline-none"
+        >
+          Skip to main content
+        </a>
         <Suspense fallback={<GlobalLoading />}>
           <ScreenLoaderProvider>{children}</ScreenLoaderProvider>
         </Suspense>
+        <CookieConsentBanner />
         <PwaInstallPrompt />
       </body>
     </html>

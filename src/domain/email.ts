@@ -52,13 +52,35 @@ export function isEmailDeliveryConfigured(
   return isResendConfigured(env) || isSmtpConfigured(env);
 }
 
-function buildRoleLoopEmailHtmlShell(heading: string, bodyHtml: string): string {
+function sanitizeUnsubscribeUrl(url?: string): string | undefined {
+  if (!url) return undefined;
+  const clean = url.replace(/[\r\n]+/g, "").trim();
+  if (!clean) return undefined;
+  if (/^https?:\/\//i.test(clean) || /^mailto:/i.test(clean)) {
+    return clean;
+  }
+  return undefined;
+}
+
+export function buildRoleLoopEmailHtmlShell(
+  heading: string,
+  bodyHtml: string,
+  options?: { unsubscribeUrl?: string; isTransactional?: boolean }
+): string {
+  const safeUnsubscribeUrl = sanitizeUnsubscribeUrl(options?.unsubscribeUrl);
+  const showUnsubscribe = !options?.isTransactional || Boolean(safeUnsubscribeUrl);
+  const effectiveUnsubscribeHref =
+    safeUnsubscribeUrl ?? "mailto:support@roleloop.in?subject=Unsubscribe";
+  const unsubscribeHtml = showUnsubscribe
+    ? ` · <a href="${escapeHtml(effectiveUnsubscribeHref)}" style="color: #6b665c; text-decoration: underline;">Unsubscribe</a>`
+    : "";
+
   return `
     <div style="font-family: ui-sans-serif, system-ui, sans-serif; max-width: 560px; margin: 0 auto; padding: 20px; background: #f8f5ee; border: 2px solid #2b2a27; border-radius: 6px; color: #2b2a27;">
       <div style="display: inline-block; padding: 4px 8px; background: #fadd7c; border: 2px solid #2b2a27; font-weight: 900; font-size: 13px; letter-spacing: -0.02em;"><span style="color:#181816;">Role</span><span style="color:#2645e8;">Loop</span></div>
       <h2 style="margin: 14px 0 8px; font-size: 20px;">${escapeHtml(heading)}</h2>
       <div style="font-size: 14px; line-height: 1.55;">${bodyHtml}</div>
-      <p style="margin-top: 20px; font-size: 11px; color: #6b665c;">RoleLoop · 100-Project, 14-Role Engineering Company Simulator</p>
+      <p style="margin-top: 20px; padding-top: 12px; border-top: 1px solid #d7d1c6; font-size: 11px; color: #6b665c; line-height: 1.5;">RoleLoop · roleloop.in · Support: <a href="mailto:support@roleloop.in" style="color: #2645e8; text-decoration: underline;">support@roleloop.in</a>${unsubscribeHtml}</p>
     </div>
   `;
 }
@@ -69,6 +91,7 @@ async function sendViaResend(params: {
   html: string;
   text?: string;
   replyTo?: string;
+  headers?: Record<string, string>;
 }): Promise<{ sent: boolean; reason?: string }> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) return { sent: false, reason: "RESEND_API_KEY not configured" };
@@ -88,6 +111,7 @@ async function sendViaResend(params: {
         html: params.html,
         ...(params.replyTo ? { reply_to: params.replyTo } : {}),
         ...(params.text ? { text: params.text } : {}),
+        ...(params.headers ? { headers: params.headers } : {}),
       }),
     });
     if (!res.ok) {
@@ -105,6 +129,7 @@ async function sendViaSmtp(params: {
   html: string;
   text?: string;
   replyTo?: string;
+  headers?: Record<string, string>;
 }): Promise<{ sent: boolean; reason?: string }> {
   const host = process.env.SMTP_HOST?.trim();
   const user = process.env.SMTP_USER?.trim();
@@ -134,6 +159,7 @@ async function sendViaSmtp(params: {
       html: params.html,
       ...(params.replyTo ? { replyTo: params.replyTo } : {}),
       ...(params.text ? { text: params.text } : {}),
+      ...(params.headers ? { headers: params.headers } : {}),
     });
     return { sent: true };
   } catch (err) {
@@ -151,10 +177,13 @@ export async function sendRoleLoopEmail(input: {
   bodyHtml?: string;
   text?: string;
   replyTo?: string;
+  unsubscribeUrl?: string;
+  isTransactional?: boolean;
 }): Promise<{ sent: boolean; provider?: "resend" | "smtp"; reason?: string }> {
   const safeTo = input.to.replace(/[\r\n]+/g, "").trim();
   const safeSubject = input.subject.replace(/[\r\n]+/g, " ").trim();
   const safeReplyTo = input.replyTo?.replace(/[\r\n]+/g, "").trim();
+  const safeUnsubscribeUrl = sanitizeUnsubscribeUrl(input.unsubscribeUrl);
   if (!isValidEmailAddress(safeTo)) {
     return { sent: false, reason: "Invalid recipient email address" };
   }
@@ -165,9 +194,23 @@ export async function sendRoleLoopEmail(input: {
     };
   }
 
+  const includeUnsubscribe = !input.isTransactional || Boolean(safeUnsubscribeUrl);
+  const unsubscribeTarget =
+    safeUnsubscribeUrl ?? "mailto:support@roleloop.in?subject=Unsubscribe";
+  const headers = includeUnsubscribe
+    ? {
+        "List-Unsubscribe": `<${unsubscribeTarget}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      }
+    : undefined;
+
   const html = buildRoleLoopEmailHtmlShell(
     input.heading ?? safeSubject,
-    input.bodyHtml ?? `<p>${escapeHtml(input.text ?? "")}</p>`
+    input.bodyHtml ?? `<p>${escapeHtml(input.text ?? "")}</p>`,
+    {
+      unsubscribeUrl: safeUnsubscribeUrl,
+      isTransactional: input.isTransactional,
+    }
   );
 
   // Prefer SMTP if explicitly configured, else Resend; auto-fallback if primary fails & secondary is configured
@@ -188,6 +231,7 @@ export async function sendRoleLoopEmail(input: {
             html,
             text: input.text,
             replyTo: safeReplyTo && isValidEmailAddress(safeReplyTo) ? safeReplyTo : undefined,
+            headers,
           })
         : await sendViaSmtp({
             to: safeTo,
@@ -195,6 +239,7 @@ export async function sendRoleLoopEmail(input: {
             html,
             text: input.text,
             replyTo: safeReplyTo && isValidEmailAddress(safeReplyTo) ? safeReplyTo : undefined,
+            headers,
           });
     if (attempt.sent) {
       return { sent: true, provider };

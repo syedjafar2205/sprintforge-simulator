@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { ShieldCheck } from "lucide-react";
 import { AppShell } from "../roleloop/AppShell";
 import { BackButton } from "../roleloop/BackButton";
@@ -55,7 +56,9 @@ export function PortfolioShell({
               label={hasInstituteSession ? "Back to Institute" : "Back"}
               hideLabelOnMobile
             />
-            <RoleLoopBrand size={22} />
+            <Link href="/" aria-label="RoleLoop Home" className="inline-flex items-center shrink-0 no-underline">
+              <RoleLoopBrand size={22} />
+            </Link>
             <span className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 truncate">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
               Verified Portfolio Only (Read-Only)

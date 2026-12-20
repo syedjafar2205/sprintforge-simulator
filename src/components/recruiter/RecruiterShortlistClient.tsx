@@ -241,7 +241,9 @@ export function RecruiterShortlistClient({
         <div className="max-w-6xl mx-auto w-full h-[56px] px-3 sm:px-5 lg:px-8 flex flex-nowrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <BackButton fallbackHref="/" label="Back" hideLabelOnMobile />
-            <RoleLoopBrand size={22} />
+            <Link href="/" aria-label="RoleLoop Home" className="inline-flex items-center shrink-0 no-underline">
+              <RoleLoopBrand size={22} />
+            </Link>
             <Mark color="acid" className="hidden md:inline-flex !text-[11px] !py-1 !px-2.5 truncate">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
               Verified Campus Recruiter Room (Read-Only)

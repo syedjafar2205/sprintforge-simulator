@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import Link from "next/link";
 import { CheckCircle2, CreditCard, Lock, Sparkles, XCircle, Zap } from "lucide-react";
 import {
   PRICING_PLANS,
@@ -659,6 +660,12 @@ export function PricingPlansSection({
                   {razorpayConfigured
                     ? "Instant activation via Razorpay (UPI, Card, NetBanking)"
                     : "Payment checkout pending server gateway setup"}
+                </p>
+                <p className="text-[10.5px] font-semibold text-center text-[var(--ink-2)] leading-snug">
+                  One-time payment &middot; Does not auto-renew &middot; Prices shown in INR (inclusive of applicable taxes).{" "}
+                  <Link href="/refund" className="underline font-bold text-[var(--accent)] hover:text-[var(--ink)]">
+                    Refund Policy
+                  </Link>
                 </p>
                 {!isSignedInStudent && (
                   <Label className="block text-center !text-[10px] text-[var(--ink-3)]">

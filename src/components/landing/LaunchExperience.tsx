@@ -405,7 +405,7 @@ export function LaunchExperience({
               </button>
 
               {openMenu === "platform" && (
-                <div className="rl-dropdown-enter absolute left-0 top-[calc(100%+12px)] w-[430px] rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-lg)] z-50 space-y-2">
+                <div className="rl-dropdown-enter absolute left-0 top-[calc(100%+12px)] w-[430px] max-w-[calc(100vw-2rem)] rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-lg)] z-50 space-y-2">
                   <div className="flex items-center justify-between px-2 pb-1.5 border-b border-[var(--line-soft)]">
                     <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
                       Inside RoleLoop Platform
@@ -426,7 +426,7 @@ export function LaunchExperience({
                         icon: Code2,
                         title: "100 Core Projects + 25 AI Live Labs",
                         desc: "Ship Project #1 in 5 days, then unlock 99 Core Projects & 25 Real-Time AI Live Labs",
-                        action: () => jumpToSection("projects"),
+                        href: "/projects",
                       },
                       {
                         icon: Wrench,
@@ -448,13 +448,8 @@ export function LaunchExperience({
                       },
                     ].map((item) => {
                       const Icon = item.icon;
-                      return (
-                        <button
-                          key={item.title}
-                          type="button"
-                          onClick={item.action}
-                          className="press w-full text-left flex items-start gap-3 rounded-[var(--r)] p-2.5 border border-transparent hover:border-[var(--line-mid)] hover:bg-[var(--paper-2)] transition-colors"
-                        >
+                      const inner = (
+                        <>
                           <span className="h-9 w-9 rounded-[var(--r-sm)] border border-[#4F46E5]/20 bg-[#EEF2FF] dark:bg-[#312E81]/50 dark:border-[#6366F1]/35 flex items-center justify-center shrink-0 text-[#4F46E5] dark:text-[#A5B4FC]">
                             <Icon className="h-4.5 w-4.5" />
                           </span>
@@ -466,6 +461,28 @@ export function LaunchExperience({
                               {item.desc}
                             </span>
                           </span>
+                        </>
+                      );
+                      if ("href" in item && item.href) {
+                        return (
+                          <Link
+                            key={item.title}
+                            href={item.href}
+                            onClick={() => setOpenMenu(null)}
+                            className="press w-full text-left flex items-start gap-3 rounded-[var(--r)] p-2.5 border border-transparent hover:border-[var(--line-mid)] hover:bg-[var(--paper-2)] transition-colors no-underline"
+                          >
+                            {inner}
+                          </Link>
+                        );
+                      }
+                      return (
+                        <button
+                          key={item.title}
+                          type="button"
+                          onClick={item.action}
+                          className="press w-full text-left flex items-start gap-3 rounded-[var(--r)] p-2.5 border border-transparent hover:border-[var(--line-mid)] hover:bg-[var(--paper-2)] transition-colors"
+                        >
+                          {inner}
                         </button>
                       );
                     })}
@@ -497,7 +514,7 @@ export function LaunchExperience({
               </button>
 
               {openMenu === "resources" && (
-                <div className="rl-dropdown-enter absolute left-0 top-[calc(100%+12px)] w-[580px] rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] p-4 shadow-[var(--sh-lg)] z-50 grid grid-cols-12 gap-4">
+                <div className="rl-dropdown-enter absolute left-0 top-[calc(100%+12px)] w-[580px] max-w-[calc(100vw-2rem)] rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] p-4 shadow-[var(--sh-lg)] z-50 grid grid-cols-12 gap-4">
                   <div className="col-span-7 space-y-2 border-r border-[var(--line-soft)] pr-4">
                     <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
                       Explore Live Work
@@ -683,7 +700,7 @@ export function LaunchExperience({
         )}
       </header>
 
-      <main className="flex-1 w-full">
+      <main id="main-content" className="flex-1 w-full">
         {/* Session Notice Banner */}
         {sessionNotice && (
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4">
@@ -1243,9 +1260,14 @@ export function LaunchExperience({
                       </p>
                     </div>
                   </div>
-                  <span className="rounded-full border border-emerald-500/25 bg-[#ECFDF5] dark:bg-[#064E3B]/50 px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-[#047857] dark:text-[#A7F3D0]">
-                    92 / 100 ATS READY
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[var(--ink-2)]">
+                      Sample / Illustrative Data
+                    </span>
+                    <span className="rounded-full border border-emerald-500/25 bg-[#ECFDF5] dark:bg-[#064E3B]/50 px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-[#047857] dark:text-[#A7F3D0]">
+                      92 / 100 ATS READY
+                    </span>
+                  </div>
                 </div>
 
                 {/* Crisp White Paper A4 Mini Sheet */}
@@ -1258,7 +1280,7 @@ export function LaunchExperience({
                       PRIYA SHARMA
                     </p>
                     <p className="text-[10px] sm:text-[11px] text-[#333] break-words">
-                      +91 00000 00000 | priya@vitstudent.ac.in | portfolio/priya_strict
+                      +91 98XXX XXXXX | priya@example.edu.in | portfolio/priya_strict
                     </p>
                   </div>
                   <div className="space-y-1 text-[10.5px] sm:text-[11px]">
@@ -1324,9 +1346,14 @@ export function LaunchExperience({
                       </p>
                     </div>
                   </div>
-                  <span className="rounded-full border border-[#4F46E5]/25 bg-[#EEF2FF] dark:bg-[#312E81]/60 px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-[#3730A3] dark:text-[#C7D2FE]">
-                    TAMPER-PROOF QR
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-0.5 font-mono text-[10px] font-bold text-[var(--ink-2)]">
+                      Sample / Illustrative Data
+                    </span>
+                    <span className="rounded-full border border-[#4F46E5]/25 bg-[#EEF2FF] dark:bg-[#312E81]/60 px-2.5 py-0.5 font-mono text-[10.5px] font-bold text-[#3730A3] dark:text-[#C7D2FE]">
+                      QR-Verifiable
+                    </span>
+                  </div>
                 </div>
 
                 {/* Crisp Double-Framed Mini Certificate */}
@@ -1487,7 +1514,9 @@ export function LaunchExperience({
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-6">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
             <div className="md:col-span-4 space-y-3">
-              <RoleLoopBrand size={28} />
+              <Link href="/" aria-label="RoleLoop Home" className="inline-flex items-center no-underline">
+                <RoleLoopBrand size={28} />
+              </Link>
               <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-sm">
                 The simulated software engineering workspace for students and colleges. Master 14 roles across 125 Real-Time Projects, 25 AI Live Labs, 360 Coding Arena problems &amp; 176 AI visual lessons with verified proof.
               </p>
@@ -1517,15 +1546,6 @@ export function LaunchExperience({
                     </Link>
                   </li>
                   <li>
-                    <button
-                      type="button"
-                      onClick={() => jumpToSection("workflow")}
-                      className="hover:text-[var(--ink)] hover:underline text-left"
-                    >
-                      Code Audit &amp; CI
-                    </button>
-                  </li>
-                  <li>
                     <button type="button" onClick={onOpenPricing} className="hover:text-[var(--ink)] hover:underline text-left">
                       Pricing
                     </button>
@@ -1552,17 +1572,12 @@ export function LaunchExperience({
                   ))}
                   <li>
                     <Link href="/tracks" className="hover:text-[var(--ink)] hover:underline">
-                      All 16 Visual Courses
+                      All 18 Visual Courses
                     </Link>
                   </li>
                   <li>
                     <Link href="/ai-projects" className="hover:text-[var(--ink)] hover:underline">
                       25 AI Live Labs
-                    </Link>
-                  </li>
-                  <li>
-                    <Link href="/projects" className="hover:text-[var(--ink)] hover:underline">
-                      Real-Time Projects (125)
                     </Link>
                   </li>
                   <li>
@@ -1654,6 +1669,16 @@ export function LaunchExperience({
                       Terms of Service
                     </Link>
                   </li>
+                  <li>
+                    <Link href="/refund" className="hover:text-[var(--ink)] hover:underline">
+                      Refund Policy
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/cookies" className="hover:text-[var(--ink)] hover:underline">
+                      Cookie Policy
+                    </Link>
+                  </li>
                 </ul>
               </div>
             </div>
@@ -1670,7 +1695,7 @@ export function LaunchExperience({
 
           <div className="mt-4 pt-5 pb-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:pb-0 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-3 text-xs font-semibold text-[var(--ink-3)]">
             <div className="flex flex-wrap items-center gap-4">
-              <span>&copy; 2026 RoleLoop. All rights reserved.</span>
+              <span>&copy; {new Date().getFullYear()} RoleLoop. All rights reserved.</span>
               <Link href="/about" className="hover:underline">
                 About
               </Link>
@@ -1748,6 +1773,7 @@ export function LaunchExperience({
                 playsInline
                 preload="metadata"
                 disableRemotePlayback
+                aria-label="RoleLoop Demo Walkthrough Video"
                 className="w-full h-full max-h-[68dvh] aspect-video object-contain block bg-[#0F1020]"
               />
             </div>

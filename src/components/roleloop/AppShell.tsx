@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, Download, FolderKanban, GraduationCap, HelpCircle, KeyRound, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, Sparkles, Terminal, Trophy, Users, Workflow, Wrench, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, Download, FolderKanban, GraduationCap, HelpCircle, KeyRound, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, ShieldCheck, Sparkles, Terminal, Trophy, Users, Workflow, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import { TOTAL_VISUAL_LESSONS, VISUAL_TRACK_CATALOG } from "../../domain/visual-syllabus/catalog";
 import {
@@ -54,6 +54,10 @@ const RoleLoopGuideAgent = dynamic(
 );
 const PersonalAiKeyModal = dynamic(
   () => import("./PersonalAiKeyModal").then((m) => m.PersonalAiKeyModal),
+  { ssr: false }
+);
+const DataPrivacyModal = dynamic(
+  () => import("./DataPrivacyModal").then((m) => m.DataPrivacyModal),
   { ssr: false }
 );
 
@@ -134,8 +138,6 @@ function SidebarNavLinks({
 }: {
   navItems: NavItem[];
   pendingHref?: string | null;
-  moreOpen?: boolean;
-  onToggleMore?: () => void;
   onNavigate: (href: string) => void;
 }) {
   const pathname = usePathname();
@@ -153,7 +155,18 @@ function SidebarNavLinks({
   const createHrefs = new Set(["/workflows", "/agent-guide"]);
   const newHrefs = new Set(["/challenges", "/workflows", "/agent-guide", "/interviews"]);
 
-  const learnLinks = navItems.filter((item) => learnHrefs.has(item.href));
+  const learnOrder = [
+    "Visual Learning Hub",
+    "AI & Agentic AI",
+    "Coding Playground",
+  ];
+  const learnLinks = navItems
+    .filter((item) => learnHrefs.has(item.href) || learnOrder.includes(item.label))
+    .sort((a, b) => {
+      const ia = learnOrder.indexOf(a.label);
+      const ib = learnOrder.indexOf(b.label);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
   const practiceOrder = [
     "Coding Arena",
     "My Projects",
@@ -428,22 +441,6 @@ export function AppShell({
       window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
-  const [moreToolsOpen, setMoreToolsOpen] = useState<boolean>(() => {
-    if (!appShellMountedOnce || typeof window === "undefined") return false;
-    try {
-      const saved = window.sessionStorage.getItem("roleloop_more_tools_open");
-      if (saved === "1") return true;
-      const p = window.location.pathname;
-      const t = new URLSearchParams(window.location.search).get("tab");
-      return (
-        p.startsWith("/flow") ||
-        p.startsWith("/tools") ||
-        (p === "/workspace" && t === "roadmap")
-      );
-    } catch {
-      return false;
-    }
-  });
   const [navigating, setNavigating] = useState(false);
   const [pendingNavHref, setPendingNavHref] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
@@ -459,6 +456,7 @@ export function AppShell({
   } | null>(null);
   const [helpModalOpen, setHelpModalOpen] = useState(false);
   const [aiKeyModalOpen, setAiKeyModalOpen] = useState(false);
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
   const [aiKeyMeta, setAiKeyMeta] = useState<PersonalAiKeyMetaClient>({
     configured: false,
     provider: null,
@@ -510,32 +508,10 @@ export function AppShell({
   useEffect(() => {
     try {
       setSidebarHidden(localStorage.getItem("roleloop_sidebar_hidden") === "1");
-      const savedMore = window.sessionStorage.getItem("roleloop_more_tools_open");
-      const t = new URLSearchParams(window.location.search).get("tab");
-      const onAdvancedRoute =
-        pathname.startsWith("/flow") ||
-        pathname.startsWith("/tools") ||
-        (pathname === "/workspace" && t === "roadmap");
-      if (onAdvancedRoute) {
-        setMoreToolsOpen(true);
-        window.sessionStorage.setItem("roleloop_more_tools_open", "1");
-      } else if (savedMore === "1") {
-        setMoreToolsOpen(true);
-      }
     } catch {
       // ignore storage errors
     }
   }, [pathname]);
-
-  function toggleMoreTools() {
-    const next = !moreToolsOpen;
-    setMoreToolsOpen(next);
-    try {
-      window.sessionStorage.setItem("roleloop_more_tools_open", next ? "1" : "0");
-    } catch {
-      // ignore storage errors
-    }
-  }
 
   function toggleDesktopSidebar() {
     setSidebarHidden((prev) => {
@@ -1216,8 +1192,6 @@ export function AppShell({
               <SidebarNavLinks
                 navItems={navItems}
                 pendingHref={pendingNavHref}
-                moreOpen={moreToolsOpen}
-                onToggleMore={toggleMoreTools}
                 onNavigate={(href) => {
                   setMobileOpen(false);
                   try {
@@ -1242,35 +1216,49 @@ export function AppShell({
         </div>
       </div>
 
-      {/* Compact Pinned Footer: My AI Key + Plan & Billing + Log Out (Help lives in Top Header Bar) */}
+      {/* Compact Pinned Footer: My AI Key + Privacy & Data + Plan & Billing + Log Out */}
       <div className="shrink-0 border-t border-white/15 bg-[var(--sidebar-bg)] p-2 space-y-1.5">
-        <button
-          type="button"
-          onClick={() => {
-            setMobileOpen(false);
-            setAiKeyModalOpen(true);
-          }}
-          aria-label="My AI Key"
-          className="w-full flex items-center justify-between gap-2 rounded-[8px] border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-2.5 py-1.5 text-white/95 text-[13px] font-bold transition-colors cursor-pointer"
-        >
-          <span className="flex items-center gap-2 min-w-0">
-            <KeyRound
-              className={`h-4 w-4 shrink-0 ${
-                aiKeyMeta.configured ? "text-emerald-300" : "text-indigo-200"
-              }`}
-            />
-            <span className="truncate">My AI Key</span>
-          </span>
-          <span
-            className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[9px] font-extrabold uppercase tracking-wider ${
-              aiKeyMeta.configured
-                ? "bg-emerald-400/20 text-emerald-200 border border-emerald-300/30"
-                : "bg-white/12 text-white/80"
-            }`}
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              setAiKeyModalOpen(true);
+            }}
+            aria-label="My AI Key"
+            className="min-w-0 flex items-center justify-between gap-1 rounded-[8px] border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-2 py-1.5 text-white/95 text-[11.5px] font-bold transition-colors cursor-pointer"
           >
-            {aiKeyMeta.configured ? "Active" : "Add"}
-          </span>
-        </button>
+            <span className="flex items-center gap-1.5 min-w-0">
+              <KeyRound
+                className={`h-3.5 w-3.5 shrink-0 ${
+                  aiKeyMeta.configured ? "text-emerald-300" : "text-indigo-200"
+                }`}
+              />
+              <span className="truncate">My AI Key</span>
+            </span>
+            <span
+              className={`shrink-0 rounded px-1 py-0.5 font-mono text-[8.5px] font-extrabold uppercase tracking-wider ${
+                aiKeyMeta.configured
+                  ? "bg-emerald-400/20 text-emerald-200 border border-emerald-300/30"
+                  : "bg-white/12 text-white/80"
+              }`}
+            >
+              {aiKeyMeta.configured ? "On" : "Add"}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              setPrivacyModalOpen(true);
+            }}
+            aria-label="Privacy & Data"
+            className="min-w-0 flex items-center justify-center gap-1.5 rounded-[8px] border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-2 py-1.5 text-white/95 text-[11.5px] font-bold transition-colors cursor-pointer"
+          >
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-indigo-200" />
+            <span className="truncate">Privacy &amp; Data</span>
+          </button>
+        </div>
         <Link
           href="/pricing"
           onClick={() => {
@@ -1557,6 +1545,7 @@ export function AppShell({
         </header>
 
         <main
+          id="main-content"
           key={pathname}
           className={`rl-page-enter flex-1 max-w-[1480px] w-full mx-auto min-w-0 overflow-x-clip ${
             pathname.startsWith("/workflows")
@@ -1849,6 +1838,10 @@ export function AppShell({
         onClose={() => setAiKeyModalOpen(false)}
         isPro={!isProLocked}
         onChanged={setAiKeyMeta}
+      />
+      <DataPrivacyModal
+        open={privacyModalOpen}
+        onClose={() => setPrivacyModalOpen(false)}
       />
     </div>
   );

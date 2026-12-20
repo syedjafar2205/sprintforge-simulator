@@ -24,10 +24,20 @@ export default function NotFound() {
             The page you opened may have moved or doesn&apos;t exist. Jump back to your RoleLoop home screen.
           </p>
         </div>
-        <Link href="/" className="btn btn-primary press inline-flex items-center gap-1.5 text-xs no-underline">
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to RoleLoop Home
-        </Link>
+        <div className="flex flex-col items-center gap-2.5 w-full">
+          <Link href="/" className="btn btn-primary press inline-flex items-center gap-1.5 text-xs no-underline">
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to RoleLoop Home
+          </Link>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <Link href="/learn" className="btn press text-xs no-underline">
+              Explore Visual Hub
+            </Link>
+            <Link href="/help" className="btn press text-xs no-underline">
+              Help Center
+            </Link>
+          </div>
+        </div>
       </Card>
     </div>
   );

@@ -9,7 +9,26 @@ export const metadata: Metadata = {
     "Terms of Service governing access to the RoleLoop engineering company simulator, Visual Learning Hub, Coding Playground, and billing plans.",
 };
 
-const TERMS_SECTIONS = [
+const SUPPORT_EMAIL = "support@roleloop.in";
+
+const SUPPORT_LINK = (
+  <a
+    href={`mailto:${SUPPORT_EMAIL}`}
+    className="font-bold text-[var(--ink)] underline hover:text-[var(--accent)]"
+  >
+    {SUPPORT_EMAIL}
+  </a>
+);
+
+interface TermsSection {
+  id: string;
+  num: string;
+  title: string;
+  body?: React.ReactNode[];
+  bullets?: React.ReactNode[];
+}
+
+const TERMS_SECTIONS: TermsSection[] = [
   {
     id: "services",
     num: "01",
@@ -24,7 +43,7 @@ const TERMS_SECTIONS = [
     num: "02",
     title: "Eligibility & Accounts",
     body: [
-      "You must be at least 16 years old (or accessing RoleLoop through an authorized college, university, or training institution) to register an account. By creating an account, you confirm that your name, email address, academic details, and billing selections are truthful and accurate.",
+      "Under India's Digital Personal Data Protection Act, 2023 (DPDP Act), you must be at least 18 years old — or aged 16–17 with verifiable parent/guardian consent or through an authorized college, university, or training institution — to register an account. By creating an account, you confirm that your name, email address, academic details, and billing selections are truthful and accurate.",
       "You are responsible for maintaining the confidentiality of your password, email OTP codes, and encrypted login sessions. Account sharing, multi-account creation to extend free-trial limits, or automated account farming is strictly prohibited and may result in immediate termination.",
     ],
   },
@@ -60,13 +79,20 @@ const TERMS_SECTIONS = [
   {
     id: "pricing-billing",
     num: "06",
-    title: "Billing Gate, 5-Day Trial & Subscriptions",
+    title: "Billing Gate, 5-Day Trial & One-Time Passes",
     bullets: [
       "Mandatory Plan Selection: Every newly registered independent student must choose a plan on the billing screen immediately after account creation before unlocking workspace tools.",
       "Free Starter (5-Day Trial): Eligible once per student account. Grants strictly scoped access to Project 1 and the basic Browser IDE for 5 calendar days from activation. Visual Learning tracks, Coding Exams, Interview Question Bank, Company Tools Lab, and Projects 2–100 remain locked until upgraded.",
-      "Expiry Rule: When the 5-day trial window ends, workspace and API access is automatically paused until a RoleLoop Pro subscription is completed; accounts cannot re-claim the ₹0 starter tier.",
-      "RoleLoop Pro: Billed via our PCI-DSS compliant payment checkout at the active plan rate (currently ₹199/month) with immediate activation upon payment verification.",
-      "Cancellation & Campus Licenses: You may cancel future monthly renewals prior to your next billing cycle. Institutional batch licenses follow mutually executed campus agreements.",
+      "Expiry Rule: When the 5-day trial window ends, workspace and API access is automatically paused until a paid RoleLoop pass is completed; accounts cannot re-claim the ₹0 starter tier.",
+      "RoleLoop Pro Passes: Billed via Razorpay Orders (PCI-DSS compliant checkout) at the active plan rate — currently ₹199/mo, ₹499/3mo, or ₹1,199/yr — with immediate activation upon payment verification.",
+      <>
+        No Auto-Renewal &amp; Refunds: <strong>One-time payment — does not auto-renew; access expires at the end of your selected pass.</strong>{" "}
+        For duplicate debits, billing-error reviews, and campus agreements, see our{" "}
+        <Link href="/refund" className="font-bold text-[var(--ink)] underline hover:text-[var(--accent)]">
+          Refund &amp; Cancellation Policy
+        </Link>
+        . Institutional batch licenses follow mutually executed campus agreements.
+      </>,
     ],
   },
   {
@@ -84,24 +110,55 @@ const TERMS_SECTIONS = [
     title: "Disclaimer & Limitation of Liability",
     body: [
       "To the maximum extent permitted by applicable law, RoleLoop provides the Services \"as is\" and \"as available\" without warranties of uninterrupted service or fitness for a particular placement outcome.",
-      "Neither RoleLoop nor its team shall be liable for any indirect, incidental, special, consequential, or punitive damages, or loss of data or profits. RoleLoop's aggregate liability arising out of or relating to the Services will not exceed the total subscription fees paid by you to RoleLoop during the three (3) months immediately preceding the claim.",
+      "Neither RoleLoop nor its team shall be liable for any indirect, incidental, special, consequential, or punitive damages, or loss of data or profits. RoleLoop's aggregate liability arising out of or relating to the Services will not exceed the total fees paid by you to RoleLoop during the three (3) months immediately preceding the claim.",
+    ],
+  },
+  {
+    id: "governing-law",
+    num: "09",
+    title: "Governing Law & Jurisdiction",
+    body: [
+      "These Terms of Service and any disputes arising out of or related to your use of RoleLoop are governed by and construed in accordance with the laws of India, without regard to conflict-of-law principles. Subject to applicable consumer protection laws, courts in India shall have jurisdiction over disputes arising under these Terms.",
     ],
   },
   {
     id: "changes",
-    num: "09",
+    num: "10",
     title: "Termination & Changes to These Terms",
     body: [
-      "We may suspend or terminate access if these Terms, academic integrity rules, or billing security controls are violated. Sections covering ownership, limitation of liability, and dispute resolution survive termination.",
+      "We may suspend or terminate access if these Terms, academic integrity rules, or billing security controls are violated. Sections covering ownership, limitation of liability, governing law, and dispute resolution survive termination.",
       "If we revise these Terms materially, we will update the date at the top of this page and notify registered users where appropriate.",
     ],
   },
   {
     id: "contact",
-    num: "10",
-    title: "Questions & Legal Notices",
+    num: "11",
+    title: "Entity Details, Grievance Officer & Legal Notices",
     body: [
-      "For billing clarifications, legal notices, or institutional contract inquiries, contact our team at support@roleloop.in or use the structured inquiry form on our Contact page.",
+      <>
+        <strong>Operator:</strong> RoleLoop (India). For billing clarifications, legal notices,
+        privacy grievances, or institutional contract inquiries, contact our team and Grievance
+        Officer at {SUPPORT_LINK} or use the structured inquiry form on our{" "}
+        <Link href="/contact" className="font-bold text-[var(--ink)] underline hover:text-[var(--accent)]">
+          Contact page
+        </Link>
+        . Inquiries are acknowledged within 24–48 business hours (IST).
+      </>,
+      <>
+        Related policies:{" "}
+        <Link href="/privacy" className="font-bold text-[var(--ink)] underline hover:text-[var(--accent)]">
+          Privacy Policy
+        </Link>
+        ,{" "}
+        <Link href="/cookies" className="font-bold text-[var(--ink)] underline hover:text-[var(--accent)]">
+          Cookie Policy
+        </Link>
+        , and{" "}
+        <Link href="/refund" className="font-bold text-[var(--ink)] underline hover:text-[var(--accent)]">
+          Refund &amp; Cancellation Policy
+        </Link>
+        .
+      </>,
     ],
   },
 ];
@@ -113,7 +170,7 @@ export default function TermsPage() {
         {/* Document Header */}
         <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-8 shadow-[var(--sh-lg)] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="inline-flex items-center rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink)]">
+            <span className="inline-flex items-center rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--on-cat)]">
               Legal Documentation
             </span>
             <span className="font-mono text-xs font-bold text-[var(--ink-3)]">
@@ -125,7 +182,7 @@ export default function TermsPage() {
           </h1>
           <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-2xl">
             These Terms of Service govern your access to and use of RoleLoop&apos;s simulated software
-            engineering workspace, curriculum tracks, coding runtimes, and subscription plans.
+            engineering workspace, curriculum tracks, coding runtimes, and one-time passes.
           </p>
         </section>
 
@@ -194,8 +251,16 @@ export default function TermsPage() {
             Questions about our billing rules or privacy practices? Read our{" "}
             <Link href="/privacy" className="font-bold text-[var(--ink)] underline">
               Privacy Policy
-            </Link>{" "}
-            or reach our support team.
+            </Link>
+            ,{" "}
+            <Link href="/cookies" className="font-bold text-[var(--ink)] underline">
+              Cookie Policy
+            </Link>
+            , and{" "}
+            <Link href="/refund" className="font-bold text-[var(--ink)] underline">
+              Refund Policy
+            </Link>
+            .
           </div>
           <Link href="/contact" className="btn btn-primary press text-xs font-extrabold no-underline">
             Contact RoleLoop Team &rarr;

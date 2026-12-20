@@ -1,0 +1,238 @@
+import crypto from "crypto";
+import fs from "fs";
+import path from "path";
+import { NextResponse } from "next/server";
+import {
+  encryptAtRest,
+  isHttpsRequest,
+  parseBoundedJson,
+  readVerifiedSessionFromRequest,
+} from "../../../domain/security";
+import {
+  deletePersonalAiKey,
+  resolvePersonalAiTenantId,
+} from "../../../lib/personal-ai-key";
+import {
+  checkDistributedRateLimit,
+  clearPersistedFailedLogins,
+} from "../../../repositories/auth-state";
+import {
+  deleteEncryptedAuthState,
+  getWorkflowPgPool,
+} from "../../../repositories/pg-adapter";
+import {
+  hydrateUserByIdFromPostgres,
+  shouldWriteLocalDbFile,
+} from "../../../repositories/store";
+
+const NO_STORE = { "Cache-Control": "no-store" };
+
+function authKeyHash(prefix: string, identifier: string): string {
+  const hash = crypto
+    .createHash("sha256")
+    .update(identifier.trim().toLowerCase())
+    .digest("hex");
+  return `${prefix}:${hash}`;
+}
+
+interface LocalStoreShape {
+  users?: Array<{ id: string; email?: string }>;
+  memberships?: Array<{ id: string; userId: string }>;
+  notifications?: Array<{ id: string; userId: string }>;
+  standups?: Array<{ id: string; userId: string }>;
+  interviewScores?: Array<{ id: string; userId: string }>;
+  studentProgress?: Record<string, unknown>;
+  toolWorkspaces?: Record<string, unknown>;
+}
+
+function purgeUserFromInMemoryAndLocalStore(userId: string): string | null {
+  const globalForStore = globalThis as unknown as {
+    __sprintSimStore?: LocalStoreShape;
+  };
+  const state = globalForStore.__sprintSimStore;
+  let foundEmail: string | null = null;
+
+  if (state) {
+    const existing = state.users?.find((u) => u.id === userId);
+    if (existing?.email) {
+      foundEmail = existing.email;
+    }
+
+    if (Array.isArray(state.users)) {
+      state.users = state.users.filter((u) => u.id !== userId);
+    }
+    if (Array.isArray(state.memberships)) {
+      state.memberships = state.memberships.filter((m) => m.userId !== userId);
+    }
+    if (Array.isArray(state.notifications)) {
+      state.notifications = state.notifications.filter((n) => n.userId !== userId);
+    }
+    if (Array.isArray(state.standups)) {
+      state.standups = state.standups.filter((s) => s.userId !== userId);
+    }
+    if (Array.isArray(state.interviewScores)) {
+      state.interviewScores = state.interviewScores.filter((s) => s.userId !== userId);
+    }
+    if (state.studentProgress && userId in state.studentProgress) {
+      delete state.studentProgress[userId];
+    }
+    if (state.toolWorkspaces && userId in state.toolWorkspaces) {
+      delete state.toolWorkspaces[userId];
+    }
+
+    if (!process.env.VITEST && shouldWriteLocalDbFile(process.env.DATABASE_URL)) {
+      try {
+        const dbFile =
+          process.env.ROLELOOP_DB_FILE?.trim() ||
+          path.join(process.cwd(), ".data", "roleloop-db.json");
+        fs.mkdirSync(path.dirname(dbFile), { recursive: true });
+        const tmpFile = `${dbFile}.${process.pid}.tmp`;
+        fs.writeFileSync(tmpFile, JSON.stringify(encryptAtRest(state), null, 2), "utf8");
+        fs.renameSync(tmpFile, dbFile);
+      } catch {
+        // Non-fatal in read-only environments
+      }
+    }
+  }
+
+  return foundEmail;
+}
+
+async function purgeUserFromPostgres(userId: string, tenantId: string): Promise<void> {
+  if (!process.env.DATABASE_URL || process.env.VITEST) return;
+  try {
+    const pool = await getWorkflowPgPool();
+    if (!pool) return;
+
+    const queries: Array<[string, unknown[]]> = [
+      ["DELETE FROM sf_student_progress WHERE user_id = $1", [userId]],
+      ["DELETE FROM sf_tool_workspaces WHERE user_id = $1", [userId]],
+      ["DELETE FROM sf_notifications WHERE user_id = $1", [userId]],
+      ["DELETE FROM sf_interview_scores WHERE user_id = $1", [userId]],
+      ["DELETE FROM sf_memberships WHERE user_id = $1", [userId]],
+      ["DELETE FROM sf_wf_agent_memory WHERE tenant_id = $1", [tenantId]],
+      ["DELETE FROM sf_wf_credentials WHERE tenant_id = $1", [tenantId]],
+      ["DELETE FROM sf_users WHERE id = $1", [userId]],
+    ];
+
+    for (const [sql, params] of queries) {
+      try {
+        await pool.query(sql, params);
+      } catch {
+        // Keep deletion best-effort across optional tables
+      }
+    }
+  } catch {
+    // Never crash account deletion if PG is unconfigured or unreachable
+  }
+}
+
+/**
+ * DELETE /api/account
+ * Deletes the authenticated student's account, personal BYOK AI keys,
+ * workspace progress, and clears the session cookie.
+ */
+export async function DELETE(request: Request) {
+  const session = readVerifiedSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json(
+      { error: "Authentication required" },
+      { status: 401, headers: NO_STORE }
+    );
+  }
+  if (session.type !== "student") {
+    return NextResponse.json(
+      { error: "Only student accounts can be self-deleted here. Contact support@roleloop.in for institute accounts." },
+      { status: 403, headers: NO_STORE }
+    );
+  }
+
+  const allowed = await checkDistributedRateLimit(`account-delete:${session.id}`, 5, 60_000);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Too many account deletion attempts. Please wait a minute and try again." },
+      { status: 429, headers: NO_STORE }
+    );
+  }
+
+  const parsed = await parseBoundedJson<{ confirm?: string }>(request, 4_096);
+  if (!parsed.ok) {
+    return NextResponse.json(
+      { error: parsed.error },
+      { status: parsed.status, headers: NO_STORE }
+    );
+  }
+
+  const confirmValue =
+    typeof parsed.data?.confirm === "string"
+      ? parsed.data.confirm.trim().toUpperCase()
+      : "";
+  if (confirmValue !== "DELETE") {
+    return NextResponse.json(
+      { error: 'Please type "DELETE" to permanently delete your account.' },
+      { status: 400, headers: NO_STORE }
+    );
+  }
+
+  const tenantId = resolvePersonalAiTenantId(session);
+  let userEmail: string | null = null;
+  try {
+    const existingUser = await hydrateUserByIdFromPostgres(session.id);
+    if (existingUser?.email) {
+      userEmail = existingUser.email;
+    }
+  } catch {
+    // Continue even if remote user hydration fails
+  }
+
+  try {
+    await deletePersonalAiKey(tenantId);
+  } catch {
+    // Continue even if no BYOK key store exists
+  }
+
+  const localEmail = purgeUserFromInMemoryAndLocalStore(session.id);
+  if (!userEmail && localEmail) {
+    userEmail = localEmail;
+  }
+
+  await purgeUserFromPostgres(session.id, tenantId);
+
+  if (userEmail) {
+    try {
+      await clearPersistedFailedLogins(userEmail);
+      if (process.env.DATABASE_URL && !process.env.VITEST) {
+        const purposes = [
+          "register_verify",
+          "password_reset",
+          "password_reset_student",
+          "password_reset_institute",
+        ];
+        for (const purpose of purposes) {
+          await deleteEncryptedAuthState(authKeyHash(`otp:${purpose}`, userEmail));
+        }
+      }
+    } catch {
+      // Non-fatal cleanup
+    }
+  }
+
+  const response = NextResponse.json(
+    {
+      ok: true,
+      deleted: true,
+      message: "Your account and personal data have been deleted.",
+    },
+    { status: 200, headers: NO_STORE }
+  );
+
+  response.cookies.set("roleloop_session", "", {
+    httpOnly: true,
+    secure: isHttpsRequest(request),
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+  });
+
+  return response;
+}

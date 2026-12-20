@@ -73,7 +73,7 @@ export default function PressPage() {
               >
                 Press Inquiry &rarr;
               </Link>
-              <RoleLoopSocialLinks className="ml-auto" />
+              <RoleLoopSocialLinks className="w-full sm:w-auto sm:ml-auto" />
             </div>
           </div>
 
@@ -83,9 +83,29 @@ export default function PressPage() {
             </p>
             <dl className="divide-y divide-[var(--line-soft)] text-xs">
               {FACT_SHEET.map((row) => (
-                <div key={row.label} className="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1">
-                  <dt className="font-extrabold text-[var(--ink)]">{row.label}</dt>
-                  <dd className="font-medium text-[var(--ink-2)] sm:text-right">{row.value}</dd>
+                <div key={row.label} className="py-2.5 flex flex-col sm:flex-row sm:justify-between gap-1 min-w-0">
+                  <dt className="font-extrabold text-[var(--ink)] shrink-0">{row.label}</dt>
+                  <dd className="font-medium text-[var(--ink-2)] sm:text-right break-words min-w-0">
+                    {row.value.includes("@") && !row.value.startsWith("http") ? (
+                      <a
+                        href={`mailto:${row.value}`}
+                        className="font-bold text-[var(--accent)] underline hover:text-[var(--ink)] break-words"
+                      >
+                        {row.value}
+                      </a>
+                    ) : row.value.startsWith("http") ? (
+                      <a
+                        href={row.value}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-semibold text-[var(--accent)] underline hover:text-[var(--ink)] break-words"
+                      >
+                        {row.value}
+                      </a>
+                    ) : (
+                      row.value
+                    )}
+                  </dd>
                 </div>
               ))}
             </dl>

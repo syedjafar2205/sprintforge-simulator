@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   CheckCircle2,
@@ -14,6 +14,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { useDialogFocusTrap } from "./useDialogFocusTrap";
 
 export type PersonalAiProviderId = "groq" | "gemini" | "openrouter" | "openai";
 
@@ -115,10 +116,14 @@ export function PersonalAiKeyModal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [editing, setEditing] = useState(true);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     setMounted(true);
   }, []);
+
+  useDialogFocusTrap(open && mounted, dialogRef, closeBtnRef, onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -262,7 +267,11 @@ export function PersonalAiKeyModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-[460px] max-h-[92dvh] overflow-y-auto overflow-x-hidden rounded-t-2xl sm:rounded-2xl border-2 border-[var(--ink)] bg-[var(--canvas)] shadow-[var(--sh-lg)] text-[var(--ink)]">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="w-full max-w-[460px] max-h-[92dvh] overflow-y-auto overflow-x-hidden rounded-t-2xl sm:rounded-2xl border-2 border-[var(--ink)] bg-[var(--canvas)] shadow-[var(--sh-lg)] text-[var(--ink)] focus:outline-none"
+      >
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-[var(--line-mid)] bg-[var(--canvas)] px-4 py-3.5">
           <div className="flex items-center gap-2 min-w-0">
@@ -277,6 +286,7 @@ export function PersonalAiKeyModal({
             </div>
           </div>
           <button
+            ref={closeBtnRef}
             type="button"
             onClick={onClose}
             aria-label="Close AI Key modal"

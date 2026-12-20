@@ -35,7 +35,14 @@ export default function HelpPage() {
           <div className="space-y-1">
             <p className="text-sm font-extrabold text-[var(--ink)]">Still need hands-on help?</p>
             <p className="text-xs font-medium text-[var(--ink-2)]">
-              Reach our team directly via email at support@roleloop.in or submit a ticket.
+              Reach our team directly via email at{" "}
+              <a
+                href="mailto:support@roleloop.in"
+                className="font-bold text-[var(--ink)] underline hover:text-[var(--accent)]"
+              >
+                support@roleloop.in
+              </a>{" "}
+              or submit a ticket.
             </p>
           </div>
           <Link href="/contact" className="btn btn-primary press text-xs font-extrabold no-underline">

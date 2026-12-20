@@ -68,13 +68,72 @@ export default function ContactPage() {
                     <Icon className="h-4 w-4 text-[var(--accent)]" />
                     {ch.title}
                   </div>
-                  <p className="font-mono text-xs font-extrabold text-[var(--ink)]">{ch.value}</p>
+                  {ch.value.includes("@") ? (
+                    <a
+                      href={`mailto:${ch.value}`}
+                      className="inline-block font-mono text-xs font-extrabold text-[var(--accent)] underline hover:text-[var(--ink)] break-all"
+                    >
+                      {ch.value}
+                    </a>
+                  ) : (
+                    <p className="font-mono text-xs font-extrabold text-[var(--ink)]">{ch.value}</p>
+                  )}
                   <p className="text-xs font-medium text-[var(--ink-2)] leading-relaxed">
                     {ch.detail}
                   </p>
                 </div>
               );
             })}
+
+            <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-5 space-y-3 shadow-[var(--sh-sm)]">
+              <div className="flex items-center gap-2 text-sm font-extrabold text-[var(--ink)]">
+                <ShieldCheck className="h-4 w-4 text-[var(--accent)]" />
+                Business &amp; Grievance Officer Details
+              </div>
+              <dl className="divide-y divide-[var(--line-soft)] text-xs">
+                <div className="py-2 flex items-center justify-between gap-2">
+                  <dt className="font-bold text-[var(--ink-2)]">Brand</dt>
+                  <dd className="font-extrabold text-[var(--ink)]">RoleLoop</dd>
+                </div>
+                <div className="py-2 flex flex-wrap items-center justify-between gap-2">
+                  <dt className="font-bold text-[var(--ink-2)]">Support &amp; Grievance Email</dt>
+                  <dd>
+                    <a
+                      href="mailto:support@roleloop.in"
+                      className="font-mono font-extrabold text-[var(--accent)] underline hover:text-[var(--ink)] break-all"
+                    >
+                      support@roleloop.in
+                    </a>
+                  </dd>
+                </div>
+                <div className="py-2 flex items-center justify-between gap-2">
+                  <dt className="font-bold text-[var(--ink-2)]">Support Hours</dt>
+                  <dd className="font-semibold text-[var(--ink)] text-right">Mon–Sat, 10 AM – 6 PM IST</dd>
+                </div>
+                <div className="py-2 flex items-center justify-between gap-2">
+                  <dt className="font-bold text-[var(--ink-2)]">Response SLA</dt>
+                  <dd className="font-semibold text-[var(--ink)]">&lt; 24 hrs</dd>
+                </div>
+                <div className="py-2 flex items-center justify-between gap-2">
+                  <dt className="font-bold text-[var(--ink-2)]">Country</dt>
+                  <dd className="font-semibold text-[var(--ink)]">India</dd>
+                </div>
+              </dl>
+              <div className="pt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-bold">
+                <Link href="/privacy" className="text-[var(--ink-2)] underline hover:text-[var(--ink)]">
+                  Privacy Policy
+                </Link>
+                <Link href="/terms" className="text-[var(--ink-2)] underline hover:text-[var(--ink)]">
+                  Terms of Service
+                </Link>
+                <Link href="/refund" className="text-[var(--ink-2)] underline hover:text-[var(--ink)]">
+                  Refund Policy
+                </Link>
+                <Link href="/cookies" className="text-[var(--ink-2)] underline hover:text-[var(--ink)]">
+                  Cookie Policy
+                </Link>
+              </div>
+            </div>
 
             <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--canvas)] p-4 text-xs font-medium text-[var(--ink-2)]">
               Looking for fast self-service answers first? Visit our{" "}

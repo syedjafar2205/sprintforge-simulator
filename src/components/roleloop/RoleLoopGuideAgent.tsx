@@ -162,6 +162,9 @@ export function RoleLoopGuideAgent({
     origBottom: number;
   } | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const prevFocusedRef = useRef<HTMLElement | null>(null);
+  const hadOpenedRef = useRef(false);
 
   const quickChips = useMemo(
     () => getQuickHelpChipsForPath(pathname, userContext?.isPro),
@@ -274,9 +277,30 @@ export function RoleLoopGuideAgent({
   }, []);
 
   useEffect(() => {
+    if (!open) {
+      if (hadOpenedRef.current) {
+        hadOpenedRef.current = false;
+        const prev = prevFocusedRef.current;
+        prevFocusedRef.current = null;
+        const active = document.activeElement;
+        if (prev && prev.isConnected && (!active || active === document.body)) {
+          prev.focus({ preventScroll: true });
+        }
+      }
+      return;
+    }
+    hadOpenedRef.current = true;
+    prevFocusedRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    dialogRef.current?.focus({ preventScroll: true });
+  }, [open]);
+
+  useEffect(() => {
     if (!open) return;
     const onEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.defaultPrevented) return;
+      if (e.key === "Escape" || e.code === "Escape") {
+        e.preventDefault();
         if (showThreads) setShowThreads(false);
         else setOpen(false);
       }
@@ -475,6 +499,8 @@ export function RoleLoopGuideAgent({
     <>
       {open && (
         <div
+          ref={dialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="false"
           aria-label="RoleLoop Help Assistant"
@@ -485,7 +511,7 @@ export function RoleLoopGuideAgent({
             width: `${placement.width}px`,
             height: `min(${placement.height}px, calc(100dvh - ${placement.top}px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 12px))`,
           }}
-          className="fixed z-[55] print:hidden select-none flex flex-col rounded-2xl border-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-xl)] overflow-hidden transition-[left,top,width,height] duration-150"
+          className="fixed z-[55] print:hidden select-none flex flex-col rounded-2xl border-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-xl)] overflow-hidden transition-[left,top,width,height] duration-150 focus:outline-none"
         >
           {/* Clean Non-Overlapping AI Popup Header */}
           <div className="flex items-center justify-between gap-2 border-b border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2.5">

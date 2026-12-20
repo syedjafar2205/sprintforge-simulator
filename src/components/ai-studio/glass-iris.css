@@ -1,0 +1,252 @@
+/* Glass Iris Design System — scoped strictly to RoleLoop AI Studio */
+
+.gi-studio {
+  --gi-bg: #0e0e0e;
+  --gi-surface-1: #131316;
+  --gi-surface-2: #17171b;
+  --gi-surface-3: #1d1d22;
+  --gi-border: rgba(255, 255, 255, 0.08);
+  --gi-border-strong: rgba(255, 255, 255, 0.14);
+  --gi-text: #f5f7ff;
+  --gi-text-2: #9ba0b2;
+  --gi-text-3: #70758a;
+  --gi-blue: #2f6bff;
+  --gi-violet: #5a4cf5;
+  --gi-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+
+  background-color: var(--gi-bg);
+  color: var(--gi-text);
+  position: relative;
+}
+
+/* Signature cool electric-blue + violet + cyan top glow */
+.gi-top-glow {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 46% 34% at 50% -6%, rgba(64, 110, 255, 0.42), transparent 70%),
+    radial-gradient(ellipse 32% 28% at 64% 4%, rgba(124, 72, 240, 0.28), transparent 68%),
+    radial-gradient(ellipse 28% 24% at 34% 2%, rgba(56, 189, 248, 0.15), transparent 68%);
+}
+
+/* Gradient hairline border (blue -> indigo -> violet -> blue) */
+.gi-composer-border {
+  position: relative;
+  border-radius: 14px;
+  border: 1.25px solid transparent;
+  background:
+    linear-gradient(#151518, #151518) padding-box,
+    linear-gradient(125deg, #2f6bff, #5a4cf5 38%, #7c48f0 68%, #2f6bff) border-box;
+  box-shadow:
+    0 14px 40px -20px rgba(47, 107, 255, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition: box-shadow 200ms var(--gi-ease-out);
+}
+
+.gi-composer-border:focus-within {
+  box-shadow:
+    0 16px 48px -18px rgba(47, 107, 255, 0.6),
+    0 0 0 1px rgba(90, 76, 245, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Glass Iris Orb — seamless sphere melting into #0E0E0E via radial mask */
+.gi-orb-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  isolation: isolate;
+  -webkit-mask-image: radial-gradient(circle, #000 61%, transparent 76%);
+  mask-image: radial-gradient(circle, #000 61%, transparent 76%);
+}
+
+.gi-orb-halo {
+  position: absolute;
+  inset: 6%;
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle at 46% 36%, rgba(64, 110, 255, 0.55), transparent 58%),
+    radial-gradient(circle at 68% 60%, rgba(124, 72, 240, 0.45), transparent 58%),
+    radial-gradient(circle at 30% 62%, rgba(56, 189, 248, 0.28), transparent 55%);
+  filter: blur(16px);
+  opacity: 0.9;
+}
+
+.gi-orb-sphere {
+  position: relative;
+  width: 62%;
+  height: 62%;
+  border-radius: 9999px;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.42), rgba(140, 175, 255, 0.14) 24%, transparent 48%),
+    radial-gradient(circle at 68% 72%, rgba(124, 72, 240, 0.55), transparent 56%),
+    radial-gradient(circle at 50% 50%, #101938 0%, #090b16 74%, #06070d 100%);
+  box-shadow:
+    inset 0 1px 14px rgba(173, 206, 255, 0.45),
+    inset 0 -10px 26px rgba(90, 76, 245, 0.55),
+    0 0 32px rgba(47, 107, 255, 0.42);
+}
+
+.gi-orb-swirl {
+  position: absolute;
+  inset: -18%;
+  border-radius: 9999px;
+  background: conic-gradient(
+    from 0deg,
+    rgba(47, 107, 255, 0.95),
+    rgba(56, 189, 248, 0.55),
+    rgba(90, 76, 245, 0.95),
+    rgba(124, 72, 240, 0.85),
+    rgba(16, 25, 56, 0.35),
+    rgba(47, 107, 255, 0.95)
+  );
+  filter: blur(11px);
+  opacity: 0.85;
+  animation: gi-orb-spin 7.5s linear infinite;
+}
+
+.gi-orb-core {
+  position: absolute;
+  inset: 22%;
+  border-radius: 9999px;
+  background:
+    radial-gradient(circle at 42% 40%, #e4eeff 0%, #6094ff 32%, #5a4cf5 66%, transparent 82%);
+  filter: blur(4px);
+  animation: gi-orb-pulse 4s var(--gi-ease-out) infinite alternate;
+}
+
+.gi-orb-specular {
+  position: absolute;
+  top: 12%;
+  left: 16%;
+  width: 44%;
+  height: 24%;
+  border-radius: 9999px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.65), rgba(255, 255, 255, 0));
+  transform: rotate(-24deg);
+  filter: blur(1.5px);
+}
+
+.gi-orb-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 1px solid rgba(186, 212, 255, 0.32);
+}
+
+@keyframes gi-orb-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes gi-orb-pulse {
+  from {
+    transform: scale(0.92);
+    opacity: 0.78;
+  }
+  to {
+    transform: scale(1.06);
+    opacity: 1;
+  }
+}
+
+/* Entrance choreography — compositor-only transform, opacity & clip-path */
+.gi-enter-orb {
+  animation: gi-orb-reveal 480ms var(--gi-ease-out) both;
+}
+
+.gi-enter-up {
+  animation: gi-rise-in 320ms var(--gi-ease-out) both;
+}
+
+@keyframes gi-orb-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+    clip-path: circle(34% at 50% 50%);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    clip-path: circle(78% at 50% 50%);
+  }
+}
+
+@keyframes gi-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Crisp press feedback on Glass Iris controls */
+.gi-press {
+  transition:
+    transform 140ms var(--gi-ease-out),
+    background-color 160ms ease,
+    border-color 160ms ease,
+    opacity 160ms ease;
+}
+
+.gi-press:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gi-card-hover:hover {
+    border-color: rgba(90, 76, 245, 0.55);
+    background-color: #1a1b24;
+    transform: translateY(-1px);
+  }
+}
+
+/* Dark sleek scrollbar strictly inside AI Studio panes */
+.gi-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.gi-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.gi-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+.gi-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(90, 76, 245, 0.55);
+}
+
+/* Respect prefers-reduced-motion: calm fade only, no orb rotation or movement */
+@media (prefers-reduced-motion: reduce) {
+  .gi-orb-swirl,
+  .gi-orb-core,
+  .gi-enter-orb,
+  .gi-enter-up {
+    animation: gi-reduced-fade 200ms ease both;
+  }
+  .gi-press:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+@keyframes gi-reduced-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

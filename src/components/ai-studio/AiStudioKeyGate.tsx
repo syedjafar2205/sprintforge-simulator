@@ -19,6 +19,8 @@ import {
   type PersonalAiKeyMetaClient,
   type PersonalAiProviderId,
 } from "../roleloop/PersonalAiKeyModal";
+import { GlassIrisOrb } from "./GlassIrisOrb";
+import "./glass-iris.css";
 
 interface GateProviderOption {
   id: PersonalAiProviderId;
@@ -44,7 +46,7 @@ const GATE_PROVIDERS: GateProviderOption[] = [
     docsUrl: "https://aistudio.google.com/apikey",
     modelSummary: "Gemini 3.8 Flash · Best accuracy for architecture & SQL",
     steps: [
-      "Click Open Google AI Studio below and sign in with your Google account.",
+      "Click Open Google Gemini Key Page below and sign in with Google.",
       "Click Create API key (choose any project or create a new one).",
       "Copy the full key starting with AIza (no spaces).",
       "Paste it into the box on the left and click Verify & Unlock AI Studio.",
@@ -61,12 +63,12 @@ const GATE_PROVIDERS: GateProviderOption[] = [
     docsUrl: "https://console.groq.com/keys",
     modelSummary: "OpenAI GPT-OSS 120B (via Groq) · Ultra-fast streaming",
     steps: [
-      "Click Open Groq Console below and sign in for free (no card required).",
+      "Click Open Groq Key Page below and sign in for free (no card required).",
       "Click Create API Key and name it RoleLoop.",
       "Copy the full key starting with gsk_ right away (shown once).",
       "Paste it into the box on the left and click Verify & Unlock AI Studio.",
     ],
-    tip: "Ideal when you want instant token-by-token streaming on 70B reasoning models.",
+    tip: "Ideal when you want instant token-by-token streaming on 120B open-weight reasoning models.",
   },
   {
     id: "openrouter",
@@ -78,12 +80,12 @@ const GATE_PROVIDERS: GateProviderOption[] = [
     docsUrl: "https://openrouter.ai/keys",
     modelSummary: "OpenRouter Free Auto-Router & Gemma 3 27B :free",
     steps: [
-      "Click Open OpenRouter Keys below and sign in to your account.",
+      "Click Open OpenRouter Key Page below and sign in to your account.",
       "Click Create Key and give it a name like RoleLoop Studio.",
       "Copy the full key starting with sk-or-.",
       "Paste it into the box on the left and click Verify & Unlock AI Studio.",
     ],
-    tip: "Uses OpenRouter's free 70B and 27B open-weights models without spending balance.",
+    tip: "Uses OpenRouter's free auto-router and open-weights models without spending balance.",
   },
   {
     id: "openai",
@@ -95,7 +97,7 @@ const GATE_PROVIDERS: GateProviderOption[] = [
     docsUrl: "https://platform.openai.com/api-keys",
     modelSummary: "GPT-4.1 mini / GPT-4o mini · Reliable structured outputs",
     steps: [
-      "Click Open OpenAI Platform below and sign in to your account.",
+      "Click Open OpenAI Key Page below and sign in to your account.",
       "Click Create new secret key (requires API billing balance).",
       "Copy the full key starting with sk-.",
       "Paste it into the box on the left and click Verify & Unlock AI Studio.",
@@ -155,7 +157,6 @@ export function AiStudioKeyGate({
     setVerifying(true);
     setErrorMsg(null);
     try {
-      // Strictly verify the key live against the official provider BEFORE saving or unlocking Studio.
       const res = await fetch("/api/ai-key", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -205,51 +206,63 @@ export function AiStudioKeyGate({
   };
 
   return (
-    <div className="min-h-[calc(100dvh-64px)] w-full min-w-0 max-w-full overflow-x-hidden bg-[var(--paper-2)] px-3 py-5 pb-[88px] sm:px-6 sm:py-8 lg:pb-8">
-      <div className="mx-auto w-full max-w-5xl">
-        {/* Top Locked Hero Banner */}
-        <div className="mb-5 text-center sm:mb-7">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ink)] bg-[var(--surface)] px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--ink)] shadow-[var(--sh-xs)]">
-            <Lock className="h-3 w-3 text-[var(--accent)]" />
+    <div className="gi-studio min-h-[calc(100dvh-64px)] w-full min-w-0 max-w-full overflow-x-hidden px-3 py-5 pb-[88px] sm:px-6 sm:py-8 lg:pb-10">
+      <div className="gi-top-glow" />
+
+      <div className="relative z-10 mx-auto w-full max-w-5xl">
+        {/* Centered Glass Iris Hero */}
+        <div className="mb-6 flex flex-col items-center text-center sm:mb-8">
+          <GlassIrisOrb size={124} className="-my-4" />
+          <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#5a4cf5]/40 bg-[#15151a]/80 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#b4c6ff] backdrop-blur-md gi-enter-up">
+            <Lock className="h-3 w-3 text-[#6094ff]" />
             Personal API Key Required · Zero Shared Keys
           </span>
-          <h1 className="mt-3 text-2xl font-black tracking-tight text-[var(--ink)] sm:text-3xl">
+          <h1
+            style={{ animationDelay: "50ms" }}
+            className="mt-3 text-2xl font-semibold tracking-tight text-white sm:text-3xl gi-enter-up"
+          >
             Unlock RoleLoop AI Studio
           </h1>
-          <p className="mx-auto mt-2 max-w-2xl text-xs leading-relaxed text-[var(--ink-2)] sm:text-sm">
+          <p
+            style={{ animationDelay: "90ms" }}
+            className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-[#9ba0b2] sm:text-[13.5px] gi-enter-up"
+          >
             AI Studio runs exclusively on your own verified API key — RoleLoop does not provide
-            free or shared server keys here. Connect a valid key below to open the full
-            architecture, database, API, and starter-code workspace.
+            free or shared server keys here. Connect a valid key below to launch the Glass Iris
+            architecture, schema, API, and code workspace.
           </p>
         </div>
 
-        {/* Two-Column Setup & Guide Card */}
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        {/* Two-Column Glass Panel */}
+        <div
+          style={{ animationDelay: "130ms" }}
+          className="grid grid-cols-1 gap-4 lg:grid-cols-12 gi-enter-up"
+        >
           {/* Left: Provider Picker & Verify Form */}
           <section
             aria-label="Connect personal API key"
-            className="min-w-0 rounded-2xl border-2 border-[var(--ink)] bg-[var(--surface)] p-4 shadow-[var(--sh-md)] sm:p-6 lg:col-span-7"
+            className="min-w-0 rounded-2xl border border-white/10 bg-[#131317]/90 p-4 shadow-[0_24px_60px_-30px_rgba(0,0,0,0.9)] backdrop-blur-xl sm:p-6 lg:col-span-7"
           >
-            <div className="flex items-center justify-between gap-2 border-b border-[var(--line-soft)] pb-3">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--ink)] bg-[var(--accent)]/10 text-[var(--accent)]">
+            <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#5a4cf5]/40 bg-[#2f6bff]/15 text-[#7ca4ff]">
                   <KeyRound className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
-                  <h2 className="truncate text-sm font-black text-[var(--ink)]">
+                  <h2 className="truncate text-sm font-semibold text-white">
                     Step 1 — Add & Verify Your Key
                   </h2>
-                  <p className="truncate text-[11px] text-[var(--ink-3)]">
+                  <p className="truncate text-[11px] text-[#8c91a4]">
                     Invalid keys cannot open AI Studio
                   </p>
                 </div>
               </div>
-              <Sparkles className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+              <Sparkles className="h-4 w-4 shrink-0 text-[#7c48f0]" />
             </div>
 
             {/* Provider Picker */}
             <div className="mt-4">
-              <p className="mb-2 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
+              <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#70758a]">
                 Choose Provider
               </p>
               <div className="grid grid-cols-2 gap-2">
@@ -264,21 +277,25 @@ export function AiStudioKeyGate({
                         setAutoDetected(false);
                         setErrorMsg(null);
                       }}
-                      className={`min-w-0 rounded-xl border-2 p-2.5 text-left transition-colors cursor-pointer ${
+                      className={`gi-press min-w-0 rounded-xl border p-2.5 text-left cursor-pointer ${
                         active
-                          ? "border-[var(--accent)] bg-[var(--accent)]/10"
-                          : "border-[var(--line-soft)] bg-[var(--paper)] hover:border-[var(--line-mid)]"
+                          ? "border-[#5a4cf5]/80 bg-gradient-to-br from-[#2f6bff]/18 to-[#5a4cf5]/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
+                          : "border-white/[0.08] bg-[#18181d] gi-card-hover"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="truncate text-xs font-black text-[var(--ink)]">
+                        <span className="truncate text-xs font-semibold text-white">
                           {p.shortLabel}
                         </span>
-                        <span className="shrink-0 font-mono text-[9px] font-bold text-[var(--ink-3)]">
+                        <span className="shrink-0 font-mono text-[9.5px] text-[#8c91a4]">
                           {p.prefix}
                         </span>
                       </div>
-                      <p className="mt-0.5 truncate text-[10px] font-bold text-[var(--accent)]">
+                      <p
+                        className={`mt-0.5 truncate text-[10.5px] font-medium ${
+                          active ? "text-[#9cb8ff]" : "text-[#70758a]"
+                        }`}
+                      >
                         {p.badge}
                       </p>
                     </button>
@@ -290,20 +307,20 @@ export function AiStudioKeyGate({
             {/* Key Input Form */}
             <form onSubmit={handleVerifyAndUnlock} className="mt-4 space-y-3">
               <div>
-                <div className="mb-1 flex items-center justify-between gap-2">
+                <div className="mb-1.5 flex items-center justify-between gap-2">
                   <label
                     htmlFor="ai-studio-gate-key"
-                    className="text-xs font-bold text-[var(--ink)]"
+                    className="text-xs font-medium text-[#d7dbeb]"
                   >
                     {activeProvider.label} API Key
                   </label>
                   {autoDetected && (
-                    <span className="rounded-full border border-emerald-600/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[9.5px] font-bold text-emerald-700 dark:text-emerald-300">
+                    <span className="rounded-full border border-[#2f6bff]/40 bg-[#2f6bff]/15 px-2 py-0.5 font-mono text-[9.5px] font-semibold text-[#9cb8ff]">
                       Auto-detected: {activeProvider.shortLabel}
                     </span>
                   )}
                 </div>
-                <div className="relative">
+                <div className="gi-composer-border relative flex items-center">
                   <input
                     id="ai-studio-gate-key"
                     type={showKey ? "text" : "password"}
@@ -312,28 +329,29 @@ export function AiStudioKeyGate({
                     placeholder={`Paste your ${activeProvider.label} key (${activeProvider.placeholder})`}
                     autoComplete="off"
                     spellCheck={false}
-                    className="h-11 w-full rounded-xl border-2 border-[var(--line-mid)] bg-[var(--paper)] pl-3 pr-10 font-mono text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:border-[var(--accent)] focus:outline-none"
+                    className="h-11 w-full bg-transparent pl-3.5 pr-10 font-mono text-xs text-white placeholder:text-[#6e7386] focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => setShowKey((s) => !s)}
                     aria-label={showKey ? "Hide API key" : "Show API key"}
-                    className="absolute right-2 top-2 inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--ink-3)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] cursor-pointer"
+                    className="gi-press absolute right-2 inline-flex h-7 w-7 items-center justify-center rounded-lg text-[#8c91a4] hover:bg-white/10 hover:text-white cursor-pointer"
                   >
                     {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
                 </div>
-                <p className="mt-1 text-[10.5px] text-[var(--ink-3)]">
-                  Model engine: <span className="font-semibold text-[var(--ink-2)]">{activeProvider.modelSummary}</span>
+                <p className="mt-1.5 text-[11px] text-[#70758a]">
+                  Model engine:{" "}
+                  <span className="text-[#a5aec8]">{activeProvider.modelSummary}</span>
                 </p>
               </div>
 
               {errorMsg && (
                 <div
                   role="alert"
-                  className="flex items-start gap-2 rounded-xl border border-red-500/45 bg-red-500/10 px-3 py-2.5 text-xs font-medium text-red-800 dark:text-red-200"
+                  className="flex items-start gap-2 rounded-xl border border-rose-500/40 bg-rose-950/40 px-3 py-2.5 text-xs text-rose-200"
                 >
-                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
                   <span className="min-w-0 break-words">{errorMsg}</span>
                 </div>
               )}
@@ -341,7 +359,7 @@ export function AiStudioKeyGate({
               <button
                 type="submit"
                 disabled={verifying || !apiKey.trim()}
-                className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border-2 border-[var(--ink)] bg-[var(--ink)] px-4 text-xs font-black text-[var(--surface)] shadow-[var(--sh-sm)] transition-opacity hover:opacity-95 disabled:opacity-45 cursor-pointer"
+                className="gi-press flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#2f6bff] to-[#5a4cf5] px-4 text-xs font-semibold text-white shadow-[0_10px_28px_-10px_rgba(47,107,255,0.75)] hover:opacity-95 disabled:opacity-40 cursor-pointer"
               >
                 {verifying ? (
                   <>
@@ -357,14 +375,14 @@ export function AiStudioKeyGate({
               </button>
             </form>
 
-            {/* Security Guarantee Footer */}
-            <div className="mt-4 flex items-start gap-2 rounded-xl border border-[#12804a]/30 bg-[#12804a]/8 p-3 text-[11px] text-[var(--ink-2)]">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#12804a] dark:text-emerald-400" />
+            {/* Security Guarantee */}
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-[#2f6bff]/25 bg-[#171923] p-3 text-[11px] text-[#9ba0b2]">
+              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#6094ff]" />
               <div className="min-w-0 space-y-0.5">
-                <p className="font-bold text-[var(--ink)]">
+                <p className="font-semibold text-white">
                   Encrypted & Strictly Private to Your Account
                 </p>
-                <p>
+                <p className="leading-relaxed">
                   Keys are verified live, encrypted with AES-256-GCM at rest, never shown again
                   in plaintext, never shared with other students, and you can replace or delete
                   your key anytime inside AI Studio.
@@ -373,26 +391,28 @@ export function AiStudioKeyGate({
             </div>
           </section>
 
-          {/* Right: Complete Step-by-Step Guide to Get & Add the Key */}
+          {/* Right: 30-Second Setup Guide */}
           <aside
             aria-label="How to get a free API key"
-            className="min-w-0 rounded-2xl border-2 border-[var(--line-mid)] bg-[var(--paper)] p-4 sm:p-6 lg:col-span-5"
+            className="min-w-0 rounded-2xl border border-white/10 bg-[#131317]/85 p-4 backdrop-blur-xl sm:p-6 lg:col-span-5"
           >
-            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2.5 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-[var(--accent)]">
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#5a4cf5]/35 bg-[#5a4cf5]/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#b4c6ff]">
               30-Second Setup Guide
             </span>
-            <h2 className="mt-2 text-sm font-black text-[var(--ink)]">
+            <h2 className="mt-2.5 text-sm font-semibold text-white">
               How to get your {activeProvider.label} key
             </h2>
-            <p className="mt-1 text-[11.5px] text-[var(--ink-2)]">{activeProvider.tip}</p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-[#9ba0b2]">
+              {activeProvider.tip}
+            </p>
 
-            <ol className="mt-4 space-y-2.5">
+            <ol className="mt-4 space-y-2">
               {activeProvider.steps.map((step, idx) => (
                 <li
                   key={idx}
-                  className="flex items-start gap-2.5 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] p-2.5 text-xs text-[var(--ink-2)]"
+                  className="flex items-start gap-2.5 rounded-xl border border-white/[0.07] bg-[#18181d] p-2.5 text-xs text-[#c7cde0]"
                 >
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--ink)] font-mono text-[10px] font-black text-[var(--surface)]">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#2f6bff] to-[#5a4cf5] text-[10px] font-bold text-white">
                     {idx + 1}
                   </span>
                   <span className="min-w-0 flex-1 break-words leading-snug">{step}</span>
@@ -404,41 +424,40 @@ export function AiStudioKeyGate({
               href={activeProvider.docsUrl}
               target="_blank"
               rel="noreferrer noopener"
-              className="mt-4 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border-2 border-[var(--accent)] bg-[var(--accent)]/10 px-3 text-xs font-black text-[var(--accent)] hover:bg-[var(--accent)]/20 no-underline"
+              className="gi-press mt-4 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[#5a4cf5]/55 bg-[#2f6bff]/12 px-3 text-xs font-semibold text-[#b8ccff] hover:bg-[#2f6bff]/20 no-underline"
             >
               Open {activeProvider.label} Key Page
               <ExternalLink className="h-3.5 w-3.5" />
             </a>
 
-            {/* Quick comparison for beginners */}
-            <div className="mt-4 border-t border-[var(--line-soft)] pt-3">
-              <p className="mb-2 font-mono text-[9.5px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
+            <div className="mt-4 border-t border-white/[0.08] pt-3">
+              <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-[#70758a]">
                 Quick Free Key Links
               </p>
-              <div className="space-y-1.5 text-[11px]">
+              <div className="space-y-1.5 text-[11.5px]">
                 <a
                   href="https://aistudio.google.com/apikey"
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="flex items-center justify-between rounded-lg border border-[var(--line-soft)] bg-[var(--surface)] px-2.5 py-2 hover:border-[var(--accent)] no-underline"
+                  className="gi-press flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#18181d] px-3 py-2 text-[#e0e4f2] gi-card-hover no-underline"
                 >
-                  <span className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#6094ff]" />
                     Google AI Studio (Best Accuracy)
                   </span>
-                  <span className="font-mono text-[10px] text-[var(--ink-3)]">AIza... ↗</span>
+                  <span className="font-mono text-[10px] text-[#8c91a4]">AIza... ↗</span>
                 </a>
                 <a
                   href="https://console.groq.com/keys"
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="flex items-center justify-between rounded-lg border border-[var(--line-soft)] bg-[var(--surface)] px-2.5 py-2 hover:border-[var(--accent)] no-underline"
+                  className="gi-press flex items-center justify-between rounded-xl border border-white/[0.07] bg-[#18181d] px-3 py-2 text-[#e0e4f2] gi-card-hover no-underline"
                 >
-                  <span className="flex items-center gap-1.5 font-bold text-[var(--ink)]">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                  <span className="flex items-center gap-1.5 font-medium">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[#7c48f0]" />
                     Groq Console (Fastest Free)
                   </span>
-                  <span className="font-mono text-[10px] text-[var(--ink-3)]">gsk_... ↗</span>
+                  <span className="font-mono text-[10px] text-[#8c91a4]">gsk_... ↗</span>
                 </a>
               </div>
             </div>

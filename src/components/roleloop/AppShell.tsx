@@ -229,7 +229,7 @@ function SidebarNavLinks({
         key={item.href + item.label}
         href={item.href}
         onClick={() => onNavigate(item.href)}
-        className={`flex items-center justify-between gap-2 rounded-[7px] px-2.5 py-[5px] text-[13px] leading-tight transition-colors no-underline ${
+        className={`flex items-center justify-between gap-2 rounded-[7px] px-2.5 py-[4px] text-[12.5px] leading-tight transition-colors no-underline ${
           isActive
             ? "bg-white text-[#1B1B4B] font-extrabold shadow-sm"
             : "text-white/90 font-semibold hover:bg-white/10 hover:text-white"

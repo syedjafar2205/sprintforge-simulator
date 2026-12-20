@@ -790,9 +790,9 @@ export function LaunchExperience({
 
               {/* Main Product Walkthrough Video Showcase (Second on Mobile below Branding, Right on Desktop) */}
               <div id="showcase" className="lg:col-span-7 order-2 min-w-0 space-y-2.5 sm:space-y-3 scroll-mt-24">
-                <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] shadow-[var(--sh-lg)] overflow-hidden">
+                <div className="rounded-[var(--r-lg)] border border-[var(--line-soft)] bg-[var(--surface)] shadow-[0_18px_46px_-22px_rgba(22,24,46,0.22)] dark:border-[var(--line-mid)] dark:shadow-[0_22px_52px_-20px_rgba(0,0,0,0.62)] overflow-hidden">
                   {/* Window Chrome */}
-                  <div className="border-b border-[var(--line-mid)] bg-[var(--surface)] px-3 sm:px-4 py-2 sm:py-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="border-b border-[var(--line-soft)] bg-[var(--surface)]/95 backdrop-blur-sm px-3 sm:px-4 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="inline-flex items-center gap-1.5 shrink-0" aria-hidden="true">
                         <span className="h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full bg-rose-400/90" />

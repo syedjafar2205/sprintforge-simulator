@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Inter, JetBrains_Mono } from "next/font/google";
 import React, { Suspense } from "react";
 import { ScreenLoaderProvider } from "../components/roleloop/ScreenLoader";
 import { PwaInstallPrompt } from "../components/roleloop/PwaInstallPrompt";
@@ -6,6 +7,20 @@ import { CookieConsentBanner } from "../components/roleloop/CookieConsentBanner"
 import GlobalLoading from "./loading";
 import { buildRoleLoopOrganizationGraph } from "../lib/brand";
 import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800", "900"],
+  variable: "--font-sans",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-mono",
+  display: "swap",
+});
 
 const organizationJsonLd = buildRoleLoopOrganizationGraph();
 
@@ -103,7 +118,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      className={`${inter.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <script

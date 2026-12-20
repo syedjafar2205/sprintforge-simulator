@@ -23,6 +23,7 @@ import {
   Maximize2,
   Minimize2,
   PanelLeft,
+  PanelRight,
   Pencil,
   Plus,
   RefreshCw,
@@ -48,6 +49,10 @@ import {
   dispatchOpenAiKeyModal,
   type PersonalAiKeyMetaClient,
 } from "../roleloop/PersonalAiKeyModal";
+import {
+  SET_SIDEBAR_HIDDEN_EVENT,
+  SIDEBAR_STATE_EVENT,
+} from "../roleloop/AppShell";
 import { AiStudioKeyGate } from "./AiStudioKeyGate";
 import { GlassIrisOrb } from "./GlassIrisOrb";
 import "./glass-iris.css";
@@ -560,6 +565,8 @@ export function AiArchitectConsole() {
   const [activeThreadId, setActiveThreadId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [artifactOpen, setArtifactOpen] = useState(true);
+  const [outerSidebarHidden, setOuterSidebarHidden] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<"chat" | "artifact">("chat");
   const [artifactTab, setArtifactTab] = useState<ArtifactTabId>("overview");
@@ -598,10 +605,44 @@ export function AiArchitectConsole() {
       setThreads([initial]);
       setActiveThreadId(initial.id);
     }
-    if (typeof window !== "undefined" && window.innerWidth < 1024) {
-      setSidebarOpen(false);
+    if (typeof window !== "undefined") {
+      setOuterSidebarHidden(window.localStorage.getItem("roleloop_sidebar_hidden") === "1");
+      if (window.innerWidth < 1024) {
+        setSidebarOpen(false);
+      }
     }
   }, []);
+
+  useEffect(() => {
+    const onSidebarState = (event: Event) => {
+      const custom = event as CustomEvent<{ hidden?: boolean }>;
+      if (typeof custom.detail?.hidden === "boolean") {
+        setOuterSidebarHidden(custom.detail.hidden);
+      }
+    };
+    window.addEventListener(SIDEBAR_STATE_EVENT, onSidebarState);
+    return () => window.removeEventListener(SIDEBAR_STATE_EVENT, onSidebarState);
+  }, []);
+
+  const isFocusMode = outerSidebarHidden && !sidebarOpen && !artifactOpen && !artifactExpanded;
+
+  const toggleFocusMode = useCallback(() => {
+    if (isFocusMode) {
+      window.dispatchEvent(
+        new CustomEvent(SET_SIDEBAR_HIDDEN_EVENT, { detail: { hidden: false } })
+      );
+      setSidebarOpen(true);
+      setArtifactOpen(true);
+      setArtifactExpanded(false);
+    } else {
+      window.dispatchEvent(
+        new CustomEvent(SET_SIDEBAR_HIDDEN_EVENT, { detail: { hidden: true } })
+      );
+      setSidebarOpen(false);
+      setArtifactOpen(false);
+      setArtifactExpanded(false);
+    }
+  }, [isFocusMode]);
 
   useEffect(() => {
     if (threads.length > 0) {
@@ -1411,13 +1452,16 @@ export function AiArchitectConsole() {
           </div>
         </div>
 
-        {/* Center: Segmented Toggle (Chat Mode | Blueprint) */}
+        {/* Center: Segmented Toggle (Chat Mode | Overview) */}
         <div className="hidden items-center gap-0.5 rounded-full border border-white/[0.09] bg-[#17171c] p-0.5 lg:flex">
           <button
             type="button"
-            onClick={() => setArtifactExpanded(false)}
+            onClick={() => {
+              setArtifactExpanded(false);
+              setArtifactOpen(true);
+            }}
             className={`gi-press rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer ${
-              !artifactExpanded
+              !artifactExpanded && artifactOpen
                 ? "bg-white text-[#0e0e12]"
                 : "text-[#9ba0b2] hover:text-white"
             }`}
@@ -1426,7 +1470,10 @@ export function AiArchitectConsole() {
           </button>
           <button
             type="button"
-            onClick={() => setArtifactExpanded(true)}
+            onClick={() => {
+              setArtifactOpen(true);
+              setArtifactExpanded(true);
+            }}
             className={`gi-press rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer ${
               artifactExpanded
                 ? "bg-white text-[#0e0e12]"
@@ -1438,10 +1485,67 @@ export function AiArchitectConsole() {
           </button>
         </div>
 
-        {/* Right: Precision Pill + Glass API Key Status Pill */}
+        {/* Right: Focus Mode + Right Panel Toggle + Precision Pill + Key Status */}
         <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={toggleFocusMode}
+            title={
+              isFocusMode
+                ? "Restore side menus and Blueprint panel"
+                : "Hide all side menus and expand main console"
+            }
+            aria-label={isFocusMode ? "Show side menus" : "Hide side menus"}
+            className={`gi-press hidden h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold lg:inline-flex cursor-pointer ${
+              isFocusMode
+                ? "border-[#5a4cf5] bg-gradient-to-r from-[#2f6bff]/25 to-[#5a4cf5]/25 text-white"
+                : "border-white/10 bg-[#18181d] text-[#c7cde0] hover:border-white/25 hover:text-white"
+            }`}
+          >
+            {isFocusMode ? (
+              <>
+                <Minimize2 className="h-3.5 w-3.5 text-[#7ca4ff]" />
+                <span>Show Menus</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-3.5 w-3.5 text-[#7ca4ff]" />
+                <span>Hide Menus</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (artifactExpanded) {
+                setArtifactExpanded(false);
+                setArtifactOpen(false);
+              } else {
+                setArtifactOpen((o) => !o);
+              }
+            }}
+            aria-label={
+              artifactOpen || artifactExpanded
+                ? "Hide Blueprint panel"
+                : "Show Blueprint panel"
+            }
+            title={
+              artifactOpen || artifactExpanded
+                ? "Hide Blueprint Artifact panel"
+                : "Show Blueprint Artifact panel"
+            }
+            className={`gi-press hidden h-8 w-8 items-center justify-center rounded-lg border lg:inline-flex cursor-pointer ${
+              artifactOpen || artifactExpanded
+                ? "border-[#5a4cf5]/55 bg-[#2f6bff]/18 text-[#bfd0ff]"
+                : "border-white/10 bg-[#18181d] text-[#9ba0b2] hover:border-white/25 hover:text-white"
+            }`}
+          >
+            <PanelRight className="h-4 w-4" />
+          </button>
+
           {tier === "architect" && (
-            <span className="hidden h-8 items-center gap-1 rounded-full border border-white/[0.09] bg-[#17171c] px-2.5 text-[10.5px] font-medium text-[#b8c4e8] md:inline-flex">
+            <span className="hidden h-8 items-center gap-1 rounded-full border border-white/[0.09] bg-[#17171c] px-2.5 text-[10.5px] font-medium text-[#b8c4e8] xl:inline-flex">
               <ShieldCheck className="h-3.5 w-3.5 text-[#6094ff]" />
               Strict Accuracy · Temp 0.15
             </span>
@@ -1646,8 +1750,16 @@ export function AiArchitectConsole() {
                 )}
               </div>
             ) : (
-              /* Active Multi-Turn Conversation */
-              <div className="mx-auto max-w-3xl space-y-4">
+              /* Active Multi-Turn Conversation (expands smoothly when side menus are hidden) */
+              <div
+                className={`mx-auto space-y-4 ${
+                  isFocusMode
+                    ? "max-w-6xl"
+                    : !artifactOpen || !sidebarOpen
+                      ? "max-w-5xl"
+                      : "max-w-3xl"
+                }`}
+              >
                 {activeThread.messages.map((msg, idx) => {
                   const isUser = msg.role === "user";
                   const isLastAssistant = !isUser && idx === activeThread.messages.length - 1;
@@ -1759,7 +1871,17 @@ export function AiArchitectConsole() {
           {/* Docked Bottom Composer (only when conversation has started) */}
           {!isEmptyWelcome && (
             <div className="shrink-0 border-t border-white/[0.07] bg-[#0f0f13]/92 p-2.5 backdrop-blur-xl sm:p-3">
-              <div className="mx-auto max-w-3xl">{renderComposer("docked")}</div>
+              <div
+                className={`mx-auto ${
+                  isFocusMode
+                    ? "max-w-6xl"
+                    : !artifactOpen || !sidebarOpen
+                      ? "max-w-5xl"
+                      : "max-w-3xl"
+                }`}
+              >
+                {renderComposer("docked")}
+              </div>
             </div>
           )}
         </section>
@@ -1771,8 +1893,12 @@ export function AiArchitectConsole() {
             artifactExpanded
               ? "flex w-full"
               : mobilePane === "artifact"
-                ? "flex w-full lg:w-[44%] xl:w-[42%]"
-                : "hidden lg:flex lg:w-[44%] xl:w-[42%]"
+                ? artifactOpen
+                  ? "flex w-full lg:w-[44%] xl:w-[42%]"
+                  : "flex w-full lg:hidden"
+                : artifactOpen
+                  ? "hidden lg:flex lg:w-[44%] xl:w-[42%]"
+                  : "hidden"
           }`}
         >
           {/* Artifact Header */}

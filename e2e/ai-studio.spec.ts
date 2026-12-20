@@ -171,6 +171,13 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await expect(page.getByRole("heading", { name: "RoleLoop AI Studio" })).toBeVisible();
   await expect(page.getByText(/Strict Accuracy · Temp 0.15/i)).toBeVisible();
 
+  // Verify Hide Menus hides all side menus & Show Menus restores them cleanly
+  await page.getByRole("button", { name: /^Hide side menus$/i }).click();
+  await expect(page.getByRole("button", { name: /^Show side menus$/i })).toBeVisible();
+  await expect(page.getByRole("complementary", { name: "Blueprint Artifact Inspector" })).toBeHidden();
+  await page.getByRole("button", { name: /^Show side menus$/i }).click();
+  await expect(page.getByRole("complementary", { name: "Blueprint Artifact Inspector" })).toBeVisible();
+
   // 5. Submit prompt & verify Blueprint Artifact tabs populate cleanly (8/8 sections)
   await page.getByRole("button", { name: /Audit Project #1 Architecture/i }).click();
   await expect(page.getByText("8/8 sections")).toBeVisible({ timeout: 15000 });

@@ -39,6 +39,8 @@ import {
 } from "./PersonalAiKeyModal";
 
 const HELP_COPILOT_TOGGLE_EVENT = "roleloop:toggle-help-copilot";
+export const SET_SIDEBAR_HIDDEN_EVENT = "roleloop:set-sidebar-hidden";
+export const SIDEBAR_STATE_EVENT = "roleloop:sidebar-state";
 
 const ContactFormClient = dynamic(
   () => import("../landing/ContactFormClient").then((m) => m.ContactFormClient),
@@ -507,11 +509,29 @@ export function AppShell({
 
   useEffect(() => {
     try {
-      setSidebarHidden(localStorage.getItem("roleloop_sidebar_hidden") === "1");
+      const hidden = localStorage.getItem("roleloop_sidebar_hidden") === "1";
+      setSidebarHidden(hidden);
+      window.dispatchEvent(new CustomEvent(SIDEBAR_STATE_EVENT, { detail: { hidden } }));
     } catch {
       // ignore storage errors
     }
   }, [pathname]);
+
+  useEffect(() => {
+    const onSetHidden = (event: Event) => {
+      const custom = event as CustomEvent<{ hidden?: boolean }>;
+      const next = Boolean(custom.detail?.hidden);
+      setSidebarHidden(next);
+      try {
+        localStorage.setItem("roleloop_sidebar_hidden", next ? "1" : "0");
+      } catch {
+        // ignore storage errors
+      }
+      window.dispatchEvent(new CustomEvent(SIDEBAR_STATE_EVENT, { detail: { hidden: next } }));
+    };
+    window.addEventListener(SET_SIDEBAR_HIDDEN_EVENT, onSetHidden);
+    return () => window.removeEventListener(SET_SIDEBAR_HIDDEN_EVENT, onSetHidden);
+  }, []);
 
   function toggleDesktopSidebar() {
     setSidebarHidden((prev) => {
@@ -521,6 +541,7 @@ export function AppShell({
       } catch {
         // ignore storage errors
       }
+      window.dispatchEvent(new CustomEvent(SIDEBAR_STATE_EVENT, { detail: { hidden: next } }));
       return next;
     });
   }

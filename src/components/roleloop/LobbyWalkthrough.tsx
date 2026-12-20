@@ -46,10 +46,10 @@ export const LEARN_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   {
     id: "learn-topics",
     targetSelector: '[data-tour="learn-topics"]',
-    badge: "1 · All 470+ Lessons",
-    title: "Browse Topics & Zero-Basics Guide",
+    badge: "1 · All 580+ Lessons",
+    title: "Explore Topics & Zero-Basics Guide",
     description:
-      "Tap Browse Topics to jump directly to any module or lesson, or open the Zero-Experience Guide if you are starting programming from day one.",
+      "Tap Explore Topics to jump directly to any module or lesson, or open the Zero-Experience Guide if you are starting programming from day one.",
   },
   {
     id: "learn-selectors",

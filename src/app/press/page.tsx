@@ -17,7 +17,7 @@ const FACT_SHEET = [
   { label: "Domain", value: "https://www.roleloop.in" },
   { label: "Category", value: "Interactive Engineering Workplace Simulator & Career Readiness Platform" },
   { label: "Core Curriculum", value: "125 Projects (100 Core + 25 AI Labs) · 14 IT Team Roles" },
-  { label: "Learning & Prep", value: "454 Visual Lessons · 360 Coding Arena Qs · 40 Timed Exams · 10 Qualifier Mocks" },
+  { label: "Learning & Prep", value: "582 Visual Lessons · 360 Coding Arena Qs · 40 Timed Exams · 10 Qualifier Mocks" },
   { label: "Official LinkedIn", value: "https://www.linkedin.com/company/roleloop" },
   { label: "Official Instagram", value: "https://www.instagram.com/roleloop.in/" },
   { label: "Official YouTube", value: "https://www.youtube.com/@RoleLoop" },
@@ -59,7 +59,7 @@ export default function PressPage() {
             <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)] leading-relaxed">
               RoleLoop is an interactive software engineering workplace simulator that trains students
               and early-career engineers through realistic cross-functional sprints across 14 industry
-              roles, 100 multi-sprint projects, an animated 414-lesson Visual Learning Studio, and a
+              roles, 125 multi-sprint projects, an animated 582-lesson Visual Learning Studio, and a
               browser-native coding playground—converting completed engineering work into verifiable
               recruiter proof of work.
             </p>

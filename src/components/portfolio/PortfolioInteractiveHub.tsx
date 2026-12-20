@@ -590,7 +590,7 @@ export function PortfolioInteractiveHub({
                 14-Role Real-World Rotation Matrix
               </h3>
               <p className="text-xs text-[var(--ink-2)] mt-0.5">
-                Shows all company seats covered or queued across the 100-project curriculum.
+                Shows all company seats covered or queued across the 125-project curriculum.
               </p>
             </div>
             <span className="inline-flex items-center rounded-full bg-[#4F46E5]/10 dark:bg-[#6366F1]/20 px-3 py-1 font-mono text-xs font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
@@ -1014,7 +1014,7 @@ export function PortfolioInteractiveHub({
               </p>
             </div>
             <Link
-              href="/workspace?tab=interview"
+              href="/interviews"
               className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm no-underline transition-colors"
             >
               <Sparkles className="h-3.5 w-3.5" />

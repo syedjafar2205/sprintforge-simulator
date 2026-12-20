@@ -70,7 +70,7 @@ export default function OpenGraphImage() {
               fontWeight: 800,
             }}
           >
-            350+ Visual Lessons
+            580+ Visual Lessons
           </div>
           <div
             style={{

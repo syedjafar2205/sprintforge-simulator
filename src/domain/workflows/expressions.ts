@@ -1,6 +1,14 @@
 import { CronExpressionParser } from "cron-parser";
 
-const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const FORBIDDEN_KEYS = new Set([
+  "__proto__",
+  "constructor",
+  "prototype",
+  "__defineGetter__",
+  "__defineSetter__",
+  "__lookupGetter__",
+  "__lookupSetter__",
+]);
 
 function readPath(obj: unknown, dotPath: string): unknown {
   const parts = dotPath
@@ -18,6 +26,9 @@ function readPath(obj: unknown, dotPath: string): unknown {
       continue;
     }
     if (typeof cur === "object") {
+      if (!Object.prototype.hasOwnProperty.call(cur, part)) {
+        return undefined;
+      }
       cur = (cur as Record<string, unknown>)[part];
       continue;
     }
@@ -90,7 +101,7 @@ export function resolveExpressionOperand(
   if (trimmed === "true") return true;
   if (trimmed === "false") return false;
   if (trimmed === "null") return null;
-  if (trimmed !== "" && !Number.isNaN(Number(trimmed))) return Number(trimmed);
+  if (/^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(trimmed)) return Number(trimmed);
   return trimmed;
 }
 
@@ -121,10 +132,38 @@ export function evaluateConditionExpr(
       return String(left ?? "")
         .toLowerCase()
         .includes(String(right ?? "").toLowerCase());
-    case "gt":
-      return Number(left) > Number(right);
-    case "lt":
-      return Number(left) < Number(right);
+    case "gt": {
+      if (
+        left === null ||
+        left === undefined ||
+        left === "" ||
+        right === null ||
+        right === undefined ||
+        right === ""
+      ) {
+        return false;
+      }
+      const l = Number(left);
+      const r = Number(right);
+      if (Number.isNaN(l) || Number.isNaN(r)) return false;
+      return l > r;
+    }
+    case "lt": {
+      if (
+        left === null ||
+        left === undefined ||
+        left === "" ||
+        right === null ||
+        right === undefined ||
+        right === ""
+      ) {
+        return false;
+      }
+      const l = Number(left);
+      const r = Number(right);
+      if (Number.isNaN(l) || Number.isNaN(r)) return false;
+      return l < r;
+    }
     default:
       return false;
   }
@@ -160,56 +199,73 @@ function isPrivateOrReservedIpv4(ip: string): boolean {
   return false;
 }
 
+function expandIpv6Hextets(rawIp: string): number[] | null {
+  let ip = rawIp.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
+  if (!ip.includes(":")) return null;
+
+  const lastColon = ip.lastIndexOf(":");
+  const tail = ip.slice(lastColon + 1);
+  if (tail.includes(".")) {
+    const octets = parseIpv4Octets(tail);
+    if (!octets) return null;
+    const hi = ((octets[0] << 8) | octets[1]).toString(16);
+    const lo = ((octets[2] << 8) | octets[3]).toString(16);
+    ip = `${ip.slice(0, lastColon + 1)}${hi}:${lo}`;
+  }
+
+  const halves = ip.split("::");
+  if (halves.length > 2) return null;
+
+  const leftParts = halves[0] ? halves[0].split(":") : [];
+  const rightParts = halves.length === 2 && halves[1] ? halves[1].split(":") : [];
+
+  let rawGroups: string[];
+  if (halves.length === 2) {
+    const missing = 8 - (leftParts.length + rightParts.length);
+    if (missing < 0) return null;
+    rawGroups = [...leftParts, ...Array<string>(missing).fill("0"), ...rightParts];
+  } else {
+    if (leftParts.length !== 8) return null;
+    rawGroups = leftParts;
+  }
+
+  const hextets: number[] = [];
+  for (const g of rawGroups) {
+    if (!/^[0-9a-f]{1,4}$/.test(g)) return null;
+    hextets.push(parseInt(g, 16));
+  }
+  return hextets;
+}
+
 function isPrivateOrReservedIpv6(rawIp: string): boolean {
   const ip = rawIp.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
   if (!ip.includes(":")) return false;
 
-  // Unspecified & loopback
-  if (ip === "::" || ip === "::1") return true;
+  const h = expandIpv6Hextets(ip);
+  if (!h) return true; // Fail closed on malformed IPv6 literals
 
-  // IPv4-mapped / IPv4-compatible / NAT64 / 6to4 / documentation / discard IPv6 addresses
-  if (
-    ip.startsWith("::ffff:") ||
-    ip.startsWith("0:0:0:0:0:ffff:") ||
-    ip.startsWith("0000:0000:0000:0000:0000:ffff:") ||
-    ip.startsWith("64:ff9b:") ||
-    ip.startsWith("100::") ||
-    ip.startsWith("0100:") ||
-    ip.startsWith("2002:") ||
-    ip.startsWith("2001:db8:") ||
-    ip.startsWith("2001:0db8:")
-  ) {
-    return true;
-  }
+  const [h0, h1, h2, h3, h4, h5] = h;
 
-  // Block deprecated IPv4-compatible addresses (::/96, e.g. ::7f00:1, ::a9fe:a9fe, ::127.0.0.1)
-  if (ip.startsWith("::")) {
-    const tail = ip.slice(2);
-    if (!tail || !tail.includes(":") || /^[0-9a-f]{1,4}:[0-9a-f]{1,4}$/.test(tail)) {
-      return true;
-    }
-  }
-
-  // Check if all groups are zero or loopback (0:0:...:0 or 0:0:...:1)
-  const cleanHexGroups = ip.split(":").filter((g) => g.length > 0);
-  if (cleanHexGroups.length === 0) return true;
-  if (cleanHexGroups.every((g) => /^0+$/.test(g))) return true;
-  if (
-    cleanHexGroups.slice(0, -1).every((g) => /^0+$/.test(g)) &&
-    /^0*1$/.test(cleanHexGroups[cleanHexGroups.length - 1]) &&
-    (ip.startsWith("::") || ip.startsWith("0:"))
-  ) {
-    return true;
-  }
-
-  // First hextet checks for ULA (fc00::/7), link-local (fe80::/10), multicast (ff00::/8)
-  const firstSegment = ip.split(":")[0];
-  if (firstSegment && /^[0-9a-f]{1,4}$/.test(firstSegment)) {
-    const first = parseInt(firstSegment, 16);
-    if ((first & 0xfe00) === 0xfc00) return true; // fc00::/7 (fc00..fdff)
-    if ((first & 0xffc0) === 0xfe80) return true; // fe80::/10 (fe80..febf)
-    if ((first & 0xff00) === 0xff00) return true; // ff00::/8 (multicast)
-  }
+  // ::/96 (unspecified ::, loopback ::1, deprecated IPv4-compatible incl. 0:0:0:0:0:0:7f00:1)
+  if (h0 === 0 && h1 === 0 && h2 === 0 && h3 === 0 && h4 === 0 && h5 === 0) return true;
+  // ::ffff:0:0/96 (IPv4-mapped)
+  if (h0 === 0 && h1 === 0 && h2 === 0 && h3 === 0 && h4 === 0 && h5 === 0xffff) return true;
+  // 64:ff9b::/96 (NAT64 well-known)
+  if (h0 === 0x0064 && h1 === 0xff9b && h2 === 0 && h3 === 0 && h4 === 0 && h5 === 0) return true;
+  // 100::/64 (discard-only)
+  if (h0 === 0x0100 && h1 === 0 && h2 === 0 && h3 === 0) return true;
+  // 2001:db8::/32 (documentation)
+  if (h0 === 0x2001 && h1 === 0x0db8) return true;
+  // 2002::/16 (6to4)
+  if (h0 === 0x2002) return true;
+  // fc00::/7 (ULA)
+  if ((h0 & 0xfe00) === 0xfc00) return true;
+  // fe80::/10 (link-local)
+  if ((h0 & 0xffc0) === 0xfe80) return true;
+  // fec0::/10 (deprecated site-local)
+  if ((h0 & 0xffc0) === 0xfec0) return true;
+  // ff00::/8 (multicast)
+  if ((h0 & 0xff00) === 0xff00) return true;
 
   return false;
 }
@@ -247,7 +303,7 @@ export function assertSafePublicTargetUrl(rawUrl: string): URL {
   if (parsed.username || parsed.password) {
     throw new Error("Embedded URL credentials are not permitted.");
   }
-  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
   if (
     !host ||
     host === "localhost" ||
@@ -267,7 +323,7 @@ export function assertSafePublicTargetUrl(rawUrl: string): URL {
  */
 export async function assertSafePublicTargetUrlWithDns(rawUrl: string): Promise<URL> {
   const parsed = assertSafePublicTargetUrl(rawUrl);
-  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "").replace(/\.+$/, "");
   if (isIpLiteral(host)) {
     return parsed;
   }

@@ -969,8 +969,8 @@ export function VisualStudioShell({
             <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
               Your 5-Day Free Starter account includes Project 1 Sprint Simulator
               plus Track 1 Visual SQL (57 lessons) and the Browser IDE (`Java, Python, JS/TS, SQL, HTML`). Upgrade to
-              RoleLoop Pro from <strong>₹199/mo</strong> to unlock all {TOTAL_VISUAL_LESSONS + 40} visual lessons
-              (including 40 AI &amp; Agentic AI + 16 Core CS OS/DBMS/CN/OOPs), 360 Coding Arena challenges, 40 exams &amp; 125
+              RoleLoop Pro from <strong>₹199/mo</strong> to unlock all 724 unique visual lessons
+              ({TOTAL_VISUAL_LESSONS} across {VISUAL_TRACK_CATALOG.length} tracks + 142 additional AI Academy lessons, incl. 17 Core CS OS/DBMS/CN/OOPs), 360 Coding Arena challenges, 40 exams &amp; 125
               projects.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
@@ -1353,7 +1353,7 @@ export function VisualStudioShell({
         {!fullHubAllowed && trackId !== "sql" ? (
           <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-6 sm:p-8 shadow-[var(--sh-md)] space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <Mark color="surface">Track 1 (SQL DB) Starter · Tracks 2–13 are Pro</Mark>
+              <Mark color="surface">Track 1 (SQL DB) Starter · Tracks 2–18 are Pro</Mark>
               <span className="inline-flex items-center rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-black text-[var(--ink-2)]">
                 ₹199/mo
               </span>
@@ -1362,11 +1362,11 @@ export function VisualStudioShell({
               Unlock {activeMeta.name} ({activeMeta.lessonCount} Visual Lessons) with RoleLoop Pro
             </h2>
             <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
-              Upgrade to RoleLoop Pro for <strong>₹199/mo</strong> to unlock Java, Python, System Design, Core CS (OS/DBMS/CN/OOPs) &amp; all 13 Visual Tracks.
+              Upgrade to RoleLoop Pro for <strong>₹199/mo</strong> to unlock Java, Python, System Design, Core CS (OS/DBMS/CN/OOPs) &amp; all 18 Visual Tracks.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <a href="/pricing?upgrade=pro" className="btn btn-primary press">
-                Unlock All 13 Tracks for ₹199/mo →
+                Unlock All 18 Tracks for ₹199/mo →
               </a>
               <Button
                 type="button"

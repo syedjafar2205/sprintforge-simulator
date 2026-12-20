@@ -318,7 +318,7 @@ const SLIDES: GuideSlide[] = [
         code: "Sender: {{trigger.body.ProfileName}} ({{trigger.body.From}})\nMessage: {{trigger.body.Body}}",
       },
       {
-        label: "WhatsApp Reply Output JSON (Replace <AGENT_ID> with your AI node id)",
+        label: "WhatsApp Reply Output JSON (Replace agent_1 with your AI node id)",
         code: '{\n  "ok": true,\n  "channel": "whatsapp",\n  "to": "{{trigger.body.From}}",\n  "reply": "{{agent_1.output.text}}"\n}',
       },
     ],

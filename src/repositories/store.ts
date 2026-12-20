@@ -1305,7 +1305,7 @@ export function submitStudentDailyTask(
     }
     if (plan.trialExpired) {
       throw new Error(
-        "Your 5-day Free Starter trial has ended. Upgrade to RoleLoop Pro (₹199/mo) at /pricing to unlock all 125 projects, 454 Visual Lessons, 360 Coding Arena Qs & 40 Exams."
+        "Your 5-day Free Starter trial has ended. Upgrade to RoleLoop Pro (₹199/mo) at /pricing to unlock all 125 projects, 582 Visual Lessons, 360 Coding Arena Qs & 40 Exams."
       );
     }
   }
@@ -1320,7 +1320,7 @@ export function submitStudentDailyTask(
         targetTask.calendarDay > MAX_FREE_TRIAL_DAYS_PROJECT1)
     ) {
       throw new Error(
-        "Your 5-Day Free Starter covers the first 5 days of Project 1. Upgrade to RoleLoop Pro (₹199/mo) to unlock Day 6–14 and all 100 projects."
+        "Your 5-Day Free Starter covers the first 5 days of Project 1. Upgrade to RoleLoop Pro (₹199/mo) to unlock Day 6–14 and all 125 projects."
       );
     }
   }
@@ -4400,7 +4400,7 @@ export function activateStudentFreeTrial(
     "5-Day Free Starter Activated",
     campusExempt
       ? `Campus Event Code ${trimmedCampusCode.toUpperCase()} verified! Track 1 Visual Lessons + Project 1 (Days 1–5) are unlocked.`
-      : "Track 1 Visual Lessons + Project 1 (Days 1–5) are unlocked. Upgrade to RoleLoop Pro (₹199/mo) anytime for all 12 tracks & 100 projects."
+      : "Track 1 Visual Lessons + Project 1 (Days 1–5) are unlocked. Upgrade to RoleLoop Pro (₹199/mo) anytime for all 18 tracks & 125 projects."
   );
   persistStateIfLocal(state);
   return user;
@@ -4483,7 +4483,7 @@ export function activateStudentProSubscription(input: {
       : safeDurationDays >= 90
         ? "RoleLoop 3-Month Placement Sprint Activated ✓"
         : "RoleLoop Pro Activated (₹199/mo) ✓",
-    "All 125 Projects & AI Live Labs, 14 Roles, 470 Visual Lessons, 360 Coding Arena Qs, Company Tools Lab & 40 Coding Exams are now unlocked!"
+    "All 125 Projects & AI Live Labs, 14 Roles, 582 Visual Lessons across 18 Tracks (+ 142 Additional AI Academy Lessons), 360 Coding Arena Qs, Company Tools Lab & 40 Coding Exams are now unlocked!"
   );
   persistStateIfLocal(state);
   return user;

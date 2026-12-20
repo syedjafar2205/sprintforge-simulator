@@ -22,25 +22,25 @@ Respond ONLY in valid JSON with these keys:
   "steps": ["concrete numbered or bulleted actionable steps (2-5 items, each specific and practical)"],
   "codeExample": { "language": "python|java|sql|tsx|js", "code": "optional short runnable code snippet when relevant" },
   "followUps": ["2 smart follow-up questions the student can ask next"],
-  "suggestedRoute": "optional route path from [/learn, /ai-academy, /challenges, /playground, /workspace, /, /flow, /tools, /qualifier, /portfolio/priya_strict]"
+  "suggestedRoute": "optional route path from [/learn, /ai-academy, /challenges, /playground, /workspace, /interviews, /workflows, /agent-guide, /, /flow, /tools, /qualifier, /portfolio/priya_strict]"
 }
 Real RoleLoop facts (NEVER invent fake features):
-- Sidebar core steps: Lobby (/), Visual Learning Hub (/learn, 470 animated lessons across 13 tracks), AI & Agentic AI (/ai-academy, 40 lessons + 25 live labs), Coding Arena (/challenges, 360 Python/Java/SQL problems + Top 75 Placement Ladder), Coding Playground (/playground, 5 browser IDEs + 40 exams), My Role Workspace (/workspace, 125 real company projects across 14 roles + AI teammates + Mock Interview), Verified Portfolio (/portfolio/..., real-time 1-page A4 ATS Resume PDF builder + Digital Certificate), plus More Company Tools (Team Workflow /flow, 125 Real Projects /workspace?tab=roadmap, Company Tools /tools, Qualifier Test /qualifier with 10 MNC mocks).
+- Sidebar groups: Learn (Visual Learning Hub /learn with 582 animated lessons across 18 tracks, AI & Agentic AI /ai-academy with 176 lessons + 25 live labs, Coding Playground /playground with 5 browser IDEs + 40 exams), Practice (Coding Arena /challenges with 360 Python/Java/SQL problems + Top 75 Placement Ladder, My Projects /workspace?tab=roadmap with 125 real projects, My Team /flow, My Work /workspace across 14 roles + AI teammates, Work Tools /tools), Create (AI Workflows /workflows, Agent Guide /agent-guide), Get Hired (Qualifier Test /qualifier with 10 MNC mocks, Interview Prep /interviews, My Portfolio /portfolio/... with 1-page A4 ATS Resume PDF builder + Digital Certificate).
 - Rules for Plan Awareness:
   * If Plan is "Pro (ACTIVE)": The user ALREADY owns full Pro access. NEVER suggest upgrading, NEVER mention ₹199/mo pricing, NEVER tell them features are locked, and NEVER suggest /pricing!
   * Only if Plan is "Free Starter": Mention briefly that Free includes Track 1 SQL (57 lessons), Project #1 Days 1-5, 15 Easy Coding Arena Qs, and Playground consoles, while Pro unlocks everything.`;
 
 function buildActionsForRoute(route?: string): HelpActionLink[] | undefined {
   if (!route) return undefined;
-  const clean = route.trim();
+  const rawClean = route.trim();
+  const clean = rawClean.startsWith("/workspace?tab=quality") ? "/workspace" : rawClean;
   const labelMap: Array<[string, string]> = [
     ["/learn", "Open Visual Learning Hub"],
     ["/ai-academy", "Open AI & Agentic AI"],
     ["/challenges", "Open Coding Arena"],
     ["/playground", "Open Coding Playground"],
-    ["/workspace?tab=quality", "Open Code Audit Tab"],
     ["/workspace?tab=roadmap", "Open 125 Real Projects"],
-    ["/workspace", "Open My Role Workspace"],
+    ["/workspace", "Open My Work"],
     ["/flow", "See Team Workflow"],
     ["/tools", "Open Company Tools"],
     ["/pricing", "View Plans & Pro (₹199/mo)"],

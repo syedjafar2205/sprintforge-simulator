@@ -18,9 +18,12 @@ export function buildPortfolioShareUrl(
   username: string,
   baseUrl = "https://www.roleloop.in"
 ): string {
-  const cleanUser = encodeURIComponent(username.trim() || "priya_strict");
+  const trimmedUser = username.trim();
   const cleanBase = baseUrl.replace(/\/+$/, "");
-  return `${cleanBase}/portfolio/${cleanUser}`;
+  if (!trimmedUser) {
+    return `${cleanBase}/portfolio`;
+  }
+  return `${cleanBase}/portfolio/${encodeURIComponent(trimmedUser)}`;
 }
 
 export function buildLinkedInShareUrl(ctx: PortfolioShareContext): string {
@@ -55,12 +58,16 @@ export function buildGitHubBundleFiles(ctx: PortfolioShareContext): Record<strin
     )
     .join("\n");
 
+  const escapedProj = cleanProj
+    .replace(/[\r\n]+/g, " ")
+    .replace(/([\\"`$])/g, "\\$1");
+
   const readme = [
     `# ${cleanProj} — Verified Engineering Proof`,
     "",
     `**Engineer:** ${cleanName} (\`@${ctx.username}\`)`,
-    typeof ctx.atsScore === "number" ? `**RoleLoop Verified ATS Score:** ${ctx.atsScore}/100` : "",
-    ctx.verificationHash ? `**Verification Hash:** \`${ctx.verificationHash}\`` : "",
+    typeof ctx.atsScore === "number" ? `**RoleLoop Verified ATS Score:** ${ctx.atsScore}/100` : null,
+    ctx.verificationHash ? `**Verification Hash:** \`${ctx.verificationHash}\`` : null,
     `**Public Proof URL:** ${url}`,
     "",
     "## Verified Engineering Highlights",
@@ -70,13 +77,13 @@ export function buildGitHubBundleFiles(ctx: PortfolioShareContext): Record<strin
     "```bash",
     "git init",
     "git add .",
-    `git commit -m "feat: add verified RoleLoop engineering proof for ${cleanProj}"`,
+    `git commit -m "feat: add verified RoleLoop engineering proof for ${escapedProj}"`,
     "git branch -M main",
     "git remote add origin <YOUR_GITHUB_REPO_URL>",
     "git push -u origin main",
     "```",
   ]
-    .filter(Boolean)
+    .filter((l): l is string => l !== null)
     .join("\n");
 
   const proofJson = JSON.stringify(
@@ -98,6 +105,6 @@ export function buildGitHubBundleFiles(ctx: PortfolioShareContext): Record<strin
     "README.md": readme,
     "VERIFIED_PROOF.json": proofJson,
     "deliverables/SUMMARY.md":
-      deliverables || "# Sprint Deliverables\n\nAll sprint deliverables passed automated checks.\n",
+      deliverables || "# Sprint Deliverables\n\nNo sprint deliverables recorded yet.\n",
   };
 }

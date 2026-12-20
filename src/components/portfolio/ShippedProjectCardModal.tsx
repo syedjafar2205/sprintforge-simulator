@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Award, Check, Copy, Download, Share2, Sparkles, X } from "lucide-react";
 import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
 import { buildLinkedInShareUrl } from "../../domain/portfolio-share";
+import { getDetailedProjectSpec } from "../../domain/projects-100";
 import {
   buildProofCardCaption,
   buildWhatsAppProofUrl,
@@ -179,36 +180,48 @@ export function ShippedProjectCardModal({
           </Link>
         </div>
 
-        {!hasProAccess && (
-          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)]/35 p-3.5 space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink)] bg-[var(--surface)] border border-[var(--ink)] px-2 py-0.5 rounded-[var(--r-sm)]">
-                Up Next · 30-Day Placement Track
-              </span>
-              <span className="font-mono text-[10px] font-extrabold text-[var(--ink-2)]">
-                ~₹50 per shipped project
-              </span>
-            </div>
-            <div>
-              <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)]">
-                Project #{projectNumber + 1}: FinTrack UPI Wallet &amp; Ledger Guard
-              </p>
-              <p className="text-[11px] font-medium text-[var(--ink-2)] mt-0.5">
-                Build real-time payment idempotency, balance locking &amp; SQL transaction audits, plus unlock all 12 Visual Tracks and 40 timed exams.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-              <div className="flex flex-wrap gap-1.5 font-mono text-[10px] font-bold">
-                <span className="rounded border border-[var(--ink)] bg-[var(--surface)] px-1.5 py-0.5">UPI Locks</span>
-                <span className="rounded border border-[var(--ink)] bg-[var(--surface)] px-1.5 py-0.5">SQL Audit</span>
-                <span className="rounded border border-[var(--ink)] bg-[var(--surface)] px-1.5 py-0.5">Projects 2–125</span>
+        {!hasProAccess && (() => {
+          const hasNextProject = projectNumber < 125;
+          const nextProject = hasNextProject
+            ? getDetailedProjectSpec(projectNumber + 1)
+            : null;
+          return (
+            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)]/35 p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink)] bg-[var(--surface)] border border-[var(--ink)] px-2 py-0.5 rounded-[var(--r-sm)]">
+                  Up Next · 30-Day Placement Track
+                </span>
+                <span className="font-mono text-[10px] font-extrabold text-[var(--ink-2)]">
+                  ~₹50 per shipped project
+                </span>
               </div>
-              <Link href="/pricing?upgrade=pro" className="btn btn-primary press !h-8 text-xs shrink-0">
-                Start Project #{projectNumber + 1} on Pro (₹199/mo) →
-              </Link>
+              <div>
+                <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)]">
+                  {nextProject
+                    ? `Project #${nextProject.projectNumber}: ${nextProject.name}`
+                    : "Unlock All 125 Projects & 18 Visual Tracks"}
+                </p>
+                <p className="text-[11px] font-medium text-[var(--ink-2)] mt-0.5">
+                  {nextProject
+                    ? `${nextProject.subtitle} — plus unlock all 18 Visual Tracks and 40 timed exams.`
+                    : "Unlock all 125 projects, 18 Visual Tracks, and 40 timed exams with RoleLoop Pro."}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <div className="flex flex-wrap gap-1.5 font-mono text-[10px] font-bold">
+                  <span className="rounded border border-[var(--ink)] bg-[var(--surface)] px-1.5 py-0.5">18 Visual Tracks</span>
+                  <span className="rounded border border-[var(--ink)] bg-[var(--surface)] px-1.5 py-0.5">40 Timed Exams</span>
+                  <span className="rounded border border-[var(--ink)] bg-[var(--surface)] px-1.5 py-0.5">Projects 2–125</span>
+                </div>
+                <Link href="/pricing?upgrade=pro" className="btn btn-primary press !h-8 text-xs shrink-0">
+                  {nextProject
+                    ? `Start Project #${nextProject.projectNumber} on Pro (₹199/mo) →`
+                    : "Unlock RoleLoop Pro (₹199/mo) →"}
+                </Link>
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
     </div>
   );

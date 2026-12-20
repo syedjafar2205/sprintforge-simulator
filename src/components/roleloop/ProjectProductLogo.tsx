@@ -84,7 +84,7 @@ export function resolveProjectArchetype(
     return "health";
   }
   if (
-    /\b(fraud|risk|shieldml|veripay|deepfake|phish|bot|abuse|firewall|jailbreak|ssrf|breach|canary|telemetry|secretsweep|cloudwaste)\b/.test(
+    /\b(fraud|risk|mlfraud|veripay|deepfake|phish|bot|abuse|firewall|jailbreak|ssrf|breach|canary|telemetry|secretsweep|cloudwaste)\b/.test(
       hay
     )
   ) {

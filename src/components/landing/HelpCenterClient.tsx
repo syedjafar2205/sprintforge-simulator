@@ -31,7 +31,7 @@ const HELP_ITEMS: HelpItem[] = [
     category: "Billing & Plans",
     question: "What is included in the 5-Day Free Trial vs RoleLoop Pro?",
     answer:
-      "The 5-Day Free Starter unlocks Project 1, Track 1 Visual SQL (57 lessons), 4 AI Academy lessons, 15 Easy Coding Arena challenges, and the Browser IDE. RoleLoop Pro unlocks all 125 projects & AI labs, full 14-role rotation, 454 Visual Lessons, all 360 Coding Arena Qs, 40 timed exams, 10 Qualifier Mocks, Company Tools Lab, mock interviews, and public recruiter portfolio proof.",
+      "The 5-Day Free Starter unlocks Project 1, Track 1 Visual SQL (57 lessons), 5 free AI Academy lessons (4 Starter + 1 Visual Story), 15 Easy Coding Arena challenges, and the Browser IDE. RoleLoop Pro unlocks all 125 projects & AI labs, full 14-role rotation, 582 Visual Lessons across 18 tracks (+ 142 additional AI Academy lessons), all 360 Coding Arena Qs, 40 timed exams, 10 Qualifier Mocks, Company Tools Lab, mock interviews, and public recruiter portfolio proof.",
   },
   {
     id: "trial-expired",
@@ -52,7 +52,7 @@ const HELP_ITEMS: HelpItem[] = [
     category: "Learning & IDE",
     question: "Where can I run Java, Python, SQL, and Coding Exams?",
     answer:
-      "Open Coding Playground from the workspace sidebar or top navigation, then use the classic dropdown selectors to switch between Console Runtimes, Timed Coding Exams (40 audits), and Interview Coding Qs (120 challenges).",
+      "Open Coding Playground from the workspace sidebar or top navigation, then use the classic dropdown selectors to switch between Console Runtimes, Timed Coding Exams (40 audits), and Interview Coding Qs (360 challenges).",
   },
   {
     id: "campus-access",

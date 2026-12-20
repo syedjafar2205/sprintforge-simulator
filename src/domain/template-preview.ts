@@ -78,8 +78,25 @@ export function createElement(type, props, ...children) {
   return { type, props: merged };
 }
 
-const compHookStore = new WeakMap();
-function renderVNode(vnode) {
+const compHookStore = new Map();
+const compFnIds = new WeakMap();
+let nextCompFnId = 1;
+let renderedHookKeys = null;
+function getFnId(fn) {
+  let id = compFnIds.get(fn);
+  if (!id) {
+    id = nextCompFnId++;
+    compFnIds.set(fn, id);
+  }
+  return id;
+}
+function getChildPath(parentPath, ch, idx) {
+  if (ch && typeof ch === "object" && ch.props && ch.props.key !== undefined && ch.props.key !== null) {
+    return parentPath + "/k:" + String(ch.props.key);
+  }
+  return parentPath + "/" + idx;
+}
+function renderVNode(vnode, path = "root") {
   if (vnode === null || vnode === undefined || typeof vnode === "boolean") {
     return document.createTextNode("");
   }
@@ -88,21 +105,26 @@ function renderVNode(vnode) {
   }
   if (Array.isArray(vnode)) {
     const frag = document.createDocumentFragment();
-    for (const ch of flatten(vnode)) frag.appendChild(renderVNode(ch));
+    const flat = flatten(vnode);
+    for (let i = 0; i < flat.length; i++) {
+      frag.appendChild(renderVNode(flat[i], getChildPath(path, flat[i], i)));
+    }
     return frag;
   }
   if (vnode.type === Fragment) {
     const frag = document.createDocumentFragment();
-    for (const ch of vnode.props.children || []) frag.appendChild(renderVNode(ch));
+    const children = vnode.props.children || [];
+    for (let i = 0; i < children.length; i++) {
+      frag.appendChild(renderVNode(children[i], getChildPath(path, children[i], i)));
+    }
     return frag;
   }
   if (typeof vnode.type === "function") {
     const fn = vnode.type;
-    let hooks = [];
-    if (fn === rootComponent) {
-      if (!compHookStore.has(fn)) compHookStore.set(fn, []);
-      hooks = compHookStore.get(fn);
-    }
+    const hookKey = path + "::" + getFnId(fn);
+    if (!compHookStore.has(hookKey)) compHookStore.set(hookKey, []);
+    const hooks = compHookStore.get(hookKey);
+    if (renderedHookKeys) renderedHookKeys.add(hookKey);
     const prevH = currentHooks;
     const prevC = hookCursor;
     currentHooks = hooks;
@@ -114,7 +136,7 @@ function renderVNode(vnode) {
       currentHooks = prevH;
       hookCursor = prevC;
     }
-    return renderVNode(out);
+    return renderVNode(out, hookKey);
   }
 
   const el = document.createElement(String(vnode.type));
@@ -144,8 +166,9 @@ function renderVNode(vnode) {
       el.setAttribute(k, String(v));
     }
   }
-  for (const ch of props.children || []) {
-    el.appendChild(renderVNode(ch));
+  const children = props.children || [];
+  for (let i = 0; i < children.length; i++) {
+    el.appendChild(renderVNode(children[i], getChildPath(path, children[i], i)));
   }
   return el;
 }
@@ -153,19 +176,58 @@ function renderVNode(vnode) {
 function rerender() {
   if (!rootComponent || !rootContainer) return;
   const active = document.activeElement;
-  const activeId = active && active.getAttribute ? active.getAttribute("data-rl-key") || active.tagName : null;
+  const activeTag = active && active.tagName ? active.tagName.toUpperCase() : null;
+  const activeKey = active && active.getAttribute ? active.getAttribute("data-rl-key") : null;
+  let activeIdx = -1;
+  if (activeTag && (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT")) {
+    const candidates = rootContainer.querySelectorAll(activeTag.toLowerCase());
+    for (let i = 0; i < candidates.length; i++) {
+      if (candidates[i] === active) {
+        activeIdx = i;
+        break;
+      }
+    }
+  }
   const selStart = active && "selectionStart" in active ? active.selectionStart : null;
   pendingEffects = [];
-  const dom = renderVNode(createElement(rootComponent, {}));
+  renderedHookKeys = new Set();
+  const dom = renderVNode(createElement(rootComponent, {}), "root");
+  for (const [key, hooks] of compHookStore.entries()) {
+    if (!renderedHookKeys.has(key)) {
+      for (const h of hooks) {
+        if (h && typeof h.cleanup === "function") {
+          try { h.cleanup(); } catch {}
+        }
+      }
+      compHookStore.delete(key);
+    }
+  }
+  renderedHookKeys = null;
   rootContainer.innerHTML = "";
   rootContainer.appendChild(dom);
-  if (activeId === "INPUT" || activeId === "TEXTAREA") {
-    const nextInput = rootContainer.querySelector(activeId.toLowerCase());
-    if (nextInput && nextInput.focus) {
-      nextInput.focus();
-      if (selStart !== null && nextInput.setSelectionRange) {
-        try { nextInput.setSelectionRange(selStart, selStart); } catch {}
+  let nextFocus = null;
+  if (activeKey) {
+    const keyed = rootContainer.querySelectorAll("[data-rl-key]");
+    for (let i = 0; i < keyed.length; i++) {
+      if (keyed[i].getAttribute("data-rl-key") === activeKey) {
+        nextFocus = keyed[i];
+        break;
       }
+    }
+  }
+  if (
+    !nextFocus &&
+    activeTag &&
+    (activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT") &&
+    activeIdx >= 0
+  ) {
+    const nextCandidates = rootContainer.querySelectorAll(activeTag.toLowerCase());
+    nextFocus = nextCandidates[activeIdx] || null;
+  }
+  if (nextFocus && nextFocus.focus) {
+    nextFocus.focus();
+    if (selStart !== null && nextFocus.setSelectionRange) {
+      try { nextFocus.setSelectionRange(selStart, selStart); } catch {}
     }
   }
   for (const eff of pendingEffects) eff();
@@ -191,7 +253,7 @@ export default {
  * Generates an interactive sandboxed srcdoc from an esbuild-bundled IIFE React script.
  */
 export function buildReactBundleSrcdoc(compiledBundleJs: string, extraCss = ""): string {
-  const safeJs = compiledBundleJs.replace(/<\/script>/gi, "<\\/script>");
+  const safeJs = compiledBundleJs.replace(/<\/script(?=[\s/>])/gi, "<\\/script");
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -311,7 +373,20 @@ export function buildCombinedHtmlSrcdoc(
 
   const baseHtml = htmlFile?.content ?? "<div>Empty HTML</div>";
   if (/^<!doctype html|<html[\s>]/i.test(baseHtml.trim())) {
-    return buildUiPreviewSrcdoc(baseHtml);
+    let fullHtml = baseHtml;
+    if (cssBlocks) {
+      const styleTag = `<style>\n${cssBlocks}\n</style>\n`;
+      fullHtml = /<\/head>/i.test(fullHtml)
+        ? fullHtml.replace(/<\/head>/i, () => `${styleTag}</head>`)
+        : `${styleTag}${fullHtml}`;
+    }
+    if (jsBlocks) {
+      const scriptTag = `<script>\n${jsBlocks}\n</script>\n`;
+      fullHtml = /<\/body>/i.test(fullHtml)
+        ? fullHtml.replace(/<\/body>/i, () => `${scriptTag}</body>`)
+        : `${fullHtml}\n${scriptTag}`;
+    }
+    return buildUiPreviewSrcdoc(fullHtml);
   }
 
   const combined = `${cssBlocks ? `<style>\n${cssBlocks}\n</style>\n` : ""}${baseHtml}${jsBlocks ? `\n<script>\n${jsBlocks}\n</script>` : ""}`;

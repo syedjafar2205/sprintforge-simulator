@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 const METRICS = [
   { value: "125", label: "Real-World Projects", note: "100 Core + 25 Live AI Labs" },
   { value: "14", label: "Engineering Team Roles", note: "BA, Design, Dev, QA & Ops" },
-  { value: "430", label: "Visual Learning Lessons", note: "13 Interactive Tech Tracks (incl. Core CS)" },
+  { value: "582", label: "Visual Learning Lessons", note: "18 Interactive Tech Tracks (incl. Core CS)" },
   { value: "400", label: "Coding Arena & Timed Exams", note: "360 Coding Qs + 40 Auto-Graded Exams" },
 ];
 
@@ -111,7 +111,7 @@ export default function AboutPage() {
               For Independent Learners &amp; Placement Prep
             </div>
             <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)] leading-relaxed">
-              Start with our 5-Day Free Trial on Project 1 + Browser IDE, or unlock the full 100-project
+              Start with our 5-Day Free Trial on Project 1 + Browser IDE, or unlock the full 125-project
               curriculum, Visual Learning Studio, Company Tools Lab, and verified ATS portfolio on RoleLoop Pro.
             </p>
           </div>

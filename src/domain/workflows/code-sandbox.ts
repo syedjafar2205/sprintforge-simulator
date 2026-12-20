@@ -1,15 +1,11 @@
-const FORBIDDEN_CODE_PATTERNS = [
-  /\bprocess\b/,
-  /\brequire\b/,
-  /\bimport\s*\(/,
-  /\bglobalThis\b/,
-  /\bFunction\b/,
-  /\beval\b/,
-  /\b__proto__\b/,
-  /\bconstructor\b/,
-  /\bprototype\b/,
-  /\bchild_process\b/,
-];
+const FORBIDDEN_IDENTIFIERS = new Set([
+  "process",
+  "require",
+  "globalThis",
+  "Function",
+  "eval",
+  "child_process",
+]);
 
 const BLOCKED_PROPS = new Set([
   "__proto__",
@@ -237,6 +233,7 @@ function tokenize(src: string): Token[] {
       i += 1;
       let pattern = "";
       let inClass = false;
+      let closed = false;
       while (i < len) {
         const c = src[i];
         if (c === "\\") {
@@ -248,11 +245,15 @@ function tokenize(src: string): Token[] {
         if (c === "[") inClass = true;
         else if (c === "]") inClass = false;
         else if (c === "/" && !inClass) {
+          closed = true;
           i += 1;
           break;
         }
         pattern += c;
         i += 1;
+      }
+      if (!closed) {
+        throw new Error("Unterminated regular expression.");
       }
       let flags = "";
       while (i < len && /[a-z]/i.test(src[i])) {
@@ -848,6 +849,181 @@ function assertSafePropName(prop: string): void {
   }
 }
 
+function assertSafeTokens(tokens: Token[]): void {
+  for (let i = 0; i < tokens.length; i += 1) {
+    const tok = tokens[i];
+    if (tok.type !== "ident") continue;
+    if (BLOCKED_PROPS.has(tok.value)) {
+      throw new Error(`Disallowed token in workflow script: ${tok.value}`);
+    }
+    const prev = tokens[i - 1];
+    const next = tokens[i + 1];
+    const isMemberProp = prev?.type === "punct" && (prev.value === "." || prev.value === "?.");
+    const isObjectKey =
+      prev?.type === "punct" &&
+      (prev.value === "{" || prev.value === ",") &&
+      next?.type === "punct" &&
+      next.value === ":";
+    if (isMemberProp || isObjectKey) continue;
+    if (FORBIDDEN_IDENTIFIERS.has(tok.value)) {
+      throw new Error(`Disallowed token in workflow script: ${tok.value}`);
+    }
+    if (tok.value === "import" && next?.type === "punct" && next.value === "(") {
+      throw new Error("Disallowed token in workflow script: import(");
+    }
+  }
+}
+
+function findTemplateExprEnd(raw: string, startIndex: number): number {
+  let i = startIndex;
+  let braceDepth = 1;
+  let inQuote: "'" | '"' | "`" | null = null;
+  while (i < raw.length && braceDepth > 0) {
+    const ch = raw[i];
+    if (inQuote !== null) {
+      if (ch === "\\") {
+        i += 2;
+        continue;
+      }
+      if (ch === inQuote) {
+        inQuote = null;
+      }
+    } else if (ch === "'" || ch === '"' || ch === "`") {
+      inQuote = ch;
+    } else if (ch === "{") {
+      braceDepth += 1;
+    } else if (ch === "}") {
+      braceDepth -= 1;
+    }
+    i += 1;
+  }
+  if (braceDepth > 0) {
+    throw new Error("Unterminated template expression.");
+  }
+  return i - 1;
+}
+
+function tokensContainContextRef(tokens: Token[]): boolean {
+  for (let i = 0; i < tokens.length; i += 1) {
+    const tok = tokens[i];
+    if (tok.type === "ident" && (tok.value === "$context" || tok.value === "context")) {
+      const prev = tokens[i - 1];
+      if (!(prev?.type === "punct" && (prev.value === "." || prev.value === "?."))) {
+        return true;
+      }
+    }
+    if (tok.type === "template" && tok.value.includes("${")) {
+      let j = 0;
+      const raw = tok.value;
+      while (j < raw.length) {
+        if (raw[j] === "$" && raw[j + 1] === "{") {
+          try {
+            const endIdx = findTemplateExprEnd(raw, j + 2);
+            const exprSrc = raw.slice(j + 2, endIdx);
+            const subTokens = tokenize(exprSrc);
+            if (tokensContainContextRef(subTokens)) return true;
+            j = endIdx + 1;
+          } catch {
+            break;
+          }
+        } else {
+          j += 1;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function expandReplacementWithLimit(
+  replacement: string,
+  match: string,
+  cbArgs: unknown[]
+): string {
+  const lastArg = cbArgs[cbArgs.length - 1];
+  const hasGroups = lastArg !== null && typeof lastArg === "object";
+  const metaStart = hasGroups ? cbArgs.length - 3 : cbArgs.length - 2;
+  const captures = cbArgs.slice(0, Math.max(0, metaStart));
+  const offset = Number(cbArgs[metaStart] ?? 0);
+  const inputStr = String(cbArgs[metaStart + 1] ?? "");
+
+  let out = "";
+  const append = (chunk: string): void => {
+    if (out.length + chunk.length > MAX_STRING_LEN) {
+      throw new Error(`String length exceeds maximum safe workflow limit (${MAX_STRING_LEN} chars).`);
+    }
+    out += chunk;
+  };
+
+  for (let i = 0; i < replacement.length; i += 1) {
+    if (replacement[i] !== "$" || i + 1 >= replacement.length) {
+      append(replacement[i]);
+      continue;
+    }
+    const next = replacement[i + 1];
+    if (next === "$") {
+      append("$");
+      i += 1;
+    } else if (next === "&") {
+      append(match);
+      i += 1;
+    } else if (next === "`") {
+      append(inputStr.slice(0, offset));
+      i += 1;
+    } else if (next === "'") {
+      append(inputStr.slice(offset + match.length));
+      i += 1;
+    } else if (next >= "0" && next <= "9") {
+      const twoDigits = replacement.slice(i + 1, i + 3);
+      const idxTwo = /^\d{2}$/.test(twoDigits) ? Number(twoDigits) : -1;
+      if (idxTwo >= 1 && idxTwo <= captures.length) {
+        append(captures[idxTwo - 1] !== undefined ? String(captures[idxTwo - 1]) : "");
+        i += 2;
+      } else {
+        const idxOne = Number(next);
+        if (idxOne >= 1 && idxOne <= captures.length) {
+          append(captures[idxOne - 1] !== undefined ? String(captures[idxOne - 1]) : "");
+          i += 1;
+        } else {
+          append("$");
+        }
+      }
+    } else {
+      append("$");
+    }
+  }
+  return out;
+}
+
+class Scope {
+  private readonly bindings = new Map<string, unknown>();
+  constructor(private readonly parent: Scope | null = null) {}
+
+  define(name: string, value: unknown): void {
+    this.bindings.set(name, value);
+  }
+
+  has(name: string): boolean {
+    if (this.bindings.has(name)) return true;
+    return this.parent ? this.parent.has(name) : false;
+  }
+
+  get(name: string): unknown {
+    if (this.bindings.has(name)) return this.bindings.get(name);
+    return this.parent ? this.parent.get(name) : undefined;
+  }
+
+  assign(name: string, value: unknown): boolean {
+    if (this.bindings.has(name)) {
+      this.bindings.set(name, value);
+      return true;
+    }
+    return this.parent ? this.parent.assign(name, value) : false;
+  }
+}
+
+const OPTIONAL_SHORT_CIRCUIT = Symbol("OPTIONAL_SHORT_CIRCUIT");
+
 class ReturnSignal {
   constructor(public readonly value: unknown) {}
 }
@@ -862,7 +1038,7 @@ class SafeEvaluator {
     }
   }
 
-  run(stmts: Stmt[], env: Map<string, unknown>, depth = 0): unknown {
+  run(stmts: Stmt[], env: Scope, depth = 0): unknown {
     if (depth > MAX_DEPTH) {
       throw new Error("Workflow script exceeded maximum recursion depth.");
     }
@@ -877,13 +1053,13 @@ class SafeEvaluator {
     return lastVal;
   }
 
-  private execStmt(stmt: Stmt, env: Map<string, unknown>, depth: number): unknown {
+  private execStmt(stmt: Stmt, env: Scope, depth: number): unknown {
     this.tick();
     switch (stmt.type) {
       case "VarDecl": {
         assertSafePropName(stmt.name);
         const val = this.evalExpr(stmt.init, env, depth);
-        env.set(stmt.name, val);
+        env.define(stmt.name, val);
         return undefined;
       }
       case "Return": {
@@ -893,15 +1069,15 @@ class SafeEvaluator {
       case "If": {
         const cond = this.evalExpr(stmt.test, env, depth);
         if (cond) {
-          return this.execStmt(stmt.consequent, new Map(env), depth + 1);
+          return this.execStmt(stmt.consequent, new Scope(env), depth + 1);
         }
         if (stmt.alternate) {
-          return this.execStmt(stmt.alternate, new Map(env), depth + 1);
+          return this.execStmt(stmt.alternate, new Scope(env), depth + 1);
         }
         return undefined;
       }
       case "Block": {
-        const blockEnv = new Map(env);
+        const blockEnv = new Scope(env);
         for (const s of stmt.body) {
           const res = this.execStmt(s, blockEnv, depth + 1);
           if (res instanceof ReturnSignal) return res;
@@ -913,21 +1089,16 @@ class SafeEvaluator {
     }
   }
 
-  private evalTemplate(raw: string, env: Map<string, unknown>, depth: number): string {
+  private evalTemplate(raw: string, env: Scope, depth: number): string {
     let out = "";
     let i = 0;
     while (i < raw.length) {
       if (raw[i] === "$" && raw[i + 1] === "{") {
-        i += 2;
-        let braceDepth = 1;
-        let exprSrc = "";
-        while (i < raw.length && braceDepth > 0) {
-          if (raw[i] === "{") braceDepth += 1;
-          else if (raw[i] === "}") braceDepth -= 1;
-          if (braceDepth > 0) exprSrc += raw[i];
-          i += 1;
-        }
+        const endIdx = findTemplateExprEnd(raw, i + 2);
+        const exprSrc = raw.slice(i + 2, endIdx);
+        i = endIdx + 1;
         const subTokens = tokenize(exprSrc);
+        assertSafeTokens(subTokens);
         const subExpr = new Parser(subTokens).parseExpr();
         const val = this.evalExpr(subExpr, env, depth + 1);
         const piece = val === undefined || val === null ? "" : String(val);
@@ -946,7 +1117,12 @@ class SafeEvaluator {
     return out;
   }
 
-  private evalExpr(expr: Expr, env: Map<string, unknown>, depth: number): unknown {
+  private evalExpr(expr: Expr, env: Scope, depth: number): unknown {
+    const res = this.evalExprInternal(expr, env, depth);
+    return res === OPTIONAL_SHORT_CIRCUIT ? undefined : res;
+  }
+
+  private evalExprInternal(expr: Expr, env: Scope, depth: number): unknown {
     this.tick();
     if (depth > MAX_DEPTH) {
       throw new Error("Workflow script exceeded maximum expression depth.");
@@ -954,7 +1130,9 @@ class SafeEvaluator {
 
     switch (expr.type) {
       case "Literal":
-        return expr.value;
+        return expr.value instanceof RegExp
+          ? new RegExp(expr.value.source, expr.value.flags)
+          : expr.value;
 
       case "Template":
         return this.evalTemplate(expr.raw, env, depth);
@@ -1008,7 +1186,9 @@ class SafeEvaluator {
           throw new Error(`Cannot assign to undeclared variable "${expr.name}".`);
         }
         const val = this.evalExpr(expr.value, env, depth + 1);
-        env.set(expr.name, val);
+        if (!env.assign(expr.name, val)) {
+          throw new Error(`Cannot assign to undeclared variable "${expr.name}".`);
+        }
         return val;
       }
 
@@ -1107,14 +1287,14 @@ class SafeEvaluator {
       }
 
       case "Arrow": {
-        const capturedEnv = new Map(env);
+        const capturedEnv = env;
         const callable: SafeCallable = {
           __safeFn: true,
           invoke: (args: unknown[]) => {
-            const fnEnv = new Map(capturedEnv);
+            const fnEnv = new Scope(capturedEnv);
             expr.params.forEach((p, idx) => {
               assertSafePropName(p);
-              fnEnv.set(p, args[idx]);
+              fnEnv.define(p, args[idx]);
             });
             if (Array.isArray(expr.body)) {
               return this.run(expr.body, fnEnv, depth + 1);
@@ -1126,9 +1306,12 @@ class SafeEvaluator {
       }
 
       case "Member": {
-        const obj = this.evalExpr(expr.object, env, depth + 1);
+        const obj = this.evalExprInternal(expr.object, env, depth + 1);
+        if (obj === OPTIONAL_SHORT_CIRCUIT) {
+          return OPTIONAL_SHORT_CIRCUIT;
+        }
         if (obj === null || obj === undefined) {
-          if (expr.optional) return undefined;
+          if (expr.optional) return OPTIONAL_SHORT_CIRCUIT;
           throw new Error("Cannot read properties of null or undefined.");
         }
         const propVal = this.evalExpr(expr.property, env, depth + 1);
@@ -1136,17 +1319,24 @@ class SafeEvaluator {
       }
 
       case "Call": {
-        const args = expr.args.map((a) => this.evalExpr(a, env, depth + 1));
         if (expr.callee.type === "Member") {
-          const obj = this.evalExpr(expr.callee.object, env, depth + 1);
+          const obj = this.evalExprInternal(expr.callee.object, env, depth + 1);
+          if (obj === OPTIONAL_SHORT_CIRCUIT) {
+            return OPTIONAL_SHORT_CIRCUIT;
+          }
           if (obj === null || obj === undefined) {
-            if (expr.callee.optional) return undefined;
+            if (expr.callee.optional) return OPTIONAL_SHORT_CIRCUIT;
             throw new Error("Cannot call method on null or undefined.");
           }
           const propVal = this.evalExpr(expr.callee.property, env, depth + 1);
+          const args = expr.args.map((a) => this.evalExpr(a, env, depth + 1));
           return this.callMember(obj, String(propVal), args);
         }
-        const fn = this.evalExpr(expr.callee, env, depth + 1);
+        const fn = this.evalExprInternal(expr.callee, env, depth + 1);
+        if (fn === OPTIONAL_SHORT_CIRCUIT) {
+          return OPTIONAL_SHORT_CIRCUIT;
+        }
+        const args = expr.args.map((a) => this.evalExpr(a, env, depth + 1));
         if (isSafeCallable(fn)) {
           return fn.invoke(args);
         }
@@ -1229,7 +1419,10 @@ class SafeEvaluator {
             assertSafeRegexPattern(args[0].source);
           }
           const sep = args[0] instanceof RegExp ? args[0] : String(args[0] ?? "");
-          const limit = args[1] !== undefined ? Math.min(MAX_ARRAY_LEN, Number(args[1])) : MAX_ARRAY_LEN;
+          const rawLimit = args[1] !== undefined ? Number(args[1]) : MAX_ARRAY_LEN;
+          const limit = Number.isFinite(rawLimit)
+            ? Math.max(0, Math.min(MAX_ARRAY_LEN, Math.floor(rawLimit)))
+            : MAX_ARRAY_LEN;
           return obj.split(sep, limit);
         }
         case "replace": {
@@ -1238,10 +1431,21 @@ class SafeEvaluator {
           }
           const search = args[0] instanceof RegExp ? args[0] : String(args[0] ?? "");
           const replacement = String(args[1] ?? "");
-          if (replacement.length > MAX_STRING_LEN) {
-            throw new Error(`String length exceeds maximum safe workflow limit (${MAX_STRING_LEN} chars).`);
-          }
-          return assertSafeStringLength(obj.replace(search, replacement));
+          assertSafeStringLength(obj);
+          assertSafeStringLength(replacement);
+          let projectedLen = obj.length;
+          const hasDollar = replacement.includes("$");
+          const result = obj.replace(search, (match: string, ...cbArgs: unknown[]) => {
+            const piece = hasDollar
+              ? expandReplacementWithLimit(replacement, match, cbArgs)
+              : replacement;
+            projectedLen = projectedLen - match.length + piece.length;
+            if (projectedLen > MAX_STRING_LEN) {
+              throw new Error(`String length exceeds maximum safe workflow limit (${MAX_STRING_LEN} chars).`);
+            }
+            return piece;
+          });
+          return assertSafeStringLength(result);
         }
         case "replaceAll": {
           if (args[0] instanceof RegExp) {
@@ -1249,15 +1453,21 @@ class SafeEvaluator {
           }
           const search = args[0] instanceof RegExp ? args[0] : String(args[0] ?? "");
           const replacement = String(args[1] ?? "");
-          if (replacement.length > MAX_STRING_LEN) {
-            throw new Error(`String length exceeds maximum safe workflow limit (${MAX_STRING_LEN} chars).`);
-          }
-          if (typeof search === "string" && search.length === 0) {
-            if ((obj.length + 1) * replacement.length + obj.length > MAX_STRING_LEN) {
+          assertSafeStringLength(obj);
+          assertSafeStringLength(replacement);
+          let projectedLen = obj.length;
+          const hasDollar = replacement.includes("$");
+          const result = obj.replaceAll(search, (match: string, ...cbArgs: unknown[]) => {
+            const piece = hasDollar
+              ? expandReplacementWithLimit(replacement, match, cbArgs)
+              : replacement;
+            projectedLen = projectedLen - match.length + piece.length;
+            if (projectedLen > MAX_STRING_LEN) {
               throw new Error(`String length exceeds maximum safe workflow limit (${MAX_STRING_LEN} chars).`);
             }
-          }
-          return assertSafeStringLength(obj.replaceAll(search, replacement));
+            return piece;
+          });
+          return assertSafeStringLength(result);
         }
         case "includes":
           return obj.includes(String(args[0] ?? ""));
@@ -1435,25 +1645,25 @@ function safeFn(fn: (...args: unknown[]) => unknown): SafeCallable {
   return { __safeFn: true, invoke: (args) => fn(...args) };
 }
 
-function createSafeBuiltins(): Map<string, unknown> {
-  const env = new Map<string, unknown>();
+function createSafeBuiltins(): Scope {
+  const env = new Scope(null);
 
-  env.set("String", safeFn((v) => (v === undefined ? "" : String(v))));
-  env.set("Number", safeFn((v) => Number(v)));
-  env.set("Boolean", safeFn((v) => Boolean(v)));
-  env.set("parseInt", safeFn((v, r) => parseInt(String(v ?? ""), r !== undefined ? Number(r) : 10)));
-  env.set("parseFloat", safeFn((v) => parseFloat(String(v ?? ""))));
-  env.set("isNaN", safeFn((v) => Number.isNaN(Number(v))));
-  env.set("isFinite", safeFn((v) => Number.isFinite(Number(v))));
-  env.set("encodeURIComponent", safeFn((v) => encodeURIComponent(String(v ?? ""))));
-  env.set("decodeURIComponent", safeFn((v) => decodeURIComponent(String(v ?? ""))));
+  env.define("String", safeFn((v) => (v === undefined ? "" : String(v))));
+  env.define("Number", safeFn((v) => Number(v)));
+  env.define("Boolean", safeFn((v) => Boolean(v)));
+  env.define("parseInt", safeFn((v, r) => parseInt(String(v ?? ""), r !== undefined ? Number(r) : 10)));
+  env.define("parseFloat", safeFn((v) => parseFloat(String(v ?? ""))));
+  env.define("isNaN", safeFn((v) => Number.isNaN(Number(v))));
+  env.define("isFinite", safeFn((v) => Number.isFinite(Number(v))));
+  env.define("encodeURIComponent", safeFn((v) => encodeURIComponent(String(v ?? ""))));
+  env.define("decodeURIComponent", safeFn((v) => decodeURIComponent(String(v ?? ""))));
 
   const safeJson = Object.create(null) as Record<string, unknown>;
   safeJson.parse = safeFn((s) => JSON.parse(String(s ?? "")));
   safeJson.stringify = safeFn((v, _r, space) =>
     JSON.stringify(v, null, typeof space === "number" ? Math.min(4, space) : undefined)
   );
-  env.set("JSON", safeJson);
+  env.define("JSON", safeJson);
 
   const safeMath = Object.create(null) as Record<string, unknown>;
   safeMath.PI = Math.PI;
@@ -1467,12 +1677,12 @@ function createSafeBuiltins(): Map<string, unknown> {
   safeMath.pow = safeFn((a, b) => Math.pow(Number(a), Number(b)));
   safeMath.sqrt = safeFn((x) => Math.sqrt(Number(x)));
   safeMath.trunc = safeFn((x) => Math.trunc(Number(x)));
-  env.set("Math", safeMath);
+  env.define("Math", safeMath);
 
   const safeArray = Object.create(null) as Record<string, unknown>;
   safeArray.isArray = safeFn((x) => Array.isArray(x));
   safeArray.from = safeFn((x) => (Array.isArray(x) ? [...x].slice(0, MAX_ARRAY_LEN) : []));
-  env.set("Array", safeArray);
+  env.define("Array", safeArray);
 
   const safeObject = Object.create(null) as Record<string, unknown>;
   safeObject.keys = safeFn((x) =>
@@ -1498,12 +1708,12 @@ function createSafeBuiltins(): Map<string, unknown> {
     }
     return out;
   });
-  env.set("Object", safeObject);
+  env.define("Object", safeObject);
 
   const safeDate = Object.create(null) as Record<string, unknown>;
   safeDate.now = safeFn(() => Date.now());
   safeDate.parse = safeFn((s) => Date.parse(String(s ?? "")));
-  env.set("Date", safeDate);
+  env.define("Date", safeDate);
 
   return env;
 }
@@ -1525,27 +1735,26 @@ export function executeSandboxedTransformCode(params: {
   if (src.length > 8_000) {
     throw new Error("Script length exceeds 8,000 character safety cap.");
   }
-  for (const pat of FORBIDDEN_CODE_PATTERNS) {
-    if (pat.test(src)) {
-      throw new Error(`Disallowed token in workflow script: ${pat.source}`);
-    }
-  }
+
+  const tokens = tokenize(src);
+  assertSafeTokens(tokens);
+  const ast = new Parser(tokens).parseProgram();
 
   const env = createSafeBuiltins();
   const safeInput = deepCloneSafe(params.input ?? {});
   const safeTrigger = deepCloneSafe(params.trigger ?? {});
-  const safeContext = deepCloneSafe(params.context ?? {});
+  const safeContext = tokensContainContextRef(tokens)
+    ? deepCloneSafe(params.context ?? {})
+    : {};
 
-  env.set("$input", safeInput);
-  env.set("input", safeInput);
-  env.set("$json", deepCloneSafe(params.input ?? {}));
-  env.set("$trigger", safeTrigger);
-  env.set("trigger", safeTrigger);
-  env.set("$context", safeContext);
-  env.set("context", safeContext);
+  env.define("$input", safeInput);
+  env.define("input", safeInput);
+  env.define("$json", deepCloneSafe(params.input ?? {}));
+  env.define("$trigger", safeTrigger);
+  env.define("trigger", safeTrigger);
+  env.define("$context", safeContext);
+  env.define("context", safeContext);
 
-  const tokens = tokenize(src);
-  const ast = new Parser(tokens).parseProgram();
   const evaluator = new SafeEvaluator();
   const result = evaluator.run(ast, env);
   return deepCloneSafe(result);

@@ -44,7 +44,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["TypeScript", "PostgreSQL", "Unit Tests"],
   },
   {
-    trackId: "supportai",
+    trackId: "ragbot",
     name: "DocuTruth RAG: Hallucination & Citation Guardrail Assistant",
     subtitle: "Force AI chatbots to quote verified policy lines instead of guessing",
     domain: "2026 AI Safety & RAG",
@@ -64,7 +64,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["REST API", "SQL Constraints", "React"],
   },
   {
-    trackId: "shieldml",
+    trackId: "mlfraud",
     name: "VeriPay RiskGuard: Stolen Card & Velocity Fraud Blocker",
     subtitle: "Spot rapid-fire fraud bursts and explain clearly why a risky payment paused",
     domain: "Trust, Safety & ML Risk",
@@ -84,7 +84,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["IndexedDB", "TypeScript", "PWA"],
   },
   {
-    trackId: "talentllm",
+    trackId: "llmhire",
     name: "FairHire AI Screen: Blind Skill & Evidence Resume Extractor",
     subtitle: "Mask bias signals and rank candidates using verified project proof",
     domain: "2026 AI Hiring & Evals",
@@ -176,7 +176,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["React", "IndexedDB", "Node.js"],
   },
   {
-    trackId: "supportai",
+    trackId: "ragbot",
     name: "ClinicVoice AI Scribe: Multilingual Voice-to-FHIR Intake Engine",
     subtitle: "Convert messy regional voice/text symptom notes into validated clinical JSON",
     domain: "2026 Multimodal Health AI",
@@ -216,7 +216,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["CSV Parser", "Date Math", "React"],
   },
   {
-    trackId: "shieldml",
+    trackId: "mlfraud",
     name: "Deepfake VoiceGuard: Synthetic Audio & Urgent Wire Fraud Shield",
     subtitle: "Pause suspicious AI-cloned voice requests with out-of-band verify codes",
     domain: "2026 AI Fraud Defense",
@@ -246,7 +246,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["TypeScript", "A11y Standards", "DOM Scan"],
   },
   {
-    trackId: "talentllm",
+    trackId: "llmhire",
     name: "SkillProof Bench: Take-Home Code Plagiarism & Telemetry Check",
     subtitle: "Separate pasted answers from genuine typed problem solving",
     domain: "Fair Technical Hiring",
@@ -276,7 +276,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["PostgreSQL", "Node.js", "Crypto Hash"],
   },
   {
-    trackId: "supportai",
+    trackId: "ragbot",
     name: "MCP ToolGuard: Safe AI Agent Tool-Schema & Permission Gateway",
     subtitle: "Validate AI agent tool calls & block unsafe API mutations in CI/runtime",
     domain: "2026 Agentic AI Engineering",
@@ -346,7 +346,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["AI DevSecOps", "TypeScript", "Security Rules"],
   },
   {
-    trackId: "shieldml",
+    trackId: "mlfraud",
     name: "CloudWaste Hunter: Zombie VM & Unattached Volume Finder",
     subtitle: "Rank forgotten cloud resources burning startup runway",
     domain: "Cloud FinOps",
@@ -376,7 +376,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["Web Crypto", "PostgreSQL", "Next.js"],
   },
   {
-    trackId: "supportai",
+    trackId: "ragbot",
     name: "IncidentTriage Bot: Group 500 Duplicate Error Alerts into 1 Root Ticket",
     subtitle: "Cluster noisy logs by stack-frame signature automatically",
     domain: "Observability Ops",
@@ -406,7 +406,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["Node.js", "QR Tokens", "PostgreSQL"],
   },
   {
-    trackId: "talentllm",
+    trackId: "llmhire",
     name: "ShiftFair Roster: Nurse & Factory Burnout Guard Scheduler",
     subtitle: "Prevent back-to-back night-to-morning turnaround shifts",
     domain: "Workforce Wellbeing",
@@ -438,7 +438,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["PostgreSQL", "Concurrency", "Node.js"],
   },
   {
-    trackId: "supportai",
+    trackId: "ragbot",
     name: "PromptFirewall Guard: Detect Jailbreaks & PII Leaks in AI Prompts",
     subtitle: "Redact Aadhaar, cards & system-prompt injections at the gateway",
     domain: "AI Security & Governance",
@@ -478,7 +478,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["Concurrency", "FHIR JSON", "PostgreSQL"],
   },
   {
-    trackId: "shieldml",
+    trackId: "mlfraud",
     name: "ChargebackShield ML: Friendly Fraud vs True Fraud Classifier",
     subtitle: "Assemble crisp delivery evidence packets automatically",
     domain: "Payments Risk Ops",
@@ -518,7 +518,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["Streaming Agg", "SQL", "Observability"],
   },
   {
-    trackId: "talentllm",
+    trackId: "llmhire",
     name: "EvalHarness AI: Prevent Model Regressions Before Prompt Ship",
     subtitle: "Score LLM prompt updates on 50 edge-case golden tests",
     domain: "AI Engineering Ops",
@@ -578,7 +578,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["Geo Math", "Security", "TypeScript"],
   },
   {
-    trackId: "shieldml",
+    trackId: "mlfraud",
     name: "FeatureParity Store: Fix Online vs Training Data Skew in ML",
     subtitle: "Serve exact matching transformations for training & live inference",
     domain: "MLOps Architecture",
@@ -588,7 +588,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["MLOps", "Python", "Data Quality"],
   },
   {
-    trackId: "supportai",
+    trackId: "ragbot",
     name: "SemanticCache LLM: Cut AI API Bills 65% Without Stale Answers",
     subtitle: "Cache safe normalized FAQs while bypassing personal user data",
     domain: "AI Cost Optimization",
@@ -668,7 +668,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["Algorithms", "HealthOps", "Tests"],
   },
   {
-    trackId: "supportai",
+    trackId: "ragbot",
     name: "GuardrailRouter AI: Route Simple Queries Cheaply, Hard Ones Carefully",
     subtitle: "Cascade lightweight classifiers before calling expensive models",
     domain: "Scalable AI Architecture",
@@ -678,7 +678,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["AI Systems", "Routing", "TypeScript"],
   },
   {
-    trackId: "shieldml",
+    trackId: "mlfraud",
     name: "BotTrap Honeypot: Stop Credential Stuffing Without Breaking Users",
     subtitle: "Catch automated scraper fleets cleanly before login locks",
     domain: "Application Security",
@@ -708,7 +708,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["Cryptography", "Audit Trails", "SQL"],
   },
   {
-    trackId: "talentllm",
+    trackId: "llmhire",
     name: "AgentEval Copilot: Score AI Agent Tool Decisions & Quality in CI",
     subtitle: "Verify AI assistant reasoning traces, safety checks & latency before merge",
     domain: "2026 AI Engineering Culture",
@@ -768,7 +768,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["State Machine", "Telemetry", "UX"],
   },
   {
-    trackId: "shieldml",
+    trackId: "mlfraud",
     name: "AbuseRing Graph: Spot Coordinated Fake Review Rings Across Brands",
     subtitle: "Detect shared device/IP clusters writing burst 5-star reviews",
     domain: "Trust & Marketplace Safety",
@@ -788,7 +788,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["Zero Trust", "RBAC", "Security"],
   },
   {
-    trackId: "supportai",
+    trackId: "ragbot",
     name: "CitationDecay Watch: Flag Outdated AI Help Docs Automatically",
     subtitle: "Cross-check shipped code/UI releases against support KB claims",
     domain: "Knowledge Ops",
@@ -860,7 +860,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["Load Shedding", "Circuit Breaker", "SRE"],
   },
   {
-    trackId: "supportai",
+    trackId: "ragbot",
     name: "MultiModel Failover Mesh: Zero-Outage AI Gateway Across Providers",
     subtitle: "Switch smoothly across primary, backup & local models on 429/502",
     domain: "AI Platform Reliability",
@@ -900,7 +900,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["Distributed Ops", "Optimization", "Node.js"],
   },
   {
-    trackId: "shieldml",
+    trackId: "mlfraud",
     name: "CanaryModel Rollback: Auto-Revert Drifted ML Scorers in Production",
     subtitle: "Detect false-positive surges on 5% canary traffic automatically",
     domain: "Production ML Reliability",
@@ -920,7 +920,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["Edge Security", "Applied Crypto", "Scale"],
   },
   {
-    trackId: "talentllm",
+    trackId: "llmhire",
     name: "AuditBias Observatory: Continuous Fairness & Drift Telemetry for Hiring AI",
     subtitle: "Guarantee demographic parity bounds across live screening pipelines",
     domain: "Responsible AI Production",
@@ -970,7 +970,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["Offline-First", "CRDT Sync", "SRE"],
   },
   {
-    trackId: "supportai",
+    trackId: "ragbot",
     name: "TokenBudget Governor: Enforce Per-Customer Cost & Latency SLAs Live",
     subtitle: "Prevent runaway agent loops from draining $10,000 overnight",
     domain: "FinOps for AI Platforms",
@@ -1000,7 +1000,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["SLO Burn Rate", "Canary", "Automation"],
   },
   {
-    trackId: "shieldml",
+    trackId: "mlfraud",
     name: "ZeroCopy Telemetry Pipe: Process 50K Audit Events/Sec Without GC Stalls",
     subtitle: "Buffer, batch & compress high-volume security logs predictably",
     domain: "High-Throughput Systems",
@@ -1032,7 +1032,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
 
   // ================= PROJECTS 101-110: REAL-TIME ZERO-COST AI LIVE LABS (PRO) =================
   {
-    trackId: "supportai",
+    trackId: "ragbot",
     name: "AI Live #1: Hybrid RAG Search & Grounded Citation Engine",
     subtitle: "Run live BM25 + similarity ranking over policy docs and block hallucinations",
     domain: "AI Live Lab · RAG & Search",
@@ -1042,7 +1042,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["AI Live Lab", "RAG", "Zero-Cost In-Browser"],
   },
   {
-    trackId: "shieldml",
+    trackId: "mlfraud",
     name: "AI Live #2: Prompt Injection & Jailbreak Firewall",
     subtitle: "Detect live role overrides, Base64 smuggling, and secret exfiltration attempts",
     domain: "AI Live Lab · AI Security",
@@ -1052,7 +1052,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["AI Live Lab", "AI Security", "Zero-Cost In-Browser"],
   },
   {
-    trackId: "supportai",
+    trackId: "ragbot",
     name: "AI Live #3: Strict JSON Schema & Tool-Calling Dispatcher",
     subtitle: "Auto-repair messy model JSON outputs and enforce tool allowlists live",
     domain: "AI Live Lab · Agent Tooling",
@@ -1092,7 +1092,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["AI Live Lab", "Caching", "Python"],
   },
   {
-    trackId: "talentllm",
+    trackId: "llmhire",
     name: "AI Live #7: Automated LLM Eval Harness (CI Release Gate)",
     subtitle: "Run 6 adversarial & quality benchmarks live before shipping any prompt update",
     domain: "AI Live Lab · AI Quality Evals",
@@ -1112,7 +1112,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["AI Live Lab", "Agent Routing", "TypeScript"],
   },
   {
-    trackId: "shieldml",
+    trackId: "mlfraud",
     name: "AI Live #9: AI PR Security & Bug-Patch Verifier",
     subtitle: "Audit AI-generated code patches live for SQL injection, eval(), and leaked keys",
     domain: "AI Live Lab · AI Code Review",
@@ -1122,7 +1122,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["AI Live Lab", "AppSec", "Static Analysis"],
   },
   {
-    trackId: "talentllm",
+    trackId: "llmhire",
     name: "AI Live #10: Technical Answer & ATS Evidence Scorer",
     subtitle: "Score interview answers live for quantified metrics, tech stack & edge cases",
     domain: "AI Live Lab · AI Hiring Evals",
@@ -1133,7 +1133,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
   },
   // ================= PROJECTS 111-125: EXPANDED AI LIVE LABS (PRO) =================
   {
-    trackId: "supportai",
+    trackId: "ragbot",
     name: "AI Live #11: ReAct Tool-Loop Stepper & Infinite-Loop Guard",
     subtitle: "Step through Thought-Action-Observation traces and break stuck loops live",
     domain: "AI Live Lab · Agent Execution",
@@ -1143,7 +1143,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["AI Live Lab", "ReAct Agents", "TypeScript"],
   },
   {
-    trackId: "talentllm",
+    trackId: "llmhire",
     name: "AI Live #12: Multi-Agent Planner-Builder-Reviewer Handoff Simulator",
     subtitle: "Enforce spec, test, and security gates across Planner -> Builder -> Reviewer",
     domain: "AI Live Lab · Multi-Agent SDLC",
@@ -1153,7 +1153,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["AI Live Lab", "Multi-Agent", "Python"],
   },
   {
-    trackId: "supportai",
+    trackId: "ragbot",
     name: "AI Live #13: Hallucination & Grounded Fact-Checker Verifier",
     subtitle: "Compare claims against source evidence to catch invented numbers and stats",
     domain: "AI Live Lab · AI Fact-Checking",
@@ -1193,7 +1193,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["AI Live Lab", "Embeddings", "Zero-Cost In-Browser"],
   },
   {
-    trackId: "supportai",
+    trackId: "ragbot",
     name: "AI Live #17: Malformed JSON Auto-Repair & Schema Validator",
     subtitle: "Repair fenced/quoted LLM JSON and validate status & confidence contracts",
     domain: "AI Live Lab · Structured Outputs",
@@ -1213,7 +1213,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["AI Live Lab", "Sampling", "Python"],
   },
   {
-    trackId: "shieldml",
+    trackId: "mlfraud",
     name: "AI Live #19: System Prompt Precedence & Conflict Resolver",
     subtitle: "Enforce System > Developer > User hierarchy against privilege overrides",
     domain: "AI Live Lab · Instruction Hierarchy",
@@ -1253,7 +1253,7 @@ const PROJECTS_CATALOG: ProjectSeed[] = [
     stack: ["AI Live Lab", "FinTech AI", "TypeScript"],
   },
   {
-    trackId: "shieldml",
+    trackId: "mlfraud",
     name: "AI Live #23: MCP Tool Input Sanitizer & SSRF URL Shield",
     subtitle: "Block cloud metadata SSRF, localhost probes, and traversal in MCP arguments",
     domain: "AI Live Lab · MCP Security",

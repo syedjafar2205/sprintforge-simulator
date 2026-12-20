@@ -152,7 +152,8 @@ export const WORKFLOW_NODE_PALETTE: WorkflowPaletteItem[] = [
     kind: "sub_mcp",
     category: "subnode",
     label: "MCP Tool Server (Sub-Node)",
-    description: "Connect an HTTPS MCP JSON-RPC tool server dynamically to an AI Agent",
+    description:
+      "Connect your own HTTPS MCP JSON-RPC tool server URL dynamically to an AI Agent (default URL is a placeholder)",
     defaultConfig: {
       mcpServerUrl: "https://mcp.example.com/mcp",
     },
@@ -676,7 +677,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
     triggerLabel: "Manual / API",
     flowPreview: ["Query Trigger", "MCP AI Agent", "Output JSON"],
     description:
-      "AI Agent paired with an HTTPS MCP Tool Sub-Node and Persistent Memory to dynamically invoke external tools.",
+      "AI Agent paired with an HTTPS MCP Tool Sub-Node and Persistent Memory to dynamically invoke external tools. Replace the placeholder mcp.example.com URL with your own HTTPS MCP server for live calls.",
     tags: ["AI Agent", "MCP"],
     nodes: [
       {
@@ -708,7 +709,7 @@ export const WORKFLOW_STARTER_TEMPLATES: WorkflowStarterTemplate[] = [
       {
         id: "sub_mcp_1",
         kind: "sub_mcp",
-        label: "HTTPS MCP Server",
+        label: "HTTPS MCP Server (replace URL)",
         position: { x: 410, y: 360 },
         config: { mcpServerUrl: "https://mcp.example.com/mcp" },
       },

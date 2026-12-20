@@ -86,7 +86,7 @@ export const PRICING_PLANS = {
     ctaLabel: "Start Day 1 Free →",
     features: [
       { text: "Visual Learning Track 1 Free (57 SQL & DB Visual Lessons)", included: true },
-      { text: "AI Academy Starter (4 Free Visual Lessons + Live AI-101 Lab)", included: true },
+      { text: "AI Academy Starter (5 Free Visual Lessons (4 Starter + 1 Visual Story) + Live AI-101 Lab)", included: true },
       { text: "Coding Arena Starter (15 Easy Challenges · Python/Java/SQL)", included: true },
       { text: "Project 1 Sprint Simulator (5 Days Access) + Browser IDE", included: true },
       { text: "360 Coding Arena Problems & 40 Auto-Graded Exams", included: false },
@@ -110,7 +110,7 @@ export const PRICING_PLANS = {
     features: [
       { text: "All 125 Real Projects (100 Core Sprints + 25 Live AI Labs)", included: true },
       { text: "Complete 14-Role Company Rotation (BA, UI/UX, Dev, QA, DevOps, Security)", included: true },
-      { text: "470 Visual Learning Lessons (430 Core & Core CS + 40 AI & Agentic AI)", included: true },
+      { text: "582 Visual Learning Lessons across 18 Tracks + 142 Additional AI Academy Lessons (724 Unique Lessons Total)", included: true },
       { text: "360 Coding Arena Challenges (Py/Java/SQL) & 40 Auto-Graded Exams", included: true },
       { text: "10 Weekly Qualifier Placement Mocks (300 Aptitude + Coding Qs)", included: true },
       { text: "Interactive Company Tools Lab (Sprint Board, Code Review Gate, SQL Lab, API Tester, Bug Monitor)", included: true },

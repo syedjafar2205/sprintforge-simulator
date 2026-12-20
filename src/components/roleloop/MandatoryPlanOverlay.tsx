@@ -92,7 +92,7 @@ function DefaultBlurredWorkspaceBackdrop({ user }: { user?: User | null }) {
             <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 h-36 space-y-2">
               <Label>Visual Learning Hub</Label>
               <p className="font-extrabold text-sm">Track 1 SQL Free (57 Lessons)</p>
-              <p className="text-xs text-[var(--ink-2)]">Tracks 2–12 with RoleLoop Pro</p>
+              <p className="text-xs text-[var(--ink-2)]">Tracks 2–18 with RoleLoop Pro</p>
             </div>
             <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-4 h-36 space-y-2">
               <Label>Coding Playground</Label>
@@ -166,7 +166,7 @@ export function MandatoryPlanOverlay({
                   ? "5-Day Trial Ended · Pro Plan Required"
                   : isIpBlocked
                     ? "Shared Wi-Fi Detected · Enter Campus Code or Upgrade"
-                    : "Start Day 1 Free (or Unlock All 100 Projects)"}
+                    : "Start Day 1 Free (or Unlock All 125 Projects)"}
               </Mark>
               {user?.name && (
                 <span className="text-xs font-bold text-[var(--ink-2)]">

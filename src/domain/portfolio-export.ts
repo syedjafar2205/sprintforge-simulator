@@ -6,6 +6,7 @@ export interface PortfolioBulletInput {
   reliabilityScore: number;
   interviewAverageScore: number | null;
   oaPassedCount?: number;
+  oaLanguages?: string[];
   independentSolves?: number;
   masteredTopicIds?: string[];
   qualifierAttemptedCount?: number;
@@ -82,7 +83,9 @@ export function buildPortfolioResumeBullets(
       : "";
   const auditClause =
     input.qualityReport && input.qualityReport.coveragePct > 0
-      ? `, passing automated security (${input.qualityReport.securityGrade}) and ${input.qualityReport.coveragePct}% code coverage gates`
+      ? input.qualityReport.status.toLowerCase() === "passed"
+        ? `, passing automated security (${input.qualityReport.securityGrade}) and ${input.qualityReport.coveragePct}% code coverage gates`
+        : `, with automated quality status "${input.qualityReport.status}" (security grade ${input.qualityReport.securityGrade}, ${input.qualityReport.coveragePct}% coverage)`
       : "";
 
   const bullets: string[] = [];
@@ -129,8 +132,13 @@ export function buildPortfolioResumeBullets(
   }
 
   if ((input.oaPassedCount ?? 0) > 0) {
+    const verifiedLangs = (input.oaLanguages ?? [])
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const langClause =
+      verifiedLangs.length > 0 ? ` (${verifiedLangs.join(", ")})` : "";
     bullets.push(
-      `Solved ${input.oaPassedCount} timed Python, JavaScript, and SQL Online Assessment coding challenges passing 100% hidden unit test suites.`
+      `Solved ${input.oaPassedCount} timed Online Assessment coding challenges${langClause} passing 100% hidden unit test suites.`
     );
   }
 

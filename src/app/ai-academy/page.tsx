@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
+import { ALL_AI_ACADEMY_LESSONS } from "../../domain/ai-atlas-tracks";
 import { getUserPlanStatus } from "../../domain/plans";
 import { clampRealPercent, recordRecentLearning } from "../../lib/recent-learning";
 import type { User } from "../../domain/types";
@@ -103,16 +104,17 @@ export default function AiAcademyPage() {
             : [];
           const merged = Array.from(new Set([...localIds, ...cloudIds]));
           setMasteredTopicIds(merged);
+          const totalAi = ALL_AI_ACADEMY_LESSONS.length;
           const aiDone = merged.filter((id) => /^(ai-|agent|llm|rag)/i.test(id)).length;
           recordRecentLearning(
             {
               id: "academy:ai",
               kind: "ai_academy",
               title: "AI & Agentic AI Academy",
-              subtitle: "82 visual lessons & 25 hands-on AI Labs",
+              subtitle: `${totalAi} visual lessons & 25 hands-on AI Labs`,
               href: "/ai-academy",
-              percent: clampRealPercent(aiDone, 82),
-              progressLabel: `${aiDone}/82 lessons`,
+              percent: clampRealPercent(aiDone, totalAi),
+              progressLabel: `${aiDone}/${totalAi} lessons`,
             },
             uid
           );

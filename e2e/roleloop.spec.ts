@@ -184,7 +184,7 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
     ["/press", "Press"],
     ["/help", "Help Center"],
     ["/contact", "Get in touch with the RoleLoop team"],
-    ["/tracks", "12 Visual Courses"],
+    ["/tracks", "18 Visual Courses"],
     ["/tracks/sql", "SQL & Databases — Interactive Visual Syllabus"],
     ["/projects", "100 Core Projects + 25 AI Live Labs"],
     ["/ai-projects", "25 Real-World AI Engineering Labs"],
@@ -922,7 +922,7 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator(".pipe-node, svg").first()).toBeVisible();
   // Switching to Track 2 (Java) on Free Starter shows Pro lock + visible syllabus without losing access to Track 1
   await page.getByRole("tablist", { name: "Select tech track" }).getByRole("tab", { name: /^Java \(/i }).click();
-  await expect(page.locator("body")).toContainText("Unlock All 13 Tracks for ₹199/mo");
+  await expect(page.locator("body")).toContainText("Unlock All 18 Tracks for ₹199/mo");
   await expect(page.locator("body")).toContainText(/Course Syllabus Preview/i);
   await page.getByRole("button", { name: /Back to Track 1 \(SQL DB\)/i }).click();
   await expect(page.getByRole("button", { name: /Take Topic Quiz/i })).toBeVisible();

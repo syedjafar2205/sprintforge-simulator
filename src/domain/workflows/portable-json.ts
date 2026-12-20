@@ -30,18 +30,66 @@ const ALLOWED_NODE_KINDS: [WorkflowNodeKind, ...WorkflowNodeKind[]] = [
   "sticky_note",
 ];
 
+const BLOCKED_KEYS = new Set([
+  "__proto__",
+  "constructor",
+  "prototype",
+  "__defineGetter__",
+  "__defineSetter__",
+  "__lookupGetter__",
+  "__lookupSetter__",
+]);
+
+const RESERVED_NODE_IDS = new Set([
+  ...BLOCKED_KEYS,
+  "trigger",
+  "input",
+]);
+
+function stripBlockedKeysDeep(value: unknown, seen = new WeakSet<object>()): unknown {
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (seen.has(value)) {
+    return undefined;
+  }
+  seen.add(value);
+  if (Array.isArray(value)) {
+    return value.map((item) => stripBlockedKeysDeep(item, seen));
+  }
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(value as Record<string, unknown>)) {
+    if (BLOCKED_KEYS.has(key)) continue;
+    out[key] = stripBlockedKeysDeep((value as Record<string, unknown>)[key], seen);
+  }
+  return out;
+}
+
 const PortableNodeSchema = z.object({
-  id: z.string().min(1).max(80),
+  id: z
+    .string()
+    .min(1)
+    .max(80)
+    .refine((id) => !RESERVED_NODE_IDS.has(id), {
+      message: "Reserved or disallowed node id",
+    }),
   kind: z.enum(ALLOWED_NODE_KINDS),
   label: z.string().min(1).max(120),
   position: z.object({
     x: z.number().finite(),
     y: z.number().finite(),
   }),
-  config: z.record(z.string(), z.unknown()).optional().default({}),
+  config: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .default({})
+    .transform((cfg) => stripBlockedKeysDeep(cfg) as Record<string, unknown>),
   disabled: z.boolean().optional(),
   pinnedDataJson: z.string().optional(),
-  settings: z.record(z.string(), z.unknown()).optional(),
+  settings: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .transform((s) => (s ? (stripBlockedKeysDeep(s) as Record<string, unknown>) : undefined)),
 });
 
 const PortableEdgeSchema = z.object({
@@ -53,15 +101,47 @@ const PortableEdgeSchema = z.object({
   label: z.string().optional(),
 });
 
-export const PortableWorkflowSchema = z.object({
-  schemaVersion: z.number().optional(),
-  name: z.string().min(1).max(120).optional(),
-  description: z.string().max(400).optional(),
-  tags: z.array(z.string().max(32)).max(12).optional(),
-  nodes: z.array(PortableNodeSchema).max(150),
-  edges: z.array(PortableEdgeSchema).max(300).optional().default([]),
-  exportedAt: z.string().optional(),
-});
+export const PortableWorkflowSchema = z
+  .object({
+    schemaVersion: z.number().optional(),
+    name: z.string().min(1).max(120).optional(),
+    description: z.string().max(400).optional(),
+    tags: z.array(z.string().max(32)).max(12).optional(),
+    nodes: z.array(PortableNodeSchema).max(150),
+    edges: z.array(PortableEdgeSchema).max(300).optional().default([]),
+    exportedAt: z.string().optional(),
+  })
+  .superRefine((wf, ctx) => {
+    const seenIds = new Set<string>();
+    for (let i = 0; i < wf.nodes.length; i += 1) {
+      const nodeId = wf.nodes[i].id;
+      if (seenIds.has(nodeId)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["nodes", i, "id"],
+          message: `Duplicate node id "${nodeId}"`,
+        });
+      }
+      seenIds.add(nodeId);
+    }
+    for (let i = 0; i < wf.edges.length; i += 1) {
+      const edge = wf.edges[i];
+      if (!seenIds.has(edge.source)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["edges", i, "source"],
+          message: `Edge source "${edge.source}" references missing node`,
+        });
+      }
+      if (!seenIds.has(edge.target)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["edges", i, "target"],
+          message: `Edge target "${edge.target}" references missing node`,
+        });
+      }
+    }
+  });
 
 export interface PortableWorkflowDocument {
   schemaVersion: 1;
@@ -74,10 +154,14 @@ export interface PortableWorkflowDocument {
 }
 
 function stripNodeCredentials(node: WorkflowGraphNode): WorkflowGraphNode {
-  const cfg = { ...(node.config ?? {}) };
+  const cfg = (stripBlockedKeysDeep(node.config ?? {}) ?? {}) as Record<string, unknown>;
   delete cfg.credentialId;
   delete cfg.httpCredentialId;
   delete cfg.mcpCredentialId;
+
+  const cleanSettings = node.settings
+    ? ((stripBlockedKeysDeep(node.settings) ?? {}) as Record<string, unknown>)
+    : undefined;
 
   return {
     id: node.id,
@@ -90,7 +174,7 @@ function stripNodeCredentials(node: WorkflowGraphNode): WorkflowGraphNode {
     config: cfg,
     ...(node.disabled ? { disabled: true } : {}),
     ...(node.pinnedDataJson ? { pinnedDataJson: node.pinnedDataJson } : {}),
-    ...(node.settings ? { settings: { ...node.settings } } : {}),
+    ...(cleanSettings ? { settings: cleanSettings } : {}),
   };
 }
 

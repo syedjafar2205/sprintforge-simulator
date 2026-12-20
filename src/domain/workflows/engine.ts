@@ -24,6 +24,7 @@ import {
   assertSafePublicTargetUrl,
   assertSafePublicTargetUrlWithDns,
   evaluateConditionExpr,
+  isPrivateOrReservedIp,
   resolveExpressionOperand,
   resolveTemplateString,
   resolveTemplateValue,
@@ -90,6 +91,130 @@ function isSubNodeEdge(edge: WorkflowGraphEdge, nodeMap: Map<string, WorkflowGra
     return true;
   }
   return false;
+}
+
+function canAnyNodeReachTarget(
+  startIds: string[],
+  targetId: string,
+  edges: WorkflowGraphEdge[],
+  nodeMap: Map<string, WorkflowGraphNode>
+): boolean {
+  const seen = new Set<string>();
+  const stack = [...startIds];
+  while (stack.length > 0) {
+    const curId = stack.pop()!;
+    if (curId === targetId) return true;
+    if (seen.has(curId)) continue;
+    seen.add(curId);
+    for (const edge of edges) {
+      if (edge.source !== curId) continue;
+      if (isSubNodeEdge(edge, nodeMap)) continue;
+      if (!seen.has(edge.target)) {
+        stack.push(edge.target);
+      }
+    }
+  }
+  return false;
+}
+
+async function pinnedPublicHttpRequest(params: {
+  url: string;
+  method: string;
+  headers: Record<string, string>;
+  body?: string;
+  timeoutMs?: number;
+}): Promise<{ ok: boolean; status: number; text: string }> {
+  const parsed = new URL(params.url);
+  const isHttps = parsed.protocol === "https:";
+  const httpModName = isHttps ? "node:https" : "node:http";
+  const dnsModName = "node:dns";
+  const transport = (await import(/* webpackIgnore: true */ httpModName)) as typeof import("node:https");
+  const dns = (await import(/* webpackIgnore: true */ dnsModName)) as typeof import("node:dns");
+
+  const reqHeaders: Record<string, string> = { ...params.headers };
+  if (
+    params.body !== undefined &&
+    !Object.keys(reqHeaders).some((k) => k.toLowerCase() === "content-length")
+  ) {
+    reqHeaders["Content-Length"] = String(Buffer.byteLength(params.body, "utf8"));
+  }
+
+  const pinnedLookup = (
+    hostname: string,
+    options: Parameters<typeof dns.lookup>[1],
+    callback: (
+      err: NodeJS.ErrnoException | null,
+      address: string | Array<{ address: string; family: number }>,
+      family?: number
+    ) => void
+  ) => {
+    const opts = typeof options === "object" && options !== null ? options : {};
+    const wantAll = Boolean((opts as { all?: boolean }).all);
+    dns.lookup(hostname, { ...opts, all: true }, (err, records) => {
+      if (err) {
+        callback(err, wantAll ? [] : "", 4);
+        return;
+      }
+      const list = Array.isArray(records) ? records : [];
+      if (list.length === 0) {
+        callback(
+          new Error(`Blocked target host "${hostname}": DNS resolution returned no addresses.`),
+          wantAll ? [] : "",
+          4
+        );
+        return;
+      }
+      for (const rec of list) {
+        if (isPrivateOrReservedIp(rec.address)) {
+          callback(
+            new Error(
+              `Blocked target host "${hostname}" resolving to private/internal IP: ${rec.address}`
+            ),
+            wantAll ? [] : "",
+            4
+          );
+          return;
+        }
+      }
+      if (wantAll) {
+        callback(null, list);
+      } else {
+        callback(null, list[0].address, list[0].family);
+      }
+    });
+  };
+
+  return new Promise((resolve, reject) => {
+    const req = transport.request(
+      parsed,
+      {
+        method: params.method,
+        headers: reqHeaders,
+        lookup: pinnedLookup as unknown as typeof dns.lookup,
+        signal: AbortSignal.timeout(params.timeoutMs ?? 8000),
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk: Buffer | string) => {
+          chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
+        });
+        res.on("end", () => {
+          const status = res.statusCode ?? 0;
+          resolve({
+            ok: status >= 200 && status < 300,
+            status,
+            text: Buffer.concat(chunks).toString("utf8"),
+          });
+        });
+        res.on("error", reject);
+      }
+    );
+    req.on("error", reject);
+    if (params.body !== undefined) {
+      req.write(params.body);
+    }
+    req.end();
+  });
 }
 
 function findTriggerNode(nodes: WorkflowGraphNode[]): WorkflowGraphNode | null {
@@ -239,9 +364,26 @@ async function executeSingleNode(params: {
   } = params;
 
   if (node.pinnedDataJson && node.pinnedDataJson.trim()) {
-    return {
-      output: safeJsonParse<unknown>(node.pinnedDataJson, prevOutput),
-    };
+    const output = safeJsonParse<unknown>(node.pinnedDataJson, prevOutput);
+    let branchHandle: string | undefined;
+    if (output && typeof output === "object" && !Array.isArray(output)) {
+      const outObj = output as Record<string, unknown>;
+      if (node.kind === "logic_if") {
+        if (typeof outObj.branch === "string" && outObj.branch.trim()) {
+          branchHandle = outObj.branch.trim();
+        } else if (typeof outObj.passed === "boolean") {
+          branchHandle = outObj.passed ? "true" : "false";
+        }
+      } else if (node.kind === "logic_switch") {
+        branchHandle =
+          typeof outObj.matchedCase === "string" && outObj.matchedCase.trim()
+            ? outObj.matchedCase.trim()
+            : "default";
+      }
+    } else if (node.kind === "logic_switch") {
+      branchHandle = "default";
+    }
+    return { output, ...(branchHandle ? { branchHandle } : {}) };
   }
 
   const cfg = node.config ?? {};
@@ -251,17 +393,23 @@ async function executeSingleNode(params: {
     case "trigger_webhook":
     case "trigger_event":
     case "trigger_form": {
-      const sampleFallback = safeJsonParse<Record<string, unknown>>(cfg.samplePayloadJson, {});
-      const resolvedPayload =
-        triggerPayload &&
-        typeof triggerPayload === "object" &&
-        Object.keys(triggerPayload as Record<string, unknown>).length > 0
-          ? triggerPayload
-          : sampleFallback;
+      const sampleFallback = safeJsonParse<unknown>(cfg.samplePayloadJson, {});
+      const resolvedPayload = triggerPayload != null ? triggerPayload : sampleFallback;
+      const receivedAt = new Date().toISOString();
+      if (Array.isArray(resolvedPayload)) {
+        return {
+          output: {
+            items: resolvedPayload,
+            receivedAt,
+          },
+        };
+      }
       return {
         output: {
-          ...((resolvedPayload as Record<string, unknown>) ?? {}),
-          receivedAt: new Date().toISOString(),
+          ...(resolvedPayload && typeof resolvedPayload === "object"
+            ? (resolvedPayload as Record<string, unknown>)
+            : { value: resolvedPayload }),
+          receivedAt,
         },
       };
     }
@@ -416,7 +564,9 @@ async function executeSingleNode(params: {
     }
 
     case "logic_delay": {
-      const ms = Math.max(0, Math.min(MAX_INLINE_DELAY_MS, Number(cfg.delayMs ?? 250)));
+      const rawDelay = Number(cfg.delayMs ?? 250);
+      const safeDelay = Number.isFinite(rawDelay) ? rawDelay : 250;
+      const ms = Math.max(0, Math.min(MAX_INLINE_DELAY_MS, safeDelay));
       if (ms > 0) {
         await new Promise((r) => setTimeout(r, ms));
       }
@@ -449,10 +599,12 @@ async function executeSingleNode(params: {
               key,
               value,
             }))
-          : resolvedList !== undefined
+          : resolvedList !== undefined && resolvedList !== null
             ? [resolvedList]
             : [];
-      const cap = Math.max(1, Math.min(MAX_LOOP_ITEMS, Number(cfg.loopMaxItems ?? 10)));
+      const rawCap = Number(cfg.loopMaxItems ?? 10);
+      const safeCap = Number.isFinite(rawCap) ? rawCap : 10;
+      const cap = Math.max(1, Math.min(MAX_LOOP_ITEMS, safeCap));
       const sliced = rawArray.slice(0, cap).map((item, index) => ({ index, item }));
       return {
         output: {
@@ -500,11 +652,12 @@ async function executeSingleNode(params: {
       ) as Record<string, string>;
 
       const vaultAuth = await resolveCredentialAuthHeader(tenantId, cfg.httpCredentialId);
+      const hasAuthHeader = Object.keys(parsedHeaders).some(
+        (k) => k.toLowerCase() === "authorization"
+      );
       const headers: Record<string, string> = {
         ...parsedHeaders,
-        ...(vaultAuth && !parsedHeaders.Authorization && !parsedHeaders.authorization
-          ? { Authorization: vaultAuth }
-          : {}),
+        ...(vaultAuth && !hasAuthHeader ? { Authorization: vaultAuth } : {}),
       };
 
       const bodyRaw =
@@ -531,21 +684,23 @@ async function executeSingleNode(params: {
         };
       }
 
-      const fetchUrl =
-        safeUrl.hostname === "api.roleloop.in"
-          ? safeUrl.toString().replace("https://api.roleloop.in", "https://www.roleloop.in")
-          : safeUrl.toString();
+      const rewrittenUrl = new URL(safeUrl.toString());
+      if (rewrittenUrl.hostname === "api.roleloop.in") {
+        rewrittenUrl.protocol = "https:";
+        rewrittenUrl.hostname = "www.roleloop.in";
+      }
+      const fetchUrl = rewrittenUrl.toString();
 
       await assertSafePublicTargetUrlWithDns(fetchUrl);
 
-      const res = await fetch(fetchUrl, {
+      const res = await pinnedPublicHttpRequest({
+        url: fetchUrl,
         method,
         headers,
         body: bodyRaw,
-        redirect: "manual",
-        signal: AbortSignal.timeout(8000),
+        timeoutMs: 8000,
       });
-      const text = await res.text();
+      const text = res.text;
       const jsonBody = safeJsonParse<unknown>(text, null);
       if (!res.ok) {
         throw new Error(`HTTP ${res.status} from ${safeUrl.hostname}: ${text.slice(0, 200)}`);
@@ -561,10 +716,6 @@ async function executeSingleNode(params: {
     }
 
     case "action_email": {
-      const allowed = await checkDistributedRateLimit(`wf-email:${tenantId}`, 15, 3_600_000);
-      if (!allowed) {
-        throw new Error("Hourly workflow email limit reached for this tenant.");
-      }
       const to = resolveTemplateString(cfg.emailTo || "", context).trim();
       const subject = resolveTemplateString(
         cfg.emailSubject || "RoleLoop Workflow Notification",
@@ -606,6 +757,11 @@ async function executeSingleNode(params: {
             },
           };
         }
+      }
+
+      const allowed = await checkDistributedRateLimit(`wf-email:${tenantId}`, 15, 3_600_000);
+      if (!allowed) {
+        throw new Error("Hourly workflow email limit reached for this tenant.");
       }
 
       const sendRes = await sendRoleLoopEmail({
@@ -706,6 +862,7 @@ async function runGraphLoop(params: {
   initialTotalTokens: number;
   initialEstimatedCostUsd: number;
   initialFinalOutput: unknown;
+  initialApprovalCheckpoint?: WorkflowRunRecord["approvalCheckpoint"];
 }): Promise<WorkflowExecutionResponse> {
   const {
     runId,
@@ -729,7 +886,8 @@ async function runGraphLoop(params: {
   let finalOutput: unknown = params.initialFinalOutput;
   let runError: string | undefined;
   let pausedAtApproval = false;
-  let approvalCheckpoint: WorkflowRunRecord["approvalCheckpoint"];
+  let approvalCheckpoint: WorkflowRunRecord["approvalCheckpoint"] =
+    params.initialApprovalCheckpoint;
   let totalTokens = params.initialTotalTokens;
   let estimatedCostUsd = params.initialEstimatedCostUsd;
   let hops = 0;
@@ -743,10 +901,11 @@ async function runGraphLoop(params: {
       const prevArr = collectedMergeInputs.get(node.id) ?? [];
       prevArr.push(item.prevOutput);
       collectedMergeInputs.set(node.id, prevArr);
-      const inboundCount = edges.filter(
-        (e) => e.target === node.id && !isSubNodeEdge(e, nodeMap)
-      ).length;
-      if (prevArr.length < inboundCount && queue.some((q) => q.nodeId === node.id)) {
+      const pendingStarts = queue.map((q) => q.nodeId);
+      if (
+        pendingStarts.length > 0 &&
+        canAnyNodeReachTarget(pendingStarts, node.id, edges, nodeMap)
+      ) {
         continue;
       }
     }
@@ -952,6 +1111,10 @@ async function runGraphLoop(params: {
     }
   }
 
+  if (queue.length > 0 && !runError && !pausedAtApproval) {
+    runError = `Workflow execution exceeded the maximum hop limit (${MAX_GRAPH_HOPS}) with ${queue.length} pending step(s) remaining.`;
+  }
+
   const run: WorkflowRunRecord = {
     id: runId,
     workflowId,
@@ -993,7 +1156,7 @@ export async function executeWorkflowGraph(
     workflowId: req.workflowId,
     version: req.version,
     triggerType: req.triggerType,
-    triggerPayload: req.triggerPayload ?? {},
+    triggerPayload: req.triggerPayload,
     targetNodeId: req.targetNodeId,
     depth,
     startedAt,
@@ -1139,6 +1302,12 @@ export async function resumeWorkflowRunAfterApproval(params: {
     initialTotalTokens: run.totalTokens ?? 0,
     initialEstimatedCostUsd: run.estimatedCostUsd ?? 0,
     initialFinalOutput: approvedOutput,
+    initialApprovalCheckpoint: {
+      ...checkpoint,
+      decisionNote: cleanNote || undefined,
+      decidedAt,
+      decidedBy: params.actorId,
+    },
   });
 }
 
@@ -1207,9 +1376,10 @@ export async function runDueCronWorkflows(now = new Date()): Promise<{
     const settled = await Promise.allSettled(
       batch.map(async ({ item, cronNode }) => {
         const expr = (cronNode.config.cronExpression || "0 9 * * 1-5").trim();
-        const parser = CronExpressionParser.parse(expr, { currentDate: now });
+        const parserOpts = { currentDate: new Date(now.getTime() + 1000), tz: "UTC" };
+        const parser = CronExpressionParser.parse(expr, parserOpts);
         const prevRun = parser.prev().toDate();
-        const nextRun = CronExpressionParser.parse(expr, { currentDate: now }).next().toDate();
+        const nextRun = CronExpressionParser.parse(expr, parserOpts).next().toDate();
         const diffMs = now.getTime() - prevRun.getTime();
         if (diffMs < 0 || diffMs > 5 * 60_000) return false;
 

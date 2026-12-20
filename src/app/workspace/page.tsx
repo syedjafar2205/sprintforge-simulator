@@ -1065,7 +1065,7 @@ function StrictRoleDailyWorkspaceContent() {
         selectTaskAndDefaultSubItem(pickActionableTask(body.workspace));
         const hasProFlow = (body.workspace.planStatus ?? getUserPlanStatus(body.workspace.user)).hasProAccess;
         if (viewTab === "roadmap" && hasProFlow) {
-          router.push("/flow?picked=1");
+          router.push("/flow");
         } else {
           setViewTab("daily");
           router.replace("/workspace", { scroll: false });

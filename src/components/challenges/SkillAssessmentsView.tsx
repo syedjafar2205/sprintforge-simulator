@@ -81,7 +81,7 @@ export function SkillAssessmentsView({
 
   if (selected) {
     const solvedInLang = solvedCountByLang[selected.targetLang] ?? 0;
-    const unlockedBadge = solvedInLang >= 3;
+    const languageReady = solvedInLang >= 3;
 
     return (
       <div className="space-y-5">
@@ -194,17 +194,17 @@ export function SkillAssessmentsView({
 
             {/* Skill Badge Seal */}
             <div
-              className={`h-28 w-28 rounded-full border-4 flex flex-col items-center justify-center gap-1 ${
-                unlockedBadge
-                  ? "border-[#12804a] bg-[#12804a]/10 text-[#12804a]"
+              className={`h-28 w-28 rounded-full border-4 flex flex-col items-center justify-center gap-1 px-2 ${
+                languageReady
+                  ? "border-[#4F46E5] bg-[#4F46E5]/10 text-[#4F46E5]"
                   : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-3)]"
               }`}
             >
-              {unlockedBadge ? (
+              {languageReady ? (
                 <>
                   <ShieldCheck className="h-6 w-6" />
-                  <span className="font-mono text-[10px] font-black uppercase tracking-wider">
-                    Verified
+                  <span className="font-mono text-[9.5px] font-black uppercase tracking-wider leading-tight text-center">
+                    Language Ready
                   </span>
                 </>
               ) : (
@@ -217,9 +217,9 @@ export function SkillAssessmentsView({
               )}
             </div>
             <p className="text-[11px] text-[var(--ink-3)] leading-snug">
-              {unlockedBadge
-                ? `Badge unlocked (${solvedInLang} verified ${selected.targetLang.toUpperCase()} solves).`
-                : `Solve at least 3 verified ${selected.targetLang.toUpperCase()} assessment problems to unlock this badge.`}
+              {languageReady
+                ? `${solvedInLang}+ ${selected.targetLang.toUpperCase()} solves completed — take the timed assessment to verify mastery.`
+                : `Complete at least 3 ${selected.targetLang.toUpperCase()} solves to reach Language Ready, then take the timed assessment to verify mastery.`}
             </p>
           </Card>
         </div>

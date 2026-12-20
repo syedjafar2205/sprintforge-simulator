@@ -680,7 +680,7 @@ export function getDomainEntity(
       shortBad: "0 paise",
     };
   }
-  if (baseTrack === "supportai" || /\b(rag|prompt|copilot|triage|guardrail|citation|mcp|incident)\b/.test(lower)) {
+  if (baseTrack === "ragbot" || /\b(rag|prompt|copilot|triage|guardrail|citation|mcp|incident)\b/.test(lower)) {
     return {
       shortName,
       table: "ai_guard_events",
@@ -706,7 +706,7 @@ export function getDomainEntity(
       shortBad: "missing ID",
     };
   }
-  if (baseTrack === "shieldml" || /\b(fraud|risk|voice|cloudwaste|canary|bot|abuse|telemetry)\b/.test(lower)) {
+  if (baseTrack === "mlfraud" || /\b(fraud|risk|voice|cloudwaste|canary|bot|abuse|telemetry)\b/.test(lower)) {
     return {
       shortName,
       table: "risk_signals",
@@ -731,7 +731,7 @@ export function getDomainEntity(
       shortBad: "empty input",
     };
   }
-  if (baseTrack === "talentllm" || /\b(hire|skill|shift|eval|bias|resume)\b/.test(lower)) {
+  if (baseTrack === "llmhire" || /\b(hire|skill|shift|eval|bias|resume)\b/.test(lower)) {
     return {
       shortName,
       table: "evaluation_records",

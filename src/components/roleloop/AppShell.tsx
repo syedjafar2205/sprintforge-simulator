@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, Download, FolderKanban, GraduationCap, HelpCircle, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, Sparkles, Terminal, Trophy, Users, Workflow, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
+import { TOTAL_VISUAL_LESSONS, VISUAL_TRACK_CATALOG } from "../../domain/visual-syllabus/catalog";
 import {
   IDLE_HEARTBEAT_INTERVAL_MS,
   IDLE_TIMEOUT_MS,
@@ -930,6 +931,9 @@ export function AppShell({
     resolveAppShellPlanState(effectiveUser);
 
   const starterVisualAllowed = Boolean(savedPlanStatus?.canUseStarterVisualTrack);
+  const sqlTrackLessonCount =
+    VISUAL_TRACK_CATALOG.find((t) => t.id === "sql")?.lessonCount ?? 57;
+  const lockedVisualLessonCount = Math.max(0, TOTAL_VISUAL_LESSONS - sqlTrackLessonCount);
 
   const navItems: NavItem[] = [
     {
@@ -942,8 +946,8 @@ export function AppShell({
       locked: isProLocked && !starterVisualAllowed,
       badge: isProLocked
         ? starterVisualAllowed
-          ? "Track 1 Free (57 Lessons)"
-          : "430 Lessons Locked"
+          ? `Track 1 Free (${sqlTrackLessonCount} Lessons)`
+          : `${lockedVisualLessonCount} Lessons Locked`
         : undefined,
     },
     {
@@ -954,7 +958,7 @@ export function AppShell({
       color: "lavender",
       section: "LEARN & BUILD LABS",
       locked: false,
-      badge: isProLocked ? "4 Free · 40 Lessons" : undefined,
+      badge: isProLocked ? "5 Free · 176 Lessons" : undefined,
     },
     {
       href: "/challenges",

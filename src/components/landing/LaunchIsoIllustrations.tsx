@@ -24,7 +24,7 @@ const LAUNCH_MODES: ModeMeta[] = [
     label: "Visual Learning",
     shortLabel: "Visuals",
     tagline: "Watch SQL joins, pointers, and system architecture animate step-by-step with an Audio Teacher.",
-    metric: "466 Animated 3D Lessons",
+    metric: "582 Animated 3D Lessons",
     accentBg: "bg-[#EEF2FF] dark:bg-[#312E81]/45",
     accentHex: "#818CF8",
     secondaryHex: "#6EE7B7",

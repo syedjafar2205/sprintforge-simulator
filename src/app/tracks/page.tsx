@@ -11,7 +11,7 @@ import {
 export const metadata: Metadata = {
   title: `Visual Engineering Courses — ${TOTAL_VISUAL_LESSONS} Animated Lessons | RoleLoop`,
   description:
-    "Browse all 12 RoleLoop interactive visual courses across SQL, Java DSA, Python, System Design, Backend APIs, React, DevOps, Machine Learning & LLMs/RAG.",
+    "Browse all 18 RoleLoop interactive visual courses across SQL, Java DSA, Python, System Design, Backend APIs, React, DevOps, Cloud, Data Engineering, Cybersecurity, PM, SDLC/ADLC, Core CS, Machine Learning & LLMs/RAG.",
   alternates: { canonical: "https://www.roleloop.in/tracks" },
 };
 
@@ -22,7 +22,7 @@ export default function PublicTracksHubPage() {
         <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] space-y-4">
           <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink)]">
             <BookOpen className="h-3.5 w-3.5" />
-            12 Visual Courses · {TOTAL_VISUAL_LESSONS} Lessons
+            18 Visual Courses · {TOTAL_VISUAL_LESSONS} Lessons
           </span>
           <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--ink)] leading-[1.08]">
             Learn Coding, SQL, DSA &amp; System Design Visually — Zero Passive Videos.
@@ -30,7 +30,7 @@ export default function PublicTracksHubPage() {
           <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
             Explore the full syllabus for every RoleLoop interactive track below. Track 1
             (<strong>SQL &amp; Databases · 57 lessons</strong>) is free after creating an account;
-            Tracks 2–12 unlock with RoleLoop Pro (₹199/mo).
+            Tracks 2–18 unlock with RoleLoop Pro (₹199/mo).
           </p>
           <div className="flex flex-wrap gap-3 pt-1">
             <Link

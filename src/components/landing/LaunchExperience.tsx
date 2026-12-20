@@ -100,7 +100,7 @@ const TRACK_PREVIEWS = [
     summary:
       "Watch animated isometric system diagrams trace traffic through load balancers, caches, queues, and databases step by step.",
     projectExample: "CrowdPass Queue: Fair Ticket Hold & Scalper Shield",
-    skills: ["40 Isometric Visual Lessons", "Rate Limiters & Caches", "Async Queues & Retries", "Scaling Trade-offs"],
+    skills: ["41 Isometric Visual Lessons", "Rate Limiters & Caches", "Async Queues & Retries", "Scaling Trade-offs"],
   },
   {
     id: "qa",
@@ -1146,7 +1146,7 @@ export function LaunchExperience({
                 </h2>
               </div>
               <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)] max-w-md">
-                360 Coding Arena problems + 12 Skill Assessments, 82 AI &amp; Agentic AI visual lessons + Visual Stories, 25 Interactive AI Labs, 466 3D visual lessons across 16 tracks, and 10 Qualifier Mocks.
+                360 Coding Arena problems + 12 Skill Assessments, 176 AI &amp; Agentic AI visual lessons + Visual Stories, 25 Interactive AI Labs, 582 3D visual lessons across 18 tracks, and 10 Qualifier Mocks.
               </p>
             </div>
 
@@ -1402,7 +1402,7 @@ export function LaunchExperience({
                   iconCls:
                     "border-[#7C3AED]/20 bg-[#F5F3FF] text-[#7C3AED] dark:bg-[#4C1D95]/50 dark:text-[#C4B5FD] dark:border-[#8B5CF6]/35",
                   title: "Core CS Visual Track",
-                  desc: "16 animated OS, DBMS, CN & OOPs lessons plus a rapid-fire interview check.",
+                  desc: "17 animated OS, DBMS, CN & OOPs lessons plus a rapid-fire interview check.",
                 },
                 {
                   icon: Code2,
@@ -1489,7 +1489,7 @@ export function LaunchExperience({
             <div className="md:col-span-4 space-y-3">
               <RoleLoopBrand size={28} />
               <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-sm">
-                The simulated software engineering workspace for students and colleges. Master 14 roles across 125 Real-Time Projects, 25 AI Live Labs, 360 Coding Arena problems &amp; 82 AI visual lessons with verified proof.
+                The simulated software engineering workspace for students and colleges. Master 14 roles across 125 Real-Time Projects, 25 AI Live Labs, 360 Coding Arena problems &amp; 176 AI visual lessons with verified proof.
               </p>
               <div className="flex flex-wrap items-center gap-3">
                 <a

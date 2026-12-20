@@ -9,6 +9,7 @@ import {
   type ProPlanOptionId,
   type UserPlanStatus,
 } from "../../domain/plans";
+import { TOTAL_VISUAL_LESSONS } from "../../domain/visual-syllabus/catalog";
 import type { User } from "../../domain/types";
 import { Button, Card, Label, Mark } from "./ui";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
@@ -242,7 +243,7 @@ export function PricingPlansSection({
         amount: orderJson.amount ?? orderJson.amountPaise ?? activeProOption.priceInr * 100,
         currency: orderJson.currency ?? "INR",
         name: `RoleLoop Pro · ${activeProOption.name}`,
-        description: `${activeProOption.shortLabel} Full Access · 125 Projects, 14 Roles, 454 Visual Lessons & 360 Arena Qs`,
+        description: `${activeProOption.shortLabel} Full Access · 125 Projects, 14 Roles, ${TOTAL_VISUAL_LESSONS} Visual Lessons & 360 Arena Qs`,
         order_id: resolvedOrderId,
         prefill: orderJson.prefill ?? {},
         theme: { color: "#4F46E5" },

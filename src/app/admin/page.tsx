@@ -1145,7 +1145,7 @@ export default function SuperAdminPage() {
                   Grant Pro Access by Email
                 </h2>
                 <p className="text-xs text-[var(--ink-2)]">
-                  Unlock full RoleLoop Pro access (all 100 projects, 12 visual tracks, 10 Qualifier mocks, 14 roles &amp; Company Tools) for your own live account or any registered student email without Razorpay payment. After granting, sign out and sign back in once on that account.
+                  Unlock full RoleLoop Pro access (all 125 projects, 18 visual tracks, 10 Qualifier mocks, 14 roles &amp; Company Tools) for your own live account or any registered student email without Razorpay payment. After granting, sign out and sign back in once on that account.
                 </p>
               </div>
               <form

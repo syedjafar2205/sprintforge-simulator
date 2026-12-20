@@ -154,7 +154,7 @@ const saved = addStandup({ sprintId: body.sprintId, userId: body.userId ?? sessi
     title: "Sorted Log Lookup: Binary Search Off-By-One & Infinite Loop",
     filePath: "src/domain/search-logs.ts",
     category: "DSA & Boundary Math",
-    learnHref: "/learn?track=dsa&phase=4",
+    learnHref: "/learn?track=java&phase=14",
     bugLineNumbers: [3, 6],
     lines: [
       { lineNumber: 1, code: 'export function findLogIndex(ids: number[], target: number): number {' },
@@ -197,7 +197,7 @@ const saved = addStandup({ sprintId: body.sprintId, userId: body.userId ?? sessi
     title: "UI Checkout Button: Double-Submit Race & Stored XSS",
     filePath: "src/components/CheckoutPanel.tsx",
     category: "Frontend & AppSec",
-    learnHref: "/learn?track=js_react&phase=7",
+    learnHref: "/learn?track=js_react&phase=4",
     bugLineNumbers: [4, 7],
     lines: [
       { lineNumber: 1, code: 'export function CheckoutPanel({ noteHtml }: { noteHtml: string }) {' },

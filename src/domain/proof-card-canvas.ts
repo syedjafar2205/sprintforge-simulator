@@ -81,13 +81,15 @@ export function downloadShareableProofCardPng(
   // Main Milestone Headline
   ctx.fillStyle = "#111111";
   ctx.font = "bold 46px system-ui, -apple-system, sans-serif";
-  const words = input.headline.split(" ");
+  const words = input.headline.split(/\s+/).filter(Boolean);
   let line1 = "";
   let line2 = "";
+  let onLine2 = false;
   for (const w of words) {
-    if ((line1 + " " + w).trim().length <= 36) {
+    if (!onLine2 && (line1 + " " + w).trim().length <= 36) {
       line1 = (line1 + " " + w).trim();
     } else {
+      onLine2 = true;
       line2 = (line2 + " " + w).trim();
     }
   }
@@ -112,6 +114,7 @@ export function downloadShareableProofCardPng(
   for (const badge of input.statBadges.slice(0, 3)) {
     const cleanBadge = badge.slice(0, 30);
     const width = Math.min(340, ctx.measureText(cleanBadge).width + 44);
+    if (badgeX + width > 1100) break;
     ctx.fillStyle = "#f4f0e6";
     ctx.fillRect(badgeX, badgeY, width, 54);
     ctx.strokeStyle = "#181816";
@@ -120,7 +123,6 @@ export function downloadShareableProofCardPng(
     ctx.fillStyle = "#111111";
     ctx.fillText(cleanBadge, badgeX + 20, badgeY + 34);
     badgeX += width + 18;
-    if (badgeX > 960) break;
   }
 
   // Bottom Portfolio Footer Strip
@@ -141,6 +143,6 @@ export function downloadShareableProofCardPng(
     a.href = url;
     a.download = filename;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }, "image/png");
 }

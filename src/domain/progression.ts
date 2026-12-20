@@ -761,20 +761,11 @@ export function getRoleAwareStackLabel(
   return getLanguageStackLabel(preferredLanguage);
 }
 
-// Canonical track ID aliases so projects-100.ts stays compatible with expected-vault.ts
-// while getProjectTrack() returns the canonical PROJECT_TRACKS id/repoSlug.
-const TRACK_ID_ALIASES: Record<string, string> = {
-  supportai: "ragbot",
-  shieldml: "mlfraud",
-  talentllm: "llmhire",
-};
-
 export function getProjectTrack(projectNumber: number) {
   const tier = getProjectDifficulty(projectNumber);
   const spec = getDetailedProjectSpec(projectNumber);
-  const canonicalTrackId = TRACK_ID_ALIASES[spec.baseTrackId] ?? spec.baseTrackId;
   const track =
-    PROJECT_TRACKS.find((t) => t.id === canonicalTrackId) ??
+    PROJECT_TRACKS.find((t) => t.id === spec.baseTrackId) ??
     PROJECT_TRACKS[(projectNumber - 1) % PROJECT_TRACKS.length];
   const langInfo = deriveProjectLanguages({
     projectNumber,

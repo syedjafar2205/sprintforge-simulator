@@ -685,9 +685,11 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
       status: "published",
     });
 
-    const cronPass1 = await runDueCronWorkflows(new Date());
+    // Test at :59.500Z boundary to guard against the +1000ms cron-parser minute-jump regression
+    const cronNow = new Date("2026-12-20T15:27:59.500Z");
+    const cronPass1 = await runDueCronWorkflows(cronNow);
     expect(cronPass1.executed).toBeGreaterThanOrEqual(1);
-    const cronPass2 = await runDueCronWorkflows(new Date());
+    const cronPass2 = await runDueCronWorkflows(cronNow);
     expect(cronPass2.executed).toBe(0); // Idempotent within same minute slot
 
     const evtTriggered = await dispatchRoleLoopWorkflowEvent("user:p2-auto", "task_submitted", {

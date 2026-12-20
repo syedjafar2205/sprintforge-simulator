@@ -1376,10 +1376,20 @@ export async function runDueCronWorkflows(now = new Date()): Promise<{
     const settled = await Promise.allSettled(
       batch.map(async ({ item, cronNode }) => {
         const expr = (cronNode.config.cronExpression || "0 9 * * 1-5").trim();
-        const parserOpts = { currentDate: new Date(now.getTime() + 1000), tz: "UTC" };
-        const parser = CronExpressionParser.parse(expr, parserOpts);
-        const prevRun = parser.prev().toDate();
-        const nextRun = CronExpressionParser.parse(expr, parserOpts).next().toDate();
+        // Use +1ms for prev() so exact :00.000Z resolves to the current minute while
+        // :59.001Z–:59.999Z never jumps ahead into the next minute (which caused negative diffMs).
+        const prevRun = CronExpressionParser.parse(expr, {
+          currentDate: new Date(now.getTime() + 1),
+          tz: "UTC",
+        })
+          .prev()
+          .toDate();
+        const nextRun = CronExpressionParser.parse(expr, {
+          currentDate: now,
+          tz: "UTC",
+        })
+          .next()
+          .toDate();
         const diffMs = now.getTime() - prevRun.getTime();
         if (diffMs < 0 || diffMs > 5 * 60_000) return false;
 

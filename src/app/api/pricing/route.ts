@@ -21,6 +21,7 @@ import {
   resolveAuthenticatedStudent,
   stripUserPassword,
 } from "../../../lib/razorpay-checkout-handlers";
+import { getCachedValue, setCachedValue } from "../../../lib/response-cache";
 import {
   activateStudentFreeTrial,
   ensurePostgresSeededOnce,
@@ -50,6 +51,30 @@ export async function GET(request: Request) {
     } else {
       staleCookie = true;
     }
+  }
+  if (!studentId && !staleCookie) {
+    const publicCacheKey = "pricing:public";
+    const cachedPublic = getCachedValue<Record<string, unknown>>(publicCacheKey);
+    if (cachedPublic) {
+      return NextResponse.json(cachedPublic, {
+        headers: {
+          "Cache-Control": "public, max-age=30, stale-while-revalidate=60",
+          Vary: "Cookie",
+        },
+      });
+    }
+    const payload = {
+      ...getStudentPlanContext(undefined, clientIp),
+      razorpayConfigured: isRazorpayConfigured(),
+      razorpayKeyId: getRazorpayPublicKeyId(),
+    };
+    setCachedValue(publicCacheKey, payload, 45_000);
+    return NextResponse.json(payload, {
+      headers: {
+        "Cache-Control": "public, max-age=30, stale-while-revalidate=60",
+        Vary: "Cookie",
+      },
+    });
   }
   const res = NextResponse.json(
     {

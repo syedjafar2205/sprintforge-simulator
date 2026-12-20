@@ -95,6 +95,64 @@ export function selectDirtyEntries<T>(
   return dirty;
 }
 
+const TRANSIENT_PG_CODES = new Set([
+  "ECONNRESET",
+  "ETIMEDOUT",
+  "EPIPE",
+  "ENOTFOUND",
+  "08000",
+  "08001",
+  "08003",
+  "08006",
+  "53300",
+  "57P01",
+  "57P02",
+  "57P03",
+]);
+
+export function isTransientPgError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = (err as { code?: unknown }).code;
+  if (typeof code === "string" && TRANSIENT_PG_CODES.has(code)) {
+    return true;
+  }
+  const msg =
+    err instanceof Error
+      ? err.message.toLowerCase()
+      : String((err as { message?: unknown }).message ?? "").toLowerCase();
+  return (
+    msg.includes("connection terminated unexpectedly") ||
+    msg.includes("timeout exceeded when trying to connect") ||
+    msg.includes("connection reset") ||
+    msg.includes("socket hang up") ||
+    msg.includes("too many clients")
+  );
+}
+
+export async function withPgRetry<T>(
+  operation: () => Promise<T>,
+  options?: { maxAttempts?: number; baseDelayMs?: number }
+): Promise<T> {
+  const maxAttempts = Math.max(1, Math.min(options?.maxAttempts ?? 2, 4));
+  const baseDelayMs = Math.max(0, options?.baseDelayMs ?? 80);
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    try {
+      return await operation();
+    } catch (err) {
+      lastError = err;
+      if (attempt >= maxAttempts || !isTransientPgError(err)) {
+        throw err;
+      }
+      const jitter = Math.floor(Math.random() * 40);
+      await new Promise((resolve) =>
+        setTimeout(resolve, baseDelayMs * attempt + jitter)
+      );
+    }
+  }
+  throw lastError;
+}
+
 export function clearPgHashCacheForTests(): void {
   globalForPg.__roleloopPgHashes?.clear();
 }
@@ -613,12 +671,14 @@ export async function saveStudentProgressRow(
   try {
     await ensureTables(pool);
     const encrypted = encryptAtRest(progress);
-    await pool.query(
-      `INSERT INTO sf_student_progress (user_id, data, updated_at)
-       VALUES ($1, $2::jsonb, NOW())
-       ON CONFLICT (user_id)
-       DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
-      [userId, JSON.stringify(encrypted)]
+    await withPgRetry(() =>
+      pool.query(
+        `INSERT INTO sf_student_progress (user_id, data, updated_at)
+         VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (user_id)
+         DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+        [userId, JSON.stringify(encrypted)]
+      )
     );
     getHashCache().set(`prog:${userId}`, hashPersistedPayload(progress));
   } catch {
@@ -679,11 +739,13 @@ export async function upsertNormalizedToolWorkspace(ws: StudentToolWorkspace): P
   if (!pool) return;
   try {
     await ensureTables(pool);
-    await pool.query(
-      `INSERT INTO sf_tool_workspaces (user_id, data, updated_at)
-       VALUES ($1, $2::jsonb, NOW())
-       ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
-      [ws.userId, JSON.stringify(encryptAtRest(ws))]
+    await withPgRetry(() =>
+      pool.query(
+        `INSERT INTO sf_tool_workspaces (user_id, data, updated_at)
+         VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (user_id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+        [ws.userId, JSON.stringify(encryptAtRest(ws))]
+      )
     );
   } catch {
     // Non-fatal
@@ -755,11 +817,13 @@ export async function upsertNormalizedInstitution(inst: Institution): Promise<vo
   if (!pool) return;
   try {
     await ensureTables(pool);
-    await pool.query(
-      `INSERT INTO sf_institutions (id, data, updated_at)
-       VALUES ($1, $2::jsonb, NOW())
-       ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
-      [inst.id, JSON.stringify(encryptAtRest(inst))]
+    await withPgRetry(() =>
+      pool.query(
+        `INSERT INTO sf_institutions (id, data, updated_at)
+         VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+        [inst.id, JSON.stringify(encryptAtRest(inst))]
+      )
     );
     getHashCache().set(`inst:${inst.id}`, hashPersistedPayload(inst));
   } catch {
@@ -773,24 +837,26 @@ export async function upsertNormalizedUser(user: User): Promise<void> {
   try {
     await ensureTables(pool);
     const cols = resolveUserLookupCols(user);
-    await pool.query(
-      `INSERT INTO sf_users (id, email, github_username, institution_id, college_name, data, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6::jsonb, NOW())
-       ON CONFLICT (id) DO UPDATE SET
-         email = EXCLUDED.email,
-         github_username = EXCLUDED.github_username,
-         institution_id = EXCLUDED.institution_id,
-         college_name = EXCLUDED.college_name,
-         data = EXCLUDED.data,
-         updated_at = NOW()`,
-      [
-        user.id,
-        hashEmailLookup(user.email),
-        cols.githubUsername,
-        cols.institutionId,
-        cols.collegeName,
-        JSON.stringify(encryptAtRest(user)),
-      ]
+    await withPgRetry(() =>
+      pool.query(
+        `INSERT INTO sf_users (id, email, github_username, institution_id, college_name, data, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6::jsonb, NOW())
+         ON CONFLICT (id) DO UPDATE SET
+           email = EXCLUDED.email,
+           github_username = EXCLUDED.github_username,
+           institution_id = EXCLUDED.institution_id,
+           college_name = EXCLUDED.college_name,
+           data = EXCLUDED.data,
+           updated_at = NOW()`,
+        [
+          user.id,
+          hashEmailLookup(user.email),
+          cols.githubUsername,
+          cols.institutionId,
+          cols.collegeName,
+          JSON.stringify(encryptAtRest(user)),
+        ]
+      )
     );
     getHashCache().set(`user:${user.id}`, hashPersistedPayload(user));
   } catch {

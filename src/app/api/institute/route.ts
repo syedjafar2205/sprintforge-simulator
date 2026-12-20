@@ -5,6 +5,7 @@ import {
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../domain/security";
+import { invalidateCachePrefix } from "../../../lib/response-cache";
 import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import {
   addInstituteMentorNote,
@@ -143,6 +144,17 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "bulk_import") {
+      const allowedBulk = await checkDistributedRateLimit(
+        `inst-bulk:${institutionId}`,
+        10,
+        3_600_000
+      );
+      if (!allowedBulk) {
+        return NextResponse.json(
+          { error: "Bulk CSV import limit exceeded (max 10 per hour). Please wait." },
+          { status: 429 }
+        );
+      }
       if (!body.csvText?.trim()) {
         return NextResponse.json(
           { error: "CSV text is required" },
@@ -151,6 +163,7 @@ export async function POST(request: Request) {
       }
       const result = bulkRegisterStudentsFromCsv(institutionId, body.csvText);
       await flushPendingPgWrites();
+      invalidateCachePrefix("recruiter:");
       return NextResponse.json({
         ...result,
         dashboard: getInstituteDashboard(institutionId),
@@ -177,6 +190,7 @@ export async function POST(request: Request) {
       const cleanReason = sanitizeText(body.reason ?? "University Semester Exams", 140);
       toggleInstituteExamHoliday(institutionId, Boolean(body.paused), cleanReason);
       await flushPendingPgWrites();
+      invalidateCachePrefix("recruiter:");
       return NextResponse.json({
         ok: true,
         dashboard: getInstituteDashboard(institutionId),

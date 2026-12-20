@@ -36,6 +36,12 @@ export function isResendConfigured(
   return Boolean(env.RESEND_API_KEY?.trim());
 }
 
+export function isBrevoConfigured(
+  env: Record<string, string | undefined> = process.env
+): boolean {
+  return Boolean(env.BREVO_API_KEY?.trim());
+}
+
 export function isSmtpConfigured(
   env: Record<string, string | undefined> = process.env
 ): boolean {
@@ -46,10 +52,22 @@ export function isSmtpConfigured(
   );
 }
 
+export function getEmailDeliveryProviders(
+  env: Record<string, string | undefined> = process.env
+): { resend: boolean; brevo: boolean; smtp: boolean } {
+  return {
+    resend: isResendConfigured(env),
+    brevo: isBrevoConfigured(env),
+    smtp: isSmtpConfigured(env),
+  };
+}
+
 export function isEmailDeliveryConfigured(
   env: Record<string, string | undefined> = process.env
 ): boolean {
-  return isResendConfigured(env) || isSmtpConfigured(env);
+  return (
+    isResendConfigured(env) || isBrevoConfigured(env) || isSmtpConfigured(env)
+  );
 }
 
 function sanitizeUnsubscribeUrl(url?: string): string | undefined {
@@ -104,6 +122,7 @@ async function sendViaResend(params: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
       },
+      signal: AbortSignal.timeout(10_000),
       body: JSON.stringify({
         from: fromAddr,
         to: [params.to],
@@ -120,6 +139,60 @@ async function sendViaResend(params: {
     return { sent: true };
   } catch {
     return { sent: false, reason: "Resend network error" };
+  }
+}
+
+function parseSenderIdentity(raw: string): { name: string; email: string } {
+  const match = raw.match(/^\s*(.+?)\s*<([^>]+)>\s*$/);
+  if (match) {
+    return { name: match[1].trim() || "RoleLoop", email: match[2].trim() };
+  }
+  return { name: "RoleLoop", email: raw.trim() };
+}
+
+async function sendViaBrevo(params: {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+  replyTo?: string;
+  headers?: Record<string, string>;
+}): Promise<{ sent: boolean; reason?: string }> {
+  const apiKey = process.env.BREVO_API_KEY?.trim();
+  if (!apiKey) return { sent: false, reason: "BREVO_API_KEY not configured" };
+  const rawFrom =
+    process.env.BREVO_FROM_EMAIL?.trim() ??
+    process.env.RESEND_FROM_EMAIL?.trim() ??
+    "RoleLoop <no-reply@roleloop.in>";
+  const sender = parseSenderIdentity(rawFrom);
+  if (!isValidEmailAddress(sender.email)) {
+    return { sent: false, reason: "Invalid BREVO_FROM_EMAIL sender address" };
+  }
+  try {
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": apiKey,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      signal: AbortSignal.timeout(10_000),
+      body: JSON.stringify({
+        sender,
+        to: [{ email: params.to }],
+        subject: params.subject,
+        htmlContent: params.html,
+        ...(params.replyTo ? { replyTo: { email: params.replyTo } } : {}),
+        ...(params.text ? { textContent: params.text } : {}),
+        ...(params.headers ? { headers: params.headers } : {}),
+      }),
+    });
+    if (!res.ok) {
+      return { sent: false, reason: `Brevo delivery rejected (${res.status})` };
+    }
+    return { sent: true };
+  } catch {
+    return { sent: false, reason: "Brevo network error" };
   }
 }
 
@@ -179,7 +252,7 @@ export async function sendRoleLoopEmail(input: {
   replyTo?: string;
   unsubscribeUrl?: string;
   isTransactional?: boolean;
-}): Promise<{ sent: boolean; provider?: "resend" | "smtp"; reason?: string }> {
+}): Promise<{ sent: boolean; provider?: "resend" | "brevo" | "smtp"; reason?: string }> {
   const safeTo = input.to.replace(/[\r\n]+/g, "").trim();
   const safeSubject = input.subject.replace(/[\r\n]+/g, " ").trim();
   const safeReplyTo = input.replyTo?.replace(/[\r\n]+/g, "").trim();
@@ -190,7 +263,8 @@ export async function sendRoleLoopEmail(input: {
   if (!isEmailDeliveryConfigured()) {
     return {
       sent: false,
-      reason: "Neither RESEND_API_KEY nor SMTP_HOST/SMTP_USER/SMTP_PASS is configured",
+      reason:
+        "Neither RESEND_API_KEY, BREVO_API_KEY, nor SMTP_HOST/SMTP_USER/SMTP_PASS is configured",
     };
   }
 
@@ -213,34 +287,30 @@ export async function sendRoleLoopEmail(input: {
     }
   );
 
-  // Prefer SMTP if explicitly configured, else Resend; auto-fallback if primary fails & secondary is configured
-  const providers: Array<"smtp" | "resend"> =
-    isSmtpConfigured() && isResendConfigured()
-      ? ["resend", "smtp"]
-      : isSmtpConfigured()
-        ? ["smtp"]
-        : ["resend"];
+  // Ordered free-tier failover: Resend -> Brevo -> SMTP (skips unconfigured providers)
+  const providers: Array<"resend" | "brevo" | "smtp"> = [];
+  if (isResendConfigured()) providers.push("resend");
+  if (isBrevoConfigured()) providers.push("brevo");
+  if (isSmtpConfigured()) providers.push("smtp");
 
+  const validReplyTo =
+    safeReplyTo && isValidEmailAddress(safeReplyTo) ? safeReplyTo : undefined;
   let lastReason = "Email provider failed";
   for (const provider of providers) {
+    const payload = {
+      to: safeTo,
+      subject: safeSubject,
+      html,
+      text: input.text,
+      replyTo: validReplyTo,
+      headers,
+    };
     const attempt =
       provider === "resend"
-        ? await sendViaResend({
-            to: safeTo,
-            subject: safeSubject,
-            html,
-            text: input.text,
-            replyTo: safeReplyTo && isValidEmailAddress(safeReplyTo) ? safeReplyTo : undefined,
-            headers,
-          })
-        : await sendViaSmtp({
-            to: safeTo,
-            subject: safeSubject,
-            html,
-            text: input.text,
-            replyTo: safeReplyTo && isValidEmailAddress(safeReplyTo) ? safeReplyTo : undefined,
-            headers,
-          });
+        ? await sendViaResend(payload)
+        : provider === "brevo"
+          ? await sendViaBrevo(payload)
+          : await sendViaSmtp(payload);
     if (attempt.sent) {
       return { sent: true, provider };
     }

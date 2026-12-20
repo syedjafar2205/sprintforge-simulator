@@ -90,6 +90,12 @@ interface AdminOverview {
   customers?: AdminCustomerRow[];
   applications: AdminApplicationRow[];
   institutions: AdminInstitutionRow[];
+  readiness?: {
+    storage: "postgres" | "local-encrypted-json";
+    postgresReachable: boolean;
+    emailProviders: { resend: boolean; brevo: boolean; smtp: boolean };
+    warnings: string[];
+  };
 }
 
 function escapeCsvCell(value: string | number | boolean | undefined): string {
@@ -648,6 +654,22 @@ export default function SuperAdminPage() {
                 </Card>
               </div>
             </Card>
+
+            {overview?.readiness && overview.readiness.warnings.length > 0 && (
+              <Card
+                className="p-4 border-2 border-amber-500/70 bg-amber-50/90 dark:bg-amber-950/30 text-amber-950 dark:text-amber-100 space-y-1.5"
+                role="alert"
+              >
+                <p className="text-xs font-extrabold uppercase tracking-wide">
+                  Production Readiness Warnings ({overview.readiness.storage})
+                </p>
+                <ul className="list-disc pl-5 text-xs space-y-0.5">
+                  {overview.readiness.warnings.map((w, idx) => (
+                    <li key={idx}>{w}</li>
+                  ))}
+                </ul>
+              </Card>
+            )}
 
             {notice && (
               <Card variant="accent" accentColor="acid" className="p-3.5 text-xs font-extrabold">

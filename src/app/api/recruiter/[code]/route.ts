@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
 import { extractClientIpAddress } from "../../../../domain/security";
 import { NO_STORE_HEADERS } from "../../../../lib/razorpay-checkout-handlers";
+import { getCachedValue, setCachedValue } from "../../../../lib/response-cache";
 import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import {
   getRecruiterShortlistByCode,
   hydrateInstitutionFromPostgres,
 } from "../../../../repositories/store";
+
+const RECRUITER_CACHE_TTL_MS = 45_000;
+const RECRUITER_CACHE_HEADERS = {
+  "Cache-Control": "public, max-age=30, stale-while-revalidate=60",
+};
 
 export async function GET(
   request: Request,
@@ -27,6 +33,13 @@ export async function GET(
       { status: 400, headers: NO_STORE_HEADERS }
     );
   }
+
+  const cacheKey = `recruiter:${cleanCode.toUpperCase()}`;
+  const cached = getCachedValue<Record<string, unknown>>(cacheKey);
+  if (cached) {
+    return NextResponse.json(cached, { headers: RECRUITER_CACHE_HEADERS });
+  }
+
   await hydrateInstitutionFromPostgres(cleanCode);
   const shortlist = getRecruiterShortlistByCode(cleanCode);
   if (!shortlist) {
@@ -39,16 +52,15 @@ export async function GET(
     (sum, c) => sum + c.completedTasksCount,
     0
   );
-  return NextResponse.json(
-    {
-      institutionName: shortlist.institutionName,
-      institutionCode: shortlist.institutionCode,
-      city: shortlist.city,
-      liveRoomsSummary: shortlist.liveRoomsSummary,
-      candidatesCount: shortlist.candidates.length,
-      totalCompletedTasks,
-      candidates: shortlist.candidates,
-    },
-    { headers: NO_STORE_HEADERS }
-  );
+  const payload = {
+    institutionName: shortlist.institutionName,
+    institutionCode: shortlist.institutionCode,
+    city: shortlist.city,
+    liveRoomsSummary: shortlist.liveRoomsSummary,
+    candidatesCount: shortlist.candidates.length,
+    totalCompletedTasks,
+    candidates: shortlist.candidates,
+  };
+  setCachedValue(cacheKey, payload, RECRUITER_CACHE_TTL_MS);
+  return NextResponse.json(payload, { headers: RECRUITER_CACHE_HEADERS });
 }

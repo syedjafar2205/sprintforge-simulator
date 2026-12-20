@@ -325,7 +325,8 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("aside")).not.toContainText("YOUR STAGE");
   await expect(page.locator("aside")).toContainText("Learn");
   await expect(page.locator("aside")).toContainText("Practice");
-  await expect(page.locator("aside")).toContainText("Create");
+  await expect(page.locator("aside")).toContainText("AI Suite");
+  await expect(page.locator("aside")).toContainText("AI Studio");
   await expect(page.locator("aside")).toContainText("AI Workflows");
   await expect(page.locator("aside")).toContainText("Agent Guide");
   await expect(page.locator("aside")).toContainText("Get Hired");
@@ -396,7 +397,8 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
 
   await expect(page.locator("aside")).toContainText("Learn");
   await expect(page.locator("aside")).toContainText("Practice");
-  await expect(page.locator("aside")).toContainText("Create");
+  await expect(page.locator("aside")).toContainText("AI Suite");
+  await expect(page.locator("aside")).toContainText("AI Studio");
   await expect(page.locator("aside")).toContainText("AI Workflows");
   await expect(page.locator("aside")).toContainText("Agent Guide");
   await expect(page.locator("aside")).toContainText("Get Hired");
@@ -460,7 +462,8 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   // Desktop topbar has no project clutter & sidebar consolidates Plan & Billing cleanly (no duplicate Current Plan or Quality & Process Gate nav)
   const header = page.locator("header");
   await expect(header).not.toContainText("Project 1/100");
-  await expect(page.locator("aside")).toContainText("Create");
+  await expect(page.locator("aside")).toContainText("AI Suite");
+  await expect(page.locator("aside")).toContainText("AI Studio");
   await expect(page.locator("aside")).toContainText("AI Workflows");
   await expect(page.locator("aside")).toContainText("Agent Guide");
   await expect(page.locator("aside")).toContainText("Get Hired");
@@ -937,7 +940,8 @@ test("Student email OTP verification registration and password-only login work e
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("aside")).toContainText("Learn");
   await expect(page.locator("aside")).toContainText("Practice");
-  await expect(page.locator("aside")).toContainText("Create");
+  await expect(page.locator("aside")).toContainText("AI Suite");
+  await expect(page.locator("aside")).toContainText("AI Studio");
   await expect(page.locator("aside")).toContainText("AI Workflows");
   await expect(page.locator("aside")).toContainText("Agent Guide");
   await expect(page.locator("aside")).toContainText("Get Hired");

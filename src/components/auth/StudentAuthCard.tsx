@@ -367,6 +367,12 @@ export function StudentAuthCard({
               )}
             </div>
 
+            {googleOAuthEnabled && (
+              <p className="text-[11px] font-semibold text-center text-[var(--ink-3)] -mt-1">
+                Fastest: Continue with Google signs you in instantly (no OTP wait).
+              </p>
+            )}
+
             <div className="flex items-center gap-3">
               <div className="h-[1.5px] flex-1 bg-[var(--line-soft)]" />
               <span className="text-[11px] font-extrabold text-[var(--ink-3)]">

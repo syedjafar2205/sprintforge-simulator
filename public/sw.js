@@ -1,7 +1,23 @@
-const CACHE_NAME = "roleloop-app-v3";
-const STATIC_CACHE_NAME = "roleloop-static-v1";
+const CACHE_NAME = "roleloop-app-v4";
+const STATIC_CACHE_NAME = "roleloop-static-v2";
+const WASM_CACHE_NAME = "roleloop-wasm-v1";
 const OFFLINE_URL = "/offline.html";
 const MAX_STATIC_CACHE_ENTRIES = 120;
+const MAX_WASM_CACHE_ENTRIES = 40;
+
+const ALLOWED_WASM_CDN_PREFIXES = [
+  "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/",
+  "https://fastly.jsdelivr.net/pyodide/v0.27.2/full/",
+  "https://unpkg.com/pyodide@0.27.2/",
+  "https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/",
+  "https://fastly.jsdelivr.net/npm/sql.js@1.10.3/dist/",
+  "https://unpkg.com/sql.js@1.10.3/dist/",
+];
+
+function isAllowlistedWasmAsset(url) {
+  const full = url.href;
+  return ALLOWED_WASM_CDN_PREFIXES.some((prefix) => full.startsWith(prefix));
+}
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -26,7 +42,12 @@ self.addEventListener("activate", (event) => {
       caches.keys().then((keys) =>
         Promise.all(
           keys
-            .filter((k) => k !== CACHE_NAME && k !== STATIC_CACHE_NAME)
+            .filter(
+              (k) =>
+                k !== CACHE_NAME &&
+                k !== STATIC_CACHE_NAME &&
+                k !== WASM_CACHE_NAME
+            )
             .map((k) => caches.delete(k))
         )
       ),
@@ -50,7 +71,32 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
+
+  // Cache-first ONLY for pinned, immutable Pyodide/sql.js CDN loader & WASM binaries
+  // (cuts cold Python/SQL lab downloads dramatically on repeat hostel/mobile sessions)
+  if (url.origin !== self.location.origin) {
+    if (isAllowlistedWasmAsset(url)) {
+      event.respondWith(
+        caches.match(req).then((cached) => {
+          if (cached) return cached;
+          return fetch(req).then((res) => {
+            if (res && res.ok) {
+              const clone = res.clone();
+              event.waitUntil(
+                caches
+                  .open(WASM_CACHE_NAME)
+                  .then((cache) => cache.put(req, clone))
+                  .then(() => trimCache(WASM_CACHE_NAME, MAX_WASM_CACHE_ENTRIES))
+                  .catch(() => {})
+              );
+            }
+            return res;
+          });
+        })
+      );
+    }
+    return;
+  }
 
   // STRICT SECURITY RULE: Never cache authenticated API payloads or Next.js data responses
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_next/data/")) return;
@@ -58,7 +104,8 @@ self.addEventListener("fetch", (event) => {
   // Safe cache-first ONLY for content-hashed immutable static assets (cuts repeat hostel/mobile bandwidth 60-80%)
   if (
     url.pathname.startsWith("/_next/static/") ||
-    /\.(?:png|jpg|jpeg|svg|webp|woff2|ico|webmanifest)$/i.test(url.pathname)
+    url.pathname.startsWith("/courses/") ||
+    /\.(?:png|jpg|jpeg|svg|webp|woff2|ico|webmanifest|wasm|mjs)$/i.test(url.pathname)
   ) {
     event.respondWith(
       caches.match(req).then((cached) => {

@@ -2406,6 +2406,7 @@ export function bulkRegisterStudentsFromCsv(
   csvText: string
 ): {
   createdCount: number;
+  zeroOtpVerifiedCount: number;
   skippedCount: number;
   errors: string[];
   totalSquads: number;
@@ -2423,6 +2424,7 @@ export function bulkRegisterStudentsFromCsv(
   let createdCount = 0;
   let skippedCount = 0;
   const errors: string[] = [];
+  const seenEmailsInBatch = new Set<string>();
 
   let has4ColDeptFormat = false;
   for (let i = 0; i < lines.length; i++) {
@@ -2449,6 +2451,11 @@ export function bulkRegisterStudentsFromCsv(
       errors.push(`Line ${i + 1}: invalid email "${email}"`);
       continue;
     }
+    if (seenEmailsInBatch.has(email)) {
+      skippedCount += 1;
+      continue;
+    }
+    seenEmailsInBatch.add(email);
     const githubUsername = has4ColDeptFormat ? undefined : parts[2];
     const department = has4ColDeptFormat ? parts[2] : parts[3];
     const gradYear = has4ColDeptFormat ? parts[3] : parts[4];
@@ -2463,6 +2470,7 @@ export function bulkRegisterStudentsFromCsv(
         githubUsername,
         department: department || defaultDept,
         graduationYear: gradYear ? Number(gradYear) : 2027,
+        emailVerified: true,
       });
       createdCount += 1;
     } catch {
@@ -2474,7 +2482,13 @@ export function bulkRegisterStudentsFromCsv(
   const totalSquads = state.groups.filter(
     (g) => g.institutionId === institutionId
   ).length;
-  return { createdCount, skippedCount, errors, totalSquads };
+  return {
+    createdCount,
+    zeroOtpVerifiedCount: createdCount,
+    skippedCount,
+    errors,
+    totalSquads,
+  };
 }
 
 export function addInstituteMentorNote(

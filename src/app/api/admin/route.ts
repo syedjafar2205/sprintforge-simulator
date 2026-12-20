@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   buildCampusApprovalEmailHtml,
+  getEmailDeliveryProviders,
   sendRoleLoopEmail,
 } from "../../../domain/email";
 import {
@@ -11,6 +12,7 @@ import {
   sanitizeText,
 } from "../../../domain/security";
 import { checkDistributedRateLimit } from "../../../repositories/auth-state";
+import { checkPostgresHealth } from "../../../repositories/pg-adapter";
 import {
   approveInstituteApplication,
   createCommercialInstitution,
@@ -34,9 +36,36 @@ export async function GET(request: Request) {
       { status: 401, headers: { "Cache-Control": "no-store" } }
     );
   }
-  return NextResponse.json(getSuperAdminOverview(), {
-    headers: { "Cache-Control": "no-store" },
-  });
+  const db = await checkPostgresHealth();
+  const emailProviders = getEmailDeliveryProviders();
+  const warnings: string[] = [];
+  if (process.env.NODE_ENV === "production" && !db.configured) {
+    warnings.push(
+      "DATABASE_URL is not configured in production; using local encrypted JSON fallback."
+    );
+  }
+  if (db.configured && !db.reachable) {
+    warnings.push("PostgreSQL is configured but unreachable.");
+  }
+  if (!emailProviders.resend && !emailProviders.brevo && !emailProviders.smtp) {
+    warnings.push(
+      "No email provider configured (Resend / Brevo / SMTP); OTP delivery is disabled."
+    );
+  }
+  return NextResponse.json(
+    {
+      ...getSuperAdminOverview(),
+      readiness: {
+        storage: db.configured ? "postgres" : "local-encrypted-json",
+        postgresReachable: db.reachable,
+        emailProviders,
+        warnings,
+      },
+    },
+    {
+      headers: { "Cache-Control": "no-store" },
+    }
+  );
 }
 
 export async function POST(request: Request) {

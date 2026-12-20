@@ -448,8 +448,12 @@ export default function InstituteDashboardPage() {
       if (!res.ok) {
         setImportNotice(json.error ?? "Import failed");
       } else {
+        const errPreview =
+          json.errors && json.errors.length > 0
+            ? ` Warnings: ${json.errors.slice(0, 3).join("; ")}${json.errors.length > 3 ? ` (+${json.errors.length - 3} more)` : ""}`
+            : "";
         setImportNotice(
-          `Imported ${json.createdCount ?? 0} students (skipped ${json.skippedCount ?? 0}). Active teams: ${json.totalSquads ?? 0}.`
+          `Pre-verified & imported ${json.createdCount ?? 0} students with Zero OTP (skipped ${json.skippedCount ?? 0}). Active teams: ${json.totalSquads ?? 0}.${errPreview}`
         );
         await loadDashboard(institutionId, { p: 1 });
         void loadCohortHeatmapRows(institutionId);
@@ -858,7 +862,7 @@ export default function InstituteDashboardPage() {
               />
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="text-xs text-[var(--ink-2)]">
-                  Format: <code>name,email</code> (RoleLoop Username / GitHub handle optional — auto-generated if omitted)
+                  Format: <code>name,email</code> (Pre-verified Zero OTP — students sign in with Google or password reset)
                 </span>
                 <Button type="submit" variant="primary" disabled={busy}>
                   {busy ? "Importing..." : "Import & Auto-Assign Squads"}

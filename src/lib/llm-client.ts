@@ -1,5 +1,6 @@
 import crypto from "crypto";
 import {
+  discoverActiveProviderModel,
   PERSONAL_AI_PROVIDERS,
   sanitizePersonalAiKeyErrorMessage,
   type AiResponseSource,
@@ -634,13 +635,15 @@ async function tryStreamSingleProviderWithKey(
   onDelta: (chunk: string) => void
 ): Promise<ProviderAttemptResult> {
   const cfg = PERSONAL_AI_PROVIDERS[providerId];
-  const models = getModelsForTier(providerId, opts.tier);
   const timeoutMs = opts.timeoutMs ?? (opts.tier === "architect" ? 55_000 : 12_000);
   const maxTokens = opts.maxTokens ?? (opts.tier === "architect" ? 6000 : 750);
   const temperature = opts.temperature ?? (opts.tier === "architect" ? 0.15 : 0.45);
+  const candidateModels = [...getModelsForTier(providerId, opts.tier)];
+  let discoveredOnce = false;
   let lastRes: ProviderAttemptResult = { text: null, rateLimited: false, authError: false };
 
-  for (const model of models) {
+  for (let i = 0; i < candidateModels.length; i++) {
+    const model = candidateModels[i];
     if (opts.signal?.aborted) break;
     try {
       let res: Response;
@@ -782,6 +785,19 @@ async function tryStreamSingleProviderWithKey(
         authError: false,
         errorMessage: `${cfg.label} returned HTTP ${res.status}.`,
       };
+      // If all static models hit HTTP 404 (provider deprecated IDs), auto-discover an active model once.
+      if (
+        res.status === 404 &&
+        i === candidateModels.length - 1 &&
+        !discoveredOnce &&
+        providerId !== "openrouter"
+      ) {
+        discoveredOnce = true;
+        const found = await discoverActiveProviderModel(providerId, apiKey);
+        if (found.modelId && !candidateModels.includes(found.modelId)) {
+          candidateModels.push(found.modelId);
+        }
+      }
     } catch (err) {
       if (opts.signal?.aborted) break;
       lastRes = {

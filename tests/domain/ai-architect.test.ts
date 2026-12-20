@@ -201,7 +201,7 @@ export function ok() { return true; }
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("streams with personal Groq key using llama-3.3-70b-versatile, temp 0.15, max_tokens 6000, and NO shared pool", async () => {
+  it("streams with personal Groq key using openai/gpt-oss-120b, temp 0.15, max_tokens 6000, and NO shared pool", async () => {
     vi.stubEnv("GROQ_API_KEY", "gsk_SERVER_SHARED_KEY_UNUSED");
     const student = createStudent("byok_groq@test.in", "BYOK Groq", false);
     const personalKey = "gsk_PERSONAL_STUDENT_STUDIO_KEY_9988";
@@ -221,7 +221,7 @@ export function ok() { return true; }
       expect(init?.headers && (init.headers as Record<string, string>).Authorization).toBe(
         `Bearer ${personalKey}`
       );
-      expect(parsedBody.model).toBe("llama-3.3-70b-versatile");
+      expect(parsedBody.model).toBe("openai/gpt-oss-120b");
       expect(parsedBody.max_tokens).toBe(6000);
       expect(parsedBody.temperature).toBe(0.15);
       expect(parsedBody.stream).toBe(true);
@@ -259,11 +259,11 @@ export function ok() { return true; }
     expect(done?.aiSource).toBe("personal_key");
     expect(done?.provider).toBe("groq");
     expect(done?.canUseSharedHybrid).toBe(false);
-    expect(done?.model).toBe("llama-3.3-70b-versatile");
+    expect(done?.model).toBe("openai/gpt-oss-120b");
     expect(combinedText).toContain("Live BYOK response!");
   });
 
-  it("streams personal Gemini key using native systemInstruction and gemini-2.5-flash SSE", async () => {
+  it("streams personal Gemini key using native systemInstruction and gemini-3.8-flash SSE", async () => {
     const student = createStudent("byok_gemini@test.in", "BYOK Gemini", false);
     const personalKey = "AIzaPERSONAL_STUDENT_GEMINI_KEY_1122";
 
@@ -281,7 +281,7 @@ export function ok() { return true; }
         generationConfig?: { maxOutputTokens?: number; temperature?: number };
       };
       expect(url).toContain("generativelanguage.googleapis.com");
-      expect(url).toContain("gemini-2.5-flash:streamGenerateContent?alt=sse");
+      expect(url).toContain("gemini-3.8-flash:streamGenerateContent?alt=sse");
       expect(body.systemInstruction?.parts?.[0]?.text).toContain("CROSS-CHECK CONSISTENCY");
       expect(body.generationConfig?.maxOutputTokens).toBe(6000);
       expect(body.generationConfig?.temperature).toBe(0.15);
@@ -347,6 +347,44 @@ export function ok() { return true; }
     const deltas = events.filter((e) => e.type === "delta");
     expect(errEvent?.code).toBe("invalid_key");
     expect(deltas.length).toBe(0);
+  });
+
+  it("falls back to next active model and /models discovery when Groq returns HTTP 404 for retired model IDs", async () => {
+    const student = createStudent("groq_404_fallback@test.in", "Groq 404", false);
+    let callCount = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockImplementation(async (url: string) => {
+        callCount += 1;
+        if (String(url).endsWith("/models")) {
+          return new Response(
+            JSON.stringify({ data: [{ id: "openai/gpt-oss-120b" }, { id: "whisper-large-v3" }] }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        return new Response(
+          JSON.stringify({ error: { message: "The model does not exist" } }),
+          { status: 404, headers: { "Content-Type": "application/json" } }
+        );
+      })
+    );
+
+    const res = await putAiKey(
+      new NextRequest("http://localhost/api/ai-key", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", cookie: student.cookie },
+        body: JSON.stringify({
+          provider: "groq",
+          apiKey: "gsk_ACTIVE_KEY_WITH_404_MODEL_FALLBACK",
+          testKey: true,
+        }),
+      })
+    );
+    expect(res.status).toBe(200);
+    expect(callCount).toBeGreaterThanOrEqual(2);
+    const json = (await res.json()) as { ok?: boolean; configured?: boolean };
+    expect(json.ok).toBe(true);
+    expect(json.configured).toBe(true);
   });
 
   it("rejects spoofed 200 OK empty payloads during live key verification on PUT /api/ai-key", async () => {

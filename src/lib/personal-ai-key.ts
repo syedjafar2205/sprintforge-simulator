@@ -49,9 +49,9 @@ export const PERSONAL_AI_PROVIDERS: Record<PersonalAiProvider, PersonalAiProvide
     label: "Groq",
     keyPrefixHint: "gsk_...",
     endpoint: "https://api.groq.com/openai/v1/chat/completions",
-    fastModels: ["llama-3.1-8b-instant", "openai/gpt-oss-20b"],
-    deepModels: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
-    architectModels: ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "openai/gpt-oss-20b"],
+    fastModels: ["openai/gpt-oss-20b", "qwen/qwen3.8-27b"],
+    deepModels: ["openai/gpt-oss-120b", "openai/gpt-oss-20b"],
+    architectModels: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"],
     docsUrl: "https://console.groq.com/keys",
   },
   gemini: {
@@ -59,9 +59,9 @@ export const PERSONAL_AI_PROVIDERS: Record<PersonalAiProvider, PersonalAiProvide
     label: "Google Gemini",
     keyPrefixHint: "AIza...",
     endpoint: "https://generativelanguage.googleapis.com/v1beta/models",
-    fastModels: ["gemini-2.5-flash", "gemini-2.5-flash-lite"],
-    deepModels: ["gemini-2.5-flash", "gemini-2.5-flash-lite"],
-    architectModels: ["gemini-2.5-flash", "gemini-2.5-flash-lite"],
+    fastModels: ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"],
+    deepModels: ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"],
+    architectModels: ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"],
     isGemini: true,
     docsUrl: "https://aistudio.google.com/apikey",
   },
@@ -70,9 +70,13 @@ export const PERSONAL_AI_PROVIDERS: Record<PersonalAiProvider, PersonalAiProvide
     label: "OpenRouter",
     keyPrefixHint: "sk-or-...",
     endpoint: "https://openrouter.ai/api/v1/chat/completions",
-    fastModels: ["meta-llama/llama-3.3-70b-instruct:free", "google/gemma-3-27b-it:free"],
-    deepModels: ["meta-llama/llama-3.3-70b-instruct:free", "google/gemma-3-27b-it:free"],
-    architectModels: ["meta-llama/llama-3.3-70b-instruct:free", "google/gemma-3-27b-it:free"],
+    fastModels: ["openrouter/free", "google/gemma-3-27b-it:free"],
+    deepModels: ["openrouter/free", "google/gemma-3-27b-it:free"],
+    architectModels: [
+      "openrouter/free",
+      "google/gemma-3-27b-it:free",
+      "meta-llama/llama-3.3-70b-instruct:free",
+    ],
     docsUrl: "https://openrouter.ai/keys",
   },
   openai: {
@@ -80,9 +84,9 @@ export const PERSONAL_AI_PROVIDERS: Record<PersonalAiProvider, PersonalAiProvide
     label: "OpenAI",
     keyPrefixHint: "sk-...",
     endpoint: "https://api.openai.com/v1/chat/completions",
-    fastModels: ["gpt-4o-mini"],
-    deepModels: ["gpt-4o-mini"],
-    architectModels: ["gpt-4o-mini"],
+    fastModels: ["gpt-4o-mini", "gpt-4.1-mini"],
+    deepModels: ["gpt-4o-mini", "gpt-4.1-mini"],
+    architectModels: ["gpt-4.1-mini", "gpt-4o-mini"],
     docsUrl: "https://platform.openai.com/api-keys",
   },
 };
@@ -231,7 +235,105 @@ export function sanitizePersonalAiKeyErrorMessage(raw: string): string {
 }
 
 /**
- * Tiny 1-token verification check against the allowlisted official endpoint ONLY.
+ * Discovers an active chat-capable model ID via the provider's official /models endpoint.
+ * Used automatically when hardcoded model IDs return HTTP 404 after provider deprecations.
+ */
+export async function discoverActiveProviderModel(
+  provider: PersonalAiProvider,
+  apiKey: string
+): Promise<{ status: number; modelId: string | null; count: number }> {
+  const cfg = PERSONAL_AI_PROVIDERS[provider];
+  const key = apiKey.trim();
+  if (!key || provider === "openrouter") {
+    return { status: 0, modelId: null, count: 0 };
+  }
+
+  try {
+    const res = cfg.isGemini
+      ? await fetch(`${cfg.endpoint}?key=${encodeURIComponent(key)}`, {
+          method: "GET",
+          signal: AbortSignal.timeout(8_000),
+        })
+      : await fetch(cfg.endpoint.replace(/\/chat\/completions$/, "/models"), {
+          method: "GET",
+          headers: { Authorization: `Bearer ${key}` },
+          signal: AbortSignal.timeout(8_000),
+        });
+
+    if (!res.ok) {
+      return { status: res.status, modelId: null, count: 0 };
+    }
+
+    const body = (await res.json().catch(() => null)) as {
+      data?: Array<{ id?: string }>;
+      models?: Array<{ name?: string; supportedGenerationMethods?: string[] }>;
+    } | null;
+
+    if (cfg.isGemini && Array.isArray(body?.models)) {
+      const usable = body.models
+        .filter((m) => {
+          const name = String(m.name || "").replace(/^models\//, "");
+          const methods = m.supportedGenerationMethods ?? [];
+          return (
+            /^gemini-/i.test(name) &&
+            !/embedding|tts|imagen|veo|live|audio/i.test(name) &&
+            (methods.length === 0 || methods.includes("generateContent"))
+          );
+        })
+        .map((m) => String(m.name || "").replace(/^models\//, ""));
+      const preferred =
+        usable.find((id) => /3\.8-flash$/i.test(id)) ??
+        usable.find((id) => /flash/i.test(id)) ??
+        usable[0] ??
+        null;
+      return { status: res.status, modelId: preferred, count: usable.length };
+    }
+
+    if (Array.isArray(body?.data)) {
+      const ids = body.data
+        .map((m) => String(m.id || "").trim())
+        .filter(Boolean)
+        .filter(
+          (id) =>
+            !/whisper|tts|audio|guard|embed|moderation|image|dall-e|sora|realtime|transcribe/i.test(
+              id
+            )
+        );
+      const preferred =
+        ids.find((id) => /gpt-oss-120b/i.test(id)) ??
+        ids.find((id) => /qwen.*27b|qwen.*32b|70b/i.test(id)) ??
+        ids.find((id) => /gpt-oss-20b|gpt-4\.1-mini|gpt-4o-mini/i.test(id)) ??
+        ids[0] ??
+        null;
+      return { status: res.status, modelId: preferred, count: ids.length };
+    }
+
+    return { status: res.status, modelId: null, count: 0 };
+  } catch {
+    return { status: 0, modelId: null, count: 0 };
+  }
+}
+
+async function readUpstreamErrorDetail(res: Response): Promise<string> {
+  if (typeof res.json !== "function") return "";
+  try {
+    const json = (await res.json()) as { error?: { message?: string } | string };
+    const msg =
+      typeof json?.error === "string"
+        ? json.error
+        : typeof json?.error?.message === "string"
+          ? json.error.message
+          : "";
+    return msg ? sanitizePersonalAiKeyErrorMessage(msg) : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Tiny verification check against the allowlisted official endpoint ONLY.
+ * Tries fallback models automatically if a model returns HTTP 404 (deprecated/renamed),
+ * and falls back to authenticated /models discovery if all hardcoded IDs return 404.
  * Never logs or returns the raw API key.
  */
 export async function testPersonalAiKey(
@@ -248,101 +350,132 @@ export async function testPersonalAiKey(
     };
   }
 
+  const candidateModels = Array.from(new Set([...cfg.fastModels, ...cfg.architectModels]));
+  let lastStatus = 0;
+  let lastDetail = "";
+  let allNotFound = true;
+
   try {
-    let res: Response;
-    if (cfg.isGemini) {
-      const model = cfg.fastModels[0] ?? "gemini-2.5-flash";
-      res = await fetch(
-        `${cfg.endpoint}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
+    for (const model of candidateModels) {
+      let res: Response;
+      if (cfg.isGemini) {
+        res = await fetch(
+          `${cfg.endpoint}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(10_000),
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: "Reply OK" }] }],
+              generationConfig: {
+                maxOutputTokens: 32,
+                temperature: 0,
+              },
+            }),
+          }
+        );
+      } else {
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        };
+        if (provider === "openrouter") {
+          headers["HTTP-Referer"] = "https://www.roleloop.in";
+          headers["X-Title"] = "RoleLoop";
+        }
+        res = await fetch(cfg.endpoint, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers,
           signal: AbortSignal.timeout(10_000),
           body: JSON.stringify({
-            contents: [{ role: "user", parts: [{ text: "Reply OK" }] }],
-            generationConfig: {
-              maxOutputTokens: 16,
-              temperature: 0,
-              thinkingConfig: { thinkingBudget: 0 },
-            },
+            model,
+            max_tokens: 16,
+            temperature: 0,
+            messages: [{ role: "user", content: "Reply OK" }],
           }),
-        }
-      );
-    } else {
-      const model = cfg.fastModels[0] ?? "llama-3.1-8b-instant";
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      };
-      if (provider === "openrouter") {
-        headers["HTTP-Referer"] = "https://www.roleloop.in";
-        headers["X-Title"] = "RoleLoop";
+        });
       }
-      res = await fetch(cfg.endpoint, {
-        method: "POST",
-        headers,
-        signal: AbortSignal.timeout(10_000),
-        body: JSON.stringify({
-          model,
-          max_tokens: 8,
-          temperature: 0,
-          messages: [{ role: "user", content: "Reply OK" }],
-        }),
-      });
+
+      if (res.ok) {
+        // Confirm the upstream returned a real JSON model payload (not an HTML error/proxy page).
+        if (typeof res.json === "function") {
+          const body = (await res.json().catch(() => null)) as {
+            choices?: Array<{ message?: { content?: string } }>;
+            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+            error?: unknown;
+          } | null;
+          if (!body || body.error) {
+            return {
+              ok: false,
+              code: "invalid_key",
+              message: `${cfg.label} returned an invalid response for this API key.`,
+            };
+          }
+          const hasChoice = Array.isArray(body.choices) && body.choices.length > 0;
+          const hasCandidate = Array.isArray(body.candidates) && body.candidates.length > 0;
+          if (!hasChoice && !hasCandidate) {
+            return {
+              ok: false,
+              code: "invalid_key",
+              message: `${cfg.label} did not return a valid completion for this API key.`,
+            };
+          }
+        }
+        return { ok: true };
+      }
+
+      lastStatus = res.status;
+      lastDetail = await readUpstreamErrorDetail(res);
+
+      if (res.status === 401 || res.status === 403) {
+        return {
+          ok: false,
+          code: "invalid_key",
+          message: `${cfg.label} rejected this API key (HTTP ${res.status}). Check that you copied the full active key.`,
+        };
+      }
+      if (res.status === 429) {
+        return {
+          ok: false,
+          code: "quota_exceeded",
+          message: `${cfg.label} rate limit or quota reached (HTTP 429). Try another key or wait a minute.`,
+        };
+      }
+      if (res.status === 400 && cfg.isGemini && !/model/i.test(lastDetail)) {
+        return {
+          ok: false,
+          code: "invalid_key",
+          message:
+            lastDetail ||
+            "Google Gemini rejected this API key (HTTP 400). Confirm it starts with AIza and has the Gemini API enabled.",
+        };
+      }
+      if (res.status !== 404 && !/model/i.test(lastDetail)) {
+        allNotFound = false;
+        break;
+      }
     }
 
-    if (res.ok) {
-      // Confirm the upstream returned a real JSON model payload (not an HTML error/proxy page).
-      if (typeof res.json === "function") {
-        const body = (await res.json().catch(() => null)) as {
-          choices?: Array<{ message?: { content?: string } }>;
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-          error?: unknown;
-        } | null;
-        if (!body || body.error) {
-          return {
-            ok: false,
-            code: "invalid_key",
-            message: `${cfg.label} returned an invalid response for this API key.`,
-          };
-        }
-        const hasChoice = Array.isArray(body.choices) && body.choices.length > 0;
-        const hasCandidate = Array.isArray(body.candidates) && body.candidates.length > 0;
-        if (!hasChoice && !hasCandidate) {
-          return {
-            ok: false,
-            code: "invalid_key",
-            message: `${cfg.label} did not return a valid completion for this API key.`,
-          };
-        }
+    // Future-proof fallback: if hardcoded model IDs were retired (404), validate via /models.
+    if (allNotFound && provider !== "openrouter") {
+      const discovered = await discoverActiveProviderModel(provider, apiKey);
+      if (discovered.status === 401 || discovered.status === 403) {
+        return {
+          ok: false,
+          code: "invalid_key",
+          message: `${cfg.label} rejected this API key (HTTP ${discovered.status}). Check that you copied the full active key.`,
+        };
       }
-      return { ok: true };
+      if (discovered.status >= 200 && discovered.status < 300 && discovered.count > 0) {
+        return { ok: true };
+      }
     }
-    if (res.status === 401 || res.status === 403) {
-      return {
-        ok: false,
-        code: "invalid_key",
-        message: `${cfg.label} rejected this API key (HTTP ${res.status}). Check that you copied the full active key.`,
-      };
-    }
-    if (res.status === 429) {
-      return {
-        ok: false,
-        code: "quota_exceeded",
-        message: `${cfg.label} rate limit or quota reached (HTTP 429). Try another key or wait a minute.`,
-      };
-    }
-    if (res.status === 400 && cfg.isGemini) {
-      return {
-        ok: false,
-        code: "invalid_key",
-        message: "Google Gemini rejected this API key (HTTP 400). Confirm it starts with AIza and has the Gemini API enabled.",
-      };
-    }
+
+    const suffix = lastDetail ? ` (${lastDetail})` : "";
     return {
       ok: false,
       code: "error",
-      message: `${cfg.label} returned HTTP ${res.status} while verifying your key.`,
+      message: `${cfg.label} returned HTTP ${lastStatus || 502} while verifying your key${suffix}.`,
     };
   } catch (err) {
     const raw = err instanceof Error ? err.message : "Network timeout";

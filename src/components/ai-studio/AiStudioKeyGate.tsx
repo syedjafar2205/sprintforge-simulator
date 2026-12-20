@@ -42,7 +42,7 @@ const GATE_PROVIDERS: GateProviderOption[] = [
     prefix: "AIza",
     placeholder: "AIzaSy...",
     docsUrl: "https://aistudio.google.com/apikey",
-    modelSummary: "Gemini 2.5 Flash · Best accuracy for architecture & SQL",
+    modelSummary: "Gemini 3.8 Flash · Best accuracy for architecture & SQL",
     steps: [
       "Click Open Google AI Studio below and sign in with your Google account.",
       "Click Create API key (choose any project or create a new one).",
@@ -59,7 +59,7 @@ const GATE_PROVIDERS: GateProviderOption[] = [
     prefix: "gsk_",
     placeholder: "gsk_...",
     docsUrl: "https://console.groq.com/keys",
-    modelSummary: "Llama 3.3 70B Versatile · Ultra-fast streaming",
+    modelSummary: "OpenAI GPT-OSS 120B (via Groq) · Ultra-fast streaming",
     steps: [
       "Click Open Groq Console below and sign in for free (no card required).",
       "Click Create API Key and name it RoleLoop.",
@@ -76,7 +76,7 @@ const GATE_PROVIDERS: GateProviderOption[] = [
     prefix: "sk-or-",
     placeholder: "sk-or-v1-...",
     docsUrl: "https://openrouter.ai/keys",
-    modelSummary: "Llama 3.3 70B :free & Gemma 3 27B :free",
+    modelSummary: "OpenRouter Free Auto-Router & Gemma 3 27B :free",
     steps: [
       "Click Open OpenRouter Keys below and sign in to your account.",
       "Click Create Key and give it a name like RoleLoop Studio.",
@@ -93,7 +93,7 @@ const GATE_PROVIDERS: GateProviderOption[] = [
     prefix: "sk-",
     placeholder: "sk-proj-...",
     docsUrl: "https://platform.openai.com/api-keys",
-    modelSummary: "GPT-4o mini · Reliable structured outputs",
+    modelSummary: "GPT-4.1 mini / GPT-4o mini · Reliable structured outputs",
     steps: [
       "Click Open OpenAI Platform below and sign in to your account.",
       "Click Create new secret key (requires API billing balance).",

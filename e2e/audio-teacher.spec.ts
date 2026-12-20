@@ -177,6 +177,7 @@ test("Indian English Audio Teacher loads voices asynchronously, prevents stutter
   await page.getByRole("button", { name: /^Sign up$/i }).click();
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill("Audio@Pass99");
+  await page.locator("#signup-policy-consent").check();
   const otpProm = page.waitForResponse(
     (res) => res.url().includes("/api/auth") && res.request().method() === "POST"
   );

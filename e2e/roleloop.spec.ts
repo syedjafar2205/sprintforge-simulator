@@ -39,7 +39,8 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(page.getByRole("tab", { name: /0\. Learn Basics Visually/i })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText(/50s Live Tour|Watch 50s Demo/i);
   await expect(page.locator("body")).toContainText("Zero coding experience needed for Day 1");
-  await expect(page.locator("body")).toContainText("+91 00000 00000");
+  await expect(page.locator("body")).toContainText("+91 98XXX XXXXX");
+  await expect(page.locator("body")).not.toContainText("+91 00000 00000");
   await expect(page.locator("body")).not.toContainText("+91 98765 43210");
   await expect(page.locator("body")).toContainText("Inside RoleLoop");
   await expect(page.locator("body")).not.toContainText(/Anti-Paste Guard|Anti-paste verified/i);
@@ -556,7 +557,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   }
 
   // Rapidly switching tabs never overlaps two loader overlays at once & deterministic Back returns cleanly
-  await page.locator("aside").first().getByRole("link", { name: /^Work Tools$/i }).click({ noWaitAfter: true });
+  await page.locator("aside").first().getByRole("link", { name: /^My Projects$/i }).click({ noWaitAfter: true });
   await page.locator("aside").first().getByRole("link", { name: /^My Team$/i }).click();
   const visibleLoaders = await page.locator('[role="status"]').filter({ hasText: /Loading/i }).count();
   expect(visibleLoaders).toBeLessThanOrEqual(1);

@@ -50,6 +50,7 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
   await page.getByRole("button", { name: /^Sign up$/i }).click();
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Password", { exact: true }).fill("Mobile@Pass99");
+  await page.locator("#signup-policy-consent").check();
   const otpProm = page.waitForResponse(
     (res) => res.url().includes("/api/auth") && res.request().method() === "POST"
   );

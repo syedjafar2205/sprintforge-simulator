@@ -2,100 +2,109 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ShieldCheck, X } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { Cookie, X } from "lucide-react";
 
-const COOKIE_NOTICE_KEY = "roleloop_cookie_notice_v1";
+const STORAGE_KEY = "roleloop_cookie_notice_v1";
+
+const PUBLIC_NOTICE_PREFIXES = [
+  "/about",
+  "/pricing",
+  "/contact",
+  "/help",
+  "/press",
+  "/privacy",
+  "/terms",
+  "/refund",
+  "/cookies",
+  "/cookie-policy",
+  "/refund-policy",
+  "/security",
+  "/tracks",
+  "/projects",
+  "/mock-tests",
+  "/ai-projects",
+];
+
+function isPublicMarketingPath(pathname: string): boolean {
+  if (pathname === "/") return true;
+  return PUBLIC_NOTICE_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
 
 export function CookieConsentBanner() {
+  const pathname = usePathname() || "/";
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     try {
-      if (localStorage.getItem(COOKIE_NOTICE_KEY) !== "accepted") {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      if (saved !== "accepted") {
         setVisible(true);
       }
     } catch {
-      // Ignore storage errors (e.g., restricted private mode)
+      setVisible(true);
     }
   }, []);
 
-  function acknowledge() {
+  function dismiss() {
     setVisible(false);
     try {
-      localStorage.setItem(COOKIE_NOTICE_KEY, "accepted");
+      window.localStorage.setItem(STORAGE_KEY, "accepted");
     } catch {
-      // Ignore storage errors
+      // Ignore storage errors in strict/private browsing contexts
     }
   }
 
-  if (!visible) return null;
+  if (!visible || !isPublicMarketingPath(pathname)) return null;
 
   return (
-    <aside
+    <div
       role="region"
       aria-label="Essential cookies notice"
-      className="fixed bottom-[calc(72px+env(safe-area-inset-bottom,0px))] md:bottom-4 left-3 right-3 sm:left-auto sm:right-4 sm:w-[400px] sm:max-w-[calc(100vw-2rem)] z-[75] print:hidden rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-lg)]"
+      className="fixed bottom-3 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-fit sm:max-w-[calc(100vw-2rem)] z-[75] print:hidden rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)]/98 backdrop-blur-sm px-3.5 py-2.5 shadow-[var(--sh-lg)]"
     >
-      <div className="flex items-start gap-2.5">
-        <span
-          aria-hidden="true"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--cyan)] text-[var(--on-cat)]"
-        >
-          <ShieldCheck className="h-4 w-4" />
-        </span>
-
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex items-start justify-between gap-2">
-            <p className="text-xs font-medium text-[var(--ink-2)] leading-snug">
-              <strong className="font-extrabold text-[var(--ink)]">Essential storage only.</strong>{" "}
-              We use strictly necessary cookies and local storage to keep you signed in and save
-              preferences — zero ad or tracking cookies.
-            </p>
-            <button
-              type="button"
-              onClick={acknowledge}
-              aria-label="Dismiss cookie notice"
-              className="shrink-0 -mt-1 -mr-1 inline-flex h-7 w-7 items-center justify-center rounded-[var(--r-sm)] text-[var(--ink-3)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] cursor-pointer"
+      <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--ink)] bg-[var(--paper-2)] text-[var(--ink)]">
+            <Cookie className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+          <p className="text-[11px] font-semibold leading-snug text-[var(--ink-2)]">
+            <strong className="font-extrabold text-[var(--ink)]">Essential cookies only</strong> — no ads or tracking.{" "}
+            <Link
+              href="/cookies"
+              className="font-bold text-[var(--accent)] underline underline-offset-2 whitespace-nowrap"
             >
-              <X className="h-3.5 w-3.5" />
-            </button>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-3 text-[11px] font-bold">
-              <Link
-                href="/cookies"
-                className="text-[var(--ink)] underline hover:text-[var(--accent)]"
-              >
-                Cookie Policy
-              </Link>
-              <Link
-                href="/privacy"
-                className="text-[var(--ink)] underline hover:text-[var(--accent)]"
-              >
-                Privacy Policy
-              </Link>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={acknowledge}
-                className="press min-h-[34px] rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer whitespace-nowrap"
-              >
-                Essential Only
-              </button>
-              <button
-                type="button"
-                onClick={acknowledge}
-                className="press min-h-[34px] rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--accent)] px-3 py-1 text-[11px] font-extrabold text-[var(--accent-fg)] shadow-[var(--sh-sm)] cursor-pointer whitespace-nowrap"
-              >
-                Got it
-              </button>
-            </div>
-          </div>
+              Cookie Policy
+            </Link>{" "}
+            ·{" "}
+            <Link
+              href="/privacy"
+              className="font-bold text-[var(--accent)] underline underline-offset-2 whitespace-nowrap"
+            >
+              Privacy
+            </Link>
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+          <button
+            type="button"
+            onClick={dismiss}
+            className="press min-h-[30px] rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--accent)] px-3 py-1 text-[11px] font-extrabold text-white shadow-[var(--sh-sm)] cursor-pointer whitespace-nowrap"
+          >
+            Got it
+          </button>
+          <button
+            type="button"
+            onClick={dismiss}
+            aria-label="Close cookie notice"
+            className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)] cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
         </div>
       </div>
-    </aside>
+    </div>
   );
 }

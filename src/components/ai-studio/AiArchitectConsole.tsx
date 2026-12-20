@@ -9,14 +9,12 @@ import {
   Check,
   CheckSquare,
   ChevronDown,
-  ChevronRight,
   Code2,
   Copy,
   Database,
   Download,
   FileCode2,
   GitBranch,
-  KeyRound,
   Layers,
   ListChecks,
   Loader2,
@@ -28,7 +26,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  ShieldCheck,
   Sparkles,
   Square,
   Trash2,
@@ -51,10 +48,6 @@ import {
   dispatchOpenAiKeyModal,
   type PersonalAiKeyMetaClient,
 } from "../roleloop/PersonalAiKeyModal";
-import {
-  SET_SIDEBAR_HIDDEN_EVENT,
-  SIDEBAR_STATE_EVENT,
-} from "../roleloop/AppShell";
 import { AiStudioKeyGate } from "./AiStudioKeyGate";
 import { GlassIrisOrb } from "./GlassIrisOrb";
 import "./glass-iris.css";
@@ -206,7 +199,7 @@ function renderInlineMarkdown(text: string, keyPrefix: string): React.ReactNode[
     const raw = match[0];
     if (raw.startsWith("**") && raw.endsWith("**")) {
       tokens.push(
-        <strong key={`${keyPrefix}-b-${idx}`} className="font-semibold text-white">
+        <strong key={`${keyPrefix}-b-${idx}`} className="font-bold text-[var(--ink)]">
           {raw.slice(2, -2)}
         </strong>
       );
@@ -214,14 +207,14 @@ function renderInlineMarkdown(text: string, keyPrefix: string): React.ReactNode[
       tokens.push(
         <code
           key={`${keyPrefix}-c-${idx}`}
-          className="rounded border border-white/10 bg-[#1c1f2b] px-1.5 py-0.5 font-mono text-[11px] text-[#bfd0ff] break-words"
+          className="rounded border border-[var(--line-soft)] bg-[var(--paper-2)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--ink)] break-words"
         >
           {raw.slice(1, -1)}
         </code>
       );
     } else if (raw.startsWith("*") && raw.endsWith("*")) {
       tokens.push(
-        <em key={`${keyPrefix}-i-${idx}`} className="italic text-[#b7bdd0]">
+        <em key={`${keyPrefix}-i-${idx}`} className="italic">
           {raw.slice(1, -1)}
         </em>
       );
@@ -258,15 +251,15 @@ function StudioCodeBlock({
   };
 
   return (
-    <div className="my-2.5 w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-white/[0.09] bg-[#0b0d14] text-slate-100">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] bg-[#121520] px-3 py-1.5">
+    <div className="my-2.5 w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-[#262a42] bg-[#121626] text-slate-100">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#181d33] px-3 py-1.5">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="h-2 w-2 shrink-0 rounded-full bg-gradient-to-br from-[#2f6bff] to-[#7c48f0]" />
-          <span className="truncate font-mono text-[11px] font-semibold text-[#e2e7f7]">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-gradient-to-br from-[#6366f1] to-[#38bdf8]" />
+          <span className="truncate font-mono text-[11px] font-semibold text-slate-100">
             {filename || language || "code"}
           </span>
           {filename && language && (
-            <span className="shrink-0 rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[9px] uppercase text-[#9ba3bd]">
+            <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] uppercase text-slate-300">
               {language}
             </span>
           )}
@@ -276,7 +269,7 @@ function StudioCodeBlock({
             <button
               type="button"
               onClick={() => onOpenInPlayground(language, code, filename || `${language} snippet`)}
-              className="gi-press inline-flex items-center gap-1 rounded-md border border-[#2f6bff]/45 bg-[#2f6bff]/18 px-2 py-0.5 text-[10px] font-semibold text-[#bfd0ff] hover:bg-[#2f6bff]/30 cursor-pointer"
+              className="gi-press inline-flex items-center gap-1 rounded-md border border-indigo-400/40 bg-indigo-500/20 px-2 py-0.5 text-[10px] font-semibold text-indigo-200 hover:bg-indigo-500/35 cursor-pointer"
             >
               <Code2 className="h-3 w-3" />
               Open in Playground
@@ -285,14 +278,14 @@ function StudioCodeBlock({
           <button
             type="button"
             onClick={handleCopy}
-            className="gi-press inline-flex items-center gap-1 rounded-md border border-white/12 bg-white/[0.06] px-2 py-0.5 text-[10px] font-semibold text-[#d3d9ec] hover:bg-white/[0.12] cursor-pointer"
+            className="gi-press inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-slate-200 hover:bg-white/20 cursor-pointer"
           >
-            {copied ? <Check className="h-3 w-3 text-[#7ca4ff]" /> : <Copy className="h-3 w-3" />}
+            {copied ? <Check className="h-3 w-3 text-indigo-300" /> : <Copy className="h-3 w-3" />}
             {copied ? "Copied" : "Copy Code"}
           </button>
         </div>
       </div>
-      <pre className="gi-scroll w-full max-w-full overflow-x-auto p-3 font-mono text-[11.5px] leading-relaxed text-[#e6ebfa]">
+      <pre className="gi-scroll w-full max-w-full overflow-x-auto p-3 font-mono text-[11.5px] leading-relaxed text-slate-100">
         <code>{code}</code>
       </pre>
     </div>
@@ -339,7 +332,7 @@ function SafeMarkdownView({
   }, [markdown]);
 
   return (
-    <div className="min-w-0 max-w-full space-y-2 text-[13px] leading-relaxed text-[#b8bdd0]">
+    <div className="min-w-0 max-w-full space-y-2 text-[13px] leading-relaxed text-[var(--ink-2)]">
       {blocks.map((block, bi) => {
         if (block.type === "code") {
           return (
@@ -365,7 +358,6 @@ function SafeMarkdownView({
             continue;
           }
 
-          // Pipe table support
           if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
             const tableLines: string[] = [];
             while (li < lines.length && lines[li].trim().startsWith("|")) {
@@ -385,15 +377,15 @@ function SafeMarkdownView({
               rendered.push(
                 <div
                   key={`tbl-${bi}-${li}`}
-                  className="gi-scroll my-2 w-full max-w-full overflow-x-auto rounded-xl border border-white/[0.09] bg-[#10121a]"
+                  className="gi-scroll my-2 w-full max-w-full overflow-x-auto rounded-xl border border-[var(--line-soft)] bg-[var(--surface)]"
                 >
                   <table className="min-w-full border-collapse text-left text-[12px]">
-                    <thead className="bg-[#171a26] text-white">
+                    <thead className="bg-[var(--paper-2)] text-[var(--ink)]">
                       <tr>
                         {header.map((cell, ci) => (
                           <th
                             key={ci}
-                            className="border-b border-white/[0.08] px-3 py-2 font-semibold"
+                            className="border-b border-[var(--line-soft)] px-3 py-2 font-bold"
                           >
                             {renderInlineMarkdown(cell, `th-${bi}-${li}-${ci}`)}
                           </th>
@@ -404,10 +396,10 @@ function SafeMarkdownView({
                       {bodyRows.map((row, ri) => (
                         <tr
                           key={ri}
-                          className="border-b border-white/[0.05] last:border-b-0"
+                          className="border-b border-[var(--line-soft)] last:border-b-0"
                         >
                           {row.map((cell, ci) => (
-                            <td key={ci} className="px-3 py-1.5 align-top text-[#b8bdd0]">
+                            <td key={ci} className="px-3 py-1.5 align-top">
                               {renderInlineMarkdown(cell, `td-${bi}-${li}-${ri}-${ci}`)}
                             </td>
                           ))}
@@ -421,7 +413,6 @@ function SafeMarkdownView({
             continue;
           }
 
-          // Headings
           const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
           if (hMatch) {
             const lvl = hMatch[1].length;
@@ -430,7 +421,7 @@ function SafeMarkdownView({
               rendered.push(
                 <h3
                   key={`h-${bi}-${li}`}
-                  className="mt-3.5 mb-1 border-b border-white/[0.08] pb-1 text-[14.5px] font-semibold tracking-tight text-white"
+                  className="mt-3.5 mb-1 border-b border-[var(--line-soft)] pb-1 text-[14.5px] font-extrabold tracking-tight text-[var(--ink)]"
                 >
                   {renderInlineMarkdown(title, `h-${bi}-${li}`)}
                 </h3>
@@ -439,7 +430,7 @@ function SafeMarkdownView({
               rendered.push(
                 <h4
                   key={`h-${bi}-${li}`}
-                  className="mt-2.5 mb-0.5 text-[13px] font-semibold text-[#e6eaf8]"
+                  className="mt-2.5 mb-0.5 text-[13px] font-bold text-[var(--ink)]"
                 >
                   {renderInlineMarkdown(title, `h-${bi}-${li}`)}
                 </h4>
@@ -449,13 +440,12 @@ function SafeMarkdownView({
             continue;
           }
 
-          // Blockquote / Callout
           if (trimmed.startsWith(">")) {
             const qText = trimmed.replace(/^>\s?/, "");
             rendered.push(
               <div
                 key={`q-${bi}-${li}`}
-                className="rounded-xl border border-[#5a4cf5]/35 bg-[#2f6bff]/10 px-3 py-2 text-[12px] text-[#cdd7f7]"
+                className="rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/8 px-3 py-2 text-[12px] text-[var(--ink-2)]"
               >
                 {renderInlineMarkdown(qText, `q-${bi}-${li}`)}
               </div>
@@ -464,7 +454,6 @@ function SafeMarkdownView({
             continue;
           }
 
-          // Checkbox list item
           const cbMatch = trimmed.match(/^[-*]\s+\[([ xX])\]\s+(.+)$/);
           if (cbMatch) {
             const checked = cbMatch[1].toLowerCase() === "x";
@@ -472,7 +461,7 @@ function SafeMarkdownView({
               <div key={`cb-${bi}-${li}`} className="flex items-start gap-2 pl-1">
                 <CheckSquare
                   className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                    checked ? "text-[#6094ff]" : "text-[#6e7386]"
+                    checked ? "text-[var(--accent)]" : "text-[var(--ink-3)]"
                   }`}
                 />
                 <span className="min-w-0 flex-1 break-words">
@@ -484,7 +473,6 @@ function SafeMarkdownView({
             continue;
           }
 
-          // Bullet or numbered list item
           const bulletMatch = trimmed.match(/^([-*]|\d+\.)\s+(.+)$/);
           if (bulletMatch) {
             const marker = bulletMatch[1];
@@ -492,10 +480,10 @@ function SafeMarkdownView({
             rendered.push(
               <div key={`li-${bi}-${li}`} className="flex items-start gap-2 pl-1.5">
                 <span
-                  className={`shrink-0 font-mono text-[11px] font-semibold ${
+                  className={`shrink-0 font-mono text-[11px] font-bold ${
                     isNumbered
-                      ? "mt-0.5 text-[#7ca4ff]"
-                      : "mt-1.5 h-1.5 w-1.5 rounded-full bg-[#5a4cf5]"
+                      ? "mt-0.5 text-[var(--accent)]"
+                      : "mt-1.5 h-1.5 w-1.5 rounded-full bg-[var(--accent)]"
                   }`}
                 >
                   {isNumbered ? marker : ""}
@@ -509,7 +497,6 @@ function SafeMarkdownView({
             continue;
           }
 
-          // Regular paragraph
           rendered.push(
             <p key={`p-${bi}-${li}`} className="break-words">
               {renderInlineMarkdown(trimmed, `p-${bi}-${li}`)}
@@ -542,7 +529,7 @@ const HERO_QUICK_CARDS: Array<{
     mode: "architecture",
     prompt: "Build an AI RAG PDF Chat app architecture using free Gemini/Groq APIs",
     icon: GitBranch,
-    iconClass: "text-[#6094ff] bg-[#2f6bff]/15 border-[#2f6bff]/35",
+    iconClass: "text-[#4f46e5] dark:text-indigo-300 bg-[#4f46e5]/10 border-[#4f46e5]/25",
   },
   {
     title: "DB Schema & APIs",
@@ -550,7 +537,7 @@ const HERO_QUICK_CARDS: Array<{
     mode: "schema_api",
     prompt: "Design a complete end-to-end E-Commerce backend & database schema",
     icon: Database,
-    iconClass: "text-[#9f7aea] bg-[#7c48f0]/15 border-[#7c48f0]/35",
+    iconClass: "text-[#7c48f0] dark:text-violet-300 bg-[#7c48f0]/10 border-[#7c48f0]/25",
   },
   {
     title: "Project Ideas & Code",
@@ -558,7 +545,7 @@ const HERO_QUICK_CARDS: Array<{
     mode: "ideas",
     prompt: "Give me 3 unique full-stack project ideas with architecture & tech stack",
     icon: Sparkles,
-    iconClass: "text-[#818cf8] bg-[#5a4cf5]/15 border-[#5a4cf5]/35",
+    iconClass: "text-[#2f6bff] dark:text-sky-300 bg-[#2f6bff]/10 border-[#2f6bff]/25",
   },
 ];
 
@@ -570,7 +557,6 @@ export function AiArchitectConsole() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [artifactOpen, setArtifactOpen] = useState(true);
-  const [outerSidebarHidden, setOuterSidebarHidden] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<"chat" | "artifact">("chat");
   const [artifactTab, setArtifactTab] = useState<ArtifactTabId>("overview");
@@ -600,7 +586,6 @@ export function AiArchitectConsole() {
   const abortRef = useRef<AbortController | null>(null);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
 
-  // Hydrate saved threads & user first name from localStorage on mount
   useEffect(() => {
     setFirstName(readFirstNameFromCache());
     const saved = loadSavedThreads();
@@ -612,44 +597,10 @@ export function AiArchitectConsole() {
       setThreads([initial]);
       setActiveThreadId(initial.id);
     }
-    if (typeof window !== "undefined") {
-      setOuterSidebarHidden(window.localStorage.getItem("roleloop_sidebar_hidden") === "1");
-      if (window.innerWidth < 1024) {
-        setSidebarOpen(false);
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    const onSidebarState = (event: Event) => {
-      const custom = event as CustomEvent<{ hidden?: boolean }>;
-      if (typeof custom.detail?.hidden === "boolean") {
-        setOuterSidebarHidden(custom.detail.hidden);
-      }
-    };
-    window.addEventListener(SIDEBAR_STATE_EVENT, onSidebarState);
-    return () => window.removeEventListener(SIDEBAR_STATE_EVENT, onSidebarState);
-  }, []);
-
-  const isFocusMode = outerSidebarHidden && !sidebarOpen && !artifactOpen && !artifactExpanded;
-
-  const toggleFocusMode = useCallback(() => {
-    if (isFocusMode) {
-      window.dispatchEvent(
-        new CustomEvent(SET_SIDEBAR_HIDDEN_EVENT, { detail: { hidden: false } })
-      );
-      setSidebarOpen(true);
-      setArtifactOpen(true);
-      setArtifactExpanded(false);
-    } else {
-      window.dispatchEvent(
-        new CustomEvent(SET_SIDEBAR_HIDDEN_EVENT, { detail: { hidden: true } })
-      );
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
       setSidebarOpen(false);
-      setArtifactOpen(false);
-      setArtifactExpanded(false);
     }
-  }, [isFocusMode]);
+  }, []);
 
   useEffect(() => {
     if (threads.length > 0) {
@@ -657,7 +608,6 @@ export function AiArchitectConsole() {
     }
   }, [threads]);
 
-  // Fetch personal API key status strictly from server & lock Studio until verified
   const refreshKeyMeta = useCallback(async () => {
     try {
       const res = await fetch("/api/ai-key", { cache: "no-store" });
@@ -671,10 +621,11 @@ export function AiArchitectConsole() {
           provider: null,
           maskedHint: null,
           updatedAt: null,
+          keys: [],
         });
       }
     } catch {
-      // Keep locked cleanly on network error
+      // keep locked cleanly on network error
     } finally {
       setCheckingKey(false);
     }
@@ -744,13 +695,6 @@ export function AiArchitectConsole() {
       parsedBlueprint.codeFiles[0]
     );
   }, [parsedBlueprint.codeFiles, selectedCodeId]);
-
-  const activeModeMeta = useMemo(
-    () =>
-      ARCHITECT_MODES.find((m) => m.id === (activeThread?.mode ?? "architecture")) ??
-      ARCHITECT_MODES[1],
-    [activeThread?.mode]
-  );
 
   const isEmptyWelcome = !activeThread || activeThread.messages.length === 0;
 
@@ -944,7 +888,7 @@ export function AiArchitectConsole() {
       };
 
       try {
-        // Optional browser-direct Local Ollama mode (strictly client-side; never touches server SSRF rules)
+        // Optional browser-direct Local Ollama mode (strictly client-side; zero server SSRF impact)
         if (useLocalOllama) {
           patchAssistant({ aiSource: "personal_key", provider: "ollama", model: ollamaModel });
           const ollamaRes = await fetch("http://localhost:11434/v1/chat/completions", {
@@ -982,7 +926,7 @@ export function AiArchitectConsole() {
           patchAssistant({
             content:
               out ||
-              "⚠️ Local Ollama returned an empty response. Switch back to Cloud Key Ring or check the selected model.",
+              "⚠️ Local Ollama returned an empty response. Switch back to your Key Ring or check the model.",
             aiSource: "personal_key",
             provider: "ollama",
             model: ollamaModel,
@@ -1018,6 +962,7 @@ export function AiArchitectConsole() {
               provider: null,
               maskedHint: null,
               updatedAt: null,
+              keys: [],
             });
             return;
           }
@@ -1185,12 +1130,12 @@ export function AiArchitectConsole() {
   if (checkingKey) {
     return (
       <div
-        className="gi-studio flex min-h-[calc(100dvh-64px)] w-full items-center justify-center p-6"
+        className="gi-studio flex min-h-[calc(100dvh-var(--header-height))] w-full items-center justify-center p-6"
         aria-busy="true"
       >
         <div className="gi-top-glow" />
-        <div className="relative z-10 flex items-center gap-3 rounded-2xl border border-white/12 bg-[#15151a]/90 px-5 py-3.5 text-xs font-semibold text-white backdrop-blur-xl">
-          <Loader2 className="h-4 w-4 animate-spin text-[#6094ff]" />
+        <div className="relative z-10 flex items-center gap-3 rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] px-5 py-3.5 text-xs font-bold text-[var(--ink)] shadow-[var(--sh)]">
+          <Loader2 className="h-4 w-4 animate-spin text-[var(--accent)]" />
           Checking your personal API key...
         </div>
       </div>
@@ -1210,13 +1155,13 @@ export function AiArchitectConsole() {
   }
 
   const sidebarContent = (
-    <div className="flex h-full min-h-0 flex-col bg-[#111115]">
-      <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] px-3 py-3">
+    <div className="flex h-full min-h-0 flex-col bg-[var(--surface)]">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--line-soft)] px-3 py-2.5">
         <div className="flex min-w-0 items-center gap-2">
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-[#2f6bff] to-[#7c48f0] text-white">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-white">
             <Layers className="h-3.5 w-3.5" />
           </span>
-          <span className="truncate text-xs font-semibold tracking-tight text-white">
+          <span className="truncate text-xs font-extrabold tracking-tight text-[var(--ink)]">
             Projects
           </span>
         </div>
@@ -1224,38 +1169,37 @@ export function AiArchitectConsole() {
           type="button"
           onClick={() => setMobileSidebarOpen(false)}
           aria-label="Close projects drawer"
-          className="gi-press inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-[#1a1a20] text-[#9ba0b2] lg:hidden cursor-pointer"
+          className="gi-press inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] lg:hidden cursor-pointer"
         >
           <X className="h-3.5 w-3.5" />
         </button>
       </div>
 
-      <div className="space-y-2 border-b border-white/[0.07] p-2.5">
+      <div className="space-y-2 border-b border-[var(--line-soft)] p-2.5">
         <button
           type="button"
           onClick={() => handleNewThread()}
-          className="gi-press flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#2f6bff] to-[#5a4cf5] px-3 py-2 text-xs font-semibold text-white shadow-[0_8px_24px_-10px_rgba(47,107,255,0.75)] hover:opacity-95 cursor-pointer"
+          className="gi-press flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4f46e5] to-[#2f6bff] px-3 py-2 text-xs font-bold text-white shadow-[0_6px_18px_-8px_rgba(79,70,229,0.55)] hover:opacity-95 cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" />
           New Project
         </button>
 
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#70758a]" />
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--ink-3)]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search Anything..."
+            placeholder="Search chats..."
             aria-label="Search project chats"
-            className="w-full rounded-xl border border-white/[0.08] bg-[#18181d] py-1.5 pl-8 pr-2.5 text-xs text-white placeholder:text-[#7a84a8] focus:border-[#5a4cf5]/70 focus:outline-none"
+            className="w-full rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] py-1.5 pl-8 pr-2.5 text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:border-[var(--accent)] focus:outline-none"
           />
         </div>
       </div>
 
-      {/* 4 Focus Mode Selectors */}
-      <div className="border-b border-white/[0.07] p-2.5">
-        <p className="mb-1.5 px-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#70758a]">
+      <div className="border-b border-[var(--line-soft)] p-2.5">
+        <p className="mb-1.5 px-1 text-[9.5px] font-bold uppercase tracking-[0.1em] text-[var(--ink-3)]">
           Focus Mode
         </p>
         <div className="grid grid-cols-2 gap-1.5">
@@ -1267,10 +1211,10 @@ export function AiArchitectConsole() {
                 type="button"
                 onClick={() => updateActiveThread((t) => ({ ...t, mode: m.id }))}
                 title={m.description}
-                className={`gi-press rounded-lg border px-2 py-1.5 text-left text-[11px] font-medium leading-tight cursor-pointer ${
+                className={`gi-press rounded-lg border px-2 py-1.5 text-left text-[11px] font-semibold leading-tight cursor-pointer ${
                   active
-                    ? "border-[#5a4cf5]/75 bg-gradient-to-br from-[#2f6bff]/20 to-[#5a4cf5]/12 text-white"
-                    : "border-white/[0.07] bg-[#17171c] text-[#9ba0b2] hover:border-white/15 hover:text-white"
+                    ? "border-[var(--accent)] bg-[var(--accent)]/12 text-[var(--accent)]"
+                    : "border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] hover:border-[var(--line-mid)] hover:text-[var(--ink)]"
                 }`}
               >
                 {m.shortLabel}
@@ -1279,7 +1223,6 @@ export function AiArchitectConsole() {
           })}
         </div>
 
-        {/* Context Pill Toggle */}
         <button
           type="button"
           onClick={() =>
@@ -1288,22 +1231,22 @@ export function AiArchitectConsole() {
               attachActiveProject: !t.attachActiveProject,
             }))
           }
-          className={`gi-press mt-2 flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium cursor-pointer ${
+          className={`gi-press mt-2 flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer ${
             activeThread?.attachActiveProject
-              ? "border-[#2f6bff]/55 bg-[#2f6bff]/15 text-[#c2d2ff]"
-              : "border-white/[0.07] bg-[#17171c] text-[#9ba0b2] hover:border-white/15"
+              ? "border-[var(--accent)]/50 bg-[var(--accent)]/10 text-[var(--accent)]"
+              : "border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] hover:border-[var(--line-mid)]"
           }`}
         >
           <span className="truncate">
             {activeThread?.attachActiveProject
-              ? "RoleLoop Project Attached"
+              ? "Project Context Attached"
               : "Custom New Project"}
           </span>
           <span
             className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[9px] uppercase ${
               activeThread?.attachActiveProject
-                ? "bg-[#2f6bff] text-white"
-                : "bg-white/[0.08] text-[#8c91a4]"
+                ? "bg-[var(--accent)] text-white"
+                : "bg-[var(--paper-2)] text-[var(--ink-3)]"
             }`}
           >
             {activeThread?.attachActiveProject ? "ON" : "OFF"}
@@ -1311,13 +1254,12 @@ export function AiArchitectConsole() {
         </button>
       </div>
 
-      {/* Saved Project Chats List */}
       <div className="gi-scroll min-h-0 flex-1 overflow-y-auto p-2 space-y-1">
-        <p className="px-1.5 pb-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-[#70758a]">
+        <p className="px-1.5 pb-1 text-[9.5px] font-bold uppercase tracking-[0.1em] text-[var(--ink-3)]">
           Saved Chats ({filteredThreads.length})
         </p>
         {filteredThreads.length === 0 && (
-          <p className="px-2 py-4 text-center text-[11px] text-[#70758a]">
+          <p className="px-2 py-4 text-center text-[11px] text-[var(--ink-3)]">
             No matching project threads.
           </p>
         )}
@@ -1328,8 +1270,8 @@ export function AiArchitectConsole() {
               key={t.id}
               className={`group flex items-center gap-1 rounded-xl border px-2.5 py-2 transition-colors ${
                 isCurrent
-                  ? "border-[#5a4cf5]/60 bg-[#1a1c27]"
-                  : "border-transparent hover:border-white/[0.08] hover:bg-[#17171c]"
+                  ? "border-[var(--accent)]/50 bg-[var(--accent)]/8"
+                  : "border-transparent hover:border-[var(--line-soft)] hover:bg-[var(--hover)]"
               }`}
             >
               {renamingId === t.id ? (
@@ -1346,7 +1288,7 @@ export function AiArchitectConsole() {
                     onChange={(e) => setRenameDraft(e.target.value)}
                     onBlur={() => handleRenameSubmit(t.id)}
                     aria-label="Rename project thread"
-                    className="min-w-0 flex-1 rounded border border-[#5a4cf5] bg-[#0e0e12] px-1.5 py-0.5 text-xs text-white focus:outline-none"
+                    className="min-w-0 flex-1 rounded border border-[var(--accent)] bg-[var(--surface)] px-1.5 py-0.5 text-xs text-[var(--ink)] focus:outline-none"
                   />
                 </form>
               ) : (
@@ -1359,8 +1301,10 @@ export function AiArchitectConsole() {
                   }}
                   className="min-w-0 flex-1 text-left cursor-pointer"
                 >
-                  <div className="truncate text-xs font-medium text-white">{t.title}</div>
-                  <div className="truncate font-mono text-[9.5px] text-[#70758a]">
+                  <div className="truncate text-xs font-semibold text-[var(--ink)]">
+                    {t.title}
+                  </div>
+                  <div className="truncate font-mono text-[9.5px] text-[var(--ink-3)]">
                     {t.messages.length} msgs · {t.mode.replace("_", " ")}
                   </div>
                 </button>
@@ -1372,7 +1316,7 @@ export function AiArchitectConsole() {
                   setRenamingId(t.id);
                   setRenameDraft(t.title);
                 }}
-                className="gi-press inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#70758a] opacity-70 hover:bg-white/10 hover:text-white lg:opacity-0 lg:group-hover:opacity-100 cursor-pointer"
+                className="gi-press inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--ink-3)] opacity-70 hover:bg-[var(--paper-2)] hover:text-[var(--ink)] lg:opacity-0 lg:group-hover:opacity-100 cursor-pointer"
               >
                 <Pencil className="h-3 w-3" />
               </button>
@@ -1380,7 +1324,7 @@ export function AiArchitectConsole() {
                 type="button"
                 aria-label={`Delete ${t.title}`}
                 onClick={() => handleDeleteThread(t.id)}
-                className="gi-press inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[#70758a] opacity-70 hover:bg-rose-500/20 hover:text-rose-300 lg:opacity-0 lg:group-hover:opacity-100 cursor-pointer"
+                className="gi-press inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--ink-3)] opacity-70 hover:bg-red-500/15 hover:text-red-600 lg:opacity-0 lg:group-hover:opacity-100 cursor-pointer"
               >
                 <Trash2 className="h-3 w-3" />
               </button>
@@ -1411,7 +1355,7 @@ export function AiArchitectConsole() {
         }}
         placeholder="Ask Anything..."
         aria-label="AI Studio prompt"
-        className={`w-full min-w-0 resize-none bg-transparent text-[13.5px] leading-relaxed text-white placeholder:text-[#6e7386] focus:outline-none ${
+        className={`w-full min-w-0 resize-none bg-transparent text-[13.5px] leading-relaxed text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none ${
           variant === "hero" ? "min-h-[54px]" : "max-h-28 min-h-[36px]"
         }`}
       />
@@ -1422,7 +1366,7 @@ export function AiArchitectConsole() {
             onClick={() => handleNewThread()}
             title="New Project Chat"
             aria-label="New Project Chat"
-            className="gi-press inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-[#1d1d24] text-[#b4bad0] hover:border-white/20 hover:text-white cursor-pointer"
+            className="gi-press inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] hover:border-[var(--line-mid)] hover:text-[var(--ink)] cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -1433,7 +1377,7 @@ export function AiArchitectConsole() {
               aria-label="Reasoning tier"
               value={tier}
               onChange={(e) => setTier(e.target.value as ArchitectTier)}
-              className="h-7 max-w-[210px] appearance-none rounded-lg border border-white/10 bg-[#1d1d24] pl-2.5 pr-6 text-[11px] font-medium text-[#d5daeb] focus:border-[#5a4cf5] focus:outline-none cursor-pointer sm:max-w-none"
+              className="h-7 max-w-[215px] appearance-none rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] pl-2.5 pr-6 text-[11px] font-semibold text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none cursor-pointer sm:max-w-none"
             >
               {ARCHITECT_TIER_ORDER.map((tid) => (
                 <option key={tid} value={tid}>
@@ -1441,26 +1385,12 @@ export function AiArchitectConsole() {
                 </option>
               ))}
             </select>
-            <ChevronDown className="pointer-events-none absolute right-1.5 h-3 w-3 text-[#8c91a4]" />
+            <ChevronDown className="pointer-events-none absolute right-1.5 h-3 w-3 text-[var(--ink-3)]" />
           </label>
 
-          <span className="hidden items-center gap-1 rounded-lg border border-[#2f6bff]/30 bg-[#2f6bff]/10 px-2 py-1 text-[10.5px] font-medium text-[#a9c0ff] sm:inline-flex">
-            <ShieldCheck className="h-3 w-3" />
+          <span className="hidden items-center rounded-lg border border-[var(--accent)]/25 bg-[var(--accent)]/10 px-2 py-1 text-[10.5px] font-semibold text-[var(--accent)] sm:inline-flex">
             {ARCHITECT_TIER_CONFIGS[tier].badge}
           </span>
-
-          <button
-            type="button"
-            onClick={() => setUseLocalOllama((o) => !o)}
-            title="Works on laptops with Ollama installed; mobile students use Free Key Ring above."
-            className={`gi-press hidden h-7 items-center gap-1 rounded-lg border px-2 text-[10.5px] font-semibold cursor-pointer md:inline-flex ${
-              useLocalOllama
-                ? "border-[#7c48f0] bg-[#7c48f0]/25 text-white"
-                : "border-white/10 bg-[#1d1d24] text-[#9ba0b2] hover:text-white"
-            }`}
-          >
-            {useLocalOllama ? "Local Ollama: ON" : "Local Ollama"}
-          </button>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -1469,7 +1399,7 @@ export function AiArchitectConsole() {
               type="button"
               onClick={handleStopStreaming}
               aria-label="Stop Generating"
-              className="gi-press inline-flex h-8 items-center gap-1.5 rounded-xl border border-rose-500/50 bg-rose-500/20 px-3 text-[11px] font-semibold text-rose-200 hover:bg-rose-500/30 cursor-pointer"
+              className="gi-press inline-flex h-8 items-center gap-1.5 rounded-xl border border-red-500/45 bg-red-500/15 px-3 text-[11px] font-bold text-red-700 dark:text-red-200 hover:bg-red-500/25 cursor-pointer"
             >
               <Square className="h-3 w-3 fill-current" />
               Stop
@@ -1479,7 +1409,7 @@ export function AiArchitectConsole() {
               type="submit"
               disabled={!promptInput.trim()}
               aria-label="Send prompt"
-              className="gi-press inline-flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#2f6bff] to-[#5a4cf5] text-white shadow-[0_6px_18px_-6px_rgba(47,107,255,0.8)] disabled:opacity-35 cursor-pointer"
+              className="gi-press inline-flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#4f46e5] to-[#2f6bff] text-white shadow-[0_6px_16px_-6px_rgba(79,70,229,0.65)] disabled:opacity-35 cursor-pointer"
             >
               <ArrowUp className="h-4 w-4" />
             </button>
@@ -1487,34 +1417,45 @@ export function AiArchitectConsole() {
         </div>
       </div>
 
-      {/* Compact quota/trimmer hint or optional Ollama model bar */}
-      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] text-[#7c8299]">
+      {/* Minimal hint line + optional laptop Local Ollama toggle */}
+      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[var(--ink-3)]">
         <span className="truncate">
           {useLocalOllama
-            ? "Browser-direct Ollama (http://localhost:11434) · Unlimited ₹0 on laptops"
+            ? "Browser-direct Ollama (localhost:11434) · Unlimited ₹0 on laptops"
             : ARCHITECT_TIER_CONFIGS[tier].hint}
         </span>
-        {useLocalOllama && (
-          <input
-            type="text"
-            value={ollamaModel}
-            onChange={(e) => setOllamaModel(e.target.value)}
-            aria-label="Local Ollama model"
-            placeholder="qwen2.5-coder:7b"
-            className="w-36 rounded border border-white/15 bg-[#12131a] px-1.5 py-0.5 font-mono text-[10px] text-white focus:border-[#7c48f0] focus:outline-none"
-          />
-        )}
+        <div className="hidden items-center gap-1.5 md:flex">
+          {useLocalOllama && (
+            <input
+              type="text"
+              value={ollamaModel}
+              onChange={(e) => setOllamaModel(e.target.value)}
+              aria-label="Local Ollama model"
+              placeholder="qwen2.5-coder:7b"
+              className="w-32 rounded border border-[var(--line-mid)] bg-[var(--paper)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
+            />
+          )}
+          <button
+            type="button"
+            onClick={() => setUseLocalOllama((o) => !o)}
+            title="Works on laptops with Ollama installed; mobile students use Free Key Ring."
+            className={`text-[10px] font-semibold underline-offset-2 hover:underline cursor-pointer ${
+              useLocalOllama ? "text-[var(--accent)]" : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+            }`}
+          >
+            {useLocalOllama ? "Switch to Key Ring" : "Use Local Ollama"}
+          </button>
+        </div>
       </div>
     </form>
   );
 
   return (
-    <div className="gi-studio flex h-[calc(100dvh-64px)] w-full min-w-0 max-w-full flex-col overflow-hidden pb-[68px] lg:pb-0">
+    <div className="gi-studio flex h-[calc(100dvh-var(--header-height))] w-full min-w-0 max-w-full flex-col overflow-hidden pb-[62px] lg:pb-0">
       <div className="gi-top-glow" />
 
-      {/* Glass Iris Top Bar */}
-      <header className="relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#111115]/80 px-2.5 py-2 backdrop-blur-xl sm:px-3.5">
-        {/* Left: Rail toggle + Breadcrumbs */}
+      {/* Minimal Integrated Sub-Header (NO duplicate Key pill, NO Hide Menus, NO breadcrumb clutter) */}
+      <header className="relative z-20 flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--line-soft)] bg-[var(--surface)]/85 px-2.5 py-2 backdrop-blur-md sm:px-3.5">
         <div className="flex min-w-0 items-center gap-2">
           <button
             type="button"
@@ -1525,39 +1466,36 @@ export function AiArchitectConsole() {
                 setSidebarOpen((s) => !s);
               }
             }}
-            aria-label="Toggle AI Studio projects sidebar"
-            className="gi-press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#18181d] text-[#c7cde0] hover:border-white/20 hover:text-white cursor-pointer"
+            aria-label={sidebarOpen ? "Hide projects sidebar" : "Show projects sidebar"}
+            title={sidebarOpen ? "Hide projects sidebar" : "Show projects sidebar"}
+            className={`gi-press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border cursor-pointer ${
+              sidebarOpen
+                ? "border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]"
+                : "border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+            }`}
           >
             <PanelLeft className="h-4 w-4" />
           </button>
-
-          <div className="flex min-w-0 items-center gap-1.5 text-xs">
-            <span className="hidden text-[#70758a] sm:inline">Home</span>
-            <ChevronRight className="hidden h-3 w-3 text-[#555a6e] sm:inline" />
-            <h1 className="truncate text-[13px] font-semibold text-white">
-              RoleLoop AI Studio
-            </h1>
-            <span className="hidden rounded-full border border-[#5a4cf5]/35 bg-[#5a4cf5]/15 px-2 py-0.5 text-[9.5px] font-semibold text-[#bfd0ff] xl:inline-flex">
-              {activeModeMeta.shortLabel}
-            </span>
-          </div>
+          <h1 className="truncate text-[13.5px] font-extrabold text-[var(--ink)]">
+            RoleLoop AI Studio
+          </h1>
         </div>
 
-        {/* Center: Segmented Toggle (Chat Mode | Overview) */}
-        <div className="hidden items-center gap-0.5 rounded-full border border-white/[0.09] bg-[#17171c] p-0.5 lg:flex">
+        {/* Center Segmented View Toggle (desktop) */}
+        <div className="hidden items-center gap-0.5 rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] p-0.5 lg:flex">
           <button
             type="button"
             onClick={() => {
               setArtifactExpanded(false);
               setArtifactOpen(true);
             }}
-            className={`gi-press rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer ${
+            className={`gi-press rounded-full px-3 py-1 text-[11px] font-bold cursor-pointer ${
               !artifactExpanded && artifactOpen
-                ? "bg-white text-[#0e0e12]"
-                : "text-[#9ba0b2] hover:text-white"
+                ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-sm)]"
+                : "text-[var(--ink-3)] hover:text-[var(--ink)]"
             }`}
           >
-            Chat Mode
+            Chat
           </button>
           <button
             type="button"
@@ -1565,47 +1503,19 @@ export function AiArchitectConsole() {
               setArtifactOpen(true);
               setArtifactExpanded(true);
             }}
-            className={`gi-press rounded-full px-3 py-1 text-[11px] font-semibold cursor-pointer ${
+            className={`gi-press rounded-full px-3 py-1 text-[11px] font-bold cursor-pointer ${
               artifactExpanded
-                ? "bg-white text-[#0e0e12]"
-                : "text-[#9ba0b2] hover:text-white"
+                ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-sm)]"
+                : "text-[var(--ink-3)] hover:text-[var(--ink)]"
             }`}
           >
-            Overview
+            Blueprint
             {parsedBlueprint.sectionCount > 0 ? ` · ${parsedBlueprint.sectionCount}/8` : ""}
           </button>
         </div>
 
-        {/* Right: Focus Mode + Right Panel Toggle + Precision Pill + Key Status */}
+        {/* Right: Single clean Blueprint panel toggle */}
         <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={toggleFocusMode}
-            title={
-              isFocusMode
-                ? "Restore side menus and Blueprint panel"
-                : "Hide all side menus and expand main console"
-            }
-            aria-label={isFocusMode ? "Show side menus" : "Hide side menus"}
-            className={`gi-press hidden h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold lg:inline-flex cursor-pointer ${
-              isFocusMode
-                ? "border-[#5a4cf5] bg-gradient-to-r from-[#2f6bff]/25 to-[#5a4cf5]/25 text-white"
-                : "border-white/10 bg-[#18181d] text-[#c7cde0] hover:border-white/25 hover:text-white"
-            }`}
-          >
-            {isFocusMode ? (
-              <>
-                <Minimize2 className="h-3.5 w-3.5 text-[#7ca4ff]" />
-                <span>Show Menus</span>
-              </>
-            ) : (
-              <>
-                <Maximize2 className="h-3.5 w-3.5 text-[#7ca4ff]" />
-                <span>Hide Menus</span>
-              </>
-            )}
-          </button>
-
           <button
             type="button"
             onClick={() => {
@@ -1617,9 +1527,7 @@ export function AiArchitectConsole() {
               }
             }}
             aria-label={
-              artifactOpen || artifactExpanded
-                ? "Hide Blueprint panel"
-                : "Show Blueprint panel"
+              artifactOpen || artifactExpanded ? "Hide Blueprint panel" : "Show Blueprint panel"
             }
             title={
               artifactOpen || artifactExpanded
@@ -1628,42 +1536,23 @@ export function AiArchitectConsole() {
             }
             className={`gi-press hidden h-8 w-8 items-center justify-center rounded-lg border lg:inline-flex cursor-pointer ${
               artifactOpen || artifactExpanded
-                ? "border-[#5a4cf5]/55 bg-[#2f6bff]/18 text-[#bfd0ff]"
-                : "border-white/10 bg-[#18181d] text-[#9ba0b2] hover:border-white/25 hover:text-white"
+                ? "border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]"
+                : "border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] hover:text-[var(--ink)]"
             }`}
           >
             <PanelRight className="h-4 w-4" />
           </button>
-
-          {tier === "architect" && (
-            <span className="hidden h-8 items-center gap-1 rounded-full border border-white/[0.09] bg-[#17171c] px-2.5 text-[10.5px] font-medium text-[#b8c4e8] xl:inline-flex">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#6094ff]" />
-              Strict Accuracy · Temp 0.15
-            </span>
-          )}
-
-          <button
-            type="button"
-            onClick={dispatchOpenAiKeyModal}
-            className="gi-press inline-flex h-8 items-center gap-2 rounded-full border border-white/12 bg-[#171822]/90 px-3 text-[11px] font-semibold text-white hover:border-[#5a4cf5]/65 cursor-pointer"
-          >
-            <span className="h-2 w-2 rounded-full bg-[#2f6bff] shadow-[0_0_8px_#2f6bff]" />
-            <span>
-              {(keyMeta.keys?.length ?? 0) > 1
-                ? `Key Ring · ${getProviderDisplayName(keyMeta.provider)} (+${(keyMeta.keys?.length ?? 1) - 1})`
-                : `Key: ${getProviderDisplayName(keyMeta.provider)}`}
-            </span>
-            <KeyRound className="h-3 w-3 text-[#9ba0b2]" />
-          </button>
         </div>
 
         {/* Mobile Segmented Switcher */}
-        <div className="flex w-full items-center gap-1 rounded-xl border border-white/[0.08] bg-[#17171c] p-1 lg:hidden">
+        <div className="flex w-full items-center gap-1 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-1 lg:hidden">
           <button
             type="button"
             onClick={() => setMobilePane("chat")}
-            className={`gi-press flex-1 rounded-lg py-1.5 text-[11px] font-semibold cursor-pointer ${
-              mobilePane === "chat" ? "bg-white text-[#0e0e12]" : "text-[#8c91a4]"
+            className={`gi-press flex-1 rounded-lg py-1.5 text-[11px] font-bold cursor-pointer ${
+              mobilePane === "chat"
+                ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-sm)]"
+                : "text-[var(--ink-3)]"
             }`}
           >
             Chat
@@ -1671,8 +1560,10 @@ export function AiArchitectConsole() {
           <button
             type="button"
             onClick={() => setMobilePane("artifact")}
-            className={`gi-press flex-1 rounded-lg py-1.5 text-[11px] font-semibold cursor-pointer ${
-              mobilePane === "artifact" ? "bg-white text-[#0e0e12]" : "text-[#8c91a4]"
+            className={`gi-press flex-1 rounded-lg py-1.5 text-[11px] font-bold cursor-pointer ${
+              mobilePane === "artifact"
+                ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-sm)]"
+                : "text-[var(--ink-3)]"
             }`}
           >
             Blueprint Artifact
@@ -1681,11 +1572,11 @@ export function AiArchitectConsole() {
         </div>
       </header>
 
-      {/* Main Split-Screen Workspace */}
+      {/* Main Edge-to-Edge Split Workspace */}
       <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
-        {/* Desktop Collapsible Left Sidebar */}
+        {/* Desktop Collapsible Left Projects Sidebar */}
         {sidebarOpen && (
-          <aside className="hidden h-full w-60 shrink-0 border-r border-white/[0.07] lg:block">
+          <aside className="hidden h-full w-60 shrink-0 border-r border-[var(--line-soft)] lg:block">
             {sidebarContent}
           </aside>
         )}
@@ -1694,11 +1585,11 @@ export function AiArchitectConsole() {
         {mobileSidebarOpen && (
           <div className="fixed inset-0 z-50 flex lg:hidden">
             <div
-              className="fixed inset-0 bg-black/65 backdrop-blur-xs"
+              className="fixed inset-0 bg-black/50 backdrop-blur-xs"
               onClick={() => setMobileSidebarOpen(false)}
               aria-hidden="true"
             />
-            <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r border-white/12 bg-[#111115] shadow-2xl">
+            <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r border-[var(--line-mid)] bg-[var(--surface)] shadow-2xl">
               {sidebarContent}
             </aside>
           </div>
@@ -1716,38 +1607,36 @@ export function AiArchitectConsole() {
             className="gi-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-5"
           >
             {isEmptyWelcome ? (
-              /* Glass Iris Centered Hero */
               <div className="mx-auto flex w-full max-w-[708px] flex-col items-center py-4 text-center sm:py-8">
-                <GlassIrisOrb size={140} className="-my-6" />
+                <GlassIrisOrb size={132} className="-my-5" />
 
-                <p className="mt-2 text-[15px] font-normal text-[#9ba0b2] sm:text-[17px] gi-enter-up">
+                <p className="mt-2 text-[15px] font-medium text-[var(--ink-2)] sm:text-[17px] gi-enter-up">
                   {getGreetingPrefix()}, {firstName}
                 </p>
                 <h2
-                  style={{ animationDelay: "55ms" }}
-                  className="mt-1 text-[22px] font-medium uppercase tracking-[0.04em] text-white sm:text-[30px] gi-enter-up"
+                  style={{ animationDelay: "50ms" }}
+                  className="mt-1 text-[22px] font-extrabold uppercase tracking-[0.02em] text-[var(--ink)] sm:text-[30px] gi-enter-up"
                 >
                   What&rsquo;s on your mind?
                 </h2>
                 <p
-                  style={{ animationDelay: "95ms" }}
-                  className="mt-1.5 max-w-md text-xs text-[#8c91a4] sm:text-[13px] gi-enter-up"
+                  style={{ animationDelay: "90ms" }}
+                  className="mt-1.5 max-w-md text-xs text-[var(--ink-3)] sm:text-[13px] gi-enter-up"
                 >
                   Get production-grade architectures, PostgreSQL schemas, API contracts, and
                   runnable starter code.
                 </p>
 
-                {/* Signature Gradient-Hairline Hero Composer */}
                 <div
-                  style={{ animationDelay: "135ms" }}
+                  style={{ animationDelay: "130ms" }}
                   className="mt-5 w-full text-left gi-enter-up"
                 >
                   {renderComposer("hero")}
                 </div>
 
-                {/* 3 Quick-Action Glass Cards */}
+                {/* 3 Quick-Action Cards */}
                 <div
-                  style={{ animationDelay: "175ms" }}
+                  style={{ animationDelay: "170ms" }}
                   className="mt-3.5 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-3 gi-enter-up"
                 >
                   {HERO_QUICK_CARDS.map((card) => {
@@ -1759,7 +1648,7 @@ export function AiArchitectConsole() {
                         onClick={() =>
                           void sendPrompt(card.prompt, { modeOverride: card.mode })
                         }
-                        className="gi-press gi-card-hover flex items-start gap-2.5 rounded-xl border border-white/[0.08] bg-[#15151a]/90 p-3 text-left cursor-pointer"
+                        className="gi-press gi-card-hover flex items-start gap-2.5 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)]/95 p-3 text-left shadow-[var(--sh-sm)] cursor-pointer"
                       >
                         <span
                           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${card.iconClass}`}
@@ -1767,10 +1656,10 @@ export function AiArchitectConsole() {
                           <Icon className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
-                          <div className="truncate text-xs font-semibold text-white">
+                          <div className="truncate text-xs font-bold text-[var(--ink)]">
                             {card.title}
                           </div>
-                          <div className="mt-0.5 text-[10.5px] leading-snug text-[#8c91a4]">
+                          <div className="mt-0.5 text-[10.5px] leading-snug text-[var(--ink-3)]">
                             {card.subtitle}
                           </div>
                         </div>
@@ -1779,14 +1668,13 @@ export function AiArchitectConsole() {
                   })}
                 </div>
 
-                {/* Secondary Starter Prompt Chips (keeps Audit Project #1 one click away) */}
+                {/* Secondary Starter Chips */}
                 <div
-                  style={{ animationDelay: "215ms" }}
+                  style={{ animationDelay: "210ms" }}
                   className="mt-3 flex flex-wrap items-center justify-center gap-1.5 gi-enter-up"
                 >
                   {ARCHITECT_STARTER_PROMPTS.filter(
-                    (p) =>
-                      !HERO_QUICK_CARDS.some((c) => c.prompt === p.prompt)
+                    (p) => !HERO_QUICK_CARDS.some((c) => c.prompt === p.prompt)
                   ).map((item) => (
                     <button
                       key={item.label}
@@ -1794,7 +1682,7 @@ export function AiArchitectConsole() {
                       onClick={() =>
                         void sendPrompt(item.prompt, { modeOverride: item.mode })
                       }
-                      className="gi-press rounded-full border border-white/[0.09] bg-[#16161c] px-3 py-1 text-[11px] font-medium text-[#b8bdd0] hover:border-[#5a4cf5]/55 hover:text-white cursor-pointer"
+                      className="gi-press rounded-full border border-[var(--line-soft)] bg-[var(--surface)] px-3 py-1 text-[11px] font-semibold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
                     >
                       {item.label}
                     </button>
@@ -1804,13 +1692,13 @@ export function AiArchitectConsole() {
                 {/* Recent Conversations Tree */}
                 {recentNonEmptyThreads.length > 0 && (
                   <div
-                    style={{ animationDelay: "255ms" }}
+                    style={{ animationDelay: "250ms" }}
                     className="mt-6 w-full text-left gi-enter-up"
                   >
-                    <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#70758a]">
+                    <p className="mb-2 text-[10.5px] font-bold uppercase tracking-[0.1em] text-[var(--ink-3)]">
                       Recent Conversations
                     </p>
-                    <div className="relative ml-2 border-l border-white/[0.1] pl-4 space-y-2">
+                    <div className="relative ml-2 border-l border-[var(--line-mid)] pl-4 space-y-2">
                       {recentNonEmptyThreads.map((t, idx) => (
                         <button
                           key={t.id}
@@ -1820,10 +1708,12 @@ export function AiArchitectConsole() {
                             setSelectedCodeId(null);
                           }}
                           style={{ opacity: Math.max(0.45, 1 - idx * 0.16) }}
-                          className="gi-press flex w-full flex-col items-start justify-between gap-0.5 rounded-lg px-2 py-1 text-left hover:bg-white/[0.05] sm:flex-row sm:items-center cursor-pointer"
+                          className="gi-press flex w-full flex-col items-start justify-between gap-0.5 rounded-lg px-2 py-1 text-left hover:bg-[var(--hover)] sm:flex-row sm:items-center cursor-pointer"
                         >
-                          <span className="truncate text-xs text-[#d7dbeb]">{t.title}</span>
-                          <span className="shrink-0 font-mono text-[10px] text-[#70758a]">
+                          <span className="truncate text-xs font-medium text-[var(--ink)]">
+                            {t.title}
+                          </span>
+                          <span className="shrink-0 font-mono text-[10px] text-[var(--ink-3)]">
                             {formatRelativeTime(t.updatedAt)}
                           </span>
                         </button>
@@ -1836,7 +1726,7 @@ export function AiArchitectConsole() {
                           ? setMobileSidebarOpen(true)
                           : setSidebarOpen(true)
                       }
-                      className="mt-2 inline-flex items-center gap-1 pl-2 text-[11px] font-medium text-[#7ca4ff] hover:text-white cursor-pointer"
+                      className="mt-2 inline-flex items-center gap-1 pl-2 text-[11px] font-bold text-[var(--accent)] hover:underline cursor-pointer"
                     >
                       See More
                       <ArrowRight className="h-3 w-3" />
@@ -1845,10 +1735,9 @@ export function AiArchitectConsole() {
                 )}
               </div>
             ) : (
-              /* Active Multi-Turn Conversation (expands smoothly when side menus are hidden) */
               <div
                 className={`mx-auto space-y-4 ${
-                  isFocusMode
+                  !artifactOpen && !sidebarOpen
                     ? "max-w-6xl"
                     : !artifactOpen || !sidebarOpen
                       ? "max-w-5xl"
@@ -1862,7 +1751,7 @@ export function AiArchitectConsole() {
                   if (isUser) {
                     return (
                       <div key={msg.id} className="flex justify-end">
-                        <div className="max-w-[90%] rounded-2xl rounded-tr-sm border border-[#5a4cf5]/40 bg-gradient-to-br from-[#1d2238] to-[#1a1830] px-4 py-2.5 text-[13px] font-medium text-white shadow-[0_10px_28px_-18px_rgba(47,107,255,0.6)] sm:max-w-[82%]">
+                        <div className="max-w-[90%] rounded-2xl rounded-tr-sm bg-[var(--accent)] px-4 py-2.5 text-[13px] font-medium text-white shadow-[var(--sh-sm)] sm:max-w-[82%]">
                           <p className="whitespace-pre-wrap break-words">{msg.content}</p>
                         </div>
                       </div>
@@ -1872,29 +1761,36 @@ export function AiArchitectConsole() {
                   return (
                     <div
                       key={msg.id}
-                      className="min-w-0 rounded-2xl border border-white/[0.09] bg-[#131318]/92 p-3.5 backdrop-blur-md sm:p-5"
+                      className="min-w-0 rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-sm)] sm:p-5"
                     >
-                      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] pb-2">
+                      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line-soft)] pb-2">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-[#2f6bff] to-[#7c48f0] text-white shadow-[0_0_12px_rgba(47,107,255,0.5)]">
+                          <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-[#4f46e5] to-[#2f6bff] text-white">
                             <Sparkles className="h-3.5 w-3.5" />
                           </span>
-                          <span className="text-xs font-semibold text-white">AI Architect</span>
-                          <span className="inline-flex items-center gap-1 rounded-full border border-[#2f6bff]/35 bg-[#2f6bff]/12 px-2 py-0.5 font-mono text-[9.5px] font-semibold text-[#a9c0ff]">
-                            {msg.provider === "ollama" ? "Local Ollama" : "Your AI Key"}
+                          <span className="text-xs font-extrabold text-[var(--ink)]">
+                            AI Architect
+                          </span>
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-2 py-0.5 font-mono text-[9.5px] font-bold text-[var(--accent)]">
+                            {msg.provider === "ollama"
+                              ? "Local Ollama"
+                              : msg.provider
+                                ? getProviderDisplayName(msg.provider)
+                                : "Your AI Key"}
                           </span>
                           {msg.failoverFrom && msg.provider && (
-                            <span className="rounded-full border border-[#7c48f0]/40 bg-[#7c48f0]/15 px-2 py-0.5 font-mono text-[9px] font-semibold text-[#d2c8ff]">
-                              Auto-switched: {getProviderDisplayName(msg.failoverFrom)} → {getProviderDisplayName(msg.provider)}
+                            <span className="rounded-full border border-violet-500/35 bg-violet-500/10 px-2 py-0.5 font-mono text-[9px] font-bold text-violet-700 dark:text-violet-300">
+                              Auto-switched: {getProviderDisplayName(msg.failoverFrom)} →{" "}
+                              {getProviderDisplayName(msg.provider)}
                             </span>
                           )}
                           {msg.model && (
-                            <span className="hidden rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[9.5px] text-[#8c91a4] sm:inline">
+                            <span className="hidden rounded bg-[var(--paper-2)] px-1.5 py-0.5 font-mono text-[9.5px] text-[var(--ink-3)] sm:inline">
                               {msg.model}
                             </span>
                           )}
                           {msg.matchedProjectNumber && (
-                            <span className="rounded-full border border-[#5a4cf5]/35 bg-[#5a4cf5]/15 px-2 py-0.5 font-mono text-[9.5px] font-semibold text-[#c6bcff]">
+                            <span className="rounded-full border border-[var(--line-soft)] bg-[var(--paper)] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[var(--ink-2)]">
                               Project #{msg.matchedProjectNumber}
                             </span>
                           )}
@@ -1904,7 +1800,7 @@ export function AiArchitectConsole() {
                           <button
                             type="button"
                             onClick={handleRegenerate}
-                            className="gi-press inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#1a1a22] px-2.5 py-1 text-[10.5px] font-medium text-[#b8bdd0] hover:border-white/20 hover:text-white cursor-pointer"
+                            className="gi-press inline-flex items-center gap-1 rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ink-2)] hover:border-[var(--line-mid)] hover:text-[var(--ink)] cursor-pointer"
                           >
                             <RefreshCw className="h-3 w-3" />
                             Regenerate
@@ -1913,15 +1809,15 @@ export function AiArchitectConsole() {
                       </div>
 
                       {msg.personalKeyError && (
-                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/40 bg-rose-950/40 px-3 py-2 text-[11.5px] text-rose-200">
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2 text-[11.5px] text-red-700 dark:text-red-300">
                           <span className="flex min-w-0 items-center gap-1.5">
-                            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-rose-400" />
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                             <span className="break-words">{msg.personalKeyError.message}</span>
                           </span>
                           <button
                             type="button"
                             onClick={dispatchOpenAiKeyModal}
-                            className="gi-press shrink-0 rounded-md border border-rose-400/40 bg-rose-500/20 px-2 py-1 text-[10px] font-semibold text-rose-100 cursor-pointer"
+                            className="gi-press shrink-0 rounded-md border border-red-500/40 bg-[var(--surface)] px-2 py-1 text-[10px] font-bold cursor-pointer"
                           >
                             Update AI Key
                           </button>
@@ -1934,8 +1830,8 @@ export function AiArchitectConsole() {
                           onOpenInPlayground={handleOpenInPlayground}
                         />
                       ) : (
-                        <div className="flex items-center gap-2 py-2 text-xs text-[#8c91a4]">
-                          <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[#2f6bff]" />
+                        <div className="flex items-center gap-2 py-2 text-xs text-[var(--ink-3)]">
+                          <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[var(--accent)]" />
                           Designing verified blueprint...
                         </div>
                       )}
@@ -1943,18 +1839,18 @@ export function AiArchitectConsole() {
                       {isLastAssistant && streaming && msg.content && (
                         <span
                           aria-hidden="true"
-                          className="ml-1 inline-block h-4 w-1.5 animate-pulse bg-[#6094ff] align-middle"
+                          className="ml-1 inline-block h-4 w-1.5 animate-pulse bg-[var(--accent)] align-middle"
                         />
                       )}
 
                       {isLastAssistant && !streaming && msg.content && (
-                        <div className="mt-3.5 flex flex-wrap items-center gap-1.5 border-t border-white/[0.07] pt-3">
+                        <div className="mt-3.5 flex flex-wrap items-center gap-1.5 border-t border-[var(--line-soft)] pt-3">
                           {ARCHITECT_FOLLOWUP_CHIPS.map((chip) => (
                             <button
                               key={chip}
                               type="button"
                               onClick={() => void sendPrompt(chip)}
-                              className="gi-press rounded-full border border-white/10 bg-[#1a1a22] px-2.5 py-1 text-[10.5px] font-medium text-[#b8bdd0] hover:border-[#5a4cf5]/65 hover:text-white cursor-pointer"
+                              className="gi-press rounded-full border border-[var(--line-soft)] bg-[var(--paper)] px-2.5 py-1 text-[10.5px] font-semibold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
                             >
                               + {chip}
                             </button>
@@ -1968,12 +1864,11 @@ export function AiArchitectConsole() {
             )}
           </div>
 
-          {/* Docked Bottom Composer (only when conversation has started) */}
           {!isEmptyWelcome && (
-            <div className="shrink-0 border-t border-white/[0.07] bg-[#0f0f13]/92 p-2.5 backdrop-blur-xl sm:p-3">
+            <div className="shrink-0 border-t border-[var(--line-soft)] bg-[var(--surface)]/90 p-2.5 backdrop-blur-md sm:p-3">
               <div
                 className={`mx-auto ${
-                  isFocusMode
+                  !artifactOpen && !sidebarOpen
                     ? "max-w-6xl"
                     : !artifactOpen || !sidebarOpen
                       ? "max-w-5xl"
@@ -1986,10 +1881,10 @@ export function AiArchitectConsole() {
           )}
         </section>
 
-        {/* Right Dark Glass Blueprint Artifact Inspector */}
+        {/* Right Integrated Blueprint Artifact Inspector */}
         <aside
           aria-label="Blueprint Artifact Inspector"
-          className={`min-h-0 min-w-0 flex-col border-l border-white/[0.08] bg-[#101014]/95 backdrop-blur-xl ${
+          className={`min-h-0 min-w-0 flex-col border-l border-[var(--line-soft)] bg-[var(--surface)]/95 ${
             artifactExpanded
               ? "flex w-full"
               : mobilePane === "artifact"
@@ -2001,15 +1896,14 @@ export function AiArchitectConsole() {
                   : "hidden"
           }`}
         >
-          {/* Artifact Header */}
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#131318] px-3 py-2">
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--line-soft)] bg-[var(--surface)] px-3 py-2">
             <div className="flex min-w-0 items-center gap-2">
-              <Layers className="h-4 w-4 shrink-0 text-[#6094ff]" />
-              <span className="truncate text-xs font-semibold text-white">
+              <Layers className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+              <span className="truncate text-xs font-extrabold text-[var(--ink)]">
                 Blueprint Artifact
               </span>
               {parsedBlueprint.sectionCount > 0 && (
-                <span className="shrink-0 rounded-full border border-[#5a4cf5]/35 bg-[#5a4cf5]/15 px-2 py-0.5 font-mono text-[9.5px] font-semibold text-[#bfd0ff]">
+                <span className="shrink-0 rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-2 py-0.5 font-mono text-[9.5px] font-bold text-[var(--accent)]">
                   {parsedBlueprint.sectionCount}/8 sections
                 </span>
               )}
@@ -2020,7 +1914,7 @@ export function AiArchitectConsole() {
                 disabled={!parsedBlueprint.rawMarkdown}
                 onClick={handleDownloadBlueprint}
                 title="Download Blueprint (.md)"
-                className="gi-press inline-flex h-7 items-center gap-1 rounded-lg border border-white/10 bg-[#1b1b22] px-2.5 text-[10.5px] font-semibold text-[#e2e7f7] hover:border-white/20 disabled:opacity-35 cursor-pointer"
+                className="gi-press inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] px-2.5 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--line-mid)] disabled:opacity-40 cursor-pointer"
               >
                 <Download className="h-3 w-3" />
                 <span className="hidden sm:inline">Download .md</span>
@@ -2030,7 +1924,7 @@ export function AiArchitectConsole() {
                 onClick={() => setArtifactExpanded((e) => !e)}
                 aria-label={artifactExpanded ? "Exit Full Pane" : "Expand Full Pane"}
                 title={artifactExpanded ? "Split view" : "Expand Full Pane"}
-                className="gi-press hidden h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-[#1b1b22] text-[#b8bdd0] hover:border-white/20 hover:text-white lg:inline-flex cursor-pointer"
+                className="gi-press hidden h-7 w-7 items-center justify-center rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] hover:text-[var(--ink)] lg:inline-flex cursor-pointer"
               >
                 {artifactExpanded ? (
                   <Minimize2 className="h-3.5 w-3.5" />
@@ -2041,11 +1935,10 @@ export function AiArchitectConsole() {
             </div>
           </div>
 
-          {/* 5 Blueprint Tabs */}
           <div
             role="tablist"
             aria-label="Blueprint sections"
-            className="gi-scroll flex shrink-0 items-center gap-1 overflow-x-auto border-b border-white/[0.08] bg-[#131318] px-2 py-1.5"
+            className="gi-scroll flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--line-soft)] bg-[var(--paper)]/70 px-2 py-1.5"
           >
             {artifactTabs.map((tab) => {
               const Icon = tab.icon;
@@ -2057,31 +1950,30 @@ export function AiArchitectConsole() {
                   type="button"
                   aria-selected={active}
                   onClick={() => setArtifactTab(tab.id)}
-                  className={`gi-press inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap cursor-pointer ${
+                  className={`gi-press inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap cursor-pointer ${
                     active
-                      ? "border-white bg-white text-[#0e0e12]"
-                      : "border-transparent text-[#9ba0b2] hover:border-white/10 hover:bg-white/[0.06] hover:text-white"
+                      ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+                      : "border-transparent text-[var(--ink-2)] hover:border-[var(--line-soft)] hover:bg-[var(--surface)]"
                   }`}
                 >
                   <Icon className="h-3 w-3" />
                   {tab.label}
                   {tab.hasData && !active && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#2f6bff] shadow-[0_0_6px_#2f6bff]" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
                   )}
                 </button>
               );
             })}
           </div>
 
-          {/* Artifact Body */}
           <div className="gi-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4">
             {!parsedBlueprint.rawMarkdown ? (
               <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-                <GlassIrisOrb size={86} className="mb-1 opacity-75" />
-                <p className="text-xs font-semibold text-white">
+                <GlassIrisOrb size={80} className="mb-1 opacity-75" />
+                <p className="text-xs font-bold text-[var(--ink)]">
                   Your live blueprint appears here
                 </p>
-                <p className="mt-1 max-w-xs text-[11px] leading-relaxed text-[#70758a]">
+                <p className="mt-1 max-w-xs text-[11px] leading-relaxed text-[var(--ink-3)]">
                   Send any prompt or click a quick-action card. Overview, Flow, SQL schema, API
                   contracts, Build Plan, and Code Files split automatically.
                 </p>
@@ -2093,13 +1985,15 @@ export function AiArchitectConsole() {
                   onOpenInPlayground={handleOpenInPlayground}
                 />
               ) : (
-                <p className="text-xs text-[#70758a]">Overview section not generated yet.</p>
+                <p className="text-xs text-[var(--ink-3)]">
+                  Overview section not generated yet.
+                </p>
               )
             ) : artifactTab === "flow_design" ? (
               <div className="space-y-4">
                 {parsedBlueprint.sections.architectureFlow && (
                   <div>
-                    <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#7ca4ff]">
+                    <h3 className="mb-1.5 text-[11px] font-extrabold uppercase tracking-[0.1em] text-[var(--accent)]">
                       Architecture Flow
                     </h3>
                     <SafeMarkdownView
@@ -2110,8 +2004,8 @@ export function AiArchitectConsole() {
                 )}
                 {parsedBlueprint.sections.designAndFolders && (
                   <div>
-                    <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#7ca4ff]">
-                      Design & Folder Structure
+                    <h3 className="mb-1.5 text-[11px] font-extrabold uppercase tracking-[0.1em] text-[var(--accent)]">
+                      Design &amp; Folder Structure
                     </h3>
                     <SafeMarkdownView
                       markdown={parsedBlueprint.sections.designAndFolders}
@@ -2121,7 +2015,7 @@ export function AiArchitectConsole() {
                 )}
                 {!parsedBlueprint.sections.architectureFlow &&
                   !parsedBlueprint.sections.designAndFolders && (
-                    <p className="text-xs text-[#70758a]">
+                    <p className="text-xs text-[var(--ink-3)]">
                       Ask for architecture flow diagrams or UI folder structure to populate this
                       tab.
                     </p>
@@ -2131,8 +2025,8 @@ export function AiArchitectConsole() {
               <div className="space-y-4">
                 {parsedBlueprint.sections.databaseSchema && (
                   <div>
-                    <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#7ca4ff]">
-                      Database Schema & Indexes
+                    <h3 className="mb-1.5 text-[11px] font-extrabold uppercase tracking-[0.1em] text-[var(--accent)]">
+                      Database Schema &amp; Indexes
                     </h3>
                     <SafeMarkdownView
                       markdown={parsedBlueprint.sections.databaseSchema}
@@ -2142,8 +2036,8 @@ export function AiArchitectConsole() {
                 )}
                 {parsedBlueprint.sections.apiEndpoints && (
                   <div>
-                    <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#7ca4ff]">
-                      API Endpoints & Validation
+                    <h3 className="mb-1.5 text-[11px] font-extrabold uppercase tracking-[0.1em] text-[var(--accent)]">
+                      API Endpoints &amp; Validation
                     </h3>
                     <SafeMarkdownView
                       markdown={parsedBlueprint.sections.apiEndpoints}
@@ -2153,7 +2047,7 @@ export function AiArchitectConsole() {
                 )}
                 {!parsedBlueprint.sections.databaseSchema &&
                   !parsedBlueprint.sections.apiEndpoints && (
-                    <p className="text-xs text-[#70758a]">
+                    <p className="text-xs text-[var(--ink-3)]">
                       Click &ldquo;+ Generate Full SQL Schema&rdquo; or &ldquo;+ Write API Route
                       + Validation&rdquo; in chat.
                     </p>
@@ -2163,7 +2057,7 @@ export function AiArchitectConsole() {
               <div className="space-y-4">
                 {parsedBlueprint.sections.buildPlan && (
                   <div>
-                    <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#7ca4ff]">
+                    <h3 className="mb-1.5 text-[11px] font-extrabold uppercase tracking-[0.1em] text-[var(--accent)]">
                       Step-by-Step Build Plan
                     </h3>
                     <SafeMarkdownView
@@ -2174,8 +2068,8 @@ export function AiArchitectConsole() {
                 )}
                 {parsedBlueprint.sections.edgeCasesSecurity && (
                   <div>
-                    <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#7ca4ff]">
-                      Edge Cases & Security Checklist
+                    <h3 className="mb-1.5 text-[11px] font-extrabold uppercase tracking-[0.1em] text-[var(--accent)]">
+                      Edge Cases &amp; Security Checklist
                     </h3>
                     <SafeMarkdownView
                       markdown={parsedBlueprint.sections.edgeCasesSecurity}
@@ -2185,16 +2079,16 @@ export function AiArchitectConsole() {
                 )}
                 {!parsedBlueprint.sections.buildPlan &&
                   !parsedBlueprint.sections.edgeCasesSecurity && (
-                    <p className="text-xs text-[#70758a]">
+                    <p className="text-xs text-[var(--ink-3)]">
                       Click &ldquo;+ Create 5-Day Build Checklist&rdquo; or &ldquo;+ Audit Edge
-                      Cases & Security&rdquo; in chat.
+                      Cases &amp; Security&rdquo; in chat.
                     </p>
                   )}
               </div>
             ) : (
               <div className="space-y-3">
                 {parsedBlueprint.codeFiles.length === 0 ? (
-                  <p className="text-xs text-[#70758a]">
+                  <p className="text-xs text-[var(--ink-3)]">
                     No runnable code files extracted yet. Ask the AI to write starter code or
                     SQL schema.
                   </p>
@@ -2210,8 +2104,8 @@ export function AiArchitectConsole() {
                             onClick={() => setSelectedCodeId(file.id)}
                             className={`gi-press max-w-full truncate rounded-lg border px-2.5 py-1 font-mono text-[10.5px] font-semibold cursor-pointer ${
                               active
-                                ? "border-[#5a4cf5] bg-gradient-to-r from-[#2f6bff]/20 to-[#5a4cf5]/20 text-white"
-                                : "border-white/[0.08] bg-[#18181f] text-[#9ba0b2] hover:border-white/15 hover:text-white"
+                                ? "border-[var(--accent)] bg-[var(--accent)]/12 text-[var(--accent)]"
+                                : "border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] hover:border-[var(--line-mid)]"
                             }`}
                           >
                             {file.filename}
@@ -2223,16 +2117,16 @@ export function AiArchitectConsole() {
                     {selectedCodeFile && (
                       <div className="space-y-2">
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="truncate font-mono text-xs font-semibold text-white">
+                          <span className="truncate font-mono text-xs font-bold text-[var(--ink)]">
                             {selectedCodeFile.filename}
                           </span>
                           <button
                             type="button"
                             onClick={() => handleCopyArtifactFile(selectedCodeFile)}
-                            className="gi-press inline-flex items-center gap-1 rounded-lg border border-white/12 bg-[#1a1a22] px-2.5 py-1 text-[10.5px] font-semibold text-white hover:border-[#5a4cf5]/60 cursor-pointer"
+                            className="gi-press inline-flex items-center gap-1 rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--accent)] cursor-pointer"
                           >
                             {copiedFileId === selectedCodeFile.id ? (
-                              <Check className="h-3 w-3 text-[#6094ff]" />
+                              <Check className="h-3 w-3 text-[var(--accent)]" />
                             ) : (
                               <Copy className="h-3 w-3" />
                             )}

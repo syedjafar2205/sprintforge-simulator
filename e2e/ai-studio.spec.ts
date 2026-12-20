@@ -170,7 +170,7 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await page.locator("#ai-studio-gate-key").fill("AIzaVALID_DEMO_KEY_12349988");
   await page.getByRole("button", { name: /Verify & Unlock AI Studio/i }).click();
   await expect(page.getByRole("heading", { name: "RoleLoop AI Studio" })).toBeVisible();
-  await expect(page.getByText(/Strict Accuracy · Temp 0.15/i)).toBeVisible();
+  await expect(page.getByText("Deep Think · 0.15")).toBeVisible();
 
   // Verify all 5 token-saver / reasoning tiers switch cleanly
   const tierSelect = page.getByLabel("Reasoning tier");
@@ -185,11 +185,11 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await tierSelect.selectOption("architect");
   await expect(page.getByText("Deep Think · 0.15")).toBeVisible();
 
-  // Verify Hide Menus hides all side menus & Show Menus restores them cleanly
-  await page.getByRole("button", { name: /^Hide side menus$/i }).click();
-  await expect(page.getByRole("button", { name: /^Show side menus$/i })).toBeVisible();
+  // Verify dedicated side-panel toggles (redundant Hide Menus button removed cleanly)
+  await expect(page.getByRole("button", { name: /^Hide side menus$/i })).toHaveCount(0);
+  await page.getByRole("button", { name: /^Hide Blueprint panel$/i }).click();
   await expect(page.getByRole("complementary", { name: "Blueprint Artifact Inspector" })).toBeHidden();
-  await page.getByRole("button", { name: /^Show side menus$/i }).click();
+  await page.getByRole("button", { name: /^Show Blueprint panel$/i }).click();
   await expect(page.getByRole("complementary", { name: "Blueprint Artifact Inspector" })).toBeVisible();
 
   // 5. Submit prompt & verify Blueprint Artifact tabs populate cleanly (8/8 sections)
@@ -207,7 +207,9 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await page.waitForTimeout(250);
   await assertZeroHorizontalOverflow(page, "360x800 /ai-studio chat");
 
-  await page.getByRole("button", { name: /Key:|Key Ring/i }).click();
+  // Open Key Ring modal on mobile via real mobile navigation menu drawer
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("button", { name: "My AI Key" }).first().click();
   await expect(page.getByRole("dialog", { name: "My Personal AI API Key" })).toBeVisible();
   await page.waitForTimeout(200);
   await assertZeroHorizontalOverflow(page, "360x800 /ai-studio key ring modal");

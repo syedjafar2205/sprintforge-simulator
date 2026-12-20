@@ -1577,10 +1577,12 @@ export function AppShell({
         <main
           id="main-content"
           key={pathname}
-          className={`rl-page-enter flex-1 max-w-[1480px] w-full mx-auto min-w-0 overflow-x-clip ${
-            pathname.startsWith("/workflows")
-              ? "flex flex-col p-2 sm:p-2.5 lg:py-2 lg:px-3 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-2"
-              : "p-3 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:p-4 sm:pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:p-5 lg:pb-24"
+          className={`rl-page-enter flex-1 w-full mx-auto min-w-0 overflow-x-clip ${
+            pathname.startsWith("/ai-studio")
+              ? "flex flex-col max-w-none p-0"
+              : pathname.startsWith("/workflows")
+                ? "flex flex-col max-w-[1480px] p-2 sm:p-2.5 lg:py-2 lg:px-3 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-2"
+                : "max-w-[1480px] p-3 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:p-4 sm:pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:p-5 lg:pb-24"
           }`}
         >
           {children}

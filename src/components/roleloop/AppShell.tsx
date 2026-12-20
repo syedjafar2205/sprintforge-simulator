@@ -152,8 +152,8 @@ function SidebarNavLinks({
     "/tools",
     "/flow",
   ]);
-  const createHrefs = new Set(["/workflows", "/agent-guide"]);
-  const newHrefs = new Set(["/challenges", "/workflows", "/agent-guide", "/interviews"]);
+  const createHrefs = new Set(["/ai-studio", "/workflows", "/agent-guide"]);
+  const newHrefs = new Set(["/challenges", "/ai-studio", "/workflows", "/agent-guide", "/interviews"]);
 
   const learnOrder = [
     "Visual Learning Hub",
@@ -185,7 +185,7 @@ function SidebarNavLinks({
       const ib = practiceOrder.indexOf(b.label);
       return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
-  const createOrder = ["AI Workflows", "Agent Guide"];
+  const createOrder = ["AI Studio", "AI Workflows", "Agent Guide"];
   const createLinks = navItems
     .filter(
       (item) => createHrefs.has(item.href) || createOrder.includes(item.label)
@@ -1031,6 +1031,15 @@ export function AppShell({
       section: "LEARN & BUILD LABS",
       locked: isProLocked,
       badge: isProLocked ? "Tools Lab Locked" : undefined,
+    },
+    {
+      href: "/ai-studio",
+      label: "AI Studio",
+      icon: Sparkles,
+      isoIcon: "ai_academy",
+      color: "violet",
+      section: "LEARN & BUILD LABS",
+      locked: false,
     },
     {
       href: isProLocked ? "/pricing?upgrade=pro" : "/workflows",

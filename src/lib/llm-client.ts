@@ -14,8 +14,8 @@ export interface LlmCallOptions {
   maxTokens?: number;
   temperature?: number;
   jsonMode?: boolean;
-  /** "fast" routes to high-RPM 8B on Groq first; "deep" uses 70B for code/interview review. */
-  tier?: "fast" | "deep";
+  /** "fast" routes to high-RPM 8B on Groq first; "deep" uses 70B; "architect" uses max-accuracy Gemini/70B. */
+  tier?: "fast" | "deep" | "architect";
   /** Optional deterministic cache key for non-PII reusable explanations (saves free Groq quota). */
   cacheKey?: string;
   /** Prefer Groq first when configured (ideal for free Groq tier). */
@@ -31,12 +31,15 @@ export interface LlmCallOptions {
    * backwards compatibility with direct internal callers/tests.
    */
   allowSharedCloudPool?: boolean;
+  /** Optional caller abort signal (e.g. request.signal for SSE disconnects). */
+  signal?: AbortSignal;
 }
 
 export interface LlmCallResult {
   text: string | null;
   aiSource: AiResponseSource;
   provider?: PersonalAiProvider;
+  model?: string;
   personalKeyError?: PersonalAiKeyError;
 }
 
@@ -159,10 +162,30 @@ export function clearLlmCache(): void {
 
 interface ProviderAttemptResult {
   text: string | null;
+  model?: string;
   status?: number;
   rateLimited: boolean;
   authError: boolean;
   errorMessage?: string;
+}
+
+function getModelsForTier(
+  providerId: PersonalAiProvider,
+  tier?: "fast" | "deep" | "architect"
+): string[] {
+  const cfg = PERSONAL_AI_PROVIDERS[providerId];
+  if (tier === "architect") return cfg.architectModels;
+  if (tier === "fast") return cfg.fastModels;
+  return cfg.deepModels;
+}
+
+function buildAbortSignal(timeoutMs: number, external?: AbortSignal): AbortSignal {
+  const timeoutSig = AbortSignal.timeout(timeoutMs);
+  if (!external) return timeoutSig;
+  if (typeof AbortSignal.any === "function") {
+    return AbortSignal.any([timeoutSig, external]);
+  }
+  return external.aborted ? external : timeoutSig;
 }
 
 async function tryGemini(
@@ -349,9 +372,10 @@ async function runSingleProviderWithKey(
 ): Promise<ProviderAttemptResult> {
   const cfg = PERSONAL_AI_PROVIDERS[providerId];
   if (cfg.isGemini) {
-    return tryGemini(apiKey, opts, recordCooldown);
+    const res = await tryGemini(apiKey, opts, recordCooldown);
+    return { ...res, model: res.model ?? cfg.architectModels[0] };
   }
-  const models = opts.tier === "fast" ? cfg.fastModels : cfg.deepModels;
+  const models = getModelsForTier(providerId, opts.tier);
   let lastRes: ProviderAttemptResult = { text: null, rateLimited: false, authError: false };
   const extraHeaders =
     providerId === "openrouter"
@@ -370,7 +394,7 @@ async function runSingleProviderWithKey(
       opts,
       recordCooldown
     );
-    if (res.text) return res;
+    if (res.text) return { ...res, model };
     lastRes = res;
     if (res.rateLimited || res.authError) break;
   }
@@ -381,12 +405,12 @@ async function runSharedPoolProvider(
   providerId: PersonalAiProvider,
   keys: string[],
   opts: LlmCallOptions
-): Promise<string | null> {
+): Promise<{ text: string; model?: string } | null> {
   const rotated = rotatePoolKeys(providerId, keys);
   for (const key of rotated) {
     if (isKeyCoolingDown(providerId, key)) continue;
     const res = await runSingleProviderWithKey(providerId, key, opts, true);
-    if (res.text) return res.text;
+    if (res.text) return { text: res.text, model: res.model };
   }
   return null;
 }
@@ -493,29 +517,31 @@ export async function callConfiguredLlmDetailed(
 
   inFlightLlmCalls += 1;
   try {
-    const order: Array<[PersonalAiProvider, string[]]> = options.preferGroq
-      ? [
-          ["groq", groqPool],
-          ["gemini", geminiPool],
-          ["openrouter", openrouterPool],
-          ["openai", openaiPool],
-        ]
-      : [
-          ["gemini", geminiPool],
-          ["groq", groqPool],
-          ["openrouter", openrouterPool],
-          ["openai", openaiPool],
-        ];
+    const order: Array<[PersonalAiProvider, string[]]> =
+      options.preferGroq && options.tier !== "architect"
+        ? [
+            ["groq", groqPool],
+            ["gemini", geminiPool],
+            ["openrouter", openrouterPool],
+            ["openai", openaiPool],
+          ]
+        : [
+            ["gemini", geminiPool],
+            ["groq", groqPool],
+            ["openrouter", openrouterPool],
+            ["openai", openaiPool],
+          ];
 
     for (const [providerId, pool] of order) {
       if (pool.length === 0) continue;
       const answer = await runSharedPoolProvider(providerId, pool, options);
       if (answer) {
-        writeCache(options.cacheKey, answer);
+        writeCache(options.cacheKey, answer.text);
         return {
-          text: answer,
+          text: answer.text,
           aiSource: "cloud_pool",
           provider: providerId,
+          model: answer.model,
           personalKeyError,
         };
       }
@@ -537,4 +563,401 @@ export async function callConfiguredLlmDetailed(
 export async function callConfiguredLlm(options: LlmCallOptions): Promise<string | null> {
   const result = await callConfiguredLlmDetailed(options);
   return result.text;
+}
+
+async function consumeSseStream(
+  res: Response,
+  extractDelta: (json: unknown) => string,
+  onDelta: (chunk: string) => void
+): Promise<string> {
+  const body = res.body;
+  if (!body) return "";
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let fullText = "";
+
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split(/\r?\n/);
+      buffer = lines.pop() ?? "";
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) continue;
+        const payload = trimmed.slice(5).trim();
+        if (!payload || payload === "[DONE]") continue;
+        try {
+          const parsed = JSON.parse(payload) as unknown;
+          const delta = extractDelta(parsed);
+          if (delta) {
+            fullText += delta;
+            onDelta(delta);
+          }
+        } catch {
+          // Skip partial/keepalive frames
+        }
+      }
+    }
+    if (buffer.trim().startsWith("data:")) {
+      const payload = buffer.trim().slice(5).trim();
+      if (payload && payload !== "[DONE]") {
+        try {
+          const parsed = JSON.parse(payload) as unknown;
+          const delta = extractDelta(parsed);
+          if (delta) {
+            fullText += delta;
+            onDelta(delta);
+          }
+        } catch {
+          // Ignore trailing partial frame
+        }
+      }
+    }
+  } finally {
+    try {
+      reader.releaseLock();
+    } catch {
+      // ignore
+    }
+  }
+  return fullText;
+}
+
+async function tryStreamSingleProviderWithKey(
+  providerId: PersonalAiProvider,
+  apiKey: string,
+  opts: LlmCallOptions,
+  recordCooldown: boolean,
+  onDelta: (chunk: string) => void
+): Promise<ProviderAttemptResult> {
+  const cfg = PERSONAL_AI_PROVIDERS[providerId];
+  const models = getModelsForTier(providerId, opts.tier);
+  const timeoutMs = opts.timeoutMs ?? (opts.tier === "architect" ? 35_000 : 12_000);
+  const maxTokens = opts.maxTokens ?? (opts.tier === "architect" ? 3600 : 750);
+  const temperature = opts.temperature ?? (opts.tier === "architect" ? 0.25 : 0.45);
+  let lastRes: ProviderAttemptResult = { text: null, rateLimited: false, authError: false };
+
+  for (const model of models) {
+    if (opts.signal?.aborted) break;
+    try {
+      let res: Response;
+      if (cfg.isGemini) {
+        const generationConfig: Record<string, unknown> = {
+          temperature,
+          maxOutputTokens: maxTokens,
+        };
+        if (opts.jsonMode) {
+          generationConfig.responseMimeType = "application/json";
+        }
+        res = await fetch(
+          `${cfg.endpoint}/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: buildAbortSignal(timeoutMs, opts.signal),
+            body: JSON.stringify({
+              contents: [
+                {
+                  role: "user",
+                  parts: [{ text: `${opts.systemPrompt}\n\n${opts.userPrompt}` }],
+                },
+              ],
+              generationConfig,
+            }),
+          }
+        );
+      } else {
+        const headers: Record<string, string> = {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        };
+        if (providerId === "openrouter") {
+          headers["HTTP-Referer"] = "https://www.roleloop.in";
+          headers["X-Title"] = "RoleLoop";
+        }
+        const body: Record<string, unknown> = {
+          model,
+          temperature,
+          max_tokens: maxTokens,
+          stream: true,
+          messages: [
+            { role: "system", content: opts.systemPrompt },
+            { role: "user", content: opts.userPrompt },
+          ],
+        };
+        // Never force response_format JSON for Markdown architect mode (prevents OpenRouter :free 400s)
+        if (opts.jsonMode && opts.tier !== "architect") {
+          body.response_format = { type: "json_object" };
+        }
+        res = await fetch(cfg.endpoint, {
+          method: "POST",
+          headers,
+          signal: buildAbortSignal(timeoutMs, opts.signal),
+          body: JSON.stringify(body),
+        });
+      }
+
+      if (res.status === 429) {
+        if (recordCooldown) markKeyCooldown(providerId, apiKey);
+        return {
+          text: null,
+          model,
+          status: 429,
+          rateLimited: true,
+          authError: false,
+          errorMessage: `${cfg.label} quota or rate limit exceeded (HTTP 429).`,
+        };
+      }
+      if (res.status === 401 || res.status === 403 || (cfg.isGemini && res.status === 400)) {
+        return {
+          text: null,
+          model,
+          status: res.status,
+          rateLimited: false,
+          authError: true,
+          errorMessage: `${cfg.label} rejected your API key (HTTP ${res.status}).`,
+        };
+      }
+      if (res.ok) {
+        const contentType = res.headers?.get?.("content-type") ?? "";
+        if (res.body && !contentType.includes("application/json")) {
+          const streamed = await consumeSseStream(
+            res,
+            cfg.isGemini
+              ? (json) => {
+                  const g = json as {
+                    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+                  };
+                  return g.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+                }
+              : (json) => {
+                  const o = json as {
+                    choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>;
+                  };
+                  return o.choices?.[0]?.delta?.content ?? o.choices?.[0]?.message?.content ?? "";
+                },
+            onDelta
+          );
+          if (streamed.trim()) {
+            return { text: streamed.trim(), model, status: res.status, rateLimited: false, authError: false };
+          }
+        } else if (typeof res.json === "function") {
+          // Graceful non-streaming JSON response (or mocked test Response)
+          const json = (await res.json()) as {
+            choices?: Array<{ message?: { content?: string } }>;
+            candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+          };
+          const text = cfg.isGemini
+            ? json.candidates?.[0]?.content?.parts?.[0]?.text ?? ""
+            : json.choices?.[0]?.message?.content ?? "";
+          if (text.trim()) {
+            onDelta(text);
+            return { text: text.trim(), model, status: res.status, rateLimited: false, authError: false };
+          }
+        }
+      }
+      lastRes = {
+        text: null,
+        model,
+        status: res.status,
+        rateLimited: false,
+        authError: false,
+        errorMessage: `${cfg.label} returned HTTP ${res.status}.`,
+      };
+    } catch (err) {
+      if (opts.signal?.aborted) break;
+      lastRes = {
+        text: null,
+        model,
+        rateLimited: false,
+        authError: false,
+        errorMessage: err instanceof Error ? sanitizePersonalAiKeyErrorMessage(err.message) : "Network error",
+      };
+    }
+  }
+
+  return lastRes;
+}
+
+/**
+ * Native SSE token-streaming LLM caller with automatic non-streaming fallback.
+ * Priority 1: Student's own BYOK personal key (Free & Pro; bypasses shared cache).
+ * Priority 2: Pro-only shared multi-key cloud pool (prioritizes Gemini 2.5 Flash -> Groq 70B in architect mode).
+ * Priority 3: Built-in deterministic fallback (`text: null, aiSource: "builtin"`).
+ */
+export async function streamConfiguredLlmDetailed(
+  options: LlmCallOptions,
+  callbacks: { onDelta: (chunk: string) => void }
+): Promise<LlmCallResult> {
+  const allowPool = options.allowSharedCloudPool !== false;
+  const effectiveOpts: LlmCallOptions = {
+    ...options,
+    jsonMode: options.tier === "architect" ? false : options.jsonMode,
+    timeoutMs: options.timeoutMs ?? (options.tier === "architect" ? 35_000 : 10_000),
+    maxTokens: options.maxTokens ?? (options.tier === "architect" ? 3600 : 750),
+    temperature: options.temperature ?? (options.tier === "architect" ? 0.25 : 0.45),
+  };
+
+  let personalKeyError: PersonalAiKeyError | undefined;
+  let emittedAny = false;
+  const safeOnDelta = (chunk: string) => {
+    if (chunk) {
+      emittedAny = true;
+      callbacks.onDelta(chunk);
+    }
+  };
+
+  // Priority 1: Student's own saved personal API key
+  if (effectiveOpts.userOverride?.apiKey?.trim()) {
+    const { provider, apiKey } = effectiveOpts.userOverride;
+    const streamed = await tryStreamSingleProviderWithKey(
+      provider,
+      apiKey.trim(),
+      effectiveOpts,
+      false,
+      safeOnDelta
+    );
+    if (streamed.text) {
+      return {
+        text: streamed.text,
+        aiSource: "personal_key",
+        provider,
+        model: streamed.model,
+      };
+    }
+
+    // Automatic non-streaming fallback only if nothing was streamed yet & key wasn't rejected/rate-limited
+    if (!emittedAny && !streamed.authError && !streamed.rateLimited && !effectiveOpts.signal?.aborted) {
+      const nonStream = await runSingleProviderWithKey(provider, apiKey.trim(), effectiveOpts, false);
+      if (nonStream.text) {
+        safeOnDelta(nonStream.text);
+        return {
+          text: nonStream.text,
+          aiSource: "personal_key",
+          provider,
+          model: nonStream.model,
+        };
+      }
+    }
+
+    personalKeyError = streamed.authError
+      ? {
+          code: "invalid_key",
+          message:
+            streamed.errorMessage ||
+            `${PERSONAL_AI_PROVIDERS[provider].label} rejected your personal API key.`,
+        }
+      : streamed.rateLimited
+        ? {
+            code: "quota_exceeded",
+            message:
+              streamed.errorMessage ||
+              `${PERSONAL_AI_PROVIDERS[provider].label} rate limit reached on your personal API key.`,
+          }
+        : {
+            code: "error",
+            message:
+              streamed.errorMessage ||
+              `Could not reach ${PERSONAL_AI_PROVIDERS[provider].label} with your personal API key.`,
+          };
+
+    if (!allowPool) {
+      return {
+        text: null,
+        aiSource: "builtin",
+        provider,
+        personalKeyError,
+      };
+    }
+  }
+
+  if (!allowPool) {
+    return {
+      text: null,
+      aiSource: "builtin",
+      personalKeyError,
+    };
+  }
+
+  // Priority 2: Shared cloud pool (Pro only)
+  const groqPool = readEnvKeyPool("GROQ_API_KEYS", "GROQ_API_KEY");
+  const geminiPool = readEnvKeyPool("GEMINI_API_KEYS", "GEMINI_API_KEY");
+  const openrouterPool = readEnvKeyPool("OPENROUTER_API_KEYS", "OPENROUTER_API_KEY");
+  const openaiPool = readEnvKeyPool("OPENAI_API_KEYS", "OPENAI_API_KEY");
+
+  if (
+    groqPool.length === 0 &&
+    geminiPool.length === 0 &&
+    openrouterPool.length === 0 &&
+    openaiPool.length === 0
+  ) {
+    return { text: null, aiSource: "builtin", personalKeyError };
+  }
+
+  if (inFlightLlmCalls >= MAX_CONCURRENT_LLM_CALLS) {
+    return { text: null, aiSource: "builtin", personalKeyError };
+  }
+
+  inFlightLlmCalls += 1;
+  try {
+    const order: Array<[PersonalAiProvider, string[]]> =
+      effectiveOpts.tier === "architect" || !effectiveOpts.preferGroq
+        ? [
+            ["gemini", geminiPool],
+            ["groq", groqPool],
+            ["openrouter", openrouterPool],
+            ["openai", openaiPool],
+          ]
+        : [
+            ["groq", groqPool],
+            ["gemini", geminiPool],
+            ["openrouter", openrouterPool],
+            ["openai", openaiPool],
+          ];
+
+    for (const [providerId, pool] of order) {
+      if (pool.length === 0 || effectiveOpts.signal?.aborted) continue;
+      const rotated = rotatePoolKeys(providerId, pool);
+      for (const key of rotated) {
+        if (isKeyCoolingDown(providerId, key) || effectiveOpts.signal?.aborted) continue;
+        const streamed = await tryStreamSingleProviderWithKey(
+          providerId,
+          key,
+          effectiveOpts,
+          true,
+          safeOnDelta
+        );
+        if (streamed.text) {
+          return {
+            text: streamed.text,
+            aiSource: "cloud_pool",
+            provider: providerId,
+            model: streamed.model,
+            personalKeyError,
+          };
+        }
+        if (emittedAny) break;
+      }
+      if (emittedAny) break;
+    }
+
+    // Final non-streaming fallback if no stream chunks emitted
+    if (!emittedAny && !effectiveOpts.signal?.aborted) {
+      const nonStream = await callConfiguredLlmDetailed({
+        ...effectiveOpts,
+        userOverride: undefined,
+      });
+      if (nonStream.text) {
+        safeOnDelta(nonStream.text);
+        return { ...nonStream, personalKeyError };
+      }
+    }
+
+    return { text: null, aiSource: "builtin", personalKeyError };
+  } finally {
+    inFlightLlmCalls = Math.max(0, inFlightLlmCalls - 1);
+  }
 }

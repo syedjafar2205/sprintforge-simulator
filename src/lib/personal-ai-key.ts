@@ -32,6 +32,7 @@ export interface PersonalAiProviderConfig {
   endpoint: string;
   fastModels: string[];
   deepModels: string[];
+  architectModels: string[];
   isGemini?: boolean;
   docsUrl: string;
 }
@@ -50,6 +51,7 @@ export const PERSONAL_AI_PROVIDERS: Record<PersonalAiProvider, PersonalAiProvide
     endpoint: "https://api.groq.com/openai/v1/chat/completions",
     fastModels: ["llama-3.1-8b-instant", "openai/gpt-oss-20b"],
     deepModels: ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+    architectModels: ["llama-3.3-70b-versatile", "openai/gpt-oss-120b", "openai/gpt-oss-20b"],
     docsUrl: "https://console.groq.com/keys",
   },
   gemini: {
@@ -59,6 +61,7 @@ export const PERSONAL_AI_PROVIDERS: Record<PersonalAiProvider, PersonalAiProvide
     endpoint: "https://generativelanguage.googleapis.com/v1beta/models",
     fastModels: ["gemini-2.5-flash", "gemini-2.5-flash-lite"],
     deepModels: ["gemini-2.5-flash", "gemini-2.5-flash-lite"],
+    architectModels: ["gemini-2.5-flash", "gemini-2.5-flash-lite"],
     isGemini: true,
     docsUrl: "https://aistudio.google.com/apikey",
   },
@@ -69,6 +72,7 @@ export const PERSONAL_AI_PROVIDERS: Record<PersonalAiProvider, PersonalAiProvide
     endpoint: "https://openrouter.ai/api/v1/chat/completions",
     fastModels: ["meta-llama/llama-3.3-70b-instruct:free", "google/gemma-3-27b-it:free"],
     deepModels: ["meta-llama/llama-3.3-70b-instruct:free", "google/gemma-3-27b-it:free"],
+    architectModels: ["meta-llama/llama-3.3-70b-instruct:free", "google/gemma-3-27b-it:free"],
     docsUrl: "https://openrouter.ai/keys",
   },
   openai: {
@@ -78,6 +82,7 @@ export const PERSONAL_AI_PROVIDERS: Record<PersonalAiProvider, PersonalAiProvide
     endpoint: "https://api.openai.com/v1/chat/completions",
     fastModels: ["gpt-4o-mini"],
     deepModels: ["gpt-4o-mini"],
+    architectModels: ["gpt-4o-mini"],
     docsUrl: "https://platform.openai.com/api-keys",
   },
 };

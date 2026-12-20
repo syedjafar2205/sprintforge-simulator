@@ -1,0 +1,1883 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  AlertTriangle,
+  ArrowUp,
+  Bot,
+  Check,
+  CheckSquare,
+  ChevronDown,
+  Code2,
+  Copy,
+  Database,
+  Download,
+  ExternalLink,
+  FileCode2,
+  GitBranch,
+  KeyRound,
+  Layers,
+  ListChecks,
+  Maximize2,
+  Minimize2,
+  PanelLeft,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Sparkles,
+  Square,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  ARCHITECT_FOLLOWUP_CHIPS,
+  ARCHITECT_MODES,
+  ARCHITECT_STARTER_PROMPTS,
+  parseArchitectBlueprint,
+  type ArchitectCodeArtifact,
+  type ArchitectMode,
+  type ArchitectTier,
+} from "../../domain/ai-architect";
+import { getUserPlanStatus } from "../../domain/plans";
+import type { User } from "../../domain/types";
+import {
+  AiSourceBadge,
+  type ClientAiSource,
+} from "../roleloop/AiSourceBadge";
+import {
+  AI_KEY_UPDATED_EVENT,
+  dispatchOpenAiKeyModal,
+  type PersonalAiKeyMetaClient,
+} from "../roleloop/PersonalAiKeyModal";
+
+const THREADS_STORAGE_KEY = "roleloop_ai_studio_threads_v1";
+const MAX_THREADS = 25;
+
+type ArtifactTabId = "overview" | "flow_design" | "schema_api" | "build_plan" | "code_files";
+
+interface StudioMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  createdAt: string;
+  aiSource?: ClientAiSource;
+  provider?: string | null;
+  model?: string | null;
+  personalKeyError?: { code: string; message: string } | null;
+  matchedProjectName?: string | null;
+  matchedProjectNumber?: number | null;
+}
+
+interface StudioThread {
+  id: string;
+  title: string;
+  mode: ArchitectMode;
+  attachActiveProject: boolean;
+  updatedAt: string;
+  messages: StudioMessage[];
+}
+
+type PlaygroundLang = "java" | "python" | "js" | "sql" | "html";
+
+function mapLanguageToPlayground(lang: string): PlaygroundLang | null {
+  const l = lang.toLowerCase();
+  if (l === "python" || l === "py") return "python";
+  if (l === "java") return "java";
+  if (l === "sql" || l === "postgresql" || l === "postgres" || l === "mysql") return "sql";
+  if (l === "html" || l === "htm") return "html";
+  if (l === "js" || l === "javascript" || l === "jsx" || l === "ts" || l === "typescript" || l === "tsx") {
+    return "js";
+  }
+  return null;
+}
+
+function makeId(prefix: string): string {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function createEmptyThread(mode: ArchitectMode = "architecture"): StudioThread {
+  return {
+    id: makeId("studio"),
+    title: "New Project Blueprint",
+    mode,
+    attachActiveProject: false,
+    updatedAt: new Date().toISOString(),
+    messages: [],
+  };
+}
+
+function loadSavedThreads(): StudioThread[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(THREADS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((t) => t && typeof t.id === "string" && Array.isArray(t.messages))
+      .slice(0, MAX_THREADS) as StudioThread[];
+  } catch {
+    return [];
+  }
+}
+
+function saveThreadsToStorage(threads: StudioThread[]): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      THREADS_STORAGE_KEY,
+      JSON.stringify(threads.slice(0, MAX_THREADS))
+    );
+  } catch {
+    // Storage full or unavailable
+  }
+}
+
+function getProviderDisplayName(provider: string | null | undefined): string {
+  if (provider === "gemini") return "Gemini";
+  if (provider === "groq") return "Groq";
+  if (provider === "openrouter") return "OpenRouter";
+  if (provider === "openai") return "OpenAI";
+  return "AI Key";
+}
+
+function renderInlineMarkdown(text: string, keyPrefix: string): React.ReactNode[] {
+  // Strictly safe React element rendering — ZERO dangerouslySetInnerHTML
+  const tokens: React.ReactNode[] = [];
+  const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*\n]+\*)/g;
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let idx = 0;
+
+  while ((match = pattern.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      tokens.push(text.slice(lastIndex, match.index));
+    }
+    const raw = match[0];
+    if (raw.startsWith("**") && raw.endsWith("**")) {
+      tokens.push(
+        <strong key={`${keyPrefix}-b-${idx}`} className="font-bold text-[var(--ink)]">
+          {raw.slice(2, -2)}
+        </strong>
+      );
+    } else if (raw.startsWith("`") && raw.endsWith("`")) {
+      tokens.push(
+        <code
+          key={`${keyPrefix}-c-${idx}`}
+          className="rounded border border-[var(--line-soft)] bg-[var(--paper-2)] px-1 py-0.5 font-mono text-[11px] text-[var(--ink)] break-words"
+        >
+          {raw.slice(1, -1)}
+        </code>
+      );
+    } else if (raw.startsWith("*") && raw.endsWith("*")) {
+      tokens.push(
+        <em key={`${keyPrefix}-i-${idx}`} className="italic">
+          {raw.slice(1, -1)}
+        </em>
+      );
+    }
+    lastIndex = pattern.lastIndex;
+    idx += 1;
+  }
+
+  if (lastIndex < text.length) {
+    tokens.push(text.slice(lastIndex));
+  }
+  return tokens;
+}
+
+function StudioCodeBlock({
+  filename,
+  language,
+  code,
+  onOpenInPlayground,
+}: {
+  filename?: string;
+  language: string;
+  code: string;
+  onOpenInPlayground: (lang: string, code: string, title: string) => void;
+}) {
+  const [copied, setCopied] = useState(false);
+  const pgLang = mapLanguageToPlayground(language);
+
+  const handleCopy = () => {
+    void navigator.clipboard?.writeText(code).then(() => {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    });
+  };
+
+  return (
+    <div className="my-2.5 w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-[#2a2f45] bg-[#121626] text-slate-100">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#181d33] px-3 py-1.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400/80" />
+          <span className="truncate font-mono text-[11px] font-bold text-slate-200">
+            {filename || language || "code"}
+          </span>
+          {filename && language && (
+            <span className="shrink-0 rounded bg-white/10 px-1.5 py-0.5 font-mono text-[9px] uppercase text-slate-300">
+              {language}
+            </span>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {pgLang && (
+            <button
+              type="button"
+              onClick={() => onOpenInPlayground(language, code, filename || `${language} snippet`)}
+              className="inline-flex items-center gap-1 rounded-md border border-indigo-400/40 bg-indigo-500/20 px-2 py-0.5 text-[10px] font-bold text-indigo-200 hover:bg-indigo-500/35 cursor-pointer"
+            >
+              <Code2 className="h-3 w-3" />
+              Open in Playground
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="inline-flex items-center gap-1 rounded-md border border-white/15 bg-white/10 px-2 py-0.5 text-[10px] font-bold text-slate-200 hover:bg-white/20 cursor-pointer"
+          >
+            {copied ? <Check className="h-3 w-3 text-emerald-300" /> : <Copy className="h-3 w-3" />}
+            {copied ? "Copied" : "Copy Code"}
+          </button>
+        </div>
+      </div>
+      <pre className="w-full max-w-full overflow-x-auto p-3 font-mono text-[11.5px] leading-relaxed text-slate-100">
+        <code>{code}</code>
+      </pre>
+    </div>
+  );
+}
+
+function SafeMarkdownView({
+  markdown,
+  onOpenInPlayground,
+}: {
+  markdown: string;
+  onOpenInPlayground: (lang: string, code: string, title: string) => void;
+}) {
+  const blocks = useMemo(() => {
+    const out: Array<
+      | { type: "code"; lang: string; filename?: string; content: string }
+      | { type: "text"; content: string }
+    > = [];
+    const fenceRe = /```([^\n`]*)\r?\n([\s\S]*?)```/g;
+    let last = 0;
+    let m: RegExpExecArray | null;
+    while ((m = fenceRe.exec(markdown)) !== null) {
+      if (m.index > last) {
+        out.push({ type: "text", content: markdown.slice(last, m.index) });
+      }
+      const meta = (m[1] ?? "").trim();
+      const code = (m[2] ?? "").replace(/\r?\n$/, "");
+      const metaParts = meta.split(/\s+/).filter(Boolean);
+      const lang = (metaParts[0] || "text").replace(/[^a-zA-Z0-9_+-]/g, "").toLowerCase();
+      const rest = metaParts.slice(1).join(" ");
+      const fileMatch = rest.match(/([a-zA-Z0-9_./-]+\.[a-zA-Z0-9]{1,8})/);
+      out.push({
+        type: "code",
+        lang,
+        filename: fileMatch?.[1]?.replace(/^\/+/, ""),
+        content: code,
+      });
+      last = fenceRe.lastIndex;
+    }
+    if (last < markdown.length) {
+      out.push({ type: "text", content: markdown.slice(last) });
+    }
+    return out;
+  }, [markdown]);
+
+  return (
+    <div className="min-w-0 max-w-full space-y-2 text-[13px] leading-relaxed text-[var(--ink-2)]">
+      {blocks.map((block, bi) => {
+        if (block.type === "code") {
+          return (
+            <StudioCodeBlock
+              key={`blk-c-${bi}`}
+              language={block.lang}
+              filename={block.filename}
+              code={block.content}
+              onOpenInPlayground={onOpenInPlayground}
+            />
+          );
+        }
+
+        const lines = block.content.split(/\r?\n/);
+        const rendered: React.ReactNode[] = [];
+        let li = 0;
+
+        while (li < lines.length) {
+          const line = lines[li];
+          const trimmed = line.trim();
+          if (!trimmed) {
+            li += 1;
+            continue;
+          }
+
+          // Pipe table support
+          if (trimmed.startsWith("|") && trimmed.endsWith("|")) {
+            const tableLines: string[] = [];
+            while (li < lines.length && lines[li].trim().startsWith("|")) {
+              tableLines.push(lines[li].trim());
+              li += 1;
+            }
+            const parsedRows = tableLines
+              .filter((row) => !/^\|[\s:|-]+\|$/.test(row))
+              .map((row) =>
+                row
+                  .slice(1, -1)
+                  .split("|")
+                  .map((cell) => cell.trim())
+              );
+            if (parsedRows.length > 0) {
+              const [header, ...bodyRows] = parsedRows;
+              rendered.push(
+                <div
+                  key={`tbl-${bi}-${li}`}
+                  className="my-2 w-full max-w-full overflow-x-auto rounded-lg border border-[var(--line-soft)]"
+                >
+                  <table className="min-w-full border-collapse text-left text-[12px]">
+                    <thead className="bg-[var(--paper-2)] text-[var(--ink)]">
+                      <tr>
+                        {header.map((cell, ci) => (
+                          <th key={ci} className="border-b border-[var(--line-soft)] px-2.5 py-1.5 font-bold">
+                            {renderInlineMarkdown(cell, `th-${bi}-${li}-${ci}`)}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {bodyRows.map((row, ri) => (
+                        <tr key={ri} className="border-b border-[var(--line-soft)] last:border-b-0">
+                          {row.map((cell, ci) => (
+                            <td key={ci} className="px-2.5 py-1.5 align-top">
+                              {renderInlineMarkdown(cell, `td-${bi}-${li}-${ri}-${ci}`)}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            }
+            continue;
+          }
+
+          // Headings
+          const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+          if (hMatch) {
+            const lvl = hMatch[1].length;
+            const title = hMatch[2];
+            if (lvl <= 2) {
+              rendered.push(
+                <h3
+                  key={`h-${bi}-${li}`}
+                  className="mt-3 mb-1 border-b border-[var(--line-soft)] pb-1 text-[14.5px] font-black text-[var(--ink)]"
+                >
+                  {renderInlineMarkdown(title, `h-${bi}-${li}`)}
+                </h3>
+              );
+            } else {
+              rendered.push(
+                <h4
+                  key={`h-${bi}-${li}`}
+                  className="mt-2 mb-0.5 text-[13px] font-extrabold text-[var(--ink)]"
+                >
+                  {renderInlineMarkdown(title, `h-${bi}-${li}`)}
+                </h4>
+              );
+            }
+            li += 1;
+            continue;
+          }
+
+          // Blockquote / Callout
+          if (trimmed.startsWith(">")) {
+            const qText = trimmed.replace(/^>\s?/, "");
+            rendered.push(
+              <div
+                key={`q-${bi}-${li}`}
+                className="rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/5 px-3 py-2 text-[12px] text-[var(--ink-2)]"
+              >
+                {renderInlineMarkdown(qText, `q-${bi}-${li}`)}
+              </div>
+            );
+            li += 1;
+            continue;
+          }
+
+          // Checkbox list item
+          const cbMatch = trimmed.match(/^[-*]\s+\[([ xX])\]\s+(.+)$/);
+          if (cbMatch) {
+            const checked = cbMatch[1].toLowerCase() === "x";
+            rendered.push(
+              <div key={`cb-${bi}-${li}`} className="flex items-start gap-2 pl-1">
+                <CheckSquare
+                  className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                    checked ? "text-emerald-600 dark:text-emerald-400" : "text-[var(--ink-3)]"
+                  }`}
+                />
+                <span className="min-w-0 flex-1 break-words">
+                  {renderInlineMarkdown(cbMatch[2], `cb-${bi}-${li}`)}
+                </span>
+              </div>
+            );
+            li += 1;
+            continue;
+          }
+
+          // Bullet or numbered list item
+          const bulletMatch = trimmed.match(/^([-*]|\d+\.)\s+(.+)$/);
+          if (bulletMatch) {
+            const marker = bulletMatch[1];
+            const isNumbered = /^\d+\.$/.test(marker);
+            rendered.push(
+              <div key={`li-${bi}-${li}`} className="flex items-start gap-2 pl-1.5">
+                <span
+                  className={`shrink-0 font-mono text-[11px] font-bold ${
+                    isNumbered ? "mt-0.5 text-[var(--accent)]" : "mt-1.5 h-1.5 w-1.5 rounded-full bg-[var(--ink-3)]"
+                  }`}
+                >
+                  {isNumbered ? marker : ""}
+                </span>
+                <span className="min-w-0 flex-1 break-words">
+                  {renderInlineMarkdown(bulletMatch[2], `li-${bi}-${li}`)}
+                </span>
+              </div>
+            );
+            li += 1;
+            continue;
+          }
+
+          // Regular paragraph
+          rendered.push(
+            <p key={`p-${bi}-${li}`} className="break-words">
+              {renderInlineMarkdown(trimmed, `p-${bi}-${li}`)}
+            </p>
+          );
+          li += 1;
+        }
+
+        return (
+          <div key={`blk-t-${bi}`} className="min-w-0 space-y-1.5">
+            {rendered}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function AiArchitectConsole() {
+  const router = useRouter();
+
+  const [threads, setThreads] = useState<StudioThread[]>([]);
+  const [activeThreadId, setActiveThreadId] = useState<string>("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [mobilePane, setMobilePane] = useState<"chat" | "artifact">("chat");
+  const [artifactTab, setArtifactTab] = useState<ArtifactTabId>("overview");
+  const [artifactExpanded, setArtifactExpanded] = useState(false);
+  const [selectedCodeId, setSelectedCodeId] = useState<string | null>(null);
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+
+  const [tier, setTier] = useState<ArchitectTier>("architect");
+  const [promptInput, setPromptInput] = useState("");
+  const [streaming, setStreaming] = useState(false);
+  const [copiedFileId, setCopiedFileId] = useState<string | null>(null);
+  const [showFreeKeyGuide, setShowFreeKeyGuide] = useState(false);
+
+  const [isPro, setIsPro] = useState(false);
+  const [keyMeta, setKeyMeta] = useState<PersonalAiKeyMetaClient>({
+    configured: false,
+    provider: null,
+    maskedHint: null,
+    updatedAt: null,
+  });
+
+  const abortRef = useRef<AbortController | null>(null);
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+
+  // Hydrate saved threads from localStorage on mount
+  useEffect(() => {
+    const saved = loadSavedThreads();
+    if (saved.length > 0) {
+      setThreads(saved);
+      setActiveThreadId(saved[0].id);
+    } else {
+      const initial = createEmptyThread("architecture");
+      setThreads([initial]);
+      setActiveThreadId(initial.id);
+    }
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setSidebarOpen(false);
+    }
+  }, []);
+
+  // Persist threads on update
+  useEffect(() => {
+    if (threads.length > 0) {
+      saveThreadsToStorage(threads);
+    }
+  }, [threads]);
+
+  // Fetch key metadata & user plan status, and listen to live key updates
+  const refreshKeyAndPlan = useCallback(async () => {
+    try {
+      const cachedRaw =
+        typeof window !== "undefined" ? window.localStorage.getItem("roleloop_user") : null;
+      if (cachedRaw) {
+        const parsed = JSON.parse(cachedRaw) as User;
+        setIsPro(getUserPlanStatus(parsed).hasProAccess);
+      }
+    } catch {
+      // ignore
+    }
+
+    try {
+      const res = await fetch("/api/ai-key", { cache: "no-store" });
+      if (res.ok) {
+        const data = (await res.json()) as PersonalAiKeyMetaClient;
+        setKeyMeta(data);
+      }
+    } catch {
+      // ignore network error
+    }
+
+    try {
+      const verifyRes = await fetch("/api/auth/verify", { cache: "no-store" });
+      if (verifyRes.ok) {
+        const verifyData = (await verifyRes.json()) as { user?: User };
+        if (verifyData?.user) {
+          setIsPro(getUserPlanStatus(verifyData.user).hasProAccess);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshKeyAndPlan();
+    const onKeyUpdated = (event: Event) => {
+      const custom = event as CustomEvent<PersonalAiKeyMetaClient>;
+      if (custom.detail) {
+        setKeyMeta(custom.detail);
+      } else {
+        void refreshKeyAndPlan();
+      }
+    };
+    window.addEventListener(AI_KEY_UPDATED_EVENT, onKeyUpdated);
+    return () => {
+      window.removeEventListener(AI_KEY_UPDATED_EVENT, onKeyUpdated);
+    };
+  }, [refreshKeyAndPlan]);
+
+  // Close free key helper popover on outside click
+  useEffect(() => {
+    if (!showFreeKeyGuide) return;
+    const onClickOutside = (e: MouseEvent) => {
+      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
+        setShowFreeKeyGuide(false);
+      }
+    };
+    document.addEventListener("mousedown", onClickOutside);
+    return () => document.removeEventListener("mousedown", onClickOutside);
+  }, [showFreeKeyGuide]);
+
+  const activeThread = useMemo(
+    () => threads.find((t) => t.id === activeThreadId) ?? threads[0] ?? null,
+    [threads, activeThreadId]
+  );
+
+  const filteredThreads = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return threads;
+    return threads.filter(
+      (t) =>
+        t.title.toLowerCase().includes(q) ||
+        t.messages.some((m) => m.content.toLowerCase().includes(q))
+    );
+  }, [threads, searchQuery]);
+
+  // Latest assistant reply drives the live Blueprint Artifact viewer
+  const latestAssistantMessage = useMemo(() => {
+    if (!activeThread) return null;
+    for (let i = activeThread.messages.length - 1; i >= 0; i--) {
+      if (activeThread.messages[i].role === "assistant") {
+        return activeThread.messages[i];
+      }
+    }
+    return null;
+  }, [activeThread]);
+
+  const parsedBlueprint = useMemo(
+    () => parseArchitectBlueprint(latestAssistantMessage?.content ?? ""),
+    [latestAssistantMessage?.content]
+  );
+
+  const selectedCodeFile: ArchitectCodeArtifact | null = useMemo(() => {
+    if (parsedBlueprint.codeFiles.length === 0) return null;
+    return (
+      parsedBlueprint.codeFiles.find((f) => f.id === selectedCodeId) ??
+      parsedBlueprint.codeFiles[0]
+    );
+  }, [parsedBlueprint.codeFiles, selectedCodeId]);
+
+  const headerAiSource: ClientAiSource = useMemo(() => {
+    if (latestAssistantMessage?.aiSource) return latestAssistantMessage.aiSource;
+    if (keyMeta.configured) return "personal_key";
+    if (isPro) return "cloud_pool";
+    return "builtin";
+  }, [latestAssistantMessage?.aiSource, keyMeta.configured, isPro]);
+
+  const activeModeMeta = useMemo(
+    () =>
+      ARCHITECT_MODES.find((m) => m.id === (activeThread?.mode ?? "architecture")) ??
+      ARCHITECT_MODES[1],
+    [activeThread?.mode]
+  );
+
+  // Auto-scroll chat gently when streaming new tokens
+  useEffect(() => {
+    if (streaming && chatScrollRef.current) {
+      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
+    }
+  }, [latestAssistantMessage?.content, streaming]);
+
+  const updateActiveThread = useCallback(
+    (updater: (thread: StudioThread) => StudioThread) => {
+      setThreads((prev) =>
+        prev.map((t) => (t.id === activeThreadId ? updater(t) : t))
+      );
+    },
+    [activeThreadId]
+  );
+
+  const handleNewThread = useCallback((mode?: ArchitectMode) => {
+    abortRef.current?.abort();
+    setStreaming(false);
+    const fresh = createEmptyThread(mode ?? activeThread?.mode ?? "architecture");
+    setThreads((prev) => [fresh, ...prev].slice(0, MAX_THREADS));
+    setActiveThreadId(fresh.id);
+    setSelectedCodeId(null);
+    setArtifactTab("overview");
+    setMobileSidebarOpen(false);
+    setMobilePane("chat");
+  }, [activeThread?.mode]);
+
+  const handleDeleteThread = useCallback(
+    (id: string) => {
+      setThreads((prev) => {
+        const next = prev.filter((t) => t.id !== id);
+        if (next.length === 0) {
+          const replacement = createEmptyThread("architecture");
+          setActiveThreadId(replacement.id);
+          return [replacement];
+        }
+        if (id === activeThreadId) {
+          setActiveThreadId(next[0].id);
+        }
+        return next;
+      });
+    },
+    [activeThreadId]
+  );
+
+  const handleRenameSubmit = useCallback(
+    (id: string) => {
+      const cleaned = renameDraft.trim().slice(0, 64);
+      if (cleaned) {
+        setThreads((prev) =>
+          prev.map((t) => (t.id === id ? { ...t, title: cleaned } : t))
+        );
+      }
+      setRenamingId(null);
+      setRenameDraft("");
+    },
+    [renameDraft]
+  );
+
+  const handleOpenInPlayground = useCallback(
+    (lang: string, code: string, title: string) => {
+      const mapped = mapLanguageToPlayground(lang);
+      if (!mapped) return;
+      try {
+        window.sessionStorage.setItem(
+          "roleloop_pg_handoff",
+          JSON.stringify({ lang: mapped, code, title })
+        );
+      } catch {
+        // ignore storage error
+      }
+      router.push(`/playground?from=learn&lang=${mapped}`);
+    },
+    [router]
+  );
+
+  const handleDownloadBlueprint = useCallback(() => {
+    if (!parsedBlueprint.rawMarkdown) return;
+    const blob = new Blob([parsedBlueprint.rawMarkdown], {
+      type: "text/markdown;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const safeTitle = (activeThread?.title || "roleloop-blueprint")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    a.href = url;
+    a.download = `${safeTitle || "roleloop-blueprint"}.md`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, [parsedBlueprint.rawMarkdown, activeThread?.title]);
+
+  const handleCopyArtifactFile = useCallback((file: ArchitectCodeArtifact) => {
+    void navigator.clipboard?.writeText(file.code).then(() => {
+      setCopiedFileId(file.id);
+      window.setTimeout(() => setCopiedFileId(null), 1600);
+    });
+  }, []);
+
+  const handleStopStreaming = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setStreaming(false);
+  }, []);
+
+  const sendPrompt = useCallback(
+    async (
+      rawText: string,
+      options?: { modeOverride?: ArchitectMode; replaceLastAssistant?: boolean }
+    ) => {
+      const text = rawText.trim();
+      if (!text || streaming || !activeThread) return;
+
+      const effectiveMode = options?.modeOverride ?? activeThread.mode;
+      const targetThreadId = activeThread.id;
+      const assistantId = makeId("asst");
+      const nowIso = new Date().toISOString();
+
+      const priorMessages = options?.replaceLastAssistant
+        ? activeThread.messages.slice(0, -1)
+        : activeThread.messages;
+
+      const historyPayload = priorMessages.slice(-6).map((m) => ({
+        role: m.role,
+        content: m.content.slice(0, 1600),
+      }));
+
+      const nextMessages: StudioMessage[] = options?.replaceLastAssistant
+        ? [
+            ...priorMessages,
+            {
+              id: assistantId,
+              role: "assistant",
+              content: "",
+              createdAt: nowIso,
+            },
+          ]
+        : [
+            ...priorMessages,
+            {
+              id: makeId("usr"),
+              role: "user",
+              content: text,
+              createdAt: nowIso,
+            },
+            {
+              id: assistantId,
+              role: "assistant",
+              content: "",
+              createdAt: nowIso,
+            },
+          ];
+
+      const shouldRename =
+        activeThread.title === "New Project Blueprint" && !options?.replaceLastAssistant;
+      const nextTitle = shouldRename ? text.slice(0, 44) : activeThread.title;
+
+      setThreads((prev) =>
+        prev.map((t) =>
+          t.id === targetThreadId
+            ? {
+                ...t,
+                title: nextTitle,
+                mode: effectiveMode,
+                updatedAt: nowIso,
+                messages: nextMessages,
+              }
+            : t
+        )
+      );
+      setPromptInput("");
+      setStreaming(true);
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      const patchAssistant = (patch: Partial<StudioMessage> & { append?: string }) => {
+        setThreads((prev) =>
+          prev.map((t) => {
+            if (t.id !== targetThreadId) return t;
+            return {
+              ...t,
+              updatedAt: new Date().toISOString(),
+              messages: t.messages.map((m) => {
+                if (m.id !== assistantId) return m;
+                const { append, ...rest } = patch;
+                return {
+                  ...m,
+                  ...rest,
+                  content: append !== undefined ? m.content + append : rest.content ?? m.content,
+                };
+              }),
+            };
+          })
+        );
+      };
+
+      try {
+        const response = await fetch("/api/ai-architect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            message: text,
+            mode: effectiveMode,
+            tier,
+            attachActiveProject: activeThread.attachActiveProject,
+            history: historyPayload,
+          }),
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          const errJson = (await response.json().catch(() => ({}))) as { error?: string };
+          patchAssistant({
+            content: `⚠️ ${errJson.error || `Request failed (HTTP ${response.status}). Please sign in and try again.`}`,
+            aiSource: "builtin",
+          });
+          return;
+        }
+
+        const reader = response.body?.getReader();
+        if (!reader) {
+          patchAssistant({
+            content: "⚠️ Streaming response unavailable. Please retry.",
+            aiSource: "builtin",
+          });
+          return;
+        }
+
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          const events = buffer.split("\n\n");
+          buffer = events.pop() ?? "";
+
+          for (const rawEvent of events) {
+            const line = rawEvent
+              .split("\n")
+              .find((l) => l.startsWith("data:"));
+            if (!line) continue;
+            const jsonText = line.slice(5).trim();
+            if (!jsonText) continue;
+
+            try {
+              const payload = JSON.parse(jsonText) as {
+                type?: "meta" | "delta" | "done" | "error";
+                text?: string;
+                message?: string;
+                aiSource?: ClientAiSource;
+                provider?: string | null;
+                model?: string | null;
+                personalKeyError?: { code: string; message: string } | null;
+                matchedProjectName?: string | null;
+                matchedProjectNumber?: number | null;
+              };
+
+              if (payload.type === "meta") {
+                patchAssistant({
+                  aiSource: payload.aiSource,
+                  provider: payload.provider ?? null,
+                  personalKeyError: payload.personalKeyError ?? null,
+                  matchedProjectName: payload.matchedProjectName ?? null,
+                  matchedProjectNumber: payload.matchedProjectNumber ?? null,
+                });
+              } else if (payload.type === "delta" && payload.text) {
+                patchAssistant({ append: payload.text });
+              } else if (payload.type === "done") {
+                patchAssistant({
+                  aiSource: payload.aiSource,
+                  provider: payload.provider ?? null,
+                  model: payload.model ?? null,
+                  personalKeyError: payload.personalKeyError ?? null,
+                  matchedProjectName: payload.matchedProjectName ?? null,
+                  matchedProjectNumber: payload.matchedProjectNumber ?? null,
+                });
+              } else if (payload.type === "error") {
+                patchAssistant({
+                  append: `\n\n⚠️ ${payload.message || "Stream interrupted."}`,
+                });
+              }
+            } catch {
+              // ignore malformed chunk
+            }
+          }
+        }
+      } catch (err) {
+        if ((err as Error)?.name === "AbortError") {
+          patchAssistant({ append: "\n\n*(Generation stopped)*" });
+        } else {
+          patchAssistant({
+            content:
+              "⚠️ Could not reach RoleLoop AI Studio right now. Check your connection and retry.",
+            aiSource: "builtin",
+          });
+        }
+      } finally {
+        abortRef.current = null;
+        setStreaming(false);
+      }
+    },
+    [activeThread, streaming, tier]
+  );
+
+  const handleRegenerate = useCallback(() => {
+    if (!activeThread || streaming) return;
+    let lastUserText = "";
+    for (let i = activeThread.messages.length - 1; i >= 0; i--) {
+      if (activeThread.messages[i].role === "user") {
+        lastUserText = activeThread.messages[i].content;
+        break;
+      }
+    }
+    if (lastUserText) {
+      void sendPrompt(lastUserText, { replaceLastAssistant: true });
+    }
+  }, [activeThread, streaming, sendPrompt]);
+
+  const artifactTabs: Array<{
+    id: ArtifactTabId;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    hasData: boolean;
+  }> = [
+    {
+      id: "overview",
+      label: "Overview",
+      icon: Sparkles,
+      hasData: Boolean(parsedBlueprint.sections.overview),
+    },
+    {
+      id: "flow_design",
+      label: "Flow & Design",
+      icon: GitBranch,
+      hasData: Boolean(
+        parsedBlueprint.sections.architectureFlow || parsedBlueprint.sections.designAndFolders
+      ),
+    },
+    {
+      id: "schema_api",
+      label: "Schema & APIs",
+      icon: Database,
+      hasData: Boolean(
+        parsedBlueprint.sections.databaseSchema || parsedBlueprint.sections.apiEndpoints
+      ),
+    },
+    {
+      id: "build_plan",
+      label: "Build Plan",
+      icon: ListChecks,
+      hasData: Boolean(
+        parsedBlueprint.sections.buildPlan || parsedBlueprint.sections.edgeCasesSecurity
+      ),
+    },
+    {
+      id: "code_files",
+      label: `Code Files (${parsedBlueprint.codeFiles.length})`,
+      icon: FileCode2,
+      hasData: parsedBlueprint.codeFiles.length > 0,
+    },
+  ];
+
+  const sidebarContent = (
+    <div className="flex h-full min-h-0 flex-col bg-[var(--paper)]">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--line-soft)] px-3 py-2.5">
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Layers className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+          <span className="truncate text-xs font-black tracking-tight text-[var(--ink)]">
+            AI Studio Projects
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setMobileSidebarOpen(false)}
+          aria-label="Close projects drawer"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--line-mid)] text-[var(--ink-2)] lg:hidden cursor-pointer"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      <div className="space-y-2 border-b border-[var(--line-soft)] p-2.5">
+        <button
+          type="button"
+          onClick={() => handleNewThread()}
+          className="flex w-full items-center justify-center gap-1.5 rounded-xl border-2 border-[var(--ink)] bg-[var(--ink)] px-3 py-2 text-xs font-black text-[var(--surface)] shadow-[var(--sh-xs)] hover:opacity-95 cursor-pointer"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          New Project
+        </button>
+
+        <div className="relative">
+          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--ink-3)]" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search project chats..."
+            aria-label="Search project chats"
+            className="w-full rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] py-1.5 pl-8 pr-2.5 text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:border-[var(--accent)] focus:outline-none"
+          />
+        </div>
+      </div>
+
+      {/* 4 Focus Mode Selectors */}
+      <div className="border-b border-[var(--line-soft)] p-2.5">
+        <p className="mb-1.5 px-1 font-mono text-[9.5px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
+          Focus Mode
+        </p>
+        <div className="grid grid-cols-2 gap-1.5">
+          {ARCHITECT_MODES.map((m) => {
+            const active = activeThread?.mode === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() =>
+                  updateActiveThread((t) => ({ ...t, mode: m.id }))
+                }
+                title={m.description}
+                className={`rounded-lg border px-2 py-1.5 text-left text-[11px] font-bold leading-tight transition-colors cursor-pointer ${
+                  active
+                    ? "border-[var(--accent)] bg-[var(--accent)]/12 text-[var(--accent)]"
+                    : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--line-mid)]"
+                }`}
+              >
+                {m.shortLabel}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Context Pill Toggle */}
+        <button
+          type="button"
+          onClick={() =>
+            updateActiveThread((t) => ({
+              ...t,
+              attachActiveProject: !t.attachActiveProject,
+            }))
+          }
+          className={`mt-2 flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors cursor-pointer ${
+            activeThread?.attachActiveProject
+              ? "border-emerald-600/45 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+              : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--line-mid)]"
+          }`}
+        >
+          <span className="truncate">
+            {activeThread?.attachActiveProject
+              ? "RoleLoop Project Attached"
+              : "Custom New Project"}
+          </span>
+          <span
+            className={`shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[9px] uppercase ${
+              activeThread?.attachActiveProject
+                ? "bg-emerald-600 text-white"
+                : "bg-[var(--paper-2)] text-[var(--ink-3)]"
+            }`}
+          >
+            {activeThread?.attachActiveProject ? "ON" : "OFF"}
+          </span>
+        </button>
+      </div>
+
+      {/* Saved Project Chats List */}
+      <div className="min-h-0 flex-1 overflow-y-auto p-2 space-y-1">
+        <p className="px-1.5 pb-1 font-mono text-[9.5px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
+          Saved Chats ({filteredThreads.length})
+        </p>
+        {filteredThreads.length === 0 && (
+          <p className="px-2 py-4 text-center text-[11px] text-[var(--ink-3)]">
+            No matching project threads.
+          </p>
+        )}
+        {filteredThreads.map((t) => {
+          const isCurrent = t.id === activeThreadId;
+          return (
+            <div
+              key={t.id}
+              className={`group flex items-center gap-1 rounded-xl border px-2 py-1.5 transition-colors ${
+                isCurrent
+                  ? "border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xs)]"
+                  : "border-transparent hover:border-[var(--line-soft)] hover:bg-[var(--surface)]/70"
+              }`}
+            >
+              {renamingId === t.id ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleRenameSubmit(t.id);
+                  }}
+                  className="flex min-w-0 flex-1 items-center gap-1"
+                >
+                  <input
+                    autoFocus
+                    value={renameDraft}
+                    onChange={(e) => setRenameDraft(e.target.value)}
+                    onBlur={() => handleRenameSubmit(t.id)}
+                    aria-label="Rename project thread"
+                    className="min-w-0 flex-1 rounded border border-[var(--accent)] bg-[var(--paper)] px-1.5 py-0.5 text-xs text-[var(--ink)] focus:outline-none"
+                  />
+                </form>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveThreadId(t.id);
+                    setSelectedCodeId(null);
+                    setMobileSidebarOpen(false);
+                  }}
+                  className="min-w-0 flex-1 text-left cursor-pointer"
+                >
+                  <div className="truncate text-xs font-bold text-[var(--ink)]">
+                    {t.title}
+                  </div>
+                  <div className="truncate font-mono text-[9.5px] text-[var(--ink-3)]">
+                    {t.messages.length} msgs · {t.mode.replace("_", " ")}
+                  </div>
+                </button>
+              )}
+              <button
+                type="button"
+                aria-label={`Rename ${t.title}`}
+                onClick={() => {
+                  setRenamingId(t.id);
+                  setRenameDraft(t.title);
+                }}
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--ink-3)] opacity-70 hover:bg-[var(--paper-2)] hover:text-[var(--ink)] lg:opacity-0 lg:group-hover:opacity-100 cursor-pointer"
+              >
+                <Pencil className="h-3 w-3" />
+              </button>
+              <button
+                type="button"
+                aria-label={`Delete ${t.title}`}
+                onClick={() => handleDeleteThread(t.id)}
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--ink-3)] opacity-70 hover:bg-red-500/15 hover:text-red-600 lg:opacity-0 lg:group-hover:opacity-100 cursor-pointer"
+              >
+                <Trash2 className="h-3 w-3" />
+              </button>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="flex h-[calc(100dvh-64px)] w-full min-w-0 max-w-full flex-col overflow-hidden bg-[var(--paper-2)] pb-[68px] lg:pb-0">
+      {/* Top Studio Header */}
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-2 sm:px-3.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                setMobileSidebarOpen(true);
+              } else {
+                setSidebarOpen((s) => !s);
+              }
+            }}
+            aria-label="Toggle AI Studio projects sidebar"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--ink)] cursor-pointer"
+          >
+            <PanelLeft className="h-4 w-4" />
+          </button>
+
+          <div className="flex min-w-0 items-center gap-1.5">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--accent)]">
+              <Sparkles className="h-3 w-3" />
+              {activeModeMeta.shortLabel}
+            </span>
+            <h1 className="hidden truncate text-sm font-black text-[var(--ink)] sm:block">
+              RoleLoop AI Studio
+            </h1>
+          </div>
+
+          <div className="hidden items-center sm:flex">
+            <AiSourceBadge
+              aiSource={headerAiSource}
+              personalKeyError={latestAssistantMessage?.personalKeyError}
+              compact
+            />
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {/* Reasoning Tier Picker */}
+          <label className="relative inline-flex items-center">
+            <span className="sr-only">Reasoning tier</span>
+            <select
+              aria-label="Reasoning tier"
+              value={tier}
+              onChange={(e) => setTier(e.target.value as ArchitectTier)}
+              className="h-8 appearance-none rounded-lg border border-[var(--line-mid)] bg-[var(--paper)] pl-2.5 pr-6 text-[11px] font-bold text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none cursor-pointer"
+            >
+              <option value="architect">Max Accuracy · 70B/Flash</option>
+              <option value="fast">Fast Chat</option>
+            </select>
+            <ChevronDown className="pointer-events-none absolute right-1.5 h-3.5 w-3.5 text-[var(--ink-3)]" />
+          </label>
+
+          {/* Compact Get Free Key in 30s Helper Popover */}
+          <div className="relative" ref={popoverRef}>
+            <button
+              type="button"
+              onClick={() => setShowFreeKeyGuide((o) => !o)}
+              className="hidden h-8 items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--paper)] px-2 text-[11px] font-bold text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)] sm:inline-flex cursor-pointer"
+            >
+              Get Free Key in 30s
+            </button>
+            {showFreeKeyGuide && (
+              <div className="absolute right-0 top-10 z-50 w-72 rounded-xl border-2 border-[var(--ink)] bg-[var(--surface)] p-3 text-xs shadow-[var(--sh-lg)]">
+                <p className="font-black text-[var(--ink)]">
+                  Get a Free Personal API Key in 30s
+                </p>
+                <p className="mt-1 text-[11px] text-[var(--ink-2)]">
+                  Stored with AES-256-GCM encryption strictly under your account.
+                </p>
+                <div className="mt-2.5 space-y-2">
+                  <a
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="flex items-center justify-between rounded-lg border border-[var(--line-mid)] bg-[var(--paper)] px-2.5 py-2 hover:border-[var(--accent)] no-underline"
+                  >
+                    <div>
+                      <div className="font-bold text-[var(--ink)]">Google AI Studio</div>
+                      <div className="font-mono text-[10px] text-[var(--ink-3)]">
+                        AIza... · Best Accuracy
+                      </div>
+                    </div>
+                    <ExternalLink className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  </a>
+                  <a
+                    href="https://console.groq.com/keys"
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    className="flex items-center justify-between rounded-lg border border-[var(--line-mid)] bg-[var(--paper)] px-2.5 py-2 hover:border-[var(--accent)] no-underline"
+                  >
+                    <div>
+                      <div className="font-bold text-[var(--ink)]">Groq Console</div>
+                      <div className="font-mono text-[10px] text-[var(--ink-3)]">
+                        gsk_... · Fastest Speed
+                      </div>
+                    </div>
+                    <ExternalLink className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  </a>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowFreeKeyGuide(false);
+                    dispatchOpenAiKeyModal();
+                  }}
+                  className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-lg bg-[var(--ink)] px-3 py-1.5 text-[11px] font-bold text-[var(--surface)] cursor-pointer"
+                >
+                  <KeyRound className="h-3.5 w-3.5" />
+                  Paste & Verify Key Now
+                </button>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={dispatchOpenAiKeyModal}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-bold transition-colors cursor-pointer ${
+              keyMeta.configured
+                ? "border-[#12804a]/45 bg-[#12804a]/10 text-[#12804a] dark:text-emerald-300"
+                : "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
+            }`}
+          >
+            <KeyRound className="h-3.5 w-3.5" />
+            <span>
+              {keyMeta.configured
+                ? `Key: ${getProviderDisplayName(keyMeta.provider)}`
+                : "My API Key"}
+            </span>
+          </button>
+        </div>
+
+        {/* Mobile Segmented Switcher (Chat | Blueprint Artifact) */}
+        <div className="flex w-full items-center gap-1 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] p-1 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMobilePane("chat")}
+            className={`flex-1 rounded-lg py-1.5 text-[11px] font-black transition-colors cursor-pointer ${
+              mobilePane === "chat"
+                ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-xs)]"
+                : "text-[var(--ink-3)]"
+            }`}
+          >
+            Chat
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobilePane("artifact")}
+            className={`flex-1 rounded-lg py-1.5 text-[11px] font-black transition-colors cursor-pointer ${
+              mobilePane === "artifact"
+                ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-xs)]"
+                : "text-[var(--ink-3)]"
+            }`}
+          >
+            Blueprint Artifact
+            {parsedBlueprint.codeFiles.length > 0 && ` (${parsedBlueprint.codeFiles.length})`}
+          </button>
+        </div>
+      </header>
+
+      {/* Main Split-Screen Workspace */}
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        {/* Desktop Collapsible Left Sidebar */}
+        {sidebarOpen && (
+          <aside className="hidden h-full w-64 shrink-0 border-r border-[var(--line-mid)] lg:block">
+            {sidebarContent}
+          </aside>
+        )}
+
+        {/* Mobile Slide-Over Drawer */}
+        {mobileSidebarOpen && (
+          <div className="fixed inset-0 z-50 flex lg:hidden">
+            <div
+              className="fixed inset-0 bg-black/45"
+              onClick={() => setMobileSidebarOpen(false)}
+              aria-hidden="true"
+            />
+            <aside className="relative z-10 h-full w-72 max-w-[85vw] border-r-2 border-[var(--ink)] bg-[var(--paper)] shadow-2xl">
+              {sidebarContent}
+            </aside>
+          </div>
+        )}
+
+        {/* Center ChatGPT-Style Stream */}
+        <section
+          aria-label="AI Studio conversation"
+          className={`min-h-0 min-w-0 flex-1 flex-col bg-[var(--surface)] ${
+            artifactExpanded ? "hidden" : mobilePane === "chat" ? "flex" : "hidden lg:flex"
+          }`}
+        >
+          {/* Optional Key Status / Offline Banner */}
+          {!keyMeta.configured && !isPro && (
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11.5px] text-[var(--ink)]">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <KeyRound className="h-3.5 w-3.5 shrink-0 text-amber-700 dark:text-amber-300" />
+                <span className="min-w-0 break-words">
+                  Offline starter blueprints active. Add a free Gemini or Groq key for live custom AI architecture.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={dispatchOpenAiKeyModal}
+                className="shrink-0 rounded-lg border border-[var(--ink)] bg-[var(--ink)] px-2.5 py-1 text-[10.5px] font-black text-[var(--surface)] cursor-pointer"
+              >
+                Add Free API Key (30 sec)
+              </button>
+            </div>
+          )}
+
+          <div
+            ref={chatScrollRef}
+            className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-5"
+          >
+            {!activeThread || activeThread.messages.length === 0 ? (
+              <div className="mx-auto flex max-w-2xl flex-col items-center py-6 text-center">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-[var(--ink)] bg-[var(--accent)]/10 text-[var(--accent)] shadow-[var(--sh-xs)]">
+                  <Bot className="h-6 w-6" />
+                </div>
+                <h2 className="mt-3 text-xl font-black tracking-tight text-[var(--ink)] sm:text-2xl">
+                  Build Production Blueprints in One Workspace
+                </h2>
+                <p className="mt-1.5 max-w-lg text-xs text-[var(--ink-2)] sm:text-sm">
+                  Get complete project ideas, architecture flow diagrams, PostgreSQL schemas,
+                  API contracts, UI structure, build steps, and runnable starter code—live synced
+                  to the Blueprint Artifact pane.
+                </p>
+
+                <div className="mt-5 grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
+                  {ARCHITECT_STARTER_PROMPTS.map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => void sendPrompt(item.prompt, { modeOverride: item.mode })}
+                      className="flex flex-col items-start rounded-xl border border-[var(--line-mid)] bg-[var(--paper)] p-3 text-left transition-colors hover:border-[var(--accent)] hover:bg-[var(--accent)]/5 cursor-pointer"
+                    >
+                      <span className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-[var(--accent)]">
+                        {item.mode.replace("_", " ")}
+                      </span>
+                      <span className="mt-0.5 text-xs font-black text-[var(--ink)]">
+                        {item.label}
+                      </span>
+                      <span className="mt-1 text-[11px] leading-snug text-[var(--ink-2)]">
+                        {item.prompt}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="mx-auto max-w-3xl space-y-4">
+                {activeThread.messages.map((msg, idx) => {
+                  const isUser = msg.role === "user";
+                  const isLastAssistant =
+                    !isUser && idx === activeThread.messages.length - 1;
+
+                  if (isUser) {
+                    return (
+                      <div key={msg.id} className="flex justify-end">
+                        <div className="max-w-[90%] rounded-2xl rounded-tr-sm border border-[var(--ink)] bg-[var(--ink)] px-3.5 py-2.5 text-[13px] font-medium text-[var(--surface)] sm:max-w-[82%]">
+                          <p className="whitespace-pre-wrap break-words">{msg.content}</p>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={msg.id}
+                      className="min-w-0 rounded-2xl border border-[var(--line-mid)] bg-[var(--paper)] p-3 sm:p-4"
+                    >
+                      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line-soft)] pb-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[var(--ink)] bg-[var(--surface)] text-[var(--accent)]">
+                            <Sparkles className="h-3.5 w-3.5" />
+                          </span>
+                          <span className="text-xs font-black text-[var(--ink)]">
+                            AI Architect
+                          </span>
+                          <AiSourceBadge
+                            aiSource={msg.aiSource}
+                            personalKeyError={msg.personalKeyError}
+                            compact
+                          />
+                          {msg.model && (
+                            <span className="hidden rounded bg-[var(--paper-2)] px-1.5 py-0.5 font-mono text-[9px] text-[var(--ink-3)] sm:inline">
+                              {msg.model}
+                            </span>
+                          )}
+                          {msg.matchedProjectNumber && (
+                            <span className="rounded-full border border-[var(--line-soft)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[var(--ink-2)]">
+                              Project #{msg.matchedProjectNumber}
+                            </span>
+                          )}
+                        </div>
+
+                        {isLastAssistant && !streaming && (
+                          <button
+                            type="button"
+                            onClick={handleRegenerate}
+                            className="inline-flex items-center gap-1 rounded-md border border-[var(--line-mid)] bg-[var(--surface)] px-2 py-1 text-[10.5px] font-bold text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)] cursor-pointer"
+                          >
+                            <RefreshCw className="h-3 w-3" />
+                            Regenerate
+                          </button>
+                        )}
+                      </div>
+
+                      {msg.personalKeyError && (
+                        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2 text-[11.5px] text-red-800 dark:text-red-200">
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                            <span className="break-words">{msg.personalKeyError.message}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={dispatchOpenAiKeyModal}
+                            className="shrink-0 rounded-md border border-red-500/40 bg-[var(--surface)] px-2 py-1 text-[10px] font-bold text-red-700 dark:text-red-300 cursor-pointer"
+                          >
+                            Update AI Key
+                          </button>
+                        </div>
+                      )}
+
+                      {msg.content ? (
+                        <SafeMarkdownView
+                          markdown={msg.content}
+                          onOpenInPlayground={handleOpenInPlayground}
+                        />
+                      ) : (
+                        <div className="flex items-center gap-2 py-2 text-xs text-[var(--ink-3)]">
+                          <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[var(--accent)]" />
+                          Designing verified blueprint...
+                        </div>
+                      )}
+
+                      {isLastAssistant && streaming && msg.content && (
+                        <span
+                          aria-hidden="true"
+                          className="ml-1 inline-block h-4 w-2 animate-pulse bg-[var(--accent)] align-middle"
+                        />
+                      )}
+
+                      {isLastAssistant && !streaming && msg.content && (
+                        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[var(--line-soft)] pt-2.5">
+                          {ARCHITECT_FOLLOWUP_CHIPS.map((chip) => (
+                            <button
+                              key={chip}
+                              type="button"
+                              onClick={() => void sendPrompt(chip)}
+                              className="rounded-full border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                            >
+                              + {chip}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Prompt Composer */}
+          <div className="shrink-0 border-t border-[var(--line-mid)] bg-[var(--surface)] p-2.5 sm:p-3">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void sendPrompt(promptInput);
+              }}
+              className="mx-auto flex max-w-3xl items-end gap-2"
+            >
+              <textarea
+                rows={1}
+                value={promptInput}
+                onChange={(e) => setPromptInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    void sendPrompt(promptInput);
+                  }
+                }}
+                placeholder="Ask for project ideas, architecture flow, PostgreSQL schema, APIs, or starter code..."
+                aria-label="AI Studio prompt"
+                className="max-h-28 min-h-[42px] min-w-0 flex-1 resize-y rounded-xl border border-[var(--line-mid)] bg-[var(--paper)] px-3 py-2.5 text-[13px] text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:border-[var(--accent)] focus:outline-none"
+              />
+              {streaming ? (
+                <button
+                  type="button"
+                  onClick={handleStopStreaming}
+                  aria-label="Stop Generating"
+                  className="inline-flex h-[42px] shrink-0 items-center gap-1.5 rounded-xl border-2 border-red-600 bg-red-600 px-3 text-xs font-black text-white hover:bg-red-700 cursor-pointer"
+                >
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                  <span className="hidden sm:inline">Stop Generating</span>
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!promptInput.trim()}
+                  aria-label="Send prompt"
+                  className="inline-flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-xl border-2 border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)] disabled:opacity-40 cursor-pointer"
+                >
+                  <ArrowUp className="h-4 w-4" />
+                </button>
+              )}
+            </form>
+          </div>
+        </section>
+
+        {/* Right Claude-Style Blueprint / Artifacts Inspector */}
+        <aside
+          aria-label="Blueprint Artifact Inspector"
+          className={`min-h-0 min-w-0 flex-col border-l border-[var(--line-mid)] bg-[var(--paper)] ${
+            artifactExpanded
+              ? "flex w-full"
+              : mobilePane === "artifact"
+                ? "flex w-full lg:w-[44%] xl:w-[42%]"
+                : "hidden lg:flex lg:w-[44%] xl:w-[42%]"
+          }`}
+        >
+          {/* Artifact Header */}
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--line-soft)] bg-[var(--surface)] px-3 py-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <Layers className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+              <span className="truncate text-xs font-black text-[var(--ink)]">
+                Blueprint Artifact
+              </span>
+              {parsedBlueprint.sectionCount > 0 && (
+                <span className="shrink-0 rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[var(--ink-2)]">
+                  {parsedBlueprint.sectionCount}/8 sections
+                </span>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                disabled={!parsedBlueprint.rawMarkdown}
+                onClick={handleDownloadBlueprint}
+                title="Download Blueprint (.md)"
+                className="inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--paper)] px-2 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--ink)] disabled:opacity-40 cursor-pointer"
+              >
+                <Download className="h-3 w-3" />
+                <span className="hidden sm:inline">Download .md</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setArtifactExpanded((e) => !e)}
+                aria-label={artifactExpanded ? "Exit Full Pane" : "Expand Full Pane"}
+                title={artifactExpanded ? "Split view" : "Expand Full Pane"}
+                className="hidden h-7 w-7 items-center justify-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)] lg:inline-flex cursor-pointer"
+              >
+                {artifactExpanded ? (
+                  <Minimize2 className="h-3.5 w-3.5" />
+                ) : (
+                  <Maximize2 className="h-3.5 w-3.5" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* 5 Blueprint Tabs */}
+          <div
+            role="tablist"
+            aria-label="Blueprint sections"
+            className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-[var(--line-soft)] bg-[var(--surface)] px-2 py-1.5"
+          >
+            {artifactTabs.map((tab) => {
+              const Icon = tab.icon;
+              const active = artifactTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  role="tab"
+                  type="button"
+                  aria-selected={active}
+                  onClick={() => setArtifactTab(tab.id)}
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+                    active
+                      ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
+                      : "border-transparent text-[var(--ink-2)] hover:border-[var(--line-soft)] hover:bg-[var(--paper-2)]"
+                  }`}
+                >
+                  <Icon className="h-3 w-3" />
+                  {tab.label}
+                  {tab.hasData && !active && (
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Artifact Body */}
+          <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4">
+            {!parsedBlueprint.rawMarkdown ? (
+              <div className="flex h-full flex-col items-center justify-center p-6 text-center">
+                <Layers className="h-8 w-8 text-[var(--ink-3)]" />
+                <p className="mt-2 text-xs font-black text-[var(--ink)]">
+                  Your live blueprint appears here
+                </p>
+                <p className="mt-1 max-w-xs text-[11px] text-[var(--ink-3)]">
+                  Send any project prompt or pick a starter card. Overview, Flow diagrams, SQL
+                  schema, API contracts, Build Plan, and Code Files split automatically.
+                </p>
+              </div>
+            ) : artifactTab === "overview" ? (
+              parsedBlueprint.sections.overview ? (
+                <SafeMarkdownView
+                  markdown={parsedBlueprint.sections.overview}
+                  onOpenInPlayground={handleOpenInPlayground}
+                />
+              ) : (
+                <p className="text-xs text-[var(--ink-3)]">
+                  Overview section not generated yet.
+                </p>
+              )
+            ) : artifactTab === "flow_design" ? (
+              <div className="space-y-4">
+                {parsedBlueprint.sections.architectureFlow && (
+                  <div>
+                    <h3 className="mb-1.5 text-xs font-black uppercase tracking-wider text-[var(--accent)]">
+                      Architecture Flow
+                    </h3>
+                    <SafeMarkdownView
+                      markdown={parsedBlueprint.sections.architectureFlow}
+                      onOpenInPlayground={handleOpenInPlayground}
+                    />
+                  </div>
+                )}
+                {parsedBlueprint.sections.designAndFolders && (
+                  <div>
+                    <h3 className="mb-1.5 text-xs font-black uppercase tracking-wider text-[var(--accent)]">
+                      Design & Folder Structure
+                    </h3>
+                    <SafeMarkdownView
+                      markdown={parsedBlueprint.sections.designAndFolders}
+                      onOpenInPlayground={handleOpenInPlayground}
+                    />
+                  </div>
+                )}
+                {!parsedBlueprint.sections.architectureFlow &&
+                  !parsedBlueprint.sections.designAndFolders && (
+                    <p className="text-xs text-[var(--ink-3)]">
+                      Ask for architecture flow diagrams or UI folder structure to populate this tab.
+                    </p>
+                  )}
+              </div>
+            ) : artifactTab === "schema_api" ? (
+              <div className="space-y-4">
+                {parsedBlueprint.sections.databaseSchema && (
+                  <div>
+                    <h3 className="mb-1.5 text-xs font-black uppercase tracking-wider text-[var(--accent)]">
+                      Database Schema & Indexes
+                    </h3>
+                    <SafeMarkdownView
+                      markdown={parsedBlueprint.sections.databaseSchema}
+                      onOpenInPlayground={handleOpenInPlayground}
+                    />
+                  </div>
+                )}
+                {parsedBlueprint.sections.apiEndpoints && (
+                  <div>
+                    <h3 className="mb-1.5 text-xs font-black uppercase tracking-wider text-[var(--accent)]">
+                      API Endpoints & Validation
+                    </h3>
+                    <SafeMarkdownView
+                      markdown={parsedBlueprint.sections.apiEndpoints}
+                      onOpenInPlayground={handleOpenInPlayground}
+                    />
+                  </div>
+                )}
+                {!parsedBlueprint.sections.databaseSchema &&
+                  !parsedBlueprint.sections.apiEndpoints && (
+                    <p className="text-xs text-[var(--ink-3)]">
+                      Click &ldquo;+ Generate Full SQL Schema&rdquo; or &ldquo;+ Write API Route + Validation&rdquo; in chat.
+                    </p>
+                  )}
+              </div>
+            ) : artifactTab === "build_plan" ? (
+              <div className="space-y-4">
+                {parsedBlueprint.sections.buildPlan && (
+                  <div>
+                    <h3 className="mb-1.5 text-xs font-black uppercase tracking-wider text-[var(--accent)]">
+                      Step-by-Step Build Plan
+                    </h3>
+                    <SafeMarkdownView
+                      markdown={parsedBlueprint.sections.buildPlan}
+                      onOpenInPlayground={handleOpenInPlayground}
+                    />
+                  </div>
+                )}
+                {parsedBlueprint.sections.edgeCasesSecurity && (
+                  <div>
+                    <h3 className="mb-1.5 text-xs font-black uppercase tracking-wider text-[var(--accent)]">
+                      Edge Cases & Security Checklist
+                    </h3>
+                    <SafeMarkdownView
+                      markdown={parsedBlueprint.sections.edgeCasesSecurity}
+                      onOpenInPlayground={handleOpenInPlayground}
+                    />
+                  </div>
+                )}
+                {!parsedBlueprint.sections.buildPlan &&
+                  !parsedBlueprint.sections.edgeCasesSecurity && (
+                    <p className="text-xs text-[var(--ink-3)]">
+                      Click &ldquo;+ Create 5-Day Build Checklist&rdquo; or &ldquo;+ Audit Edge Cases & Security&rdquo; in chat.
+                    </p>
+                  )}
+              </div>
+            ) : (
+              /* Code Files multi-file switcher */
+              <div className="space-y-3">
+                {parsedBlueprint.codeFiles.length === 0 ? (
+                  <p className="text-xs text-[var(--ink-3)]">
+                    No runnable code files extracted yet. Ask the AI to write starter code or SQL schema.
+                  </p>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {parsedBlueprint.codeFiles.map((file) => {
+                        const active = selectedCodeFile?.id === file.id;
+                        return (
+                          <button
+                            key={file.id}
+                            type="button"
+                            onClick={() => setSelectedCodeId(file.id)}
+                            className={`max-w-full truncate rounded-lg border px-2.5 py-1 font-mono text-[10.5px] font-bold transition-colors cursor-pointer ${
+                              active
+                                ? "border-[var(--accent)] bg-[var(--accent)]/12 text-[var(--accent)]"
+                                : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--line-mid)]"
+                            }`}
+                          >
+                            {file.filename}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {selectedCodeFile && (
+                      <div className="space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="truncate font-mono text-xs font-bold text-[var(--ink)]">
+                            {selectedCodeFile.filename}
+                          </span>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleCopyArtifactFile(selectedCodeFile)}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ink)] cursor-pointer"
+                            >
+                              {copiedFileId === selectedCodeFile.id ? (
+                                <Check className="h-3 w-3 text-emerald-600" />
+                              ) : (
+                                <Copy className="h-3 w-3" />
+                              )}
+                              {copiedFileId === selectedCodeFile.id ? "Copied" : "Copy File"}
+                            </button>
+                          </div>
+                        </div>
+
+                        <StudioCodeBlock
+                          filename={selectedCodeFile.filename}
+                          language={selectedCodeFile.language}
+                          code={selectedCodeFile.code}
+                          onOpenInPlayground={handleOpenInPlayground}
+                        />
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

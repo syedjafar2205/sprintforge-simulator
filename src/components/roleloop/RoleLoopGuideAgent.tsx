@@ -542,6 +542,16 @@ export function RoleLoopGuideAgent({
               </div>
             </div>
             <div className="flex items-center gap-1 shrink-0">
+              <Link
+                href="/ai-studio"
+                onClick={() => setOpen(false)}
+                title="Open full-screen RoleLoop AI Studio"
+                className="inline-flex h-7 items-center gap-0.5 rounded-lg border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-1.5 text-[9.5px] font-black text-[var(--accent)] hover:bg-[var(--accent)]/20 no-underline whitespace-nowrap"
+              >
+                <span className="hidden min-[380px]:inline">Full Studio</span>
+                <span className="min-[380px]:hidden">Studio</span>
+                <span aria-hidden="true">↗</span>
+              </Link>
               <button
                 type="button"
                 onClick={dispatchOpenAiKeyModal}

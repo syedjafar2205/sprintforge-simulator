@@ -1,0 +1,548 @@
+import { getDetailedProjectSpec, type DetailedProjectSpec } from "./projects-100";
+import { ROLE_CATALOG } from "./roles";
+import type { RoleId } from "./types";
+
+export type ArchitectMode = "ideas" | "architecture" | "schema_api" | "build_code";
+export type ArchitectTier = "architect" | "fast";
+
+export interface ArchitectCodeArtifact {
+  id: string;
+  filename: string;
+  language: string;
+  code: string;
+}
+
+export interface ArchitectBlueprintSections {
+  overview: string;
+  architectureFlow: string;
+  databaseSchema: string;
+  apiEndpoints: string;
+  designAndFolders: string;
+  buildPlan: string;
+  edgeCasesSecurity: string;
+  starterCode: string;
+}
+
+export interface ParsedArchitectBlueprint {
+  rawMarkdown: string;
+  sections: ArchitectBlueprintSections;
+  codeFiles: ArchitectCodeArtifact[];
+  sectionCount: number;
+  hasStructuredBlueprint: boolean;
+}
+
+export interface ArchitectGroundingContext {
+  matchedProject?: DetailedProjectSpec;
+  matchedRole?: {
+    id: RoleId;
+    name: string;
+    deliverableType: string;
+    description: string;
+  };
+  contextSummary: string;
+}
+
+export const ARCHITECT_MODES: Array<{
+  id: ArchitectMode;
+  label: string;
+  shortLabel: string;
+  description: string;
+}> = [
+  {
+    id: "ideas",
+    label: "Project Ideas",
+    shortLabel: "Ideas",
+    description: "Beginner, intermediate & resume capstone ideas with stack & MVP scope",
+  },
+  {
+    id: "architecture",
+    label: "Full Architecture",
+    shortLabel: "Architecture",
+    description: "System design, data flow, scaling boundaries & failure modes",
+  },
+  {
+    id: "schema_api",
+    label: "DB, API & Design",
+    shortLabel: "Schema & API",
+    description: "SQL tables, indexes, REST contracts, UI wireframe & folder tree",
+  },
+  {
+    id: "build_code",
+    label: "Build & Code",
+    shortLabel: "Build & Code",
+    description: "Day 1–5 build steps, runnable starter code & security audit",
+  },
+];
+
+export const ARCHITECT_STARTER_PROMPTS: Array<{
+  label: string;
+  prompt: string;
+  mode: ArchitectMode;
+}> = [
+  {
+    label: "3 Unique Full-Stack Ideas",
+    prompt: "Give me 3 unique full-stack project ideas with architecture & tech stack",
+    mode: "ideas",
+  },
+  {
+    label: "E-Commerce Backend & DB",
+    prompt: "Design a complete end-to-end E-Commerce backend & database schema",
+    mode: "schema_api",
+  },
+  {
+    label: "SaaS Habit Tracker Roadmap",
+    prompt: "Plan UI design, folders, APIs & Day 1–5 roadmap for a SaaS Habit Tracker",
+    mode: "build_code",
+  },
+  {
+    label: "AI RAG PDF Chat App",
+    prompt: "Build an AI RAG PDF Chat app architecture using free Gemini/Groq APIs",
+    mode: "architecture",
+  },
+  {
+    label: "Real-Time Ride Booking",
+    prompt: "Design a scalable Real-Time Ride Booking / Dispatch architecture",
+    mode: "architecture",
+  },
+  {
+    label: "Audit Project #1 Architecture",
+    prompt: "Audit my Project #1 architecture for security, concurrency & edge cases",
+    mode: "build_code",
+  },
+];
+
+export const ARCHITECT_FOLLOWUP_CHIPS = [
+  "Generate Full SQL Schema",
+  "Write API Route + Validation",
+  "Show React Component Tree",
+  "Audit Edge Cases & Security",
+  "Create 5-Day Build Checklist",
+];
+
+/**
+ * Retrieves verified RoleLoop project & role specs matching the student's prompt
+ * or attached workspace context so answers never invent fake RoleLoop entities.
+ */
+export function buildArchitectGroundingContext(params: {
+  prompt: string;
+  attachedProjectNumber?: number | null;
+  attachedRoleId?: RoleId | null;
+}): ArchitectGroundingContext {
+  const lower = params.prompt.toLowerCase();
+  let projectNum = params.attachedProjectNumber ?? null;
+
+  // Detect explicit "Project #12" / "project 3" mentions in the student's prompt
+  const numMatch = lower.match(/\bproject\s*#?\s*(\d{1,3})\b/i);
+  if (numMatch) {
+    const parsed = Number.parseInt(numMatch[1], 10);
+    if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 125) {
+      projectNum = parsed;
+    }
+  }
+
+  let matchedProject: DetailedProjectSpec | undefined;
+  if (projectNum && projectNum >= 1 && projectNum <= 125) {
+    matchedProject = getDetailedProjectSpec(projectNum);
+  } else {
+    // Soft keyword match for iconic RoleLoop tracks
+    if (/\bshopfast\b/i.test(lower)) matchedProject = getDetailedProjectSpec(1);
+    else if (/\bfintrack|upi pulseguard\b/i.test(lower)) matchedProject = getDetailedProjectSpec(2);
+    else if (/\bdocutruth\b/i.test(lower)) matchedProject = getDetailedProjectSpec(3);
+    else if (/\bpulsecare|medibook\b/i.test(lower)) matchedProject = getDetailedProjectSpec(4);
+    else if (/\bveripay|riskguard\b/i.test(lower)) matchedProject = getDetailedProjectSpec(5);
+  }
+
+  const roleDef =
+    params.attachedRoleId && ROLE_CATALOG[params.attachedRoleId]
+      ? ROLE_CATALOG[params.attachedRoleId]
+      : undefined;
+
+  const lines: string[] = [];
+  if (matchedProject) {
+    lines.push(
+      `Verified RoleLoop Project #${matchedProject.projectNumber}: ${matchedProject.name}`,
+      `Track: ${matchedProject.baseTrackId} | Domain: ${matchedProject.domain}`,
+      `Subtitle: ${matchedProject.subtitle}`,
+      `Tech Stack: ${matchedProject.techStack.join(", ")}`,
+      `Core Learning: ${matchedProject.coreLearning}`,
+      `Scenario: ${matchedProject.realWorldScenario}`,
+      `Key Deliverable: ${matchedProject.keyDeliverable}`
+    );
+  }
+  if (roleDef) {
+    lines.push(
+      `Student Active Role: ${roleDef.name} (${roleDef.shortLabel}) — Deliverable: ${roleDef.deliverableType}. ${roleDef.description}`
+    );
+  }
+  if (lines.length === 0) {
+    lines.push("Custom project request (no specific RoleLoop project attached).");
+  }
+
+  return {
+    matchedProject,
+    matchedRole: roleDef
+      ? {
+          id: roleDef.id,
+          name: roleDef.name,
+          deliverableType: roleDef.deliverableType,
+          description: roleDef.description,
+        }
+      : undefined,
+    contextSummary: lines.join("\n"),
+  };
+}
+
+export function buildArchitectSystemPrompt(
+  mode: ArchitectMode,
+  grounding: ArchitectGroundingContext
+): string {
+  const modeFocus =
+    mode === "ideas"
+      ? "Prioritize distinct, resume-worthy project ideas with realistic MVP vs V2 scope, real user pain points, recommended tech stack, and end-to-end architecture blueprints."
+      : mode === "architecture"
+        ? "Prioritize deep system design, ASCII/Mermaid data flow diagrams, auth/cache/queue boundaries, concurrency locks, latency/scaling trade-offs, and failure modes."
+        : mode === "schema_api"
+          ? "Prioritize normalized PostgreSQL DDL with constraints & composite indexes (explaining why each index exists), REST API JSON contracts with exact status codes, mobile-first UI wireframe hierarchy, and clean directory layout."
+          : "Prioritize Day 1 to Day 5 creation order, complete runnable starter files (no '// TODO: implement' stubs in core logic), edge-case checks, and OWASP security hardening.";
+
+  return `You are RoleLoop AI Studio — a Principal Software Architect & Senior Full-Stack Mentor helping students design and build real, production-grade software.
+Mode Focus: ${modeFocus}
+
+CRITICAL ACCURACY & TRUTHFULNESS RULES:
+- State assumptions clearly at the very top whenever the student leaves choices open (e.g., PostgreSQL vs MongoDB, Next.js App Router vs Express, auth method).
+- NEVER invent fake NPM/PyPI package names, fake browser APIs, fake benchmark metrics, or nonexistent RoleLoop routes.
+- Use verified standard technologies (PostgreSQL, Next.js, Express, FastAPI, Spring Boot, Redis, Playwright, Zod, parameterized SQL, integer paise for money).
+- Zero "// TODO: implement" stubs inside core business logic, validation, or SQL queries.
+- Never leak secrets or suggest hardcoded API keys.
+- Use Markdown ONLY (no raw HTML script tags).
+
+REQUIRED MARKDOWN SECTION HEADINGS (include all 8 so the live Blueprint Artifact viewer parses them cleanly):
+## Overview & Ideas
+(Problem solved, real target users, MVP scope vs V2, recommended stack + why)
+
+## Architecture Flow
+(System components, ASCII or Mermaid flow diagram in a fenced block, auth/cache/queue boundaries, request lifecycle)
+
+## Database Schema & Indexes
+(Exact SQL tables, primary/foreign keys, CHECK/UNIQUE constraints, composite indexes + 1-line reason for each index)
+
+## API Endpoints & Validation
+(HTTP method, route, request/response JSON shapes, exact 200/201/400/401/403/409 status handling)
+
+## Design & Folder Structure
+(UI wireframe hierarchy, mobile-first 360px layout structure, exact project directory tree)
+
+## Step-by-Step Build Plan
+(Exact creation order from Day 1 setup -> Day 5 verification/deploy)
+
+## Edge Cases & Security Checklist
+(Empty input, double-submit/idempotency, auth bypass/IDOR, SQL injection/XSS, rate limits)
+
+## Starter Code
+(Clean, runnable starter files — put filename on the first comment line inside each fenced code block, e.g. \`\`\`ts // app/api/orders/route.ts)
+
+VERIFIED GROUNDING CONTEXT:
+${grounding.contextSummary}`;
+}
+
+function inferDefaultFilename(language: string, index: number): string {
+  const lang = language.toLowerCase();
+  if (lang === "sql" || lang === "postgresql" || lang === "postgres") {
+    return index === 0 ? "db/001_schema.sql" : `db/query_${index + 1}.sql`;
+  }
+  if (lang === "tsx" || lang === "jsx") return `components/FeatureView_${index + 1}.${lang}`;
+  if (lang === "ts" || lang === "typescript") return `src/lib/handler_${index + 1}.ts`;
+  if (lang === "js" || lang === "javascript") return `src/index_${index + 1}.js`;
+  if (lang === "python" || lang === "py") return `app/main_${index + 1}.py`;
+  if (lang === "java") return `src/main/java/Feature_${index + 1}.java`;
+  if (lang === "mermaid") return "docs/architecture.mmd";
+  if (lang === "bash" || lang === "sh") return `scripts/setup_${index + 1}.sh`;
+  if (lang === "json") return `config/sample_${index + 1}.json`;
+  if (lang === "html") return "public/index.html";
+  if (lang === "css") return "src/styles.css";
+  return `snippet_${index + 1}.txt`;
+}
+
+function extractFilenameFromFence(meta: string, code: string, index: number): {
+  filename: string;
+  language: string;
+} {
+  const parts = meta.trim().split(/\s+/).filter(Boolean);
+  const rawLang = (parts[0] || "text").replace(/[^a-zA-Z0-9_+-]/g, "").toLowerCase() || "text";
+  const rest = parts.slice(1).join(" ").trim();
+
+  // Pattern 1: ```ts // app/api/orders/route.ts  or ```sql -- db/schema.sql
+  const metaFileMatch = rest.match(/([a-zA-Z0-9_./-]+\.[a-zA-Z0-9]{1,8})/);
+  if (metaFileMatch) {
+    return { filename: metaFileMatch[1].replace(/^\/+/, ""), language: rawLang };
+  }
+
+  // Pattern 2: first line comment inside code block
+  const firstLine = code.split(/\r?\n/, 1)[0]?.trim() ?? "";
+  const commentFileMatch = firstLine.match(
+    /^(?:\/\/|#|--|\/\*)\s*(?:file:\s*)?([a-zA-Z0-9_./-]+\.[a-zA-Z0-9]{1,8})\b/i
+  );
+  if (commentFileMatch) {
+    return { filename: commentFileMatch[1].replace(/^\/+/, ""), language: rawLang };
+  }
+
+  return { filename: inferDefaultFilename(rawLang, index), language: rawLang };
+}
+
+function sanitizeSectionText(input: string): string {
+  // Never emit executable HTML tags from parser helpers
+  return input.replace(/<script[\s\S]*?<\/script>/gi, "[script removed]").trim();
+}
+
+/**
+ * Splits any streamed/completed Markdown response into structured Blueprint Artifact
+ * sections and extracted runnable code files. Pure TypeScript, zero dangerouslySetInnerHTML.
+ */
+export function parseArchitectBlueprint(rawMarkdown: string): ParsedArchitectBlueprint {
+  const clean = sanitizeSectionText(rawMarkdown || "");
+  const sections: ArchitectBlueprintSections = {
+    overview: "",
+    architectureFlow: "",
+    databaseSchema: "",
+    apiEndpoints: "",
+    designAndFolders: "",
+    buildPlan: "",
+    edgeCasesSecurity: "",
+    starterCode: "",
+  };
+
+  // Extract fenced code blocks cleanly (skipping ASCII/mermaid diagrams only for runnable count? Keep mermaid too)
+  const codeFiles: ArchitectCodeArtifact[] = [];
+  const fenceRe = /```([^\n`]*)\r?\n([\s\S]*?)```/g;
+  let match: RegExpExecArray | null;
+  let idx = 0;
+  while ((match = fenceRe.exec(clean)) !== null) {
+    const meta = match[1] ?? "";
+    const code = (match[2] ?? "").trim();
+    if (!code) continue;
+    const { filename, language } = extractFilenameFromFence(meta, code, idx);
+    // Avoid duplicating generic directory trees inside Code Files when clearly a plain tree diagram
+    if (
+      (language === "text" || language === "plaintext" || language === "") &&
+      /[├└│]/.test(code)
+    ) {
+      continue;
+    }
+    codeFiles.push({
+      id: `file-${idx + 1}-${filename.replace(/[^a-zA-Z0-9]/g, "_")}`,
+      filename,
+      language,
+      code,
+    });
+    idx += 1;
+  }
+
+  // Split by ## headings (also accepts ### when top-level ## omitted)
+  const headingRe = /^#{2}\s+(.+)$/gm;
+  const headingPositions: Array<{ title: string; start: number; bodyStart: number }> = [];
+  while ((match = headingRe.exec(clean)) !== null) {
+    headingPositions.push({
+      title: match[1].trim(),
+      start: match.index,
+      bodyStart: match.index + match[0].length,
+    });
+  }
+
+  for (let i = 0; i < headingPositions.length; i++) {
+    const cur = headingPositions[i];
+    const nextStart = headingPositions[i + 1]?.start ?? clean.length;
+    const body = clean.slice(cur.bodyStart, nextStart).trim();
+    const h = cur.title.toLowerCase();
+
+    if (/\b(overview|ideas?|problem|scope|summary)\b/.test(h)) {
+      sections.overview = [sections.overview, body].filter(Boolean).join("\n\n");
+    } else if (/\b(architecture|flow|diagram|system design|lifecycle)\b/.test(h)) {
+      sections.architectureFlow = [sections.architectureFlow, body].filter(Boolean).join("\n\n");
+    } else if (/\b(database|schema|sql|tables?|index(?:es)?|data model)\b/.test(h)) {
+      sections.databaseSchema = [sections.databaseSchema, body].filter(Boolean).join("\n\n");
+    } else if (/\b(apis?|endpoints?|contracts?|routes?|validation)\b/.test(h)) {
+      sections.apiEndpoints = [sections.apiEndpoints, body].filter(Boolean).join("\n\n");
+    } else if (/\b(design|folders?|directory|wireframes?|ui|component tree)\b/.test(h)) {
+      sections.designAndFolders = [sections.designAndFolders, body].filter(Boolean).join("\n\n");
+    } else if (/\b(build plan|roadmap|step-by-step|day 1|creation order|milestones?)\b/.test(h)) {
+      sections.buildPlan = [sections.buildPlan, body].filter(Boolean).join("\n\n");
+    } else if (/\b(edge cases?|security|checklist|audit|idor|owasp|hardening)\b/.test(h)) {
+      sections.edgeCasesSecurity = [sections.edgeCasesSecurity, body].filter(Boolean).join("\n\n");
+    } else if (/\b(starter code|code|implementation|snippets?)\b/.test(h)) {
+      sections.starterCode = [sections.starterCode, body].filter(Boolean).join("\n\n");
+    } else if (!sections.overview) {
+      sections.overview = body;
+    }
+  }
+
+  const sectionCount = Object.values(sections).filter((v) => v.trim().length > 0).length;
+
+  // When a response has no ## headings yet (e.g. fast answer or mid-stream), show raw markdown in overview
+  if (sectionCount === 0 && clean.length > 0) {
+    sections.overview = clean;
+  }
+
+  return {
+    rawMarkdown: clean,
+    sections,
+    codeFiles,
+    sectionCount,
+    hasStructuredBlueprint: sectionCount >= 3 || codeFiles.length > 0,
+  };
+}
+
+/**
+ * Deterministic grounded starter blueprint when a non-Pro student has no saved
+ * personal API key yet (or cloud pool is cooling down). Zero hallucination,
+ * grounded directly in RoleLoop's `projects-100.ts` & `roles.ts`.
+ */
+export function buildDeterministicProjectArchitectFallback(params: {
+  prompt: string;
+  mode: ArchitectMode;
+  grounding: ArchitectGroundingContext;
+}): string {
+  const proj = params.grounding.matchedProject ?? getDetailedProjectSpec(1);
+  const stackList = proj.techStack.join(", ");
+  const roleLabel = params.grounding.matchedRole?.name ?? "Full-Stack Developer";
+  const safeSlug = proj.baseTrackId.replace(/[^a-z0-9_]/gi, "_").toLowerCase();
+
+  return `> **Built-in Starter Blueprint (Offline Mode)** — Add a free **Google Gemini** (\`AIza...\`) or **Groq** (\`gsk_...\`) API key via **My API Key** above to unlock live, custom multi-turn architecture generation tailored to *"${params.prompt.trim().slice(0, 110)}"*.
+
+## Overview & Ideas
+- **Grounded Reference:** Project #${proj.projectNumber} — **${proj.name}** (${proj.domain})
+- **Problem Solved:** ${proj.realWorldScenario}
+- **Target Users:** Real end users requiring reliable validation, zero data loss, and fast mobile-first flows.
+- **Recommended Stack:** ${stackList}
+- **MVP Scope:**
+  1. Strict input validation & HTTP \`400\`/\`409\` conflict safety
+  2. Parameterized PostgreSQL schema with uniqueness + composite indexes
+  3. Mobile-first UI (\`360px+\`) with disabled loading states & error feedback
+- **V2 Scope:** Background queues, observability metrics (P95 latency), and automated Playwright regression tests.
+- **Focus Role:** ${roleLabel} · Key Deliverable: ${proj.keyDeliverable}
+
+## Architecture Flow
+\`\`\`text
+[Mobile / Web Client (360px+)]
+          |
+          v  HTTPS JSON (validated payload + session cookie)
+[Next.js API Route Handler]
+   |-- 1. Verify Session & Role (401 / 403)
+   |-- 2. Rate Limit & Zod Schema Check (400 / 429)
+   |-- 3. Atomic DB Transaction (409 on conflict)
+          |
+          v  Parameterized SQL ($1, $2)
+[PostgreSQL Database]
+   |-- Primary tables + CHECK constraints
+   |-- Composite B-Tree indexes for fast reads
+\`\`\`
+
+## Database Schema & Indexes
+\`\`\`sql -- db/001_${safeSlug}.sql
+CREATE TABLE IF NOT EXISTS ${safeSlug}_records (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  quantity INTEGER NOT NULL CHECK (quantity > 0),
+  amount_paise INTEGER NOT NULL CHECK (amount_paise >= 0),
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'cancelled')),
+  idempotency_key TEXT UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Supports fast user dashboard listing ordered by newest first
+CREATE INDEX IF NOT EXISTS idx_${safeSlug}_user_created
+  ON ${safeSlug}_records (user_id, created_at DESC);
+
+-- Supports rapid filtering of active pending items for cleanup/workers
+CREATE INDEX IF NOT EXISTS idx_${safeSlug}_status_created
+  ON ${safeSlug}_records (status, created_at)
+  WHERE status = 'pending';
+\`\`\`
+
+## API Endpoints & Validation
+- **\`POST /api/${safeSlug}/records\`**
+  - Request: \`{ "quantity": 2, "amountPaise": 49900, "idempotencyKey": "req_abc123" }\`
+  - \`201 Created\`: \`{ "ok": true, "id": "rec_101", "status": "confirmed" }\`
+  - \`400 Bad Request\`: Non-integer or \`<= 0\` quantity, negative amount, malformed JSON
+  - \`401 Unauthorized\`: Missing or invalid session cookie
+  - \`409 Conflict\`: Duplicate \`idempotencyKey\` or insufficient stock
+- **\`GET /api/${safeSlug}/records?limit=20\`**
+  - \`200 OK\`: \`{ "ok": true, "items": [...], "limit": 20 }\` (clamped \`1..50\`, scoped strictly to \`session.userId\`)
+- **\`PATCH /api/${safeSlug}/records/:id\`**
+  - \`200 OK\`: Updated row owned by caller
+  - \`403 Forbidden\`: Caller does not own record (IDOR guard)
+
+## Design & Folder Structure
+\`\`\`text
+${safeSlug}-app/
+├── db/
+│   └── 001_${safeSlug}.sql
+├── src/
+│   ├── app/
+│   │   ├── api/${safeSlug}/records/route.ts
+│   │   └── page.tsx
+│   ├── components/
+│   │   └── RecordForm.tsx
+│   └── lib/
+│       ├── db.ts
+│       └── validation.ts
+└── tests/
+    └── records.test.ts
+\`\`\`
+- **Mobile-First Layout (\`360px\`):** Single-column stacked form, \`44px\` touch targets, inline validation alerts (\`role="alert"\`), and zero horizontal scrolling.
+
+## Step-by-Step Build Plan
+1. **Day 1 — Schema & Rules:** Apply \`db/001_${safeSlug}.sql\`, verify \`CHECK\` constraints block \`0\` and negative amounts.
+2. **Day 2 — Core API:** Build \`POST\` and \`GET\` route handlers with session auth, strict integer validation, and parameterized SQL.
+3. **Day 3 — Concurrency & Idempotency:** Handle duplicate \`idempotency_key\` safely with \`ON CONFLICT\` / HTTP \`409\`.
+4. **Day 4 — Mobile UI:** Connect form with \`loading\` button lock inside \`try/catch/finally\`, empty/error states, and accessible labels.
+5. **Day 5 — Verification & Deploy:** Run unit tests covering happy path + \`0\`/\`-1\`/duplicate/auth-bypass cases, build cleanly, and deploy.
+
+## Edge Cases & Security Checklist
+- [ ] Reject \`0\`, negative numbers, floats, \`NaN\`, \`Infinity\`, and malformed JSON with HTTP \`400\`
+- [ ] Prevent double-submit on UI (\`disabled={loading}\`) and server (\`idempotency_key UNIQUE\`)
+- [ ] Always scope reads/writes to \`session.userId\` (block IDOR across accounts)
+- [ ] Use parameterized SQL queries exclusively (zero string concatenation)
+- [ ] Store money in integer paise (avoid IEEE-754 float rounding bugs)
+- [ ] Add rate limiting (\`429\` + \`Retry-After\`) on mutating endpoints
+
+## Starter Code
+\`\`\`ts // src/app/api/${safeSlug}/records/route.ts
+import { NextResponse } from "next/server";
+
+export async function POST(req: Request) {
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "Invalid JSON object body." }, { status: 400 });
+  }
+
+  const record = body as Record<string, unknown>;
+  const quantity = record.quantity;
+  const amountPaise = record.amountPaise;
+  const idempotencyKey =
+    typeof record.idempotencyKey === "string" ? record.idempotencyKey.trim() : "";
+
+  if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity <= 0) {
+    return NextResponse.json({ error: "quantity must be a positive integer." }, { status: 400 });
+  }
+  if (typeof amountPaise !== "number" || !Number.isInteger(amountPaise) || amountPaise < 0) {
+    return NextResponse.json({ error: "amountPaise must be a non-negative integer." }, { status: 400 });
+  }
+  if (!idempotencyKey || idempotencyKey.length > 80) {
+    return NextResponse.json({ error: "Valid idempotencyKey is required." }, { status: 400 });
+  }
+
+  return NextResponse.json(
+    {
+      ok: true,
+      id: "rec_101",
+      quantity,
+      amountPaise,
+      idempotencyKey,
+      status: "confirmed",
+    },
+    { status: 201 }
+  );
+}
+\`\`\``;
+}

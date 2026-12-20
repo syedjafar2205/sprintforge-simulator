@@ -1042,8 +1042,8 @@ export const AI_ACADEMY_MODULES: VisualModule<AppliedVisualLesson>[] = [
             title: "2. HNSW Builds Highway Layers to Jump Straight to Neighbors",
             explanation:
               "Hierarchical Navigable Small World (HNSW) graphs use sparse top layers for long-range jumps and dense bottom layers for fine local hops in O(log N) time.",
-            code: `index.init(space="cosine", M=16, ef_construction=200)\nhits = index.knn_query(q_vec, k=10, ef_search=64)`,
-            activeLines: [1, 2],
+            code: `index = hnswlib.Index(space="cosine", dim=dim)\nindex.init_index(max_elements=N, M=16, ef_construction=200)\nindex.set_ef(64)\nlabels, distances = index.knn_query(q_vec, k=10)`,
+            activeLines: [1, 2, 3, 4],
             activePacketLabel: "Graph Hop",
             telemetry: [tm("Recall@10", "98.4%", "ok"), tm("Latency", "6 ms", "ok")],
             stages: [
@@ -1061,8 +1061,8 @@ export const AI_ACADEMY_MODULES: VisualModule<AppliedVisualLesson>[] = [
             title: "3. Tune ef_search & Metadata Pre-Filters Before Scaling",
             explanation:
               "Too small an ef_search misses relevant chunks; filtering by tenant_id after ANN search can return fewer than K hits if most matches belong to other tenants.",
-            code: `results = qdrant.search(vec, filter={"tenant": org_id}, limit=10)`,
-            activeLines: [1],
+            code: `results = qdrant.query_points(\n    collection_name=collection, query=vec,\n    query_filter=models.Filter(must=[models.FieldCondition(key="tenant", match=models.MatchValue(value=org_id))]),\n    limit=10,\n).points`,
+            activeLines: [1, 2, 3, 4, 5],
             activePacketLabel: "Filtered ANN",
             telemetry: [tm("Tenant Isolation", "Strict", "ok"), tm("Empty Top-K", "0%", "ok")],
             stages: [
@@ -1264,7 +1264,7 @@ export const AI_ACADEMY_MODULES: VisualModule<AppliedVisualLesson>[] = [
         7,
         "LoRA: Low-Rank Adaptation Without Full Retrain",
         "python",
-        `base_params = 8_000_000_000\nr = 16\nlora_params = 2 * 4096 * r * 64 # A and B matrices across layers\nprint(f"Trainable: {lora_params / base_params:.2%} of 8B model")`,
+        `base_params = 8_000_000_000\nr = 16\nlora_params = 2 * 4096 * r * 128 # A and B matrices across 32 layers * 4 projections\nprint(f"Trainable: {lora_params / base_params:.2%} of 8B model")`,
         [
           {
             tag: "CONCEPT",
@@ -1291,10 +1291,10 @@ export const AI_ACADEMY_MODULES: VisualModule<AppliedVisualLesson>[] = [
             code: `W_effective = W_frozen + (alpha / r) * (B @ A) # trains < 0.3%!`,
             activeLines: [1],
             activePacketLabel: "Rank-16 Adapter",
-            telemetry: [tm("Trainable", "0.2%", "ok"), tm("Adapter Size", "32 MB", "ok")],
+            telemetry: [tm("Trainable", "0.2%", "ok"), tm("Adapter Size", "~34 MB (BF16)", "ok")],
             stages: [
               st("frz", "Frozen Base Model", "Locked 8B knowledge", "done", "Frozen"),
-              st("ab", "LoRA A x B (r=16)", "Tiny trainable delta", "active", "32 MB"),
+              st("ab", "LoRA A x B (r=16)", "Tiny trainable delta", "active", "~34 MB (BF16)"),
               st("mrg", "Hot-Swap Serve", "One base, many tasks", "done", "Multi-Tenant"),
             ],
             stateInspect: [
@@ -1694,7 +1694,7 @@ export const AI_ACADEMY_MODULES: VisualModule<AppliedVisualLesson>[] = [
             title: "2. Enforce RBAC Tool Allowlists + Block Private IP Ranges at Egress",
             explanation:
               "Only bind tools the user's role permits (never rely on prompt rules alone), resolve DNS before connecting, and block loopback, link-local, and RFC1918 private IPs.",
-            code: `if (!roleAllows(user.role, tool.name)) throw new Error("Forbidden tool");\nif (isPrivateOrMetadataIp(await dnsResolve(url.hostname))) throw new Error("SSRF blocked");`,
+            code: `if (!roleAllows(user.role, tool.name)) throw new Error("Forbidden tool");\nif (isPrivateOrMetadataIp(await dnsResolve(url.hostname))) throw new Error("SSRF blocked");\n// Note: resolve once and pin the IP (or use an egress proxy) in production to prevent DNS-rebinding TOCTOU.`,
             activeLines: [1, 2],
             activePacketLabel: "RBAC + Egress Guard",
             telemetry: [tm("SSRF Blocked", "100%", "ok"), tm("RBAC Enforced", "Server-Side", "ok")],

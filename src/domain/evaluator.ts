@@ -539,18 +539,26 @@ export function evaluateDailyTaskItem(params: {
 
   let sqlFailed = false;
   if (spec.inputMode === "sql" && !tooShort && !nonsenseReason) {
-    const sqlRes = executeSandboxSql(text);
-    if (!sqlRes.ok && sqlRes.error) {
-      const isMissingNonSeededTable =
-        MISSING_TABLE_ERROR_RE.test(sqlRes.error) && SQL_STATEMENT_RE.test(text);
-      if (isMissingNonSeededTable) {
-        suggestions.push(
-          `SQL structure parsed, though ${sqlRes.error} If this table belongs to your project schema, add a CREATE TABLE statement first or verify against seeded tables in DB Studio.`
-        );
-      } else {
-        sqlFailed = true;
-        errors.push(`SQL Execution Error: ${sqlRes.error}`);
-        suggestions.push("Fix the SQL syntax or table name and test in DB Studio (Company Tools -> DB Studio).");
+    // Allow data_eng Python/Java pipeline wrappers containing embedded SQL DDL/queries
+    const isWrappedCode =
+      params.roleId === "data_eng" &&
+      /(?:^\s*#\s|^\s*\/\/\s|\bimport\s+psycopg\b|\bPreparedStatement\b|\bString\s+ddl\s*=\s*""")/m.test(
+        text
+      );
+    if (!isWrappedCode) {
+      const sqlRes = executeSandboxSql(text);
+      if (!sqlRes.ok && sqlRes.error) {
+        const isMissingNonSeededTable =
+          MISSING_TABLE_ERROR_RE.test(sqlRes.error) && SQL_STATEMENT_RE.test(text);
+        if (isMissingNonSeededTable) {
+          suggestions.push(
+            `SQL structure parsed, though ${sqlRes.error} If this table belongs to your project schema, add a CREATE TABLE statement first or verify against seeded tables in DB Studio.`
+          );
+        } else {
+          sqlFailed = true;
+          errors.push(`SQL Execution Error: ${sqlRes.error}`);
+          suggestions.push("Fix the SQL syntax or table name and test in DB Studio (Company Tools -> DB Studio).");
+        }
       }
     }
   }

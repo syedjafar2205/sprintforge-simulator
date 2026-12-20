@@ -736,10 +736,10 @@ const GIT_TRACK: VisualTrack<AppliedVisualLesson> = {
             tag: "FLOW",
             title: "2. Delete Merged Branches Right After Merge",
             explanation: "Cleaning up merged branches keeps the repository branch list uncluttered so teammates only see active work in progress.",
-            code: `git checkout main && git pull\ngit branch -d feat/catalog-filter`,
+            code: `git checkout main && git pull\ngit branch -D feat/catalog-filter  # -D required after squash merge (-d works only for merge/FF)`,
             packet: "Synced Main + Clean Local Branch List ✓",
-            telemetry: [tm("Remote Branch", "Auto deleted"), tm("Local Cleanup", "git branch -d"), tm("Clutter", "Zero ✓")],
-            stages: [st("pl", "Pull main", "Gets merged feature", "done"), st("dl", "Delete -d", "Removes old branch", "active"), st("ok", "Ready Next Ticket", "Clean ✓", "done")],
+            telemetry: [tm("Remote Branch", "Auto deleted"), tm("Local Cleanup", "git branch -D"), tm("Clutter", "Zero ✓")],
+            stages: [st("pl", "Pull main", "Gets merged feature", "done"), st("dl", "Delete -D", "Removes squashed branch", "active"), st("ok", "Ready Next Ticket", "Clean ✓", "done")],
           },
           {
             tag: "WATCH OUT",
@@ -1060,7 +1060,7 @@ const QA_SECURITY_TRACK: VisualTrack<AppliedVisualLesson> = {
           {
             title: "1. E2E Tests Drive a Real Chromium Browser Across Full User Flows",
             explanation: "Unit tests verify pieces; Playwright E2E opens the real app, registers/logs in, submits work, clicks modals, and checks both laptop and 375px mobile layouts.",
-            code: `await page.getByLabel("Email").fill("riya@nit.edu");\nawait page.getByRole("button", { name: "Login" }).click();\nawait expect(page).toHaveURL(/\\/workspace|\\//);`,
+            code: `await page.getByLabel("Email").fill("riya@nit.edu");\nawait page.getByRole("button", { name: "Login" }).click();\nawait expect(page).toHaveURL(/\\/workspace(?:$|[/?#])/);`,
             packet: "Full Login -> UI -> API -> Reload Verified in Chromium ✓",
             telemetry: [tm("Browser", "Real Chromium"), tm("Flow", "Full Stack ✓"), tm("Confidence", "Highest")],
             stages: [st("ui", "Fill Form & Click", "Real User Steps", "done"), st("api", "Live Server", "Real Session Cookie", "active"), st("ok", "Verified Screen", "Pass ✓", "done")],

@@ -1196,7 +1196,8 @@ ciphers: ["TLS_AES_256_GCM_SHA384", "TLS_CHACHA20_POLY1305_SHA256"]`,
     extra = set(payload) - allowed
     if extra:
         return {"status": 422, "error": f"Unexpected fields: {sorted(extra)}"}
-    if not isinstance(payload.get("qty"), int) or payload["qty"] <= 0:
+    qty = payload.get("qty")
+    if isinstance(qty, bool) or not isinstance(qty, int) or qty <= 0:
         return {"status": 422, "error": "qty must be positive int"}
     return {"status": 201, "order": payload}
 
@@ -3184,7 +3185,9 @@ assert client.get("/orders/tenant_b_1", headers=user_a_hdr).status_code in (403,
           `import ipaddress
 def is_safe_webhook_ip(ip_str: str) -> bool:
     ip = ipaddress.ip_address(ip_str)
-    return not (ip.is_private or ip.is_loopback or ip.is_link_local)
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return ip.is_global and not ip.is_multicast
 
 print("Public IP 93.184.216.34:", is_safe_webhook_ip("93.184.216.34"))
 print("Metadata 169.254.169.254:", is_safe_webhook_ip("169.254.169.254"))`,
@@ -3230,11 +3233,14 @@ const safeHref = /^https?:\\/\\//i.test(userUrl) ? userUrl : "#";`,
                 "Required IMDSv2 (session token) on cloud VMs as defense-in-depth",
               ],
               notice: "Watch out for DNS rebinding (TOCTOU): connect directly to the validated resolved IP, not re-resolving the hostname!",
-              code: `# SSRF Defense: resolve DNS -> reject private/link-local IPs -> disable redirects!
-ip = ipaddress.ip_address(socket.gethostbyname(hostname))
-if ip.is_private or ip.is_loopback or ip.is_link_local:
-    raise HTTPException(400, "Disallowed internal target")`,
-              activeLines: [2, 3, 4],
+              code: `# SSRF Defense: resolve DNS -> reject non-global IPs -> disable redirects!
+for *_, sockaddr in socket.getaddrinfo(hostname, None):
+    ip = ipaddress.ip_address(sockaddr[0])
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    if not (ip.is_global and not ip.is_multicast):
+        raise HTTPException(400, "Disallowed internal target")`,
+              activeLines: [2, 3, 4, 5, 6, 7],
               packet: "SSRF IP Guard",
               telemetry: [
                 tm("Metadata Access", "Blocked", "ok"),
@@ -5133,7 +5139,7 @@ print(f"Sequential: {sum(jobs.values())}s | Parallel fan-out: {max(jobs.values()
               },
               code: `concurrency:
   group: ci-\${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: \${{ github.ref != 'refs/heads/main' }}
 jobs:
   typecheck: { runs-on: ubuntu-latest, steps: [...] }
   unit_test: { runs-on: ubuntu-latest, steps: [...] }
@@ -6387,8 +6393,12 @@ print("Developer Cloud Network Layout:", network_tiers)`,
               ],
               notice: "Never trust `X-Forwarded-For` blindly from untrusted clients—read the rightmost IP added by your own Load Balancer!",
               code: `# FastAPI / Uvicorn behind Cloud L7 Load Balancer:
-uvicorn.run(app, host="0.0.0.0", port=8080, timeout_keep_alive=65, proxy_headers=True)`,
-              activeLines: [2],
+uvicorn.run(
+    app, host="0.0.0.0", port=8080, timeout_keep_alive=65,
+    proxy_headers=True,
+    forwarded_allow_ips=os.environ["TRUSTED_PROXY_CIDRS"],  # exact LB subnet/IP, not "*"
+)`,
+              activeLines: [2, 3, 4, 5, 6],
               packet: "LB Keepalive 65s",
               telemetry: [
                 tm("502 Races", "0", "ok"),

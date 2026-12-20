@@ -417,7 +417,7 @@ ORDER BY total_spent DESC;`,
         tag: "WATCH OUT",
         title: "3. Watch Out: CTEs Exist Only for That Single Query",
         explanation:
-          "A CTE vanishes the moment the semicolon finishes—and referencing a slow unindexed CTE multiple times can recompute it if materialized settings aren't tuned.",
+          "A CTE vanishes the moment the semicolon finishes—and in PostgreSQL 12+, a non-recursive CTE referenced multiple times is materialized by default (computed once, not recomputed), though it acts as an optimization fence blocking predicate pushdown unless opted into NOT MATERIALIZED.",
         callout: "Need reuse across many queries? Promote the logic into a VIEW or temporary table.",
         sql: "-- Next statement cannot read paid_orders:\nSELECT * FROM paid_orders;",
         runsAs: ["STATEMENT ENDED", "CTE OUT OF SCOPE"],

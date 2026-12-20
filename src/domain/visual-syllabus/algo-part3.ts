@@ -198,7 +198,7 @@ else:
             readoutLabel: "Mid rounding",
             readoutValue: "hi=mid -> floor mid | lo=mid -> ceil (lo+hi+1)//2",
             javaCode: `// First True template: lo < hi, floor mid, hi = mid, lo = mid + 1
-// Last True template:  lo < hi, ceil (lo+hi+1)/2, lo = mid, hi = mid - 1`,
+// Last True template:  lo < hi, ceil lo + (hi - lo + 1) / 2, lo = mid, hi = mid - 1`,
             javaActiveLines: [1, 2],
             pythonCode: `# First True: mid = (lo + hi) // 2, hi = mid, lo = mid + 1
 # Last True:  mid = (lo + hi + 1) // 2, lo = mid, hi = mid - 1`,
@@ -522,7 +522,7 @@ def quickselect(a: list[int], k_idx: int) -> int:
     while lo <= hi:
         p = random.randint(lo, hi)
         a[p], a[hi] = a[hi], a[p]
-        pivot, i = a[hi], lo
+        pivot, i = a[hi], lo  # Use 3-way (Dutch National Flag) partition for duplicate-heavy inputs
         for j in range(lo, hi):
             if a[j] < pivot:
                 a[i], a[j] = a[j], a[i]
@@ -591,7 +591,7 @@ print("2nd smallest (idx 1):", quickselect([7, 10, 4, 3, 20, 15], 1))`,
             tag: "WATCH OUT",
             title: "Watch Out: Convert `k`-th LARGEST to `n - k` Index & Randomize Pivot",
             explanation:
-              "Problems often ask for the K-th LARGEST (1-based) rather than K-th smallest (0-based): pass target index `n - k`. And without random pivot, duplicates or sorted inputs regress to O(n²).",
+              "Problems often ask for the K-th LARGEST (1-based) rather than K-th smallest (0-based): pass target index `n - k`. A random pivot fixes sorted inputs, while 3-way (Dutch National Flag) partitioning is required for duplicate-heavy inputs to avoid O(n²).",
             readoutLabel: "Index conversion",
             readoutValue: "k-th largest (1-based) == index (n - k)",
             javaCode: `int targetIdx = nums.length - k; // 1st largest -> n - 1`,
@@ -656,7 +656,7 @@ for x in nums:
               "If keys are 32-bit integers (`k` huge!), run stable Counting Sort one base-10 or base-256 digit at a time from least-significant digit to most-significant: O(d × (n + b))!",
             readoutLabel: "Radix pass",
             readoutValue: "Sort by 1s digit, then 10s, then 100s",
-            javaCode: `for (int exp = 1; maxVal / exp > 0; exp *= 10) {
+            javaCode: `for (long exp = 1; maxVal / exp > 0; exp *= 10) {
   stableCountingSortByDigit(nums, exp);
 }`,
             javaActiveLines: [1, 2],
@@ -1822,8 +1822,9 @@ return dp[-1][-1]`,
             readoutLabel: "Obstacle rule",
             readoutValue: "If grid[0][1]==1 -> grid[0][2..C-1] also become 0!",
             javaCode: `if (grid[r][c] == 1) dp[r][c] = 0;
+else if (r == 0 && c == 0) dp[r][c] = 1;
 else dp[r][c] = (r > 0 ? dp[r-1][c] : 0) + (c > 0 ? dp[r][c-1] : 0);`,
-            javaActiveLines: [1, 2],
+            javaActiveLines: [1, 2, 3],
             pythonCode: `if grid[r][c] == 1: dp[r][c] = 0  # blocks downstream cells too!`,
             pythonActiveLines: [1],
             matrix: {
@@ -2655,17 +2656,26 @@ print(f"Checking 2^{len(nums)}={2**len(nums)} brute-force combos vs 2^50={2**50:
               "Class **P** problems (sorting, shortest path) solve in polynomial time `O(n^k)`. Class **NP** problems (3-SAT, Traveling Salesman, Subset Sum) can verify any proposed solution certificate in polynomial time—even if finding one takes exponential search!",
             readoutLabel: "At n = 10",
             readoutValue: "Verify O(n)=10 ops | Brute-force 2^10 = 1,024 ops",
-            javaCode: `// Checking a proposed Subset Sum certificate is O(n) -> NP!
-boolean verify(int[] cert, int target) {
-  int sum = 0;
-  for (int x : cert) sum += x;
+            javaCode: `// Checking a proposed Subset Sum certificate (with multiplicity) is O(n) -> NP!
+boolean verify(int[] nums, int target, int[] cert) {
+  Map<Integer, Integer> have = new HashMap<>();
+  for (int x : nums) have.merge(x, 1, Integer::sum);
+  long sum = 0;
+  for (int x : cert) {
+    int rem = have.getOrDefault(x, 0);
+    if (rem == 0) return false;
+    have.put(x, rem - 1);
+    sum += x;
+  }
   return sum == target; // polynomial check!
 }`,
-            javaActiveLines: [2, 4, 5],
-            pythonCode: `# Verifying a certificate takes O(n) -> NP!
-def verify(cert: list[int], target: int) -> bool:
-    return sum(cert) == target`,
-            pythonActiveLines: [2, 3],
+            javaActiveLines: [2, 7, 8, 12],
+            pythonCode: `from collections import Counter
+# Verifying a certificate (with multiplicity) takes O(n) -> NP!
+def verify(nums: list[int], target: int, cert: list[int]) -> bool:
+    need, have = Counter(cert), Counter(nums)
+    return sum(cert) == target and all(have[x] >= c for x, c in need.items())`,
+            pythonActiveLines: [3, 4, 5],
             bars: [
               { label: "Verify O(n)", value: 10, unitLabel: "10 ops", accent: "acid" },
               { label: "Solve P O(n²)", value: 100, unitLabel: "100 ops", accent: "cyan" },

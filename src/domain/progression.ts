@@ -8,6 +8,7 @@ import {
   buildExpectedResultExample,
   buildPlainEnglishTaskGuide,
   getDomainEntity,
+  getEntityFieldMeta,
   getLanguageStackLabel,
 } from "./expected-vault";
 import { getUserPlanStatus } from "./plans";
@@ -790,7 +791,7 @@ export function getProjectTrack(projectNumber: number) {
     projectNumber,
     displayName:
       projectNumber > 100
-        ? `AI Live #${projectNumber - 100} (${projectNumber}/125) · ${spec.name}`
+        ? `AI Live #${projectNumber - 100} (${projectNumber}/125) · ${spec.name.replace(/^AI Live #\d+:\s*/i, "")}`
         : `Project ${projectNumber}/100 · ${spec.name}`,
   };
 }
@@ -1032,7 +1033,7 @@ const ROLE_WORK_PLAYBOOK: Record<
     toolName: "Sprint Board & Copy Studio",
     plainActionVerb: "Write clear business rules & edge-case tables so developers never guess",
     negativeExample: "Rule: If cart quantity <= 0 or coupon expired, reject with clear message 'Coupon invalid' and never apply discount.",
-    verifyExample: "Checked BRD in Sprint Board against finance tax table: Expected 18% GST rounded to nearest paise -> Verified.",
+    verifyExample: "Checked BRD in Sprint Board against finance tax table: Expected 18% GST rounded to nearest paise, invalid/0 input rejected -> Verified.",
     starExample: "Situation: Devs were unsure how discount rules applied on invalid or 0-value inputs. Action: Wrote a clear decision table with 3 edge cases in Sprint Board. Result: Zero rework bugs during QA.",
     coreExampleFn: (focus, proj) =>
       `Business Rule for ${proj} (${focus}): 1) Actor: Logged-in user. 2) Happy Path: Valid input saves record cleanly. 3) Edge Rule: Missing/0 input blocks save with clear user message.`,
@@ -1149,7 +1150,7 @@ const ROLE_WORK_PLAYBOOK: Record<
     toolName: "Bug Monitor",
     plainActionVerb: "Watch live health metrics & stack traces after launch, fix crashes calmly, and prevent repeats",
     negativeExample: "When HTTP 5xx error spike > 1%, inspect Bug Monitor breadcrumbs/recent deploy first -> rollback or hotfix -> add alert rule.",
-    verifyExample: "Inspected Bug Monitor trace (`checkout.ts:28` null crash), verified hotfix stopped 500 errors, and marked incident Resolved.",
+    verifyExample: "Inspected Bug Monitor trace (`checkout.ts:28` null crash), verified /api/health & hotfix stopped 5xx errors, rollback plan ready, incident Resolved.",
     starExample: "Situation: Production 500 error spiked on empty coupon post-deploy. Action: Traced line in Bug Monitor, restored stability, added empty guard. Result: Latency stabilized and 0 repeat crashes.",
     coreExampleFn: (focus, proj) =>
       `SRE Runbook (${proj} · ${focus}): 1) Check /api/health & 5xx logs. 2) Read top Bug Monitor stack trace frame. 3) Mitigate/rollback first, then fix root cause.`,
@@ -1188,12 +1189,14 @@ function getLanguageAdaptedRoleContext(
 } {
   const meta = ROLE_WORK_PLAYBOOK[roleId];
   const e = getDomainEntity(projectNumber, trackName);
+  const fm = getEntityFieldMeta(e);
+  const colName = e.field.replace(/[A-Z]/g, (m) => `_${m.toLowerCase()}`);
   if (!preferredLanguage) {
     if (roleId === "auto_qa") {
       return {
         toolLabel: "PR Gate & JS/TS Playwright Suite",
         actionVerb: `write JS/TS Playwright automated checks for ${e.uiItem} and ${e.endpoint}`,
-        coreExample: `test("${e.shortName}: ${focus}", async ({ page }) => { await page.goto("http://localhost:3000"); await page.getByLabel("${e.field}").fill("0"); await page.getByRole("button", { name: /${e.uiItem}/i }).click(); await expect(page.getByRole("alert")).toBeVisible(); });`,
+        coreExample: `test("${e.shortName}: ${focus}", async ({ page }) => { await page.goto("http://localhost:3000"); await page.getByLabel("${e.field}").fill(${JSON.stringify(String(JSON.parse(fm.invalidJson)))}); await page.getByRole("button", { name: /${e.uiItem}/i }).click(); await expect(page.getByRole("alert")).toBeVisible(); });`,
         negativeExample: `Assert ${e.badValue} triggers HTTP 400 and visible [role="alert"] error on ${e.shortName}.`,
         verifyExample: `Ran JS/TS Playwright suite against ${e.endpoint}: happy + negative assertions green.`,
       };
@@ -1210,19 +1213,28 @@ function getLanguageAdaptedRoleContext(
 
   if (roleId === "backend") {
     if (preferredLanguage === "python") {
+      const needsMath = fm.fieldType === "float" || fm.fieldType === "temp_celsius";
       return {
         toolLabel: "API Sandbox (Python FastAPI + pytest)",
         actionVerb: `build Python FastAPI ${e.endpoint} handlers that validate ${e.field} (HTTP 400) and persist to ${e.table}`,
-        coreExample: `from pydantic import BaseModel\n\nclass RecordPayload(BaseModel):\n    ${e.field}: int\n\n@router.post("${e.endpoint}", status_code=201)\ndef create_record(payload: RecordPayload):\n    if payload.${e.field} <= 0:\n        raise HTTPException(status_code=400, detail="Invalid ${e.field}: blocked ${e.badValue}")\n    return {"ok": True, "table": "${e.table}"}  # ${e.shortName}: ${focus}`,
+        coreExample: `${needsMath ? "import math\n" : ""}from pydantic import BaseModel\n\nclass RecordPayload(BaseModel):\n    ${e.field}: ${fm.pyType}\n\n@router.post("${e.endpoint}", status_code=201)\ndef create_record(payload: RecordPayload):\n    if ${fm.pyGuard(`payload.${e.field}`)}:\n        raise HTTPException(status_code=400, detail="Invalid ${e.field}: blocked ${e.badValue} (${fm.badLabel})")\n    return {"ok": True, "table": "${e.table}"}  # ${e.shortName}: ${focus}`,
         negativeExample: `Reject ${e.badValue} via Pydantic / HTTPException(status_code=400) before touching ${e.table}.`,
         verifyExample: `Ran pytest -q and tested ${e.endpoint} 201 + ${e.shortBad} (400) + unknown ID (404).`,
       };
     }
     if (preferredLanguage === "java") {
+      const javaInvalidGuard =
+        fm.fieldType === "string"
+          ? `req.${e.field}() == null || req.${e.field}().isBlank()`
+          : fm.fieldType === "temp_celsius"
+            ? `!Double.isFinite(req.${e.field}()) || req.${e.field}() < -50 || req.${e.field}() > 100`
+            : fm.fieldType === "float"
+              ? `!Double.isFinite(req.${e.field}()) || req.${e.field}() < 0 || req.${e.field}() > 1`
+              : `req.${e.field}() <= 0`;
       return {
         toolLabel: "API Sandbox (Java Spring Boot + JUnit 5)",
         actionVerb: `build Java Spring Boot @RestController for ${e.endpoint} with ResponseEntity 400 guards`,
-        coreExample: `@PostMapping("${e.endpoint}")\npublic ResponseEntity<?> create(@RequestBody FeatureReq req) {\n  if (req.val() <= 0) return ResponseEntity.status(400).body(Map.of("error", "Invalid ${e.field}: ${e.badValue}"));\n  return ResponseEntity.status(201).body(Map.of("ok", true, "table", "${e.table}")); // ${e.shortName}: ${focus}\n}`,
+        coreExample: `@PostMapping("${e.endpoint}")\npublic ResponseEntity<?> create(@RequestBody FeatureReq req) {\n  if (${javaInvalidGuard}) return ResponseEntity.status(400).body(Map.of("error", "Invalid ${e.field}: ${e.badValue} (${fm.badLabel})"));\n  return ResponseEntity.status(201).body(Map.of("ok", true, "table", "${e.table}")); // ${e.shortName}: ${focus}\n}`,
         negativeExample: `Return ResponseEntity.status(400) for ${e.badValue}; use parameterized JDBC/JPA on ${e.table}.`,
         verifyExample: `Ran mvn test (JUnit 5) and verified ${e.endpoint} 201 Created, 400 Bad Request, and 404.`,
       };
@@ -1234,16 +1246,17 @@ function getLanguageAdaptedRoleContext(
       return {
         toolLabel: "PR Gate & Python Playwright + pytest Suite",
         actionVerb: `write automated Python + Playwright QA assertions for ${e.endpoint} and ${e.uiItem} (zero app implementation)`,
-        coreExample: `import pytest\nfrom playwright.sync_api import sync_playwright, expect\n\n@pytest.mark.e2e\ndef test_${e.table}_invalid_shows_alert():\n    with sync_playwright() as p:\n        browser = p.chromium.launch()\n        try:\n            page = browser.new_page()\n            page.goto("http://localhost:3000")\n            res = page.request.post("http://localhost:3000${e.endpoint}", data={"${e.field}": 0})\n            assert res.status == 400\n            page.get_by_role("button", name="${e.uiItem}").click()\n            expect(page.get_by_role("alert")).to_be_visible()  # ${e.shortName}: ${focus}\n        finally:\n            browser.close()`,
+        coreExample: `import pytest\nfrom playwright.sync_api import sync_playwright, expect\n\n@pytest.mark.e2e\ndef test_${e.table}_invalid_shows_alert():\n    with sync_playwright() as p:\n        browser = p.chromium.launch()\n        try:\n            page = browser.new_page()\n            page.goto("http://localhost:3000")\n            res = page.request.post("http://localhost:3000${e.endpoint}", data={"${e.field}": ${fm.invalidJson}})\n            assert res.status == 400\n            page.get_by_role("button", name="${e.uiItem}").click()\n            expect(page.get_by_role("alert")).to_be_visible()  # ${e.shortName}: ${focus}\n        finally:\n            browser.close()`,
         negativeExample: `In Python Playwright + pytest: assert BOTH happy-path 200/201 AND that ${e.badValue} triggers HTTP 400 + visible [role='alert'].`,
-        verifyExample: `Ran pytest -v (Python Playwright) in CI: ${e.uiItem} & ${e.endpoint} assertions green.`,
+        verifyExample: `Ran pytest -v (Python Playwright) in CI: ${e.uiItem} & ${e.endpoint} expected 200 + negative 400 assertions green.`,
       };
     }
     if (preferredLanguage === "java") {
+      const invalidLit = JSON.stringify(String(JSON.parse(fm.invalidJson)));
       return {
         toolLabel: "PR Gate & Java Selenium + TestNG Suite",
         actionVerb: `write automated Java + Selenium WebDriver QA assertions for ${e.uiItem} and ${e.endpoint} (zero app implementation)`,
-        coreExample: `@Test\npublic void verifyErrorOnInvalidInput() {\n  WebDriver driver = new ChromeDriver();\n  try {\n    driver.get("http://localhost:3000");\n    driver.findElement(By.cssSelector("input")).sendKeys("0");\n    driver.findElement(By.cssSelector("button")).click();\n    String alertText = new WebDriverWait(driver, Duration.ofSeconds(5)).until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[role='alert']"))).getText();\n    Assert.assertEquals(alertText.isEmpty(), false); // ${e.shortName}: ${focus}\n  } finally {\n    driver.quit();\n  }\n}`,
+        coreExample: `@Test\npublic void verifyErrorOnInvalidInput() {\n  WebDriver driver = new ChromeDriver();\n  try {\n    driver.get("http://localhost:3000");\n    driver.findElement(By.cssSelector("input")).sendKeys(${invalidLit});\n    driver.findElement(By.cssSelector("button")).click();\n    String alertText = new WebDriverWait(driver, Duration.ofSeconds(5)).until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector("[role='alert']"))).getText();\n    Assert.assertEquals(alertText.isEmpty(), false); // ${e.shortName}: ${focus}\n  } finally {\n    driver.quit();\n  }\n}`,
         negativeExample: `In Java Selenium + TestNG: assert happy path AND assert visible error alert via WebDriverWait for ${e.badValue}.`,
         verifyExample: `Ran mvn test (Java Selenium + TestNG): ${e.uiItem} positive & negative QA checks green.`,
       };
@@ -1251,7 +1264,7 @@ function getLanguageAdaptedRoleContext(
     return {
       toolLabel: "PR Gate & JS/TS Playwright Suite",
       actionVerb: `write automated JS/TS Playwright QA assertions for ${e.uiItem} and ${e.endpoint}`,
-      coreExample: `test("${e.shortName}: ${focus}", async ({ page }) => {\n  await page.goto("http://localhost:3000");\n  await page.getByLabel("${e.field}").fill("0");\n  await page.getByRole("button", { name: /${e.uiItem}/i }).click();\n  await expect(page.getByRole("alert")).toBeVisible();\n});`,
+      coreExample: `test("${e.shortName}: ${focus}", async ({ page }) => {\n  await page.goto("http://localhost:3000");\n  await page.getByLabel("${e.field}").fill(${JSON.stringify(String(JSON.parse(fm.invalidJson)))});\n  await page.getByRole("button", { name: /${e.uiItem}/i }).click();\n  await expect(page.getByRole("alert")).toBeVisible();\n});`,
       negativeExample: `In JS/TS Playwright: assert BOTH valid ${e.endpoint} flow AND visible [role="alert"] on ${e.badValue}.`,
       verifyExample: `Ran npx playwright test: ${e.uiItem} happy & negative assertions green.`,
     };
@@ -1262,16 +1275,16 @@ function getLanguageAdaptedRoleContext(
       return {
         toolLabel: "SQL Lab & Python Data Pipeline",
         actionVerb: `write Python data validation pipelines + PostgreSQL DDL/indexes for ${e.table}`,
-        coreExample: `CREATE TABLE IF NOT EXISTS ${e.table} (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, ${e.field} INT CHECK (${e.field} > 0)); -- Python psycopg: ${e.shortName} (${focus})`,
+        coreExample: `CREATE TABLE IF NOT EXISTS ${e.table} (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, ${colName} ${fm.sqlType} NOT NULL ${fm.sqlCheck(colName)}); -- Python psycopg: ${e.shortName} (${focus})`,
         negativeExample: `Quarantine null or ${e.shortBad} rows in Python before parameterized %s PostgreSQL insert into ${e.table}.`,
-        verifyExample: `Verified Python pipeline ingestion + SQL EXPLAIN ANALYZE Index Scan on ${e.table} (1.5ms).`,
+        verifyExample: `Verified Python pipeline + SELECT/CREATE INDEX + SQL EXPLAIN ANALYZE Index Scan on ${e.table} (1.5ms).`,
       };
     }
     if (preferredLanguage === "java") {
       return {
         toolLabel: "SQL Lab & Java JDBC Pipeline",
         actionVerb: `write Java JDBC PreparedStatement pipelines + PostgreSQL constraints on ${e.table}`,
-        coreExample: `CREATE TABLE IF NOT EXISTS ${e.table} (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, ${e.field} INT CHECK (${e.field} > 0)); -- Java JDBC: ${e.shortName} (${focus})`,
+        coreExample: `CREATE TABLE IF NOT EXISTS ${e.table} (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, ${colName} ${fm.sqlType} NOT NULL ${fm.sqlCheck(colName)}); -- Java JDBC: ${e.shortName} (${focus})`,
         negativeExample: `Use JDBC PreparedStatement (?) + SQL CHECK constraints on ${e.table} to block ${e.badValue}.`,
         verifyExample: `Executed DDL + Java JDBC batch check + EXPLAIN ANALYZE on ${e.table}.`,
       };
@@ -1780,7 +1793,8 @@ export function getCurrentCalendarDay(
 
 export function hydrateDailyTaskForDisplay(
   t: DailyTask,
-  preferredLanguage?: PreferredProjectLanguage
+  preferredLanguage?: PreferredProjectLanguage,
+  isExpress?: boolean
 ): DailyTask {
   if (t.isWeekend) return t;
   const track = getProjectTrack(t.projectNumber);
@@ -1825,8 +1839,8 @@ export function hydrateDailyTaskForDisplay(
     ...t,
     title: rich.title,
     description:
-      t.projectNumber <= FOUNDATION_EXPRESS_PROJECTS
-        ? `${track.name} · 5-Day Express (Project ${t.projectNumber}/${FOUNDATION_EXPRESS_PROJECTS}) · Role: ${roleDef.name}${preferredLanguage ? ` · ${getRoleAwareStackLabel(t.roleId, preferredLanguage)}` : ""}.`
+      (isExpress ?? t.projectNumber <= FOUNDATION_EXPRESS_PROJECTS)
+        ? `${track.name} · 5-Day Express (Project ${t.projectNumber}/${t.projectNumber <= FOUNDATION_EXPRESS_PROJECTS ? FOUNDATION_EXPRESS_PROJECTS : MAX_PROJECTS}) · Role: ${roleDef.name}${preferredLanguage ? ` · ${getRoleAwareStackLabel(t.roleId, preferredLanguage)}` : ""}.`
         : `${track.name} · Sprint ${t.sprintNumber}/5 (${track.difficulty}) · Role: ${roleDef.name}${preferredLanguage ? ` · ${getRoleAwareStackLabel(t.roleId, preferredLanguage)}` : ""}.`,
     coreLearning: rich.coreLearning,
     plainEnglishSummary: rich.plainEnglishSummary,
@@ -1851,7 +1865,7 @@ export function getVisibleDailyState(
   const expressMode = isExpressProgress(progress);
   const currentCalendarDay = getCurrentCalendarDay(progress, todayIsoDate);
   const hydratedTasks = progress.tasks.map((t) =>
-    hydrateDailyTaskForDisplay(t, progress.preferredLanguage)
+    hydrateDailyTaskForDisplay(t, progress.preferredLanguage, expressMode)
   );
   const workingTasks = hydratedTasks.filter((t) => !t.isWeekend);
 

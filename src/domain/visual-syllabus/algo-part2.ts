@@ -118,13 +118,13 @@ s2 = 8 % 4  # 0 -> collision!`,
             tag: "STEP",
             title: "Separate Chaining vs Open Addressing",
             explanation:
-              "Separate chaining (Java HashMap) stores a linked list/tree inside slot 0: `[4 -> 8]`. Open addressing (Python dict) probes the next free slot `(slot + step) % cap`.",
+              "Separate chaining (Java HashMap) stores a linked list/tree inside slot 0: `[4 -> 8]`. Open addressing probes another slot (simple linear probing checks `(slot + step) % cap`; Python dict uses perturbed probing).",
             readoutLabel: "Bucket layout",
             readoutValue: "Chaining: slot 0 -> [4, 8, 12]",
-            javaCode: `// Java HashMap uses chaining (linked list -> Red-Black tree at >= 8 nodes):
+            javaCode: `// Java HashMap uses chaining (linked list -> Red-Black tree at >= 8 nodes AND table capacity >= 64; otherwise resizes):
 buckets[slot].add(new Entry(key, val));`,
             javaActiveLines: [2],
-            pythonCode: `# Open addressing probe (Python dict style):
+            pythonCode: `# Simple linear probing (Python dict uses perturbed probing):
 while table[slot] is not None and table[slot][0] != key:
     slot = (slot + 1) % cap`,
             pythonActiveLines: [2, 3],
@@ -1746,11 +1746,11 @@ if len(hi) > len(lo):
             tag: "WATCH OUT",
             title: "Watch Out: Integer Division `(a + b) / 2` Drops `.5` in Java",
             explanation:
-              "When total count is even, `(3 + 4) / 2` evaluates to `3` in Java int math! Always divide by `2.0` (and guard overflow with `lo.peek() + (hi.peek() - lo.peek()) / 2.0`).",
+              "When total count is even, `(3 + 4) / 2` evaluates to `3` in Java int math! Always divide by `2.0` (and guard overflow with `((long) lo.peek() + hi.peek()) / 2.0`).",
             readoutLabel: "Float division",
             readoutValue: "Divide by 2.0 -> 3.5 instead of 3",
             javaCode: `// Use 2.0, NOT 2!
-return (lo.peek() + hi.peek()) / 2.0;`,
+return ((long) lo.peek() + hi.peek()) / 2.0;`,
             javaActiveLines: [2],
             pythonCode: `# In Python 3, single / always produces float:
 return (-lo[0] + hi[0]) / 2.0`,
@@ -2873,7 +2873,8 @@ n = len(dist)
 for k in range(n):
     for i in range(n):
         for j in range(n):
-            dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])
+            if dist[i][k] < INF and dist[k][j] < INF:
+                dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])
 for r in dist:
     print(r)`,
         steps: [
@@ -2887,16 +2888,19 @@ for r in dist:
             javaCode: `for (int k = 0; k < n; k++) {
   for (int i = 0; i < n; i++) {
     for (int j = 0; j < n; j++) {
-      dist[i][j] = Math.min(dist[i][j], dist[i][k] + dist[k][j]);
+      if (dist[i][k] < INF && dist[k][j] < INF) {
+        dist[i][j] = Math.min(dist[i][j], dist[i][k] + dist[k][j]);
+      }
     }
   }
 }`,
-            javaActiveLines: [1, 4],
+            javaActiveLines: [1, 4, 5],
             pythonCode: `for k in range(n):
     for i in range(n):
         for j in range(n):
-            dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])`,
-            pythonActiveLines: [1, 4],
+            if dist[i][k] < INF and dist[k][j] < INF:
+                dist[i][j] = min(dist[i][j], dist[i][k] + dist[k][j])`,
+            pythonActiveLines: [1, 4, 5],
             graphNodes: [
               { id: "0", x: 22, y: 25, dist: "i", state: "visited" },
               { id: "1", x: 50, y: 76, dist: "k (via)", state: "active" },

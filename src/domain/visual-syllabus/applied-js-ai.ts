@@ -2163,7 +2163,7 @@ const ThemeContext = createContext("light");`,
                 "Passing a fresh `{ user, logout }` object literal on every parent render tricks React into thinking the Context changed every time! Memoize it with `useMemo` and guard missing providers clearly.",
               notice:
                 "Adding a helpful error inside `useAuth()` ('Must use inside AuthProvider') saves teammates 20 minutes of debugging `undefined`.",
-              code: `const value = useMemo(() => ({ user, signOut }), [user]);
+              code: `const value = useMemo(() => ({ user, signOut }), [user, signOut]); // signOut stabilized via useCallback
 return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;`,
               activeLines: [1, 2],
               activePacketLabel: "Memoized Context Value -> Zero Needless Child Updates ✓",
@@ -2208,10 +2208,17 @@ safeFetchSearch("sql index", false).then((r) => console.log("Latest request:", r
               code: `useEffect(() => {
   const controller = new AbortController();
   fetch(\`/api/tasks?day=\${day}\`, { signal: controller.signal })
-    .then((r) => r.json()).then(setTask);
+    .then((r) => {
+      if (!r.ok) throw new Error(\`HTTP \${r.status}\`);
+      return r.json();
+    })
+    .then(setTask)
+    .catch((err) => {
+      if (err?.name !== "AbortError") setError(err.message);
+    });
   return () => controller.abort();
 }, [day]);`,
-              activeLines: [2, 3, 5],
+              activeLines: [2, 3, 5, 10, 12],
               activePacketLabel: "Abort Outdated Request -> Screen Always Shows Selected Day ✓",
               telemetry: [
                 tm("Stale Overwrite", "0% (Cancelled)", "ok"),
@@ -2258,7 +2265,7 @@ return <TaskList items={items} />;`,
             }),
             aStep({
               tag: "WATCH OUT",
-              title: "3. Watch Out: Set Safe Timeouts & Don't Ignore AbortError in catch()",
+              title: "3. Watch Out: Set Safe Timeouts & Ignore AbortError in catch()",
               explanation:
                 "When `controller.abort()` cancels an old fetch intentionally, JavaScript throws `AbortError`. Check `if (err.name === 'AbortError') return;` so you don't flash a fake red error banner!",
               notice:
@@ -3427,9 +3434,10 @@ pr_auc = average_precision_score(y_val, val_probs)  # Honest on rare positives!`
                 "Tree ensembles and SVMs often push probabilities awkwardly away from 0 and 1. Fit `CalibratedClassifierCV` on validation predictions when `prob = 0.80` must literally mean '80% chance true'!",
               notice:
                 "Check calibration via Brier score and reliability curves before turning probabilities into automated financial risk decisions.",
-              code: `calibrated = CalibratedClassifierCV(rf, method="isotonic", cv="prefit")
+              code: `from sklearn.frozen import FrozenEstimator
+calibrated = CalibratedClassifierCV(FrozenEstimator(rf), method="isotonic")
 calibrated.fit(X_val, y_val)`,
-              activeLines: [1, 2],
+              activeLines: [2, 3],
               activePacketLabel: "Isotonic Calibration Aligns Predicted Probs to True Rates ✓",
               telemetry: [
                 tm("Calibration", "Isotonic Fit", "ok"),
@@ -4458,7 +4466,7 @@ score = float(np.dot(q_norm, doc_norm))`,
               notice:
                 "Also remember embeddings struggle with exact SKUs, error codes (`ERR_409`), and numbers—pair them with keyword search (Hybrid RAG)!",
               code: `# Store model tag alongside every vector table row:
-# { chunk_id, embedding_vec, embed_model: "text-embedding-3-small-v1" }`,
+# { chunk_id, embedding_vec, embed_model: "text-embedding-3-small" }`,
               activeLines: [2],
               activePacketLabel: "Pin embed_model Version Across Index + Query ✓",
               telemetry: [
@@ -5787,7 +5795,7 @@ if (cached) return JSON.parse(cached); // 1ms, $0.00!`,
                 "If one AI provider has a 5-minute outage or hits rate limits, automatically fail over to your secondary model/rule evaluator, and enforce per-student daily caps so one script loop can't drain your API budget.",
               notice:
                 "Rate-limiting + automatic fallback turn unpredictable external AI outages into invisible hiccups for students.",
-              code: `if (!checkUserDailyQuota(userId, maxRequests=50)) return 429;
+              code: `if (!checkUserDailyQuota(userId, 50)) return 429;
 return await tryPrimaryOrFallbackModel(prompt);`,
               activeLines: [1, 2],
               activePacketLabel: "Per-User Quota + Fallback Provider -> Budget & Uptime Protected ✓",

@@ -631,7 +631,7 @@ while l < r:
             tag: "NARROW",
             title: "Discard Impossible Pairs in One Step",
             explanation:
-              "Since 1 + 11 > 10 and 1 is already the smallest element, 11 cannot pair with anything to make 10. Move r left to 8 (1 + 8 = 9 < 10), then move l right to 3 -> 3 + 8 = 11 -> move r to 6 -> 4 + 6 = 10!",
+              "Since 1 + 11 > 10 and 1 is already the smallest element, 11 cannot pair with anything to make 10. Move r left to 8 (1 + 8 = 9 < 10), then move l right to 3 (3 + 8 = 11 > 10), move r to 6 (3 + 6 = 9 < 10), then move l right to 4 -> 4 + 6 = 10!",
             readoutLabel: "Matched pair",
             readoutValue: "nums[2]=4 + nums[3]=6 = 10",
             javaCode: `if (sum == target) return new int[]{l, r}; // [2, 3]
@@ -2405,7 +2405,7 @@ print("Next greater:", next_greater([2, 1, 5, 3, 6]))`,
         steps: [
           {
             tag: "CONCEPT",
-            title: "Keep Stack Values Strictly Decreasing Waiting for a Larger Element",
+            title: "Keep Stack Values Non-Increasing Waiting for a Larger Element",
             explanation:
               "For 'Next Greater Element' on [2, 1, 5, 3, 6], push indices 0 (val 2) and 1 (val 1). Neither has seen a taller element yet.",
             readoutLabel: "Waiting stack",

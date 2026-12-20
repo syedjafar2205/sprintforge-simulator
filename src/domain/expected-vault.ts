@@ -1150,11 +1150,9 @@ export function getHiddenExpectedSpec(
     taskSlot === 4
       ? "notes"
       : taskSlot === 2
-        ? roleId === "data_eng"
-          ? "sql"
-          : roleId === "manual_qa"
-            ? "test_cases"
-            : "notes"
+        ? roleId === "manual_qa"
+          ? "test_cases"
+          : "notes"
         : taskSlot === 3
           ? roleId === "manual_qa" || roleId === "auto_qa"
             ? "test_cases"

@@ -1,4 +1,4 @@
-import { getDomainEntity } from "./expected-vault";
+import { getDomainEntity, getEntityFieldMeta } from "./expected-vault";
 import { ROLE_CATALOG } from "./roles";
 import type { PreferredProjectLanguage, RoleId } from "./types";
 
@@ -35,6 +35,7 @@ function buildBackendChallenges(
   const endpoint = entity.endpoint;
   const field = entity.field;
   const table = entity.table;
+  const fm = getEntityFieldMeta(entity);
 
   if (lang === "python") {
     return [
@@ -46,20 +47,24 @@ function buildBackendChallenges(
         lines: [
           `@router.post("${endpoint}")`,
           `def create_record(payload: RecordIn, db: Session = Depends(get_db)):`,
-          `    total = payload.${field} / payload.batch_count`,
-          `    if total < 0:`,
+          `    ${fm.fieldType === "string" ? `item_ref = payload.${field}  # check blank/empty before query` : `total = payload.${field} / payload.batch_count`}`,
+          `    ${fm.fieldType === "string" ? `if len(payload.batch_id) == 0:` : `if payload.batch_count == 0:`}`,
           `        raise HTTPException(status_code=400, detail="Invalid input")`,
-          `    return repo.save(db, total=total)`,
+          `    return repo.save(db, value=${fm.fieldType === "string" ? "item_ref" : "total"})`,
         ],
         bugLineNumber: 3,
         options: [
-          `Dividing by payload.batch_count before checking <= 0 triggers a 500 ZeroDivisionError`,
+          fm.fieldType === "string"
+            ? `Missing strip()/empty guard on payload.${field} lets blank strings save directly to the database`
+            : `Dividing by payload.batch_count before checking <= 0 triggers a 500 ZeroDivisionError`,
           `The @router.post decorator should be @router.get for database writes`,
           `HTTPException 400 cannot be raised inside a FastAPI route handler`,
         ],
         correctOptionIndex: 0,
         seniorExplanation:
-          "Always guard against zero or negative denominators before dividing so invalid payloads return 400 instead of a 500 crash.",
+          fm.fieldType === "string"
+            ? `Always validate string inputs with non-empty/stripped guards (${fm.badLabel}) so bad payloads return 400 instead of persisting garbage.`
+            : "Always guard against zero or negative denominators before dividing so invalid payloads return 400 instead of a 500 crash.",
       },
       {
         idSuffix: "be-py-sqli",
@@ -127,13 +132,13 @@ function buildBackendChallenges(
         ],
         bugLineNumber: 3,
         options: [
-          `Only checking == null allows 0 or negative values through to applyCharge`,
+          `Only checking == null allows invalid ${field} (${fm.badLabel}) through to applyCharge`,
           `@PostMapping cannot accept a @RequestBody DTO in Spring Boot`,
           `ResponseEntity.badRequest() returns HTTP 500 instead of HTTP 400`,
         ],
         correctOptionIndex: 0,
         seniorExplanation:
-          "Null-checking alone lets zero and negative numbers slip past validation; reject values <= 0 with 400 Bad Request.",
+          `Null-checking alone lets invalid values (${fm.badLabel}) slip past validation; reject invalid payloads with 400 Bad Request.`,
       },
       {
         idSuffix: "be-java-sqli",
@@ -191,7 +196,7 @@ function buildBackendChallenges(
         filePath: "db/procedures/update_entry.sql",
         lines: [
           `BEGIN;`,
-          `UPDATE ${table} SET status = 'CONFIRMED' WHERE id = $1 AND ${field} > 0;`,
+          `UPDATE ${table} SET status = 'CONFIRMED' WHERE id = $1 AND ${fm.sqlValidWhere(field)};`,
           `INSERT INTO audit_events (entity_id, action) VALUES ($1, 'CONFIRMED');`,
           `-- Error path skipped`,
           `SELECT id, status FROM ${table} WHERE id = $1;`,
@@ -215,14 +220,14 @@ function buildBackendChallenges(
           `SELECT id, ${field}`,
           `FROM ${table}`,
           `WHERE processed_at = NULL`,
-          `  AND ${field} > 0`,
+          `  AND ${fm.sqlValidWhere(field)}`,
           `LIMIT 50;`,
         ],
         bugLineNumber: 3,
         options: [
           `Comparing = NULL always evaluates to UNKNOWN in SQL instead of using IS NULL`,
           `LIMIT 50 deletes rows older than 50 days`,
-          `AND ${field} > 0 must appear before SELECT`,
+          `AND ${fm.sqlValidWhere(field)} must appear before SELECT`,
         ],
         correctOptionIndex: 0,
         seniorExplanation:
@@ -238,23 +243,35 @@ function buildBackendChallenges(
       stackLabel: "TypeScript · Next API",
       prTitle: `Guard ${field} input on ${endpoint}`,
       filePath: "src/app/api/service/route.ts",
-      lines: [
-        `export async function POST(req: Request) {`,
-        `  const val = Number((await req.json()).${field});`,
-        `  if (Number.isNaN(val)) return Response.json({ error: "Bad" }, { status: 400 });`,
-        `  const ratio = 1000 / val;`,
-        `  return Response.json({ ratio });`,
-        `}`,
-      ],
+      lines:
+        fm.fieldType === "string"
+          ? [
+              `export async function POST(req: Request) {`,
+              `  const val = String((await req.json()).${field} ?? "");`,
+              `  if (!val) return Response.json({ error: "Bad" }, { status: 400 });`,
+              `  return Response.json({ saved: val.trim() });`,
+              `}`,
+            ]
+          : [
+              `export async function POST(req: Request) {`,
+              `  const val = Number((await req.json()).${field});`,
+              `  if (Number.isNaN(val)) return Response.json({ error: "Bad" }, { status: 400 });`,
+              `  return Response.json({ ok: true, ${field}: val });`,
+              `}`,
+            ],
       bugLineNumber: 3,
       options: [
-        `Number.isNaN(val) misses val <= 0, letting 0 or negative inputs slip through`,
+        fm.fieldType === "string"
+          ? `Checking !val misses whitespace-only strings ("   "); trim and check bounds before saving`
+          : `Number.isNaN(val) misses invalid range/non-finite values (${fm.badLabel}), letting bad inputs slip through`,
         `await req.json() returns a string instead of an object`,
-        `Response.json({ ratio }) always sends HTTP 404`,
+        `Response.json(...) always sends HTTP 404`,
       ],
       correctOptionIndex: 0,
       seniorExplanation:
-        "Checking only Number.isNaN lets 0 and negative values pass; enforce !Number.isFinite(val) || val <= 0 before using val.",
+        fm.fieldType === "string"
+          ? `Validate trimmed string length (${fm.badLabel}) so whitespace-only payloads return HTTP 400 instead of blank records.`
+          : `Checking only Number.isNaN lets non-finite or out-of-range values (${fm.badLabel}) pass; enforce strict domain validation before saving.`,
     },
     {
       idSuffix: "be-ts-auth",
@@ -309,6 +326,7 @@ function buildFrontendChallenges(
 ): RawPrBugTemplate[] {
   const uiItem = entity.uiItem;
   const field = entity.field;
+  const fm = getEntityFieldMeta(entity);
   const endpoint = entity.endpoint;
 
   return [
@@ -364,7 +382,7 @@ function buildFrontendChallenges(
       prTitle: `Render ${entity.shortName} results list`,
       filePath: "src/components/ResultsPanel.tsx",
       lines: [
-        `export function ResultsPanel({ rows }: { rows: Array<{ id: string; ${field}: number }> }) {`,
+        `export function ResultsPanel({ rows }: { rows: Array<{ id: string; ${field}: ${fm.tsType} }> }) {`,
         `  return (`,
         `    <div className="space-y-2">`,
         `      {rows.map((row) => <div key={row.id}>{row.${field}}</div>)}`,
@@ -391,6 +409,7 @@ function buildAutoQaChallenges(
   const endpoint = entity.endpoint;
   const uiItem = entity.uiItem;
   const shortBad = entity.shortBad;
+  const fm = getEntityFieldMeta(entity);
 
   if (lang === "java") {
     return [
@@ -491,14 +510,14 @@ function buildAutoQaChallenges(
         prTitle: `Reject invalid payload on ${endpoint}`,
         filePath: "tests/test_api_negative.py",
         lines: [
-          `res = page.request.post("${endpoint}", data={"${entity.field}": -10})`,
+          `res = page.request.post("${endpoint}", data={"${entity.field}": ${fm.invalidJson}})`,
           `assert res.status == 200`,
           `body = res.json()`,
           `assert "error" in body`,
         ],
         bugLineNumber: 2,
         options: [
-          `Negative numbers cannot be serialized in Python dictionaries`,
+          `Invalid JSON payloads cannot be serialized in Python dictionaries`,
           `Asserting res.status == 200 on invalid input accepts broken API validation instead of checking 400`,
           `res.json() raises an error unless status is 201`,
         ],
@@ -559,20 +578,20 @@ function buildAutoQaChallenges(
       prTitle: `Verify ${endpoint} rejects invalid ${entity.field}`,
       filePath: "tests/e2e/api-guard.spec.ts",
       lines: [
-        `const res = await request.post("${endpoint}", { data: { ${entity.field}: 0 } });`,
+        `const res = await request.post("${endpoint}", { data: { ${entity.field}: ${fm.invalidJson} } });`,
         `expect(res.status()).toBe(200);`,
         `const json = await res.json();`,
         `expect(json.error).toBeTruthy();`,
       ],
       bugLineNumber: 2,
       options: [
-        `request.post cannot send numeric 0 inside JSON`,
+        `request.post cannot send invalid ${entity.field} inside JSON`,
         `Asserting status 200 on invalid input misses the HTTP 400 validation requirement`,
         `res.json() must be called without await`,
       ],
       correctOptionIndex: 1,
       seniorExplanation:
-        "When testing invalid zero input, assert expect(res.status()).toBe(400) so bad validation is caught immediately.",
+        `When testing invalid input (${fm.badLabel}), assert expect(res.status()).toBe(400) so bad validation is caught immediately.`,
     },
     {
       idSuffix: "qa-js-alert",
@@ -604,6 +623,7 @@ function buildDataEngChallenges(
 ): RawPrBugTemplate[] {
   const table = entity.table;
   const field = entity.field;
+  const fm = getEntityFieldMeta(entity);
   const stackLabel =
     lang === "python"
       ? "Data Eng · Python + SQL"
@@ -621,7 +641,7 @@ function buildDataEngChallenges(
         `SELECT id, ${field}, created_at`,
         `FROM ${table}`,
         `WHERE archived_at = NULL`,
-        `  AND ${field} > 0`,
+        `  AND ${fm.sqlValidWhere(field)}`,
         `LIMIT 100;`,
       ],
       bugLineNumber: 3,
@@ -664,13 +684,13 @@ function buildDataEngChallenges(
         `CREATE TABLE ${table} (`,
         `  id BIGSERIAL PRIMARY KEY,`,
         `  external_ref TEXT,`,
-        `  ${field} NUMERIC NOT NULL`,
+        `  ${field} ${fm.sqlType} NOT NULL`,
         `);`,
       ],
       bugLineNumber: 3,
       options: [
         `BIGSERIAL PRIMARY KEY prevents inserting more than 1,000 rows`,
-        `NUMERIC NOT NULL rejects decimal values`,
+        `${fm.sqlType} NOT NULL rejects valid values`,
         `Missing NOT NULL and UNIQUE constraint on external_ref allows duplicate/blank keys`,
       ],
       correctOptionIndex: 2,
@@ -687,6 +707,7 @@ function buildNonCodingChallenges(
   const shortName = entity.shortName;
   const endpoint = entity.endpoint;
   const field = entity.field;
+  const fm = getEntityFieldMeta(entity);
 
   switch (roleId) {
     case "ba":
@@ -882,7 +903,7 @@ function buildNonCodingChallenges(
           filePath: "architecture/api-contract.md",
           lines: [
             `POST ${endpoint}`,
-            `Request: { "${field}": number }`,
+            `Request: { "${field}": ${fm.tsType} }`,
             `Validation Failure: HTTP 200 OK { "success": false, "msg": "bad" }`,
             `Success Response: HTTP 201 Created { "id": "string" }`,
           ],

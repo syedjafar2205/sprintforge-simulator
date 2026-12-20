@@ -122,7 +122,7 @@ export const PRODUCTION_BUG_DRILLS: ProductionBugDrill[] = [
   {
     id: "bug-jwt-role-bypass",
     ticketKey: "INC-1044",
-    title: "Admin Guard Fails Closed Only on Uppercase Role String",
+    title: "Admin Guard Denylist Fails Open for Non-Student Roles",
     severity: "P0",
     language: "javascript",
     category: "AppSec & Auth",
@@ -189,7 +189,7 @@ export const PRODUCTION_BUG_DRILLS: ProductionBugDrill[] = [
   {
     id: "bug-py-rate-limiter",
     ticketKey: "INC-1047",
-    title: "Rate Limiter Off-By-One Allows Unlimited Requests on Empty Window",
+    title: "Rate Limiter Uses Inverted Comparison (>) Instead of (<)",
     severity: "P1",
     language: "python",
     category: "Reliability",
@@ -257,7 +257,7 @@ public class OrderMatcher {
         return Objects.equals(a, b);
     }
 }`,
-    hint: "Replace reference comparison `a == b` with `Objects.equals(a, b)` (or null-safe `a.equals(b)`).",
+    hint: "Replace reference comparison `a == b` with `Objects.equals(a, b)` (or null-guarded `a != null && a.equals(b)`).",
     rootCauseSummary:
       "`==` on boxed `Integer` compares object references, which only match for cached values `-128..127`.",
   },
@@ -588,7 +588,7 @@ function evaluateStaticRegressionDrill(drillId: string, code: string): BugDrillC
     }
     case "bug-java-integer-cache": {
       const noDoubleEquals = !/return\s+a\s*==\s*b\s*;/.test(src);
-      const usesValueEquals = /Objects\.equals\s*\(\s*a\s*,\s*b\s*\)|a\.equals\s*\(\s*b\s*\)/.test(src);
+      const usesValueEquals = /Objects\.equals\s*\(\s*a\s*,\s*b\s*\)|a\s*!=\s*null\s*&&\s*a\.equals\s*\(\s*b\s*\)/.test(src);
       return [
         { name: "Removes boxed reference `a == b`", passed: noDoubleEquals, detail: noDoubleEquals ? "Reference check removed" : "Still using `a == b`" },
         { name: "Uses `Objects.equals(a, b)` for value equality", passed: usesValueEquals, detail: usesValueEquals ? "Value equality works for IDs > 127" : "Use `Objects.equals(a, b)`" },
@@ -605,7 +605,7 @@ function evaluateStaticRegressionDrill(drillId: string, code: string): BugDrillC
     }
     case "bug-sql-unindexed-scan": {
       const noYearFunc = !/\bYEAR\s*\(\s*created_at\s*\)|\bEXTRACT\s*\(\s*YEAR\s+FROM\s+created_at\s*\)/i.test(src);
-      const usesSargableRange = /created_at\s*>=\s*['"]2026-01-01['"]/i.test(src) && /created_at\s*<\s*['"]2027-01-01['"]|created_at\s*<=\s*['"]2026-12-31/i.test(src);
+      const usesSargableRange = /created_at\s*>=\s*['"]2026-01-01['"]/i.test(src) && /created_at\s*<\s*['"]2027-01-01['"]/i.test(src);
       return [
         { name: "Removes non-sargable `EXTRACT(YEAR FROM created_at)` wrapper", passed: noYearFunc, detail: noYearFunc ? "Column unwrapped for B-Tree index" : "Still wrapping `created_at` in `EXTRACT(YEAR FROM ...)` or `YEAR()`" },
         { name: "Uses indexed range bounds (`2026-01-01` .. `2027-01-01`)", passed: usesSargableRange, detail: usesSargableRange ? "B-Tree index range scan enabled" : "Use `created_at >= '2026-01-01' AND created_at < '2027-01-01'`" },

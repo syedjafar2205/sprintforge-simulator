@@ -643,6 +643,11 @@ function rewriteJavaEquals(src: string): string {
       lhsStart--;
     }
     if (lhsStart < 0) lhsStart = 0;
+    const prefixBeforeLhs = out.slice(0, lhsStart);
+    const newMatch = prefixBeforeLhs.match(/\bnew\s+$/);
+    if (newMatch) {
+      lhsStart -= newMatch[0].length;
+    }
 
     const argStart = idx + ".equals(".length;
     let pos = argStart;

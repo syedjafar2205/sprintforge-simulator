@@ -272,7 +272,69 @@ export function buildOaJudgeScript(
   const Arrays = {
     sort: (arr) => Array.isArray(arr) ? arr.sort((a, b) => (typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b)))) : arr,
     toString: (arr) => JSON.stringify(arr),
-    fill: (arr, val) => arr.fill(val)
+    fill: (arr, val) => arr.fill(val),
+    asList: (...items) => new ArrayList(...items)
+  };
+  const __defaultCmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  class StringBuilder {
+    constructor(init = "") { this._s = String(init ?? ""); }
+    append(v) { this._s += String(v); return this; }
+    reverse() { this._s = this._s.split("").reverse().join(""); return this; }
+    charAt(i) { return this._s.charAt(i); }
+    setCharAt(i, c) { this._s = this._s.slice(0, i) + String(c) + this._s.slice(i + 1); }
+    deleteCharAt(i) { this._s = this._s.slice(0, i) + this._s.slice(i + 1); return this; }
+    toString() { return this._s; }
+    get length() { return this._s.length; }
+  }
+  class ArrayDeque extends Array {
+    offer(v) { super.push(v); return true; }
+    offerLast(v) { super.push(v); return true; }
+    add(v) { super.push(v); return true; }
+    addLast(v) { super.push(v); }
+    addFirst(v) { this.unshift(v); }
+    offerFirst(v) { this.unshift(v); return true; }
+    poll() { return this.shift(); }
+    pollFirst() { return this.shift(); }
+    removeFirst() { return this.shift(); }
+    pollLast() { return super.pop(); }
+    removeLast() { return super.pop(); }
+    peek() { return this[0]; }
+    peekFirst() { return this[0]; }
+    peekLast() { return this[this.length - 1]; }
+    push(v) { this.unshift(v); }
+    pop() { return this.shift(); }
+    isEmpty() { return this.length === 0; }
+    size() { return this.length; }
+    __size() { return this.length; }
+  }
+  class PriorityQueue {
+    constructor(cmp) {
+      this._items = [];
+      this._cmp = typeof cmp === "function" ? cmp : __defaultCmp;
+    }
+    offer(v) { this._items.push(v); this._items.sort(this._cmp); return true; }
+    add(v) { return this.offer(v); }
+    poll() { return this._items.shift(); }
+    peek() { return this._items[0]; }
+    isEmpty() { return this._items.length === 0; }
+    size() { return this._items.length; }
+    __size() { return this._items.length; }
+  }
+  const Collections = {
+    sort: (list, cmp) => Array.isArray(list) ? list.sort(typeof cmp === "function" ? cmp : __defaultCmp) : list,
+    reverseOrder: () => (a, b) => (typeof a === "number" && typeof b === "number" ? b - a : String(b).localeCompare(String(a))),
+    reverse: (list) => Array.isArray(list) ? list.reverse() : list,
+    max: (list) => Math.max(...list),
+    min: (list) => Math.min(...list),
+    swap: (list, i, j) => { const t = list[i]; list[i] = list[j]; list[j] = t; }
+  };
+  const Character = {
+    isDigit: (c) => /^\\d$/.test(String(c)),
+    isLetter: (c) => /^[A-Za-z]$/.test(String(c)),
+    isLetterOrDigit: (c) => /^[A-Za-z0-9]$/.test(String(c)),
+    isWhitespace: (c) => /^\\s$/.test(String(c)),
+    toLowerCase: (c) => String(c).toLowerCase(),
+    toUpperCase: (c) => String(c).toUpperCase()
   };
   class ArrayList extends Array {
     add(v) { this.push(v); return true; }
@@ -291,18 +353,20 @@ export function buildOaJudgeScript(
     __size() { return this.length; }
   }
   class HashMap extends Map {
-    put(k, v) { this.set(k, v); return v; }
+    put(k, v) { const prev = this.has(k) ? this.get(k) : null; this.set(k, v); return prev; }
     containsKey(k) { return this.has(k); }
     getOrDefault(k, d) { return this.has(k) ? this.get(k) : d; }
     remove(k) { const prev = this.has(k) ? this.get(k) : null; this.delete(k); return prev; }
     __size() { return this.size; }
   }
   class HashSet extends Set {
+    add(v) { const had = this.has(v); super.add(v); return !had; }
     contains(v) { return this.has(v); }
     remove(v) { return this.delete(v); }
     __size() { return this.size; }
   }
   const Integer = { parseInt: (s) => parseInt(s, 10), toString: (n) => String(n), MAX_VALUE: 2147483647, MIN_VALUE: -2147483648 };
+  const Double = { parseDouble: (s) => parseFloat(s) };
   const StringHelper = String;
   ${javaJs}
 ${buildJsJudgeLoop(casesPayload, "Write a static solve(...) method inside class Solution.")}

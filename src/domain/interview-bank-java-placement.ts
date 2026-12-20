@@ -13,7 +13,7 @@ export const INTERVIEW_BANK_JAVA_PLACEMENT: InterviewBankQuestion[] = [
     starterCode: `public int reverseNumber(int n) {\n    // TODO: peel digits with n % 10 and shrink with n /= 10\n    return 0;\n}`,
     hint1: "Track `int rev = 0;` and loop `while (n != 0)` (works for negatives in Java because `-45 % 10 == -5`!).",
     hint2: "Compute `int digit = n % 10; rev = rev * 10 + digit; n /= 10;` cleanly.",
-    referenceSolution: `class Solution {\n  public int reverseNumber(int n) {\n    int rev = 0;\n    while (n != 0) {\n      int digit = n % 10;\n      rev = rev * 10 + digit;\n      n /= 10;\n    }\n    return rev;\n  }\n}`,
+    referenceSolution: `class Solution {\n  public int reverseNumber(int n) {\n    int rev = 0;\n    while (n != 0) {\n      int digit = n % 10;\n      if (rev > Integer.MAX_VALUE / 10 || (rev == Integer.MAX_VALUE / 10 && digit > 7)) return 0;\n      if (rev < Integer.MIN_VALUE / 10 || (rev == Integer.MIN_VALUE / 10 && digit < -8)) return 0;\n      rev = rev * 10 + digit;\n      n /= 10;\n    }\n    return rev;\n  }\n}`,
     explanation: "Java `%` keeps negative sign cleanly on negative divisors (`-456 -> -654`) in O(digits) steps.",
     dryRunSteps: [
       "n=123, rev=0 -> digit=3, rev=3, n=12",
@@ -94,7 +94,7 @@ export const INTERVIEW_BANK_JAVA_PLACEMENT: InterviewBankQuestion[] = [
     starterCode: `public java.util.List<Integer> primesInRange(int left, int right) {\n    // TODO: loop d from 2 while d * d <= x\n    return java.util.List.of();\n}`,
     hint1: "Return `false` in `isPrime` for `x < 2`. Loop `for (int d = 2; (long) d * d <= x; d++)` cleanly.",
     hint2: "Collect matching numbers inside `List<Integer> res = new ArrayList<>()`.",
-    referenceSolution: `import java.util.*;\n\nclass Solution {\n  private boolean isPrime(int x) {\n    if (x < 2) return false;\n    for (int d = 2; (long) d * d <= x; d++) {\n      if (x % d == 0) return false;\n    }\n    return true;\n  }\n\n  public List<Integer> primesInRange(int left, int right) {\n    List<Integer> out = new ArrayList<>();\n    for (int i = Math.max(2, left); i <= right; i++) {\n      if (isPrime(i)) out.add(i);\n    }\n    return out;\n  }\n}`,
+    referenceSolution: `import java.util.*;\n\nclass Solution {\n  private boolean isPrime(int x) {\n    if (x < 2) return false;\n    for (int d = 2; (long) d * d <= x; d++) {\n      if (x % d == 0) return false;\n    }\n    return true;\n  }\n\n  public List<Integer> primesInRange(int left, int right) {\n    List<Integer> out = new ArrayList<>();\n    for (int i = Math.max(2, left); i <= right; i++) {\n      if (isPrime(i)) out.add(i);\n      if (i == right) break;\n    }\n    return out;\n  }\n}`,
     explanation: "`(long) d * d <= x` avoids integer overflow on huge inputs while capping divisor scans at `sqrt(x)`.",
     dryRunSteps: [
       "left=10, right=20 -> scans 10..20 via d*d<=x",
@@ -121,7 +121,7 @@ export const INTERVIEW_BANK_JAVA_PLACEMENT: InterviewBankQuestion[] = [
     starterCode: `public long lcm(int a, int b) {\n    // TODO: compute gcd iteratively then (long) (a / gcd) * b\n    return 0;\n}`,
     hint1: "Inside `gcd`: `while (b != 0) { int t = a % b; a = b; b = t; }` returns `Math.abs(a)`.",
     hint2: "In `lcm`, divide BEFORE multiplying and cast to `long`: `(long) (a / g) * b`.",
-    referenceSolution: `class Solution {\n  public int gcd(int a, int b) {\n    a = Math.abs(a);\n    b = Math.abs(b);\n    while (b != 0) {\n      int t = a % b;\n      a = b;\n      b = t;\n    }\n    return a;\n  }\n\n  public long lcm(int a, int b) {\n    int g = gcd(a, b);\n    return g == 0 ? 0L : ((long) Math.abs(a) / g) * Math.abs(b);\n  }\n}`,
+    referenceSolution: `class Solution {\n  public int gcd(int a, int b) {\n    long g = gcdLong(Math.abs((long) a), Math.abs((long) b));\n    return (int) g;\n  }\n\n  private long gcdLong(long a, long b) {\n    while (b != 0) {\n      long t = a % b;\n      a = b;\n      b = t;\n    }\n    return a;\n  }\n\n  public long lcm(int a, int b) {\n    long g = gcdLong(Math.abs((long) a), Math.abs((long) b));\n    return g == 0 ? 0L : (Math.abs((long) a) / g) * Math.abs((long) b);\n  }\n}`,
     explanation: "Dividing first avoids overflow before widening to `long` cleanly.",
     dryRunSteps: [
       "gcd(12, 18) -> (18,12) -> (12,6) -> (6,0) => 6",
@@ -140,7 +140,7 @@ export const INTERVIEW_BANK_JAVA_PLACEMENT: InterviewBankQuestion[] = [
     id: "iq-java-26",
     number: 26,
     lang: "java",
-    title: "26. Iterative Fibonacci & Factorial BigInteger",
+    title: "26. Iterative Fibonacci Array",
     difficulty: "Easy",
     companyPattern: "Iterative Loop + Overflow Guard",
     realTimeContext: "Interviewers ask WHY 21! overflows Java `long` and how to iterate safely.",
@@ -173,8 +173,8 @@ export const INTERVIEW_BANK_JAVA_PLACEMENT: InterviewBankQuestion[] = [
     realTimeContext: "Classic campus Java array question testing duplicate min handling.",
     prompt: "Write `public Integer secondSmallest(int[] nums)` using `first` and `second` initialized to `Integer.MAX_VALUE`, returning `null` if no distinct 2nd smallest exists.",
     starterCode: `public Integer secondSmallest(int[] nums) {\n    // TODO: single O(n) pass handling duplicates of minimum cleanly\n    return null;\n}`,
-    hint1: "Initialize `int first = Integer.MAX_VALUE, second = Integer.MAX_VALUE;`.",
-    hint2: "Note handle edge case if `x < first` (`second = first; first = x;`) else if `x > first && x < second` (`second = x;`).",
+    hint1: "Initialize `int first = Integer.MAX_VALUE, second = Integer.MAX_VALUE; boolean hasFirst = false, hasSecond = false;`.",
+    hint2: "If `!hasFirst || x < first`, demote `first` to `second` (when `hasFirst && x < first`, set `hasSecond = true`), then set `first = x; hasFirst = true;`. Else if `x > first && (!hasSecond || x < second)`, set `second = x; hasSecond = true;`.",
     referenceSolution: `class Solution {\n  public Integer secondSmallest(int[] nums) {\n    int first = Integer.MAX_VALUE;\n    int second = Integer.MAX_VALUE;\n    boolean hasFirst = false;\n    boolean hasSecond = false;\n    for (int x : nums) {\n      if (!hasFirst || x < first) {\n        if (hasFirst && x < first) { second = first; hasSecond = true; }\n        first = x;\n        hasFirst = true;\n      } else if (x > first && (!hasSecond || x < second)) {\n        second = x;\n        hasSecond = true;\n      }\n    }\n    return hasSecond ? second : null;\n  }\n}`,
     explanation: "Tracking both `hasFirst` and `hasSecond` booleans handles arrays containing `Integer.MAX_VALUE` itself cleanly (e.g. `[Integer.MAX_VALUE, 1]` returns `Integer.MAX_VALUE`).",
     dryRunSteps: [
@@ -202,7 +202,7 @@ export const INTERVIEW_BANK_JAVA_PLACEMENT: InterviewBankQuestion[] = [
     starterCode: `public void rotate(int[] nums, int k) {\n    // TODO: k %= n; reverse(0,n-1); reverse(0,k-1); reverse(k,n-1);\n}`,
     hint1: "Always guard `if (nums.length == 0) return;` and normalize `k %= nums.length`.",
     hint2: "Helper `reverse(int[] a, int l, int r)` swaps `a[l++]` and `a[r--]` while `l < r`.",
-    referenceSolution: `class Solution {\n  public void rotate(int[] nums, int k) {\n    int n = nums.length;\n    if (n <= 1) return;\n    k %= n;\n    if (k == 0) return;\n    reverse(nums, 0, n - 1);\n    reverse(nums, 0, k - 1);\n    reverse(nums, k, n - 1);\n  }\n\n  private void reverse(int[] a, int l, int r) {\n    while (l < r) {\n      int tmp = a[l];\n      a[l++] = a[r];\n      a[r--] = tmp;\n    }\n  }\n}`,
+    referenceSolution: `class Solution {\n  public void rotate(int[] nums, int k) {\n    int n = nums.length;\n    if (n <= 1) return;\n    k = ((k % n) + n) % n;\n    if (k == 0) return;\n    reverse(nums, 0, n - 1);\n    reverse(nums, 0, k - 1);\n    reverse(nums, k, n - 1);\n  }\n\n  private void reverse(int[] a, int l, int r) {\n    while (l < r) {\n      int tmp = a[l];\n      a[l++] = a[r];\n      a[r--] = tmp;\n    }\n  }\n}`,
     explanation: "Three swaps perform exact cyclic shift cleanly in O(n) time and O(1) extra memory.",
     dryRunSteps: [
       "Normalize k %= n so large rotations stay inside bounds",

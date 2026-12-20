@@ -63,7 +63,7 @@ function explainSqlLine(trimmed: string): LineExplanation | null {
     };
   }
 
-  if (/^VALUES\b/i.test(trimmed)) {
+  if (/^VALUES\s*\(/i.test(trimmed)) {
     return {
       roleTag: "SQL Write",
       summary: "Supplies the exact data values to store in the new row.",
@@ -179,7 +179,7 @@ function explainSqlLine(trimmed: string): LineExplanation | null {
     };
   }
 
-  if (/^SET\b/i.test(trimmed)) {
+  if (/^SET\s+[A-Za-z_][\w.]*\s*=(?!=)/i.test(trimmed)) {
     return {
       roleTag: "SQL Write",
       summary: `Assigns the updated column value(s): ${stripTrailingSemicolon(trimmed.slice(3).trim())}.`,
@@ -663,9 +663,14 @@ export function explainCodeLine(line: string, language?: string): LineExplanatio
   // SQL statements
   if (
     lang === "sql" ||
-    /^(?:SELECT|FROM|WHERE|JOIN|LEFT\s+JOIN|RIGHT\s+JOIN|INNER\s+JOIN|FULL\s+JOIN|GROUP\s+BY|ORDER\s+BY|HAVING|LIMIT|CREATE\s+TABLE|CREATE\s+(?:UNIQUE\s+)?INDEX|INSERT\s+INTO|UPDATE|DELETE\s+FROM|WITH|EXPLAIN|VALUES|SET)\b/i.test(
+    /^(?:SELECT|FROM|WHERE|JOIN|LEFT\s+JOIN|RIGHT\s+JOIN|INNER\s+JOIN|FULL\s+JOIN|GROUP\s+BY|ORDER\s+BY|HAVING|LIMIT|CREATE\s+TABLE|CREATE\s+(?:UNIQUE\s+)?INDEX|INSERT\s+INTO|UPDATE|DELETE\s+FROM|WITH|EXPLAIN)\b/i.test(
       trimmed
-    )
+    ) ||
+    (lang !== "python" &&
+      lang !== "js" &&
+      lang !== "ts" &&
+      lang !== "java" &&
+      /^(?:VALUES\s*\(|SET\s+[A-Za-z_][\w.]*\s*=(?!=))/i.test(trimmed))
   ) {
     const sqlExp = explainSqlLine(trimmed);
     if (sqlExp) return sqlExp;
@@ -849,8 +854,8 @@ export function explainCodeLine(line: string, language?: string): LineExplanatio
   // Variable declarations & assignments
   const jsVar = trimmed.match(/^(?:export\s+)?(const|let|var)\s+([A-Za-z_$][\w${}\[\],\s]*?)(?:\s*:\s*[^=]+)?\s*=\s*(.+)$/);
   if (jsVar) {
-    const rhs = stripTrailingSemicolon(jsVar[3]);
-    if (rhs.includes("=>")) {
+    const rhs = stripTrailingSemicolon(jsVar[3]).trim();
+    if (/^(?:async\s+)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>/.test(rhs)) {
       return {
         roleTag: "Function",
         summary: `Creates a reusable arrow function stored in '${jsVar[2].trim()}'.`,

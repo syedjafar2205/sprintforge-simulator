@@ -174,10 +174,10 @@ export const CORE_CS_VISUAL_TRACK: VisualTrack<AppliedVisualLesson> = {
             packet: "Thread Pool Guard",
             stages: [
               st("p", "Task Queue", "10,000 Incoming Jobs", "active"),
-              st("t", "Bounded Pool", "16 Active Threads", "done", "1-2 MB"),
+              st("t", "Bounded Pool", "16 Active Threads", "done", "~1 MB/thread"),
               st("s", "Throughput", "Zero CPU Thrashing", "done"),
             ],
-            telemetry: [tm("Stack Used", "16 MB"), tm("Context Thrash", "0%", "ok"), tm("Latency", "Stable")],
+            telemetry: [tm("Stack Used", "16 MB total"), tm("Context Thrash", "0%", "ok"), tm("Latency", "Stable")],
           },
         ]),
         makeCoreLesson("cs-02-cpu-scheduling", 1, "CPU Scheduling (FCFS, SJF & Round Robin)", "javascript", [
@@ -440,9 +440,9 @@ export const CORE_CS_VISUAL_TRACK: VisualTrack<AppliedVisualLesson> = {
             code: `SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;`,
             packet: "Snapshot Guard",
             stages: [
-              st("d", "Read Uncommitted", "Allows Dirty Reads", "error"),
+              st("d", "Read Uncommitted", "SQL-92 Allows Dirty (PG: no dirty)", "error"),
               st("rc", "Read Committed", "Default · Fresh Snapshot/Stmt", "active", "PG Default"),
-              st("rr", "Repeatable/Serial", "Frozen TX Snapshot ✓", "done"),
+              st("rr", "Repeatable/Serial", "PG RR: Snapshot (write skew possible) | Serial: SSI", "done"),
             ],
             telemetry: [tm("Dirty Read", "Blocked"), tm("PG Default", "Read Comm"), tm("MVCC", "Lock-Free Reads")],
           },
@@ -761,15 +761,15 @@ export const CORE_CS_VISUAL_TRACK: VisualTrack<AppliedVisualLesson> = {
           {
             title: "3. Watch Out: Mixin/Diamond Multiple Inheritance",
             explanation:
-              "Java/TypeScript forbid multiple class inheritance (`extends A, B`) to avoid the Diamond Ambiguity problem — implement multiple Interfaces + compose helpers instead.",
+              "Java/TypeScript forbid multiple class inheritance (`extends A, B`) to avoid the Diamond Ambiguity problem — implement multiple Interfaces + compose helpers instead. (In Java 8+, if two interfaces share a `default` method, override it and resolve explicitly with `A.super.foo()`.)",
             code: `class SmartReport implements Exportable, Shareable { /* clean! */ }`,
             packet: "No Diamond",
             stages: [
               st("b", "2 Parent Classes", "Which super.run() Wins?", "error"),
-              st("f", "Interfaces Only", "Pure Method Contracts", "done", "Clean"),
+              st("f", "Interfaces Only", "Contracts (override default conflicts via A.super.foo())", "done", "Clean"),
               st("c", "Compose Helpers", "Zero Ambiguity ✓", "done"),
             ],
-            telemetry: [tm("Interfaces", "Multiple OK"), tm("Diamond Bug", "Eliminated"), tm("Design", "Modular")],
+            telemetry: [tm("Interfaces", "Multiple OK"), tm("Diamond Default", "A.super.foo()"), tm("Design", "Modular")],
           },
         ]),
         makeCoreLesson("cs-16-solid-principles", 4, "SOLID Principles in Real Company Code", "javascript", [

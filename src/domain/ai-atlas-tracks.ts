@@ -1204,7 +1204,7 @@ console.table(primitives);`,
             keyIdea: "Respecting read/write separation prevents accidental mutations during UI previews.",
             whatChanged: ["Audited all resources/read handlers for purity","Moved state changes into audited Tools"],
             code: `// Good: resources/read only fetches snapshot
-server.resource("order-view", "shopfast://orders/{id}", (uri, { id }) => db.getOrder(id));`,
+server.registerResource("order-view", new ResourceTemplate("shopfast://orders/{id}", { list: undefined }), async (uri, { id }) => ({ contents: [{ uri: uri.href, mimeType: "application/json", text: JSON.stringify(await db.getOrder(String(id))) }] }));`,
             activeLines: [2],
             activePacketLabel: "Pure Read",
             telemetry: [tm("Side Effects", "None", "ok"), tm("Cacheable", "Yes", "ok"), tm("Guardrail", "Healthy", "ok")],
@@ -1468,9 +1468,10 @@ action = {"tool": "issue_voucher", "amount": 150}`,
             notice: "Set max_steps <= 8 and abort if the same (tool, args) pair repeats twice.",
             keyIdea: "Bounded execution turns an experimental loop into a reliable production worker.",
             whatChanged: ["Added max_steps guard","Added repeated-action circuit breaker"],
-            code: `if (action.name, action.args) in seen_calls:
+            code: `call_key = (action.name, json.dumps(action.args, sort_keys=True))
+if call_key in seen_calls:
     return escalate_to_human("Agent stuck in retry loop")`,
-            activeLines: [1,2],
+            activeLines: [1,2,3],
             activePacketLabel: "Loop Breaker",
             telemetry: [tm("Max Steps", "6 cap", "ok"), tm("Runaway Risk", "Blocked", "ok"), tm("Guardrail", "Healthy", "ok")],
             stages: [
@@ -2695,8 +2696,8 @@ print("Aligned margin loss:", round(dpo_loss(-1.2, -4.5, -1.8, -3.2), 4))`,
               "Classic RLHF trains a separate Reward Model and runs complex PPO reinforcement learning. DPO skips the reward model and directly increases the probability gap between Chosen and Rejected.",
             keyIdea: "DPO achieves RLHF-grade alignment with a simple, stable supervised-like loss.",
             whatChanged: ["Replaced 4-model PPO stack with 2-model DPO","Tuned KL penalty beta=0.1 to prevent drift"],
-            code: `# DPO directly pushes policy toward chosen and away from rejected:
-loss = -log_sigmoid(beta * ((pi_chosen - ref_chosen) - (pi_rejected - ref_rejected)))`,
+            code: `# DPO directly pushes policy toward chosen and away from rejected (using log-probabilities):
+loss = -log_sigmoid(beta * ((logp_chosen - logp_ref_chosen) - (logp_rejected - logp_ref_rejected)))`,
             activeLines: [2],
             activePacketLabel: "DPO Objective",
             telemetry: [tm("Models in RAM", "2 (vs 4 PPO)", "ok"), tm("Stability", "High", "ok"), tm("Pipeline State", "Healthy", "ok")],
@@ -3112,9 +3113,10 @@ print("Gradient accumulation steps:", grad_accum)`,
             caption: "FSDP prefetches layer weights during compute to hide network communication.",
             keyIdea: "Overlapping All-Gather with backward compute keeps GPU utilization high.",
             whatChanged: ["Enabled FSDP ZeRO-3 parameter sharding","Activated async prefetching + BF16"],
-            code: `fsdp_model = FSDP(model, sharding_strategy=ShardingStrategy.FULL_SHARD,
-                  mixed_precision=bf16_policy, backward_prefetch=BACKWARD_PRE)`,
-            activeLines: [1,2],
+            code: `# Note: PyTorch 2.4+ recommends FSDP2 (fully_shard) for new workloads.
+fsdp_model = FSDP(model, sharding_strategy=ShardingStrategy.FULL_SHARD,
+                  mixed_precision=bf16_policy, backward_prefetch=BackwardPrefetch.BACKWARD_PRE)`,
+            activeLines: [2,3],
             activePacketLabel: "FSDP Prefetch",
             telemetry: [tm("VRAM Saved", "75%", "ok"), tm("Overlap", "Async Comm", "ok"), tm("Precision", "BF16", "ok")],
             stages: [
@@ -3782,7 +3784,7 @@ print(f"Pixel space: {rgb_vals:,} vs Latent space: {latent_vals:,} ({rgb_vals/la
             keyIdea: "Predict and subtract noise step-by-step in compressed latent space, then decode to crisp pixels once.",
             whatChanged: ["Encoded image into 8x-downsampled VAE latents","Denoised over 20 scheduler steps guided by text prompt"],
             attentionBars: [{"label":"'matte black' Token","weight":42,"highlight":true},{"label":"'running shoe' Token","weight":36,"highlight":true},{"label":"'studio light' Token","weight":16},{"label":"Padding Tokens","weight":6}],
-            code: `z = randn(1, 4, 64, 64) # pure Gaussian noise
+            code: `z = randn(1, 4, 128, 128) # pure Gaussian noise (1024/8 = 128)
 for t in scheduler.timesteps(20):
     noise_pred = dit_model(z, t, text_emb)
     z = scheduler.step(noise_pred, t, z)
@@ -3791,13 +3793,13 @@ image = vae.decode(z)`,
             activePacketLabel: "Latent Denoise",
             telemetry: [tm("Compression", "48x smaller", "ok"), tm("Steps", "20 DiT", "ok"), tm("Pipeline State", "Healthy", "ok")],
             stages: [
-              st("ns", "Gaussian Noise", "64x64x4 latent", "done"),
+              st("ns", "Gaussian Noise", "128x128x4 latent", "done"),
               st("dit", "DiT Denoiser", "Guided by text", "active", "Step 14/20"),
               st("vae", "VAE Decoder", "Crisp 1024px RGB", "idle"),
             ],
             stateInspect: [
               kv("guidance_scale", "CFG = 7.5", true),
-              kv("latent_shape", "[1, 4, 64, 64]"),
+              kv("latent_shape", "[1, 4, 128, 128]"),
             ],
           },
           {
@@ -3832,8 +3834,8 @@ video_frames = vae_3d.decode(denoise(latents_3d, prompt_emb))`,
             notice: "Always run media generation asynchronously with webhooks/polling and attach C2PA provenance.",
             keyIdea: "Async queues + safety gates make heavy generative media pipelines production-safe.",
             whatChanged: ["Moved generation behind Redis/BullMQ worker queue","Added pre-prompt safety check + C2PA metadata"],
-            code: `job = await mediaQueue.enqueue({ prompt, userId, aspect: "16:9" });
-return Response.json({ jobId: job.id, status: "QUEUED" }, { status: 202 });`,
+            code: `job = await media_queue.enqueue({"prompt": prompt, "user_id": user_id, "aspect": "16:9"})
+return JSONResponse({"jobId": job.id, "status": "QUEUED"}, status_code=202)`,
             activeLines: [1,2],
             activePacketLabel: "Async 202 Job",
             telemetry: [tm("HTTP Reply", "202 Accepted", "ok"), tm("Provenance", "C2PA Tagged", "ok"), tm("Guardrail", "Healthy", "ok")],
@@ -3999,7 +4001,7 @@ out = attention(new_Q, K, V)`,
             title: "3. Watch Out: KV Cache OOMs Scale With Concurrency × Context Length",
             explanation:
               "Even if weights fit in 14GB, 64 concurrent users with 32K contexts can consume 40GB+ of KV cache alone. Use GQA models, FP8 KV cache, and admission control.",
-            notice: "Monitor gpu_cache_usage_perc in production; above 90% triggers request preemption and tail latency spikes.",
+            notice: "Monitor vllm:kv_cache_usage_perc (legacy v0: vllm:gpu_cache_usage_perc) in production; above 90% triggers request preemption and tail latency spikes.",
             keyIdea: "Model weights are fixed; KV cache is the dynamic bottleneck of LLM serving.",
             whatChanged: ["Enabled FP8 KV cache compression","Capped max_num_batched_tokens for steady P99"],
             code: `# vLLM launch flags for high concurrency:
@@ -4258,9 +4260,9 @@ print(f"GPU utilization gain with continuous batching: ~{static_wait/cont_wait:.
             whatChanged: ["Replaced CPU HPA with KV-cache + queue-depth autoscaler","Pre-cached model weights on NVMe"],
             code: `autoscaling:
   metrics:
-    - name: vllm_num_requests_waiting
+    - name: vllm:num_requests_waiting
       target: 4
-    - name: vllm_gpu_cache_usage_perc
+    - name: vllm:kv_cache_usage_perc # legacy v0: vllm:gpu_cache_usage_perc
       target: 0.75`,
             activeLines: [3,5],
             activePacketLabel: "GPU HPA",
@@ -4732,7 +4734,7 @@ print("Persisted checkpoint:", checkpoint)`,
             whatChanged: ["Persisted typed graph state to Postgres after each node","Indexed checkpoints by thread_id"],
             zones: [{"id":"chk","label":"Checkpointed State Graph","fromIdx":0,"toIdx":2,"tone":"indigo"}],
             code: `graph = build_state_graph(checkpointer=PostgresSaver(db_pool))
-result = graph.invoke(input_state, config={"thread_id": "th_902"})`,
+result = graph.invoke(input_state, config={"configurable": {"thread_id": "th_902"}})`,
             activeLines: [1,2],
             activePacketLabel: "State Snapshot",
             telemetry: [tm("Step Saved", "14 / 20", "ok"), tm("Recovery Loss", "0 steps", "ok"), tm("Store", "Postgres", "ok")],
@@ -6753,11 +6755,12 @@ helpful_pass = rate_answered(benign_tricky_100) >= 0.96`,
             caption: "Shadow testing validates real production distribution with zero user risk.",
             keyIdea: "Shadow mirrors test real messy user traffic before a single customer sees the new model.",
             whatChanged: ["Mirrored 5% live traffic asynchronously to v2 candidate","Compared latency & judge scores"],
-            code: `async def handle_request(req):
-    prod_res = await prod_agent.run(req)
-    if random() < 0.05: background.spawn(shadow_eval, req, prod_res)
-    return prod_res # user always gets proven prod response`,
-            activeLines: [2,3,4],
+            code: `shadow_eval_gate:
+  mirror_pct: 5
+  mode: async_discard_response
+  candidate_model: v2_candidate
+  write_tools: dry_run`,
+            activeLines: [2,3,5],
             activePacketLabel: "Shadow Mirror",
             telemetry: [tm("User Impact", "0% risk", "ok"), tm("Shadow Share", "5% async", "ok"), tm("V2 Win Rate", "54% vs V1", "ok")],
             stages: [
@@ -8370,7 +8373,7 @@ print("Single source of truth:", feature_def)`,
             keyIdea: "Define every feature once; materialize it to both Offline (training) and Online (serving) stores.",
             whatChanged: ["Unified feature SQL/stream transform","Synced Offline Parquet and Online Redis stores"],
             code: `# Same feature view feeds both training & <5ms inference:
-@feature_view(entities=["user_id"], ttl="1h")
+@feature_view(entities=["user_id"], ttl=timedelta(hours=1))
 def user_tx_velocity(events):
     return events.rolling("1h").count()`,
             activeLines: [2,3,4],

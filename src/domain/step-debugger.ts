@@ -487,18 +487,64 @@ function evalPyExpr(expr: string, ctx: PyExecCtx, allowTopLevelTuple = false): P
   }
 
   function parseTernary(): PyValue {
-    const val = parseOr();
-    if (peek()?.type === "id" && peek()?.value === "if") {
-      consume(); // if
-      const cond = parseOr();
-      if (!(peek()?.type === "id" && peek()?.value === "else")) {
-        throw new Error("Expected 'else' in conditional expression.");
+    const valStart = pos;
+    // Scan ahead at top paren/bracket/brace depth to check for a conditional `... if <cond> else <alt>`
+    let depth = 0;
+    let ifIdx = -1;
+    for (let i = valStart; i < tokens.length; i++) {
+      const tk = tokens[i];
+      if (tk.type === "punc" && (tk.value === "(" || tk.value === "[" || tk.value === "{")) depth++;
+      else if (tk.type === "punc" && (tk.value === ")" || tk.value === "]" || tk.value === "}")) {
+        if (depth === 0) break;
+        depth--;
+      } else if (depth === 0 && tk.type === "punc" && tk.value === ",") {
+        break;
+      } else if (depth === 0 && tk.type === "id" && tk.value === "if") {
+        ifIdx = i;
+        break;
       }
-      consume(); // else
-      const alt = parseTernary();
-      return pyTruthiness(cond) ? val : alt;
     }
-    return val;
+    if (ifIdx === -1) {
+      return parseOr();
+    }
+    // Locate matching `else` at same depth (accounting for nested `if ... else` inside cond)
+    let elseIdx = -1;
+    let cDepth = 0;
+    let nestedIfs = 0;
+    for (let i = ifIdx + 1; i < tokens.length; i++) {
+      const tk = tokens[i];
+      if (tk.type === "punc" && (tk.value === "(" || tk.value === "[" || tk.value === "{")) cDepth++;
+      else if (tk.type === "punc" && (tk.value === ")" || tk.value === "]" || tk.value === "}")) {
+        if (cDepth === 0) break;
+        cDepth--;
+      } else if (cDepth === 0 && tk.type === "punc" && tk.value === ",") {
+        break;
+      } else if (cDepth === 0 && tk.type === "id" && tk.value === "if") {
+        nestedIfs++;
+      } else if (cDepth === 0 && tk.type === "id" && tk.value === "else") {
+        if (nestedIfs === 0) {
+          elseIdx = i;
+          break;
+        }
+        nestedIfs--;
+      }
+    }
+    if (elseIdx === -1) {
+      throw new Error("Expected 'else' in conditional expression.");
+    }
+    // Short-circuit: evaluate condition first, then ONLY the chosen branch!
+    const condTokens = tokens.slice(ifIdx + 1, elseIdx);
+    const cond = evalPyTokenSlice(condTokens, ctx);
+    if (pyTruthiness(cond)) {
+      const valTokens = tokens.slice(valStart, ifIdx);
+      const val = evalPyTokenSlice(valTokens, ctx);
+      // Advance pos past the entire ternary expression
+      pos = elseIdx + 1;
+      skipUntilLowerOrEnd([]);
+      return val;
+    }
+    pos = elseIdx + 1;
+    return parseTernary();
   }
 
   function parseOr(): PyValue {
@@ -956,7 +1002,11 @@ function evalPyExpr(expr: string, ctx: PyExecCtx, allowTopLevelTuple = false): P
     return { __pyTuple: true, items };
   }
 
-  return parseTopLevel();
+  const result = parseTopLevel();
+  if (pos < tokens.length) {
+    throw new Error(`SyntaxError: unexpected token '${tokens[pos].value}'`);
+  }
+  return result;
 }
 
 function evalPyTokenSlice(tokens: PyToken[], ctx: PyExecCtx): PyValue {
@@ -1252,7 +1302,7 @@ type PyStmt =
   | { kind: "pass"; line: number; raw: string }
   | { kind: "aug"; line: number; raw: string; target: string; op: string; expr: string }
   | { kind: "assign"; line: number; raw: string; targetGroups: string[][]; expr: string }
-  | { kind: "subAssign"; line: number; raw: string; objExpr: string; keyExpr: string; expr: string }
+  | { kind: "subAssign"; line: number; raw: string; objExpr: string; keyExprs: string[]; expr: string }
   | { kind: "expr"; line: number; raw: string; expr: string };
 
 interface PyRawLine {
@@ -1355,14 +1405,21 @@ function parsePySingleLineStmt(lineNumber: number, trimmed: string): PyStmt {
   if (aug) {
     return { kind: "aug", line: lineNumber, raw: trimmed, target: aug[1], op: aug[2], expr: aug[3].trim() };
   }
-  const subAssign = trimmed.match(/^([A-Za-z_]\w*)\[(.+?)\]\s*=\s*(?!=)(.+)$/);
+  const subAssign = trimmed.match(/^([A-Za-z_]\w*)((?:\[[^\]]+\])+)\s*=\s*(?!=)(.+)$/);
   if (subAssign) {
+    const keyExprs: string[] = [];
+    const chain = subAssign[2];
+    const re = /\[([^\]]+)\]/g;
+    let km: RegExpExecArray | null;
+    while ((km = re.exec(chain)) !== null) {
+      keyExprs.push(km[1].trim());
+    }
     return {
       kind: "subAssign",
       line: lineNumber,
       raw: trimmed,
       objExpr: subAssign[1],
-      keyExpr: subAssign[2].trim(),
+      keyExprs,
       expr: subAssign[3].trim(),
     };
   }
@@ -1687,20 +1744,40 @@ function execPyBlock(stmts: PyStmt[], ctx: PyExecCtx): PySignal {
     if (stmt.kind === "subAssign") {
       const looked = pyScopeLookup(ctx.scope, stmt.objExpr);
       if (!looked.found) throw new Error(`NameError: '${stmt.objExpr}' is not defined`);
-      const key = evalPyExpr(stmt.keyExpr, ctx);
+      const keys = stmt.keyExprs.map((ke) => evalPyExpr(ke, ctx));
       const val = evalPyExpr(stmt.expr, ctx, true);
-      if (Array.isArray(looked.value)) {
+      let container: PyValue = looked.value;
+      for (let ki = 0; ki < keys.length - 1; ki++) {
+        const k = keys[ki];
+        if (Array.isArray(container)) {
+          const idx = Number(k);
+          const real = idx < 0 ? container.length + idx : idx;
+          if (!Number.isInteger(real) || real < 0 || real >= container.length) {
+            throw new Error("IndexError: list index out of range");
+          }
+          container = container[real];
+        } else if (isPyDict(container)) {
+          const ks = typeof k === "string" ? k : formatPyValue(k, true);
+          const found = container.entries.find(([ek]) => ek === ks);
+          if (!found) throw new Error(`KeyError: ${formatPyValue(k, false)}`);
+          container = found[1];
+        } else {
+          throw new Error(`Object '${stmt.objExpr}' is not subscriptable.`);
+        }
+      }
+      const key = keys[keys.length - 1];
+      if (Array.isArray(container)) {
         const idx = Number(key);
-        const real = idx < 0 ? looked.value.length + idx : idx;
-        if (!Number.isInteger(real) || real < 0 || real >= looked.value.length) {
+        const real = idx < 0 ? container.length + idx : idx;
+        if (!Number.isInteger(real) || real < 0 || real >= container.length) {
           throw new Error("IndexError: list assignment index out of range");
         }
-        looked.value[real] = val;
-      } else if (isPyDict(looked.value)) {
+        container[real] = val;
+      } else if (isPyDict(container)) {
         const keyStr = typeof key === "string" ? key : formatPyValue(key, true);
-        const existing = looked.value.entries.findIndex(([k]) => k === keyStr);
-        if (existing !== -1) looked.value.entries[existing] = [keyStr, val];
-        else looked.value.entries.push([keyStr, val]);
+        const existing = container.entries.findIndex(([k]) => k === keyStr);
+        if (existing !== -1) container.entries[existing] = [keyStr, val];
+        else container.entries.push([keyStr, val]);
       } else {
         throw new Error(`Object '${stmt.objExpr}' does not support item assignment.`);
       }
@@ -1708,7 +1785,7 @@ function execPyBlock(stmts: PyStmt[], ctx: PyExecCtx): PySignal {
         ctx,
         stmt.line,
         stmt.raw,
-        `Updated ${stmt.objExpr}[${formatPyValue(key, false)}] = ${formatPyValue(val, false)}.`
+        `Updated ${stmt.objExpr}${keys.map((k) => `[${formatPyValue(k, false)}]`).join("")} = ${formatPyValue(val, false)}.`
       );
       continue;
     }
@@ -1722,7 +1799,23 @@ function execPyBlock(stmts: PyStmt[], ctx: PyExecCtx): PySignal {
         else if (Array.isArray(next) && Array.isArray(rhs)) next = [...next, ...rhs];
         else next = Number(next) + Number(rhs);
       } else if (stmt.op === "-=") next = Number(next) - Number(rhs);
-      else if (stmt.op === "*=") next = Number(next) * Number(rhs);
+      else if (stmt.op === "*=") {
+        if (typeof next === "string" && typeof rhs === "number") {
+          next = next.repeat(Math.max(0, Math.floor(rhs)));
+        } else if (Array.isArray(next) && typeof rhs === "number") {
+          const count = Math.max(0, Math.floor(rhs));
+          const out: PyValue[] = [];
+          for (let k = 0; k < count; k++) out.push(...next);
+          next = out;
+        } else if (isPyTuple(next) && typeof rhs === "number") {
+          const count = Math.max(0, Math.floor(rhs));
+          const out: PyValue[] = [];
+          for (let k = 0; k < count; k++) out.push(...next.items);
+          next = { __pyTuple: true, items: out };
+        } else {
+          next = Number(next) * Number(rhs);
+        }
+      }
       else if (stmt.op === "**=") next = Math.pow(Number(next), Number(rhs));
       else if (stmt.op === "/=") {
         if (Number(rhs) === 0) throw new Error("ZeroDivisionError: division by zero");
@@ -3254,6 +3347,11 @@ function traceJava(code: string): StepTraceResult {
           .replace(/\bfor\s*\(\s*(?:int|long|double|String)\s+([A-Za-z_]\w*)\s*:\s*([^)]+)\)/g, "for (let $1 of $2)");
         converted = rewriteJavaIntDivision(converted, intVars, intArrayVars, floatVars);
         converted = stripJavaFloatCastsOutsideStrings(converted);
+        // Rewrite Java .equals(arg) -> strict equality (avoiding runtime TypeError in JS shadow trace)
+        converted = converted.replace(
+          /("(?:\\.|[^"\\])*"|[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)\s*\.equals\s*\(([^()]*)\)/g,
+          "($1 === $2)"
+        );
         return converted;
       });
       // Remove unmatched final class closing brace if balanced
@@ -3343,7 +3441,11 @@ function traceSql(code: string): StepTraceResult {
     };
   }
 
+  const hasNestedSubquery =
+    /\(\s*SELECT\b/i.test(nonEmpty.map((l) => l.trimmed).join(" ")) ||
+    nonEmpty.some((l) => l.trimmed.includes("(") && !l.trimmed.includes(")"));
   const isSelectQuery =
+    !hasNestedSubquery &&
     nonEmpty.some((l) => /^SELECT\b/i.test(l.trimmed)) &&
     nonEmpty.some((l) =>
       /^(?:FROM|(?:INNER|LEFT|RIGHT|FULL|CROSS)(?:\s+OUTER)?\s+JOIN|JOIN|WHERE|GROUP\s+BY|HAVING|ORDER\s+BY|LIMIT)\b/i.test(

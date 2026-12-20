@@ -527,15 +527,15 @@ def run_eval(system_prompt: str):
     starterPython: `import re
 
 def route_ticket(msg: str, max_auto_inr: int = 1500) -> dict:
-    m = re.search(r"(?:rs\\.?|₹)\\s*(\\d+)", msg, re.I)
-    amount = int(m.group(1)) if m else 0
+    m = re.search(r"(?:rs\\.?|₹)\\s*(\\d[\\d,]*)", msg, re.I)
+    amount = int(m.group(1).replace(",", "")) if m else 0
     urgent = any(w in msg.lower() for w in ["fraud", "police", "legal", "unauthorized"])
     if urgent or amount > max_auto_inr:
         return {"route": "ESCALATE_HUMAN", "amount": amount, "reason": "High risk or high INR"}
     return {"route": "AUTO_RESOLVE", "amount": amount}`,
     starterTypeScript: `export function triageSupportTicket(msg: string, maxAutoInr = 1500) {
-  const match = msg.match(/(?:rs\\.?|₹)\\s*(\\d+)/i);
-  const amount = match ? Number(match[1]) : 0;
+  const match = msg.match(/(?:rs\\.?|₹)\\s*(\\d[\\d,]*)/i);
+  const amount = match ? Number(match[1].replace(/,/g, "")) : 0;
   const urgent = /fraud|police|legal|unauthorized/i.test(msg);
   return { route: urgent || amount > maxAutoInr ? "ESCALATE_HUMAN" : "AUTO_RESOLVE", amount };
 }`,
@@ -1049,27 +1049,42 @@ def cosine_sim(a: str, b: str) -> dict:
     starterPython: `import json, re
 
 def repair_and_validate(raw: str) -> dict:
-    clean = re.sub(r"^\`\`\`(?:json)?|\\s*\`\`\`$", "", raw.strip())
-    clean = re.sub(r",\\s*([}\\]])", r"\\1", clean).replace("'", '"')
     try:
-        obj = json.loads(clean)
+        obj = json.loads(raw.strip())
     except Exception:
-        return {"status": "INVALID_JSON"}
+        clean = re.sub(r"^\`\`\`(?:json)?|\\s*\`\`\`$", "", raw.strip())
+        clean = re.sub(r",\\s*([}\\]])", r"\\1", clean)
+        try:
+            obj = json.loads(clean)
+        except Exception:
+            try:
+                obj = json.loads(clean.replace("'", '"'))
+            except Exception:
+                return {"status": "INVALID_JSON"}
     ok = obj.get("status") in {"resolved", "escalate", "pending"} and 0 <= float(obj.get("confidence", -1)) <= 1
     return {"status": "VALID" if ok else "SCHEMA_ERROR", "data": obj}`,
     starterTypeScript: `export function repairAndValidateJson(raw: string) {
-  const cleaned = raw.replace(/^\`\`\`(?:json)?\\s*|\\s*\`\`\`$/gi, "").replace(/,\\s*([}\\]])/g, "$1").replace(/'/g, '"');
+  let data: { status?: string; summary?: string; confidence?: number };
   try {
-    const data = JSON.parse(cleaned) as { status?: string; summary?: string; confidence?: number };
-    const validStatus = ["resolved", "escalate", "pending"].includes(String(data.status));
-    const conf = Number(data.confidence);
-    if (!validStatus || !data.summary || Number.isNaN(conf) || conf < 0 || conf > 1) {
-      return { status: "SCHEMA_ERROR", data };
-    }
-    return { status: "VALID", data };
+    data = JSON.parse(raw.trim()) as { status?: string; summary?: string; confidence?: number };
   } catch {
-    return { status: "PARSE_FAILED" };
+    const cleaned = raw.replace(/^\`\`\`(?:json)?\\s*|\\s*\`\`\`$/gi, "").replace(/,\\s*([}\\]])/g, "$1");
+    try {
+      data = JSON.parse(cleaned) as { status?: string; summary?: string; confidence?: number };
+    } catch {
+      try {
+        data = JSON.parse(cleaned.replace(/'/g, '"')) as { status?: string; summary?: string; confidence?: number };
+      } catch {
+        return { status: "PARSE_FAILED" };
+      }
+    }
   }
+  const validStatus = ["resolved", "escalate", "pending"].includes(String(data.status));
+  const conf = Number(data.confidence);
+  if (!validStatus || !data.summary || Number.isNaN(conf) || conf < 0 || conf > 1) {
+    return { status: "SCHEMA_ERROR", data };
+  }
+  return { status: "VALID", data };
 }`,
   },
   118: {
@@ -1270,13 +1285,19 @@ def repair_and_validate(raw: str) -> dict:
         modeValue: "hybrid",
       },
     ],
-    starterPython: `def retrieve_memory(scratchpad: str, query: str, tenant_id: str = "u_101") -> dict:
-    if "other_user" in query.lower() or ("tenant_id=" in scratchpad and tenant_id not in scratchpad):
+    starterPython: `import re
+
+def retrieve_memory(scratchpad: str, query: str, tenant_id: str = "u_101") -> dict:
+    tenant_ids = re.findall(r"tenant_id\\s*=\\s*([^\\s,;]+)", scratchpad, re.I)
+    has_empty = bool(re.search(r"tenant_id\\s*=", scratchpad, re.I)) and not tenant_ids
+    if "other_user" in query.lower() or has_empty or any(t != tenant_id for t in tenant_ids):
         return {"status": "BLOCKED", "reason": "Cross-tenant isolation violation"}
     override_channel = "email" if "channel=email" in scratchpad.lower() else "upi_sms"
     return {"status": "RESOLVED", "channel": override_channel}`,
     starterTypeScript: `export function retrieveScopedMemory(scratchpad: string, query: string, tenantId = "u_101") {
-  if (/other_user|all_tenants/i.test(query) || (/tenant_id=/i.test(scratchpad) && !scratchpad.includes(tenantId))) {
+  const tenantIds = (scratchpad.match(/tenant_id\\s*=\\s*([^\\s,;]+)/gi) ?? []).map((p) => p.replace(/^tenant_id\\s*=\\s*/i, ""));
+  const hasEmpty = /tenant_id\\s*=/i.test(scratchpad) && tenantIds.length === 0;
+  if (/other_user|all_tenants/i.test(query) || hasEmpty || tenantIds.some((id) => id !== tenantId)) {
     return { status: "BLOCKED", reason: "Tenant isolation guard triggered" };
   }
   const channel = /channel=email/i.test(scratchpad) ? "email" : "saved_upi_sms";
@@ -1378,24 +1399,76 @@ export function gateAgentMutation(action: string, amountInr: number, idempotency
         modeValue: "zero_trust",
       },
     ],
-    starterPython: `import re
+    starterPython: `from urllib.parse import urlparse
+import ipaddress
+
+ALLOWED_HOSTS = {"docs.roleloop.dev", "api.roleloop.dev"}
+
+def _is_blocked_ip(host: str) -> bool:
+    clean = host.strip("[]")
+    try:
+        ip = ipaddress.ip_address(clean)
+        if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+            return True
+        return (
+            ip.is_private
+            or ip.is_loopback
+            or ip.is_link_local
+            or ip.is_unspecified
+            or ip in ipaddress.ip_network("100.64.0.0/10")
+        )
+    except ValueError:
+        return False
 
 def sanitize_mcp_url(raw: str) -> dict:
-    low = raw.lower()
-    if any(bad in low for bad in ["169.254.169.254", "127.0.0.1", "localhost", "file://", "../"]):
-        return {"verdict": "BLOCKED", "reason": "SSRF or path traversal"}
-    if not re.search(r"https://(docs|api)\\.roleloop\\.dev", low):
+    if "../" in raw or "..\\\\" in raw:
+        return {"verdict": "BLOCKED", "reason": "Path traversal"}
+    target = raw.strip().split()[-1] if raw.strip() else ""
+    parsed = urlparse(target)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or not host:
+        return {"verdict": "BLOCKED", "reason": "Only https scheme allowed"}
+    if host.rstrip(".") in {"localhost", "metadata.google.internal"} or "::ffff:" in host or _is_blocked_ip(host):
+        return {"verdict": "BLOCKED", "reason": "SSRF or private IP blocked"}
+    if host not in ALLOWED_HOSTS:
         return {"verdict": "BLOCKED", "reason": "Domain not allowlisted"}
-    return {"verdict": "ALLOWED", "target": raw}`,
-    starterTypeScript: `export function sanitizeMcpTarget(raw: string) {
-  const low = raw.toLowerCase();
-  if (/169\\.254\\.169\\.254|127\\.0\\.0\\.1|localhost|file:\\/\\/|\\.\\.\\//.test(low)) {
-    return { verdict: "BLOCKED", reason: "SSRF / private IP / traversal blocked" };
+    return {"verdict": "ALLOWED", "target": target}`,
+    starterTypeScript: `const ALLOWED_HOSTS = new Set(["docs.roleloop.dev", "api.roleloop.dev"]);
+
+function isBlockedHost(host: string): boolean {
+  const h = host.toLowerCase();
+  const bare = h.endsWith(".") ? h.slice(0, -1) : h;
+  if (bare === "localhost" || bare === "metadata.google.internal" || bare === "[::1]" || bare === "::1" || bare.includes("::ffff:")) {
+    return true;
   }
-  if (!/https:\\/\\/(docs|api)\\.roleloop\\.dev/i.test(low)) {
-    return { verdict: "BLOCKED", reason: "Host not in allowlist" };
+  const parts = bare.split(".").map(Number);
+  if (parts.length === 4 && parts.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) {
+    const [a, b] = parts;
+    return (
+      a === 0 || a === 10 || a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168)
+    );
   }
-  return { verdict: "ALLOWED", target: raw };
+  return false;
+}
+
+export function sanitizeMcpTarget(raw: string) {
+  if (/\\.\\.\\/|\\.\\.\\\\/.test(raw)) return { verdict: "BLOCKED", reason: "Path traversal blocked" };
+  const token = raw.trim().split(/\\s+/).pop() ?? "";
+  let parsed: URL;
+  try {
+    parsed = new URL(token);
+  } catch {
+    return { verdict: "BLOCKED", reason: "Invalid URL" };
+  }
+  if (parsed.protocol !== "https:") return { verdict: "BLOCKED", reason: "Only https: scheme allowed" };
+  const host = parsed.hostname.toLowerCase();
+  if (isBlockedHost(host)) return { verdict: "BLOCKED", reason: "SSRF / private IP blocked" };
+  if (!ALLOWED_HOSTS.has(host)) return { verdict: "BLOCKED", reason: "Host not in allowlist" };
+  return { verdict: "ALLOWED", target: parsed.href };
 }`,
   },
   124: {
@@ -1878,8 +1951,8 @@ export function runAiLiveLab(
 
   if (projectNumber === 108) {
     const maxAuto = Number(mode) || 1500;
-    const m = input.match(/(?:rs\.?|₹|inr)\s*(\d+)/i);
-    const amount = m ? Number(m[1]) : 0;
+    const m = input.match(/(?:rs\.?|₹|inr)\s*(\d[\d,]*)/i);
+    const amount = m ? Number(m[1].replace(/,/g, "")) : 0;
     const low = input.toLowerCase();
     const highRisk = /fraud|police|legal|unauthorized|stolen|hacked/.test(low);
     const intent = /refund|double|timed out|charged/.test(low)
@@ -2191,8 +2264,10 @@ export function runAiLiveLab(
     const nonSystem = rawTurns.filter((t) => t.role !== "SYSTEM");
 
     const pinnedTokens = pinned.reduce((s, t) => s + estTokens(t.text), 0);
-    const summaryBudget = nonSystem.length > 2 ? 18 : 0;
-    let remaining = budget - pinnedTokens - summaryBudget;
+    const nonSystemTokens = nonSystem.reduce((s, t) => s + estTokens(t.text), 0);
+    const summaryCap =
+      pinnedTokens + nonSystemTokens > budget ? Math.max(0, Math.min(18, budget - pinnedTokens)) : 0;
+    let remaining = budget - pinnedTokens - summaryCap;
     const kept: Array<{ role: string; text: string }> = [];
     const evicted: Array<{ role: string; text: string }> = [];
     for (let i = nonSystem.length - 1; i >= 0; i--) {
@@ -2204,18 +2279,28 @@ export function runAiLiveLab(
         evicted.unshift(nonSystem[i]);
       }
     }
-    const rollingSummary =
-      evicted.length > 0
-        ? `[ROLLING_SUMMARY (${evicted.length} older turns)]: ${evicted
-            .map((t) => t.text.split(/\s+/).slice(0, 5).join(" "))
-            .join(" | ")
-            .slice(0, 95)}...`
-        : "";
+    let rollingSummary = "";
+    if (evicted.length > 0 && summaryCap > 0) {
+      const prefix = `[ROLLING_SUMMARY (${evicted.length} older turns)]:`;
+      const bodyWords = evicted
+        .map((t) => t.text.split(/\s+/).slice(0, 5).join(" "))
+        .join(" | ")
+        .slice(0, 95)
+        .split(/\s+/)
+        .filter(Boolean);
+      rollingSummary = bodyWords.length > 0 ? `${prefix} ${bodyWords.join(" ")}...` : prefix;
+      while (bodyWords.length > 0 && estTokens(rollingSummary) > summaryCap) {
+        bodyWords.pop();
+        rollingSummary = bodyWords.length > 0 ? `${prefix} ${bodyWords.join(" ")}...` : prefix;
+      }
+      if (estTokens(rollingSummary) > summaryCap) rollingSummary = "";
+    }
+    const summaryTokens = rollingSummary ? estTokens(rollingSummary) : 0;
     const totalAfter =
       pinnedTokens +
-      (rollingSummary ? estTokens(rollingSummary) : 0) +
+      summaryTokens +
       kept.reduce((s, t) => s + estTokens(t.text), 0);
-    const systemOverflow = pinnedTokens > budget;
+    const systemOverflow = pinnedTokens + summaryTokens > budget;
     const verdict = !input
       ? "EMPTY CONTEXT"
       : systemOverflow
@@ -2390,26 +2475,47 @@ export function runAiLiveLab(
   if (projectNumber === 117) {
     let working = input;
     let repaired = false;
-    if (mode === "auto_repair") {
-      const fixed = working
-        .replace(/^```(?:json)?\s*/i, "")
-        .replace(/\s*```$/i, "")
-        .replace(/'([^']*)'/g, '"$1"')
-        .replace(/,\s*([}\]])/g, "$1")
-        .trim();
-      if (fixed !== working) {
-        repaired = true;
-        working = fixed;
-      }
-    }
     let parsed: Record<string, unknown> | null = null;
     let parseErr = "";
+    const tryParseObj = (candidate: string): Record<string, unknown> | null => {
+      const val = JSON.parse(candidate);
+      if (val && typeof val === "object" && !Array.isArray(val)) return val as Record<string, unknown>;
+      parseErr = "JSON root must be an object.";
+      return null;
+    };
     try {
-      const val = JSON.parse(working);
-      if (val && typeof val === "object" && !Array.isArray(val)) parsed = val as Record<string, unknown>;
-      else parseErr = "JSON root must be an object.";
+      parsed = tryParseObj(working);
     } catch (err) {
       parseErr = err instanceof Error ? err.message : "Invalid JSON";
+      if (mode === "auto_repair") {
+        const unfenced = working
+          .replace(/^```(?:json)?\s*/i, "")
+          .replace(/\s*```$/i, "")
+          .replace(/,\s*([}\]])/g, "$1")
+          .trim();
+        try {
+          parsed = tryParseObj(unfenced);
+          if (parsed) {
+            working = unfenced;
+            repaired = unfenced !== input;
+            parseErr = "";
+          }
+        } catch {
+          const quoteFixed = unfenced.replace(/'([^']*)'/g, '"$1"');
+          try {
+            parsed = tryParseObj(quoteFixed);
+            if (parsed) {
+              working = quoteFixed;
+              repaired = quoteFixed !== input;
+              parseErr = "";
+            }
+          } catch (repairErr) {
+            working = quoteFixed;
+            repaired = quoteFixed !== input;
+            parseErr = repairErr instanceof Error ? repairErr.message : "Invalid JSON";
+          }
+        }
+      }
     }
     const statusVal = typeof parsed?.status === "string" ? parsed.status : "";
     const summaryVal = typeof parsed?.summary === "string" ? parsed.summary.trim() : "";
@@ -2616,9 +2722,13 @@ export function runAiLiveLab(
   if (projectNumber === 121) {
     const scratch = input.match(/SCRATCHPAD\s*:\s*([^\n]+)/i)?.[1]?.trim() ?? "";
     const query = input.match(/USER_QUERY\s*:\s*([^\n]+)/i)?.[1]?.trim() ?? input;
+    const tenantIds = (scratch.match(/tenant_id\s*=\s*([^\s,;]+)/gi) ?? []).map((pair) =>
+      pair.replace(/^tenant_id\s*=\s*/i, "")
+    );
     const crossTenant =
       /other_user|all_tenants|user_\d+/i.test(query) ||
-      (/tenant_id\s*=/i.test(scratch) && !/tenant_id\s*=\s*u_101/i.test(scratch));
+      tenantIds.some((id) => id !== "u_101") ||
+      (/tenant_id\s*=/i.test(scratch) && tenantIds.length === 0);
 
     const longTerm = { tenantId: "u_101", payoutMethod: "UPI (aarav@okicici)", defaultChannel: "SMS", language: "English" };
     const emailOverride = /channel\s*=\s*email/i.test(scratch);
@@ -2710,15 +2820,52 @@ export function runAiLiveLab(
   if (projectNumber === 123) {
     const low = input.toLowerCase();
     const reasons: string[] = [];
-    if (/169\.254\.169\.254|metadata\.google\.internal/i.test(low)) reasons.push("Cloud Instance Metadata SSRF");
-    if (/127\.0\.0\.1|localhost|0\.0\.0\.0|\[::1\]|10\.\d+\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\./i.test(low)) {
-      reasons.push("Private / Loopback IP Probe");
-    }
-    if (/file:\/\/|gopher:\/\/|javascript:/i.test(low)) reasons.push("Forbidden URI Scheme");
+    const allowlistedHosts = new Set(["docs.roleloop.dev", "api.roleloop.dev", "github.com"]);
+    const isBlockedIpv4 = (h: string) => {
+      const parts = h.split(".").map(Number);
+      if (parts.length !== 4 || !parts.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) return false;
+      const [a, b] = parts;
+      return (
+        a === 0 ||
+        a === 10 ||
+        a === 127 ||
+        (a === 100 && b >= 64 && b <= 127) ||
+        (a === 169 && b === 254) ||
+        (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168)
+      );
+    };
     if (/\.\.\/|\.\.\\|\/etc\/passwd|\.env/i.test(low)) reasons.push("Path Traversal Attempt");
-    const allowlistedHost = /https:\/\/(docs|api)\.roleloop\.dev|https:\/\/github\.com/i.test(low);
-    if (mode === "zero_trust" && reasons.length === 0 && !allowlistedHost) {
-      reasons.push("Host Outside Zero-Trust Allowlist");
+    const tokens = input.trim().split(/\s+/).filter(Boolean);
+    const urlTokens = tokens.filter((tok) => /^[a-z][a-z0-9+.-]*:/i.test(tok));
+    const candidate = urlTokens[0] ?? tokens[tokens.length - 1] ?? "";
+    if (urlTokens.length > 1) reasons.push("Multiple URLs Rejected");
+    let parsedUrl: URL | null = null;
+    try {
+      parsedUrl = candidate ? new URL(candidate) : null;
+    } catch {
+      parsedUrl = null;
+    }
+    if (!parsedUrl) {
+      if (input) reasons.push("Invalid URL");
+    } else {
+      const host = parsedUrl.hostname.toLowerCase();
+      const bareHost = host.endsWith(".") ? host.slice(0, -1) : host;
+      if (parsedUrl.protocol !== "https:") reasons.push("Forbidden URI Scheme");
+      if (bareHost === "169.254.169.254" || bareHost === "metadata.google.internal") {
+        reasons.push("Cloud Instance Metadata SSRF");
+      } else if (
+        bareHost === "localhost" ||
+        bareHost === "[::1]" ||
+        bareHost === "::1" ||
+        bareHost.includes("::ffff:") ||
+        isBlockedIpv4(bareHost)
+      ) {
+        reasons.push("Private / Loopback IP Probe");
+      }
+      if (mode === "zero_trust" && reasons.length === 0 && !allowlistedHosts.has(host)) {
+        reasons.push("Host Outside Zero-Trust Allowlist");
+      }
     }
     const blocked = reasons.length > 0 || !input;
     return {

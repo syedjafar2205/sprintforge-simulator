@@ -288,9 +288,9 @@ function SidebarNavLinks({
     icon: React.ElementType;
     links: NavItem[];
   }> = [
+    { label: "AI Suite", icon: Sparkles, links: createLinks },
     { label: "Learn", icon: BookOpen, links: learnLinks },
     { label: "Practice", icon: Puzzle, links: practiceLinks },
-    { label: "Create", icon: Workflow, links: createLinks },
     { label: "Get Hired", icon: Briefcase, links: hiredLinks },
   ];
 

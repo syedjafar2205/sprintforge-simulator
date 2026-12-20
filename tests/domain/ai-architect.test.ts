@@ -142,6 +142,8 @@ export function ok() { return true; }
     expect(g1.contextSummary).toContain("Project #1");
 
     const sysPrompt = buildArchitectSystemPrompt("architecture", g1);
+    expect(sysPrompt).toContain("DIRECT ANSWER & HONEST TRADEOFFS FIRST");
+    expect(sysPrompt).toContain("VERIFICATION COMMANDS AT THE END");
     expect(sysPrompt).toContain("CROSS-CHECK CONSISTENCY");
     expect(sysPrompt).toContain("PostgreSQL 16+");
     expect(sysPrompt).toContain("Accuracy & Consistency Check");

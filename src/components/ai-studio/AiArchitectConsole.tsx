@@ -33,6 +33,7 @@ import {
 } from "lucide-react";
 import {
   ARCHITECT_FOLLOWUP_CHIPS,
+  ARCHITECT_GOAL_TEMPLATE,
   ARCHITECT_MODES,
   ARCHITECT_STARTER_PROMPTS,
   ARCHITECT_TIER_CONFIGS,
@@ -1424,7 +1425,18 @@ export function AiArchitectConsole() {
             ? "Browser-direct Ollama (localhost:11434) · Unlimited ₹0 on laptops"
             : ARCHITECT_TIER_CONFIGS[tier].hint}
         </span>
-        <div className="hidden items-center gap-1.5 md:flex">
+        <div className="hidden items-center gap-2 md:flex">
+          <button
+            type="button"
+            onClick={() => setPromptInput(ARCHITECT_GOAL_TEMPLATE)}
+            title="Insert Principal Engineer project goal template"
+            className="text-[10px] font-semibold text-[var(--accent)] underline-offset-2 hover:underline cursor-pointer"
+          >
+            Spec Template
+          </button>
+          <span className="text-[var(--line-mid)]" aria-hidden="true">
+            ·
+          </span>
           {useLocalOllama && (
             <input
               type="text"

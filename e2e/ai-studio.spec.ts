@@ -230,8 +230,11 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await tierSelect.selectOption("architect");
   await expect(page.getByText("Deep Think · 0.15")).toBeVisible();
 
-  // Verify dedicated side-panel toggles (redundant Hide Menus button removed cleanly)
+  // Verify dedicated side-panel toggles start collapsed (full middle canvas by default)
   await expect(page.getByRole("button", { name: /^Hide side menus$/i })).toHaveCount(0);
+  await expect(page.getByRole("complementary", { name: "Blueprint Artifact Inspector" })).toBeHidden();
+  await page.getByRole("button", { name: /^Show Blueprint panel$/i }).click();
+  await expect(page.getByRole("complementary", { name: "Blueprint Artifact Inspector" })).toBeVisible();
   await page.getByRole("button", { name: /^Hide Blueprint panel$/i }).click();
   await expect(page.getByRole("complementary", { name: "Blueprint Artifact Inspector" })).toBeHidden();
   await page.getByRole("button", { name: /^Show Blueprint panel$/i }).click();

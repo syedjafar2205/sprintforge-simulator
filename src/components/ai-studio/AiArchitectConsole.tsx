@@ -673,8 +673,8 @@ export function AiArchitectConsole() {
   const [threads, setThreads] = useState<StudioThread[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [artifactOpen, setArtifactOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [artifactOpen, setArtifactOpen] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [mobilePane, setMobilePane] = useState<"chat" | "artifact">("chat");
   const [artifactTab, setArtifactTab] = useState<ArtifactTabId>("overview");
@@ -1760,13 +1760,14 @@ export function AiArchitectConsole() {
             }}
             aria-label={sidebarOpen ? "Hide projects sidebar" : "Show projects sidebar"}
             title={sidebarOpen ? "Hide projects sidebar" : "Show projects sidebar"}
-            className={`gi-press inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border cursor-pointer ${
+            className={`gi-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-bold cursor-pointer ${
               sidebarOpen
                 ? "border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]"
-                : "border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+                : "border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--accent)]/45 hover:text-[var(--accent)]"
             }`}
           >
-            <PanelLeft className="h-4 w-4" />
+            <PanelLeft className="h-3.5 w-3.5 shrink-0" />
+            <span className="hidden sm:inline">Projects</span>
           </button>
           <h1 className="truncate text-[13.5px] font-extrabold text-[var(--ink)]">
             RoleLoop AI Studio
@@ -1779,10 +1780,10 @@ export function AiArchitectConsole() {
             type="button"
             onClick={() => {
               setArtifactExpanded(false);
-              setArtifactOpen(true);
+              setArtifactOpen(false);
             }}
             className={`gi-press rounded-full px-3 py-1 text-[11px] font-bold cursor-pointer ${
-              !artifactExpanded && artifactOpen
+              !artifactExpanded
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-sm)]"
                 : "text-[var(--ink-3)] hover:text-[var(--ink)]"
             }`}
@@ -1826,13 +1827,19 @@ export function AiArchitectConsole() {
                 ? "Hide Blueprint Artifact panel"
                 : "Show Blueprint Artifact panel"
             }
-            className={`gi-press hidden h-8 w-8 items-center justify-center rounded-lg border lg:inline-flex cursor-pointer ${
+            className={`gi-press hidden h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-bold lg:inline-flex cursor-pointer ${
               artifactOpen || artifactExpanded
                 ? "border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]"
-                : "border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+                : "border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--accent)]/45 hover:text-[var(--accent)]"
             }`}
           >
-            <PanelRight className="h-4 w-4" />
+            <span className="hidden sm:inline">Blueprint</span>
+            {parsedBlueprint.sectionCount > 0 && (
+              <span className="rounded bg-[var(--accent)]/12 px-1 py-0.5 font-mono text-[9.5px] font-extrabold text-[var(--accent)]">
+                {parsedBlueprint.sectionCount}/8
+              </span>
+            )}
+            <PanelRight className="h-3.5 w-3.5 shrink-0" />
           </button>
         </div>
 
@@ -1915,8 +1922,8 @@ export function AiArchitectConsole() {
                   style={{ animationDelay: "90ms" }}
                   className="mt-1.5 max-w-md text-xs text-[var(--ink-3)] sm:text-[13px] gi-enter-up"
                 >
-                  Get production-grade architectures, PostgreSQL schemas, API contracts, and
-                  runnable starter code.
+                  Ask anything about architecture, databases, APIs, or code — expand Projects or
+                  Blueprint anytime from the top bar.
                 </p>
 
                 <div

@@ -275,42 +275,37 @@ function SidebarNavLinks({
 
   const groups: Array<{
     label: string;
-    icon: React.ElementType;
-    chipClass: string;
-    activeRingClass: string;
+    iconName: AppIconName;
     dotClass: string;
+    activeRingClass: string;
     links: NavItem[];
   }> = [
     {
-      label: "AI Suite",
-      icon: Sparkles,
-      chipClass: "bg-[#7C3AED]/30 text-[#DDD6FE] ring-1 ring-[#A78BFA]/35",
-      activeRingClass: "border-[#A78BFA]/45",
-      dotClass: "bg-[#A78BFA]",
-      links: createLinks,
-    },
-    {
       label: "Learn",
-      icon: BookOpen,
-      chipClass: "bg-[#0284C7]/30 text-[#BAE6FD] ring-1 ring-[#38BDF8]/35",
-      activeRingClass: "border-[#38BDF8]/45",
-      dotClass: "bg-[#38BDF8]",
+      iconName: "cat_learn",
+      dotClass: "bg-[#0284C7]",
+      activeRingClass: "ring-2 ring-[#38BDF8]/70",
       links: learnLinks,
     },
     {
+      label: "AI Suite",
+      iconName: "cat_ai_suite",
+      dotClass: "bg-[#7C3AED]",
+      activeRingClass: "ring-2 ring-[#A78BFA]/70",
+      links: createLinks,
+    },
+    {
       label: "Practice",
-      icon: Puzzle,
-      chipClass: "bg-[#10B981]/30 text-[#A7F3D0] ring-1 ring-[#34D399]/35",
-      activeRingClass: "border-[#34D399]/45",
-      dotClass: "bg-[#34D399]",
+      iconName: "cat_practice",
+      dotClass: "bg-[#059669]",
+      activeRingClass: "ring-2 ring-[#34D399]/70",
       links: practiceLinks,
     },
     {
       label: "Get Hired",
-      icon: Briefcase,
-      chipClass: "bg-[#F59E0B]/30 text-[#FDE68A] ring-1 ring-[#FBBF24]/35",
-      activeRingClass: "border-[#FBBF24]/45",
-      dotClass: "bg-[#FBBF24]",
+      iconName: "cat_hired",
+      dotClass: "bg-[#D97706]",
+      activeRingClass: "ring-2 ring-[#FBBF24]/70",
       links: hiredLinks,
     },
   ];
@@ -324,10 +319,8 @@ function SidebarNavLinks({
         href="/home"
         onClick={() => onNavigate("/home")}
         aria-current={isHomeActive ? "page" : undefined}
-        className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-tight no-underline transition-colors duration-150 ${
-          isHomeActive
-            ? "bg-white text-[#1B1B4B] font-bold shadow-xs"
-            : "bg-[#0F1030] border border-white/[0.14] text-white font-bold hover:bg-[#0B0C26] hover:border-white/[0.28]"
+        className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] leading-tight no-underline transition-colors duration-150 bg-white text-[#1B1B4B] font-bold shadow-xs hover:bg-[#F8FAFC] ${
+          isHomeActive ? "ring-2 ring-[#818CF8]/80" : ""
         }`}
       >
         {isHomePending ? (
@@ -338,14 +331,12 @@ function SidebarNavLinks({
           <AppIconTile
             name="home"
             size={26}
-            className="ring-1 ring-white/15"
           />
         )}
         <span className="truncate">Home</span>
       </Link>
 
       {groups.map((grp) => {
-        const GroupIcon = grp.icon;
         const isCollapsed = collapsedGroups[grp.label] !== false;
         const hasActiveLink = grp.links.some((item) =>
           item.href === "/"
@@ -363,15 +354,13 @@ function SidebarNavLinks({
               onClick={() => onToggleGroup(grp.label)}
               aria-expanded={!isCollapsed}
               aria-label={`${isCollapsed ? "Show" : "Hide"} ${grp.label} section`}
-              className={`w-full px-2 py-2 flex items-center justify-between gap-2 rounded-xl border bg-[#0E1030] text-white hover:bg-[#090B24] hover:border-white/30 cursor-pointer transition-colors duration-150 shadow-xs ${
-                hasActiveLink || !isCollapsed ? grp.activeRingClass : "border-white/[0.14]"
+              className={`w-full px-2.5 py-2 flex items-center justify-between gap-2 rounded-lg bg-white text-[#1B1B4B] font-bold hover:bg-[#F8FAFC] cursor-pointer transition-colors duration-150 shadow-xs ${
+                hasActiveLink ? grp.activeRingClass : ""
               }`}
             >
               <span className="flex items-center gap-2.5 min-w-0">
-                <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${grp.chipClass}`}>
-                  <GroupIcon className="h-3.5 w-3.5 shrink-0" />
-                </span>
-                <span className="text-[11.5px] font-extrabold tracking-[0.06em] uppercase truncate text-white">
+                <AppIconTile name={grp.iconName} size={26} />
+                <span className="text-[12.5px] font-extrabold tracking-[0.02em] uppercase truncate text-[#1B1B4B]">
                   {grp.label}
                 </span>
                 {isCollapsed && hasActiveLink && (
@@ -382,7 +371,7 @@ function SidebarNavLinks({
                 )}
               </span>
               <ChevronDown
-                className={`h-4 w-4 shrink-0 text-white/75 transition-transform duration-150 ease-out ${
+                className={`h-4 w-4 shrink-0 text-[#1B1B4B]/70 transition-transform duration-150 ease-out ${
                   isCollapsed ? "-rotate-90" : "rotate-0"
                 }`}
               />
@@ -1241,12 +1230,23 @@ export function AppShell({
         </nav>
       </div>
 
-      {/* Minimal footer hint: plan status only (utilities live inside Account menu) */}
-      <div className="shrink-0 border-t border-white/10 px-4 py-3 flex items-center justify-between gap-2 text-xs text-white/70">
-        <span className="truncate font-semibold">
-          {effectiveUser?.name || "Student"}
+      {/* Highlighted footer: crisp student identity + vivid plan badge */}
+      <div className="shrink-0 border-t border-white/15 bg-[#121338] px-3.5 py-3 flex items-center justify-between gap-2 text-xs">
+        <span className="flex items-center gap-2 min-w-0">
+          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#6366F1] to-[#4F46E5] text-[11px] font-extrabold text-white ring-1 ring-white/25">
+            {(effectiveUser?.name || "S").trim().charAt(0).toUpperCase()}
+          </span>
+          <span className="truncate font-bold text-white">
+            {effectiveUser?.name || "Student"}
+          </span>
         </span>
-        <span className="shrink-0 rounded-md bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white/90">
+        <span
+          className={`shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider shadow-xs ${
+            isProLocked
+              ? "bg-white/15 text-indigo-100 ring-1 ring-white/25"
+              : "bg-gradient-to-r from-[#10B981] to-[#059669] text-white ring-1 ring-[#6EE7B7]/60"
+          }`}
+        >
           {isProLocked ? "Starter" : "Pro"}
         </span>
       </div>
@@ -1371,14 +1371,14 @@ export function AppShell({
               onClick={() => setAiKeyModalOpen(true)}
               aria-label="My AI Key"
               title={aiKeyMeta.configured ? "Manage Personal AI API Key" : "Add Free Personal AI API Key"}
-              className={`hidden sm:inline-flex btn press !h-9 !px-2.5 text-xs font-semibold items-center gap-1.5 tabular-nums ${
+              className={`hidden sm:inline-flex btn press !h-9 !px-2.5 text-xs font-bold items-center gap-1.5 tabular-nums ${
                 !aiKeyMeta.configured
-                  ? ""
+                  ? "!border-[#4F46E5]/35 !bg-[#EEF2FF] !text-[#4338CA] dark:!border-[#818CF8]/40 dark:!bg-[#4F46E5]/20 dark:!text-[#C7D2FE]"
                   : aiKeyMeta.keys?.[0]?.quota?.status === "cooldown"
-                    ? "!border-rose-500/40 !bg-rose-500/10 !text-rose-700 dark:!text-rose-300"
+                    ? "!border-rose-500/45 !bg-rose-500/12 !text-rose-700 dark:!text-rose-300"
                     : aiKeyMeta.keys?.[0]?.quota?.status === "low"
-                      ? "!border-amber-500/40 !bg-amber-500/10 !text-amber-700 dark:!text-amber-300"
-                      : "!border-emerald-600/35 !bg-emerald-500/10 !text-emerald-700 dark:!text-emerald-300"
+                      ? "!border-amber-500/45 !bg-amber-500/12 !text-amber-700 dark:!text-amber-300"
+                      : "!border-emerald-600/40 !bg-emerald-500/12 !text-emerald-700 dark:!text-emerald-300"
               }`}
             >
               <KeyRound className="h-3.5 w-3.5 shrink-0" />
@@ -1398,7 +1398,7 @@ export function AppShell({
                 setAccountMenuOpen(false);
                 void handleToggleNotif();
               }}
-              className="btn press !h-9 !w-9 !p-0 sm:!w-auto sm:!px-2.5 relative"
+              className="btn press !h-9 !w-9 !p-0 sm:!w-auto sm:!px-2.5 relative !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/40 !text-[var(--ink)]"
               aria-label="Notifications"
             >
               <Bell className="h-4 w-4" />
@@ -1443,10 +1443,10 @@ export function AppShell({
                 aria-expanded={accountMenuOpen}
                 aria-haspopup="menu"
                 aria-label="Account menu"
-                className="btn press !h-9 !px-2 sm:!px-2.5 gap-1.5 text-xs font-semibold"
+                className="btn press !h-9 !px-2 sm:!px-2.5 gap-1.5 text-xs font-bold !border-[#4F46E5]/30 !bg-[#EEF2FF]/80 hover:!border-[#4F46E5]/55 dark:!border-[#818CF8]/35 dark:!bg-[#4F46E5]/18"
               >
-                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--accent)]/12 text-[var(--accent)] shrink-0">
-                  <UserIcon className="h-3.5 w-3.5" />
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#4F46E5] text-white shrink-0 shadow-xs">
+                  <UserIcon className="h-3 w-3" />
                 </span>
                 <span className="hidden md:inline max-w-[110px] truncate">
                   {effectiveUser?.name?.split(" ")[0] || "Account"}

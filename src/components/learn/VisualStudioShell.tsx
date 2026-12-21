@@ -51,7 +51,6 @@ import type {
   VisualTrackId,
 } from "../../domain/visual-syllabus/types";
 import { AppShell } from "../roleloop/AppShell";
-import { ContinueLearningShelf } from "../roleloop/ContinueLearningShelf";
 import {
   clampRealPercent,
   mergeAndStoreServerRecentLearning,
@@ -1069,135 +1068,7 @@ export function VisualStudioShell({
               </Button>
             </div>
           </div>
-
-          {/* Crisp Lesson Bar (Full readable title on mobile + inline mode/controls) */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--line-soft)]">
-            <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto sm:flex-1">
-              {activeModule && (
-                <span className="inline-flex items-center rounded-md bg-[var(--paper-2)] border border-[var(--line-mid)] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[var(--ink-2)] shrink-0 tabular-nums">
-                  M{activeModule.moduleNumber} · {Math.min(lessonIdx + 1, activeModule.lessons.length)}/{activeModule.lessons.length}
-                </span>
-              )}
-              <h1 className="headline text-sm sm:text-base text-[var(--ink)] truncate">
-                {activeLesson ? activeLesson.title : `${TRACK_SHORT_LABELS[trackId]} Visual Course`}
-              </h1>
-              {activeLesson && completedIds.includes(activeLesson.id) && (
-                <Mark color="acid" className="!text-[10px] shrink-0">
-                  <CheckCircle2 className="h-3 w-3" />
-                  Done
-                </Mark>
-              )}
-              {loadingTrackId && (
-                <span className="font-mono text-[10.5px] font-bold text-[var(--ink-3)] shrink-0">
-                  Loading…
-                </span>
-              )}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto justify-between sm:justify-end">
-              {activeLesson && (fullHubAllowed || trackId === "sql") && (
-                <div className="inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setLearnPageMode("lesson")}
-                    className={`min-h-[38px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
-                      learnPageMode === "lesson"
-                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
-                        : "text-[var(--ink-3)] hover:text-[var(--ink)]"
-                    }`}
-                  >
-                    1. Lesson
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setLearnPageMode("quiz")}
-                    className={`min-h-[38px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
-                      learnPageMode === "quiz"
-                        ? "bg-[var(--accent)] text-white shadow-xs"
-                        : "text-[var(--ink-3)] hover:text-[var(--ink)]"
-                    }`}
-                  >
-                    2. Quiz
-                  </button>
-                </div>
-              )}
-
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setWarmupOpen(true)}
-                className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
-              >
-                <Flame className="h-3.5 w-3.5 text-[#EA580C] shrink-0" />
-                <span>Daily 5m Warmup</span>
-              </Button>
-
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => setCertOpen(true)}
-                className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
-              >
-                <Award className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
-                <span>Track Certificate</span>
-              </Button>
-
-              <Link
-                href={`/playground?lang=${practiceHandoff.lang}&from=learn`}
-                data-tour="learn-practice"
-                onClick={() => {
-                  if (practiceHandoff.code.trim()) {
-                    try {
-                      window.sessionStorage.setItem(
-                        "roleloop_pg_handoff",
-                        JSON.stringify(practiceHandoff)
-                      );
-                    } catch {
-                      // ignore storage errors
-                    }
-                  }
-                }}
-                className="btn press min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs whitespace-nowrap"
-              >
-                <Play className="h-3 w-3 shrink-0" />
-                <span className="hidden sm:inline">Practice Coding</span>
-                <span className="sm:hidden">Code</span>
-              </Link>
-
-              <Button
-                type="button"
-                size="sm"
-                disabled={!prevLessonItem}
-                onClick={() =>
-                  prevLessonItem &&
-                  handleSelectLesson(prevLessonItem.mIdx, prevLessonItem.lIdx)
-                }
-                className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
-                title={prevLessonItem?.title}
-                aria-label="Prev Lesson"
-              >
-                <ChevronLeft className="h-3.5 w-3.5" />
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={!nextLessonItem}
-                onClick={() =>
-                  nextLessonItem &&
-                  handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
-                }
-                className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
-                title={nextLessonItem?.title}
-                aria-label="Next Lesson"
-              >
-                <ChevronRight className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          </div>
         </div>
-
-        {/* Minimal Netflix/Udemy Continue Learning Shelf (Last 5 with Real %) */}
-        <ContinueLearningShelf />
 
         {/* Slim Collapsible Today's 45-Min Study Plan + Target Role Pack (Zero Clutter) */}
         <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)]">
@@ -1424,7 +1295,107 @@ export function VisualStudioShell({
             )}
           </div>
         ) : activeTrack && activeModule && activeLesson ? (
-          <div data-tour="learn-canvas">
+          <div data-tour="learn-canvas" className="space-y-3">
+            {/* Compact inline lesson title + essential controls inside canvas (zero extra header bar clutter) */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <span className="inline-flex items-center rounded-md bg-[var(--paper-2)] border border-[var(--line-soft)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink-2)] shrink-0 tabular-nums">
+                  M{activeModule.moduleNumber} · {Math.min(lessonIdx + 1, activeModule.lessons.length)}/{activeModule.lessons.length}
+                </span>
+                <h1 className="headline text-sm sm:text-base text-[var(--ink)] truncate">
+                  {activeLesson.title}
+                </h1>
+                {completedIds.includes(activeLesson.id) && (
+                  <Mark color="acid" className="!text-[10px] shrink-0">
+                    <CheckCircle2 className="h-3 w-3" />
+                    Done
+                  </Mark>
+                )}
+                {loadingTrackId && (
+                  <span className="font-mono text-[10.5px] font-bold text-[var(--ink-3)] shrink-0">
+                    Loading…
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <div className="inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setLearnPageMode("lesson")}
+                    className={`min-h-[34px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
+                      learnPageMode === "lesson"
+                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                        : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    Lesson
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLearnPageMode("quiz")}
+                    className={`min-h-[34px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
+                      learnPageMode === "quiz"
+                        ? "bg-[var(--accent)] text-white shadow-xs"
+                        : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    Quiz
+                  </button>
+                </div>
+
+                <Link
+                  href={`/playground?lang=${practiceHandoff.lang}&from=learn`}
+                  data-tour="learn-practice"
+                  onClick={() => {
+                    if (practiceHandoff.code.trim()) {
+                      try {
+                        window.sessionStorage.setItem(
+                          "roleloop_pg_handoff",
+                          JSON.stringify(practiceHandoff)
+                        );
+                      } catch {
+                        // ignore storage errors
+                      }
+                    }
+                  }}
+                  className="btn press min-h-[34px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs whitespace-nowrap"
+                >
+                  <Play className="h-3 w-3 shrink-0" />
+                  <span className="hidden sm:inline">Practice Coding</span>
+                  <span className="sm:hidden">Code</span>
+                </Link>
+
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!prevLessonItem}
+                  onClick={() =>
+                    prevLessonItem &&
+                    handleSelectLesson(prevLessonItem.mIdx, prevLessonItem.lIdx)
+                  }
+                  className="min-h-[34px] min-w-[34px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
+                  title={prevLessonItem?.title}
+                  aria-label="Prev Lesson"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={!nextLessonItem}
+                  onClick={() =>
+                    nextLessonItem &&
+                    handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
+                  }
+                  className="min-h-[34px] min-w-[34px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
+                  title={nextLessonItem?.title}
+                  aria-label="Next Lesson"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            </div>
             {learnPageMode === "quiz" ? (
               <TopicMasteryQuiz
                 lesson={activeLesson}

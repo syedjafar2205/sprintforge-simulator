@@ -1424,18 +1424,18 @@ export function SystemDesignCanvasEngine({
                     >
                       {meta.shape === "square" ? (
                         <span
-                          className="h-2.5 w-2.5 rounded-[2px] border border-black shrink-0"
+                          className="h-2.5 w-2.5 rounded-[2px] border border-[var(--ink)]/50 shrink-0"
                           style={{ backgroundColor: meta.pillBg }}
                         />
                       ) : meta.shape === "cross" ? (
-                        <span className="inline-flex h-3 w-3 items-center justify-center rounded-full bg-[#e5534b] text-[8px] font-black text-white border border-black shrink-0">
+                        <span className="inline-flex h-3 w-3 items-center justify-center rounded-full bg-[#e5534b] text-[8px] font-black text-white border border-[var(--ink)]/50 shrink-0">
                           ×
                         </span>
                       ) : meta.shape === "ping" ? (
                         <span className="h-2.5 w-2.5 rounded-full bg-[#f4fbef] border-2 border-[#2f8a43] shrink-0" />
                       ) : (
                         <span
-                          className="h-2.5 w-2.5 rounded-full border border-black shrink-0"
+                          className="h-2.5 w-2.5 rounded-full border border-[var(--ink)]/50 shrink-0"
                           style={{ backgroundColor: meta.pillBg }}
                         />
                       )}

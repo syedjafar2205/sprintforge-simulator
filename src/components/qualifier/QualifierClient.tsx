@@ -705,7 +705,7 @@ export function QualifierClient({
                         role="tab"
                         aria-selected={active}
                         onClick={() => setMockFilter(tab.id)}
-                        className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-xs font-bold transition-all cursor-pointer border ${
+                        className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-xs font-bold transition-[background-color,border-color,color] duration-150 cursor-pointer border ${
                           active
                             ? "border-[var(--ink)] bg-[#4F46E5] text-white shadow-sm"
                             : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[#4F46E5]/50 hover:bg-[var(--surface)]"
@@ -853,7 +853,7 @@ export function QualifierClient({
                   <article
                     key={mock.id}
                     data-tour={idx === 0 ? "qf-actions" : undefined}
-                    className="group rounded-2xl border border-[var(--ink)]/20 bg-[var(--surface)] shadow-[var(--sh-sm)] hover:shadow-[var(--sh)] hover:border-[#4F46E5]/60 transition-all overflow-hidden flex flex-col"
+                    className="group rounded-2xl border border-[var(--ink)]/20 bg-[var(--surface)] shadow-[var(--sh-sm)] hover:shadow-[var(--sh)] hover:border-[#4F46E5]/60 transition-[border-color,box-shadow] duration-150 overflow-hidden flex flex-col"
                   >
                     {/* Split-Pane Tactile Pastel Header Strip */}
                     <div
@@ -938,7 +938,7 @@ export function QualifierClient({
                           </div>
                           <div className="h-1.5 w-full rounded-full bg-[var(--paper-2)] overflow-hidden">
                             <div
-                              className={`h-full rounded-full transition-all duration-300 ${
+                              className={`h-full rounded-full transition-[width] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)] ${
                                 isQualified
                                   ? "bg-emerald-500"
                                   : saved
@@ -1280,7 +1280,7 @@ export function QualifierClient({
                                 [currentQuestion.id]: optIdx,
                               }))
                             }
-                            className={`w-full text-left rounded-xl border p-3.5 flex items-start gap-3 transition-all cursor-pointer ${
+                            className={`w-full text-left rounded-xl border p-3.5 flex items-start gap-3 transition-[background-color,border-color,color] duration-150 cursor-pointer ${
                               selected
                                 ? "border-[#4F46E5] bg-[#4F46E5]/[0.07] dark:bg-[#6366F1]/15 shadow-xs ring-1 ring-[#4F46E5]/30"
                                 : "border-[var(--line-soft)] bg-[var(--surface)] hover:border-[#4F46E5]/40 hover:bg-[var(--paper-2)]/60"
@@ -1415,7 +1415,7 @@ export function QualifierClient({
                               setQIdx(idx);
                               setMobilePaletteOpen(false);
                             }}
-                            className={`min-h-[40px] sm:h-8 rounded-lg border font-mono text-xs font-bold transition-all cursor-pointer disabled:opacity-40 ${
+                            className={`min-h-[40px] sm:h-8 rounded-lg border font-mono text-xs font-bold transition-[background-color,border-color,color] duration-150 cursor-pointer disabled:opacity-40 ${
                               isRev
                                 ? "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200"
                                 : isAns
@@ -1452,7 +1452,7 @@ export function QualifierClient({
                               setQIdx(idx);
                               setMobilePaletteOpen(false);
                             }}
-                            className={`min-h-[40px] sm:h-8 rounded-lg border font-mono text-xs font-bold transition-all cursor-pointer ${
+                            className={`min-h-[40px] sm:h-8 rounded-lg border font-mono text-xs font-bold transition-[background-color,border-color,color] duration-150 cursor-pointer ${
                               isRev
                                 ? "border-amber-500/40 bg-amber-500/15 text-amber-800 dark:text-amber-200"
                                 : isAns
@@ -1586,7 +1586,7 @@ export function QualifierClient({
                   key={tab.id}
                   type="button"
                   onClick={() => setReviewFilter(tab.id)}
-                  className={`h-8 px-3 rounded-full text-xs font-semibold transition-all cursor-pointer ${
+                  className={`h-8 px-3 rounded-full text-xs font-semibold transition-[background-color,border-color,color] duration-150 cursor-pointer ${
                     reviewFilter === tab.id
                       ? "bg-[#4F46E5] text-white shadow-sm"
                       : "bg-[var(--surface)] border border-[var(--line-soft)] text-[var(--ink-2)] hover:text-[var(--ink)]"

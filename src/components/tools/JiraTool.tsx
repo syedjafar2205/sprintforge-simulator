@@ -718,10 +718,7 @@ export function JiraTool({
   }
 
   return (
-    <div
-      className="flex-1 min-h-0 flex flex-col rounded-lg overflow-hidden border border-[#DFE1E6] shadow-md bg-[#F4F5F7] text-[#172B4D] font-sans"
-      style={{ colorScheme: "light" }}
-    >
+    <div className="flex-1 min-h-0 flex flex-col rounded-lg overflow-hidden border border-[var(--line-mid)] shadow-md bg-[var(--paper)] text-[var(--ink)] font-sans">
       {/* Top Sprint Board Navbar */}
       <div className="bg-[#0052CC] text-white px-3 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 text-xs font-semibold shrink-0 min-w-0">
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-3 min-w-0 w-full sm:w-auto">
@@ -804,22 +801,22 @@ export function JiraTool({
       </div>
 
       {/* Filter Toolbar */}
-      <div className="bg-white border-b border-[#DFE1E6] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+      <div className="bg-[var(--surface)] border-b border-[var(--line-soft)] px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <div className="relative min-w-0 w-full sm:w-48">
-            <Search className="h-3.5 w-3.5 text-[#5E6C84] absolute left-2 top-1/2 -translate-y-1/2" />
+            <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-2 top-1/2 -translate-y-1/2" />
             <input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search key, label, assignee..."
-              className="rounded border border-[#DFE1E6] bg-[#FAFBFC] pl-7 pr-2.5 py-1 text-base sm:text-xs w-full min-w-0"
+              className="rounded border border-[var(--line-mid)] bg-[var(--field)] text-[var(--ink)] pl-7 pr-2.5 py-1 text-base sm:text-xs w-full min-w-0"
             />
           </div>
           <select
             aria-label="Filter by priority"
             value={priorityFilter}
             onChange={(e) => setPriorityFilter(e.target.value)}
-            className="rounded border border-[#DFE1E6] bg-[#FAFBFC] px-2.5 py-1 text-xs font-semibold"
+            className="rounded border border-[var(--line-mid)] bg-[var(--field)] text-[var(--ink)] px-2.5 py-1 text-xs font-semibold"
           >
             <option value="all">All Priorities</option>
             <option value="P0 Critical">P0 Critical</option>
@@ -830,7 +827,7 @@ export function JiraTool({
             aria-label="Filter by assignee"
             value={assigneeFilter}
             onChange={(e) => setAssigneeFilter(e.target.value)}
-            className="rounded border border-[#DFE1E6] bg-[#FAFBFC] px-2.5 py-1 text-xs font-semibold"
+            className="rounded border border-[var(--line-mid)] bg-[var(--field)] text-[var(--ink)] px-2.5 py-1 text-xs font-semibold"
           >
             <option value="all">All Assignees</option>
             <option value={roleLabel}>You ({roleLabel})</option>
@@ -841,11 +838,11 @@ export function JiraTool({
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-semibold text-[#5E6C84]">
+          <span className="text-[11px] font-semibold text-[var(--ink-2)] tabular-nums">
             Sprint Velocity: {donePoints}/{totalPoints} pts ({velocityPct}%)
           </span>
-          <div className="w-24 h-2 rounded-full bg-[#DFE1E6] overflow-hidden">
-            <div className="h-full bg-[#36B37E] transition-all" style={{ width: `${velocityPct}%` }} />
+          <div className="w-24 h-2 rounded-full bg-[var(--surface-2)] overflow-hidden">
+            <div className="h-full bg-[#36B37E] transition-[width] duration-200" style={{ width: `${velocityPct}%` }} />
           </div>
         </div>
       </div>
@@ -853,12 +850,12 @@ export function JiraTool({
       {showCreate && (
         <form
           onSubmit={handleCreateTicket}
-          className="bg-[#FAFBFC] border-b border-[#DFE1E6] px-4 py-2.5 flex flex-wrap items-center gap-2 text-xs shrink-0"
+          className="bg-[var(--paper-2)] border-b border-[var(--line-soft)] px-4 py-2.5 flex flex-wrap items-center gap-2 text-xs shrink-0"
         >
           <select
             value={newType}
             onChange={(e) => setNewType(e.target.value as "Story" | "Bug" | "Task")}
-            className="rounded border border-[#DFE1E6] bg-white px-2 py-1 font-bold"
+            className="rounded border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] px-2 py-1 font-bold"
           >
             <option value="Bug">Bug</option>
             <option value="Story">Story</option>
@@ -868,13 +865,13 @@ export function JiraTool({
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
             placeholder="Describe new sprint ticket..."
-            className="flex-1 min-w-0 w-full sm:min-w-[200px] rounded border border-[#DFE1E6] bg-white px-2.5 py-1"
+            className="flex-1 min-w-0 w-full sm:min-w-[200px] rounded border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] px-2.5 py-1"
             required
           />
           <select
             value={newPts}
             onChange={(e) => setNewPts(Number(e.target.value))}
-            className="rounded border border-[#DFE1E6] bg-white px-2 py-1 font-bold"
+            className="rounded border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] px-2 py-1 font-bold"
           >
             {[1, 2, 3, 5, 8].map((pt) => (
               <option key={pt} value={pt}>
@@ -891,9 +888,9 @@ export function JiraTool({
       {boardView === "archive" && activeArchiveSprint ? (
         <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-12 gap-3 p-3 sm:p-4 overflow-y-auto text-xs">
           {/* Left: 12 Past Sprints List */}
-          <div className="lg:col-span-4 rounded bg-white border border-[#DFE1E6] p-3 space-y-2 overflow-y-auto max-h-64 lg:max-h-none">
-            <div className="flex items-center justify-between gap-2 pb-1 border-b border-[#DFE1E6]">
-              <p className="font-bold text-[11px] uppercase text-[#5E6C84]">
+          <div className="lg:col-span-4 rounded bg-[var(--surface)] border border-[var(--line-mid)] p-3 space-y-2 overflow-y-auto max-h-64 lg:max-h-none">
+            <div className="flex items-center justify-between gap-2 pb-1 border-b border-[var(--line-soft)]">
+              <p className="font-bold text-[11px] uppercase text-[var(--ink-3)]">
                 Completed Sprints ({PAST_SPRINTS_ARCHIVE.length})
               </p>
               <button
@@ -902,7 +899,7 @@ export function JiraTool({
                   setSelectedArchiveId("active");
                   setBoardView("sprint");
                 }}
-                className="rounded bg-[#DEEBFF] text-[#0052CC] px-2 py-0.5 text-[10px] font-bold cursor-pointer"
+                className="rounded bg-[#DEEBFF] text-[#0052CC] dark:bg-[#1E3A8A]/45 dark:text-[#BFDBFE] px-2 py-0.5 text-[10px] font-bold cursor-pointer"
               >
                 ← Active Sprint {sprintNumber}
               </button>
@@ -921,18 +918,18 @@ export function JiraTool({
                     }}
                     className={`w-full text-left rounded border p-2 space-y-1 cursor-pointer ${
                       selected
-                        ? "border-[#0052CC] bg-[#DEEBFF]/50"
-                        : "border-[#DFE1E6] bg-[#FAFBFC] hover:border-[#0052CC]"
+                        ? "border-[#0052CC] bg-[#DEEBFF]/50 dark:border-[#60A5FA] dark:bg-[#1E3A8A]/30"
+                        : "border-[var(--line-soft)] bg-[var(--paper)] hover:border-[#0052CC] dark:hover:border-[#60A5FA]"
                     }`}
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="font-bold text-[#172B4D]">{sp.label}</span>
-                      <span className="rounded bg-[#E3FCEF] text-[#006644] px-1.5 py-0.5 text-[10px] font-bold">
+                      <span className="font-bold text-[var(--ink)]">{sp.label}</span>
+                      <span className="rounded bg-[#E3FCEF] text-[#006644] dark:bg-emerald-500/20 dark:text-emerald-300 px-1.5 py-0.5 text-[10px] font-bold">
                         {pts}/{pts} pts · 100%
                       </span>
                     </div>
-                    <p className="text-[10.5px] text-[#5E6C84] line-clamp-1">{sp.goal}</p>
-                    <p className="text-[10px] text-[#5E6C84]">
+                    <p className="text-[10.5px] text-[var(--ink-3)] line-clamp-1">{sp.goal}</p>
+                    <p className="text-[10px] text-[var(--ink-3)]">
                       {sp.tickets.length} tickets · Shipped {sp.completedDate}
                     </p>
                   </button>
@@ -943,18 +940,18 @@ export function JiraTool({
 
           {/* Center & Right: Selected Past Sprint Tickets + Inspector */}
           <div className="lg:col-span-8 flex flex-col gap-3 min-w-0">
-            <div className="rounded bg-white border border-[#DFE1E6] p-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded bg-[var(--surface)] border border-[var(--line-mid)] p-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="font-bold text-sm text-[#172B4D]">
+                <p className="font-bold text-sm text-[var(--ink)]">
                   {projectName} · {activeArchiveSprint.label}
                 </p>
-                <p className="text-[11px] text-[#5E6C84]">{activeArchiveSprint.goal}</p>
+                <p className="text-[11px] text-[var(--ink-3)]">{activeArchiveSprint.goal}</p>
               </div>
               <div className="flex items-center gap-2 text-[11px] font-bold">
-                <span className="rounded bg-[#E3FCEF] text-[#006644] px-2.5 py-1">
+                <span className="rounded bg-[#E3FCEF] text-[#006644] dark:bg-emerald-500/20 dark:text-emerald-300 px-2.5 py-1">
                   Velocity: {archiveTotalPoints}/{archiveTotalPoints} pts (100% Done)
                 </span>
-                <span className="rounded bg-[#EBECF0] text-[#42526E] px-2 py-1">
+                <span className="rounded bg-[var(--paper-2)] text-[var(--ink-2)] px-2 py-1">
                   {activeArchiveSprint.completedDate}
                 </span>
               </div>
@@ -969,46 +966,46 @@ export function JiraTool({
                       key={tk.key}
                       type="button"
                       onClick={() => setSelectedArchiveTicketKey(tk.key)}
-                      className={`w-full text-left rounded bg-white border-2 p-2.5 space-y-1.5 cursor-pointer ${
-                        activeTk ? "border-[#0052CC] ring-2 ring-[#0052CC]/20" : "border-[#DFE1E6]"
+                      className={`w-full text-left rounded bg-[var(--surface)] border-2 p-2.5 space-y-1.5 cursor-pointer ${
+                        activeTk ? "border-[#0052CC] dark:border-[#60A5FA] ring-2 ring-[#0052CC]/20" : "border-[var(--line-soft)]"
                       }`}
                     >
                       <div className="flex items-center justify-between text-[10px]">
-                        <span className="font-bold text-[#0052CC]">{tk.key} · {tk.type}</span>
-                        <span className="rounded bg-[#E3FCEF] text-[#006644] px-1.5 py-0.5 font-bold">
+                        <span className="font-bold text-[#0052CC] dark:text-[#93C5FD]">{tk.key} · {tk.type}</span>
+                        <span className="rounded bg-[#E3FCEF] text-[#006644] dark:bg-emerald-500/20 dark:text-emerald-300 px-1.5 py-0.5 font-bold">
                           {tk.status} · {tk.points} pts
                         </span>
                       </div>
-                      <p className="font-bold text-xs text-[#172B4D]">{tk.title}</p>
-                      <p className="text-[10.5px] text-[#5E6C84]">Owner: {tk.roleOwner}</p>
+                      <p className="font-bold text-xs text-[var(--ink)]">{tk.title}</p>
+                      <p className="text-[10.5px] text-[var(--ink-3)]">Owner: {tk.roleOwner}</p>
                     </button>
                   );
                 })}
               </div>
 
               {inspectedArchiveTicket && (
-                <div className="md:col-span-6 rounded bg-white border border-[#DFE1E6] p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between border-b border-[#DFE1E6] pb-2">
-                    <span className="font-bold text-sm text-[#0052CC]">
+                <div className="md:col-span-6 rounded bg-[var(--surface)] border border-[var(--line-mid)] p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between border-b border-[var(--line-soft)] pb-2">
+                    <span className="font-bold text-sm text-[#0052CC] dark:text-[#93C5FD]">
                       {inspectedArchiveTicket.key} ({inspectedArchiveTicket.type})
                     </span>
-                    <span className="rounded bg-[#E3FCEF] text-[#006644] px-2 py-0.5 text-[10px] font-bold">
+                    <span className="rounded bg-[#E3FCEF] text-[#006644] dark:bg-emerald-500/20 dark:text-emerald-300 px-2 py-0.5 text-[10px] font-bold">
                       {inspectedArchiveTicket.status}
                     </span>
                   </div>
-                  <h3 className="font-bold text-sm text-[#172B4D]">{inspectedArchiveTicket.title}</h3>
-                  <p className="text-[11px] text-[#42526E]">{inspectedArchiveTicket.description}</p>
+                  <h3 className="font-bold text-sm text-[var(--ink)]">{inspectedArchiveTicket.title}</h3>
+                  <p className="text-[11px] text-[var(--ink-2)]">{inspectedArchiveTicket.description}</p>
                   <div className="flex flex-wrap gap-2 text-[10.5px]">
-                    <span className="rounded bg-[#DEEBFF] text-[#0052CC] px-2 py-0.5 font-bold">
+                    <span className="rounded bg-[#DEEBFF] text-[#0052CC] dark:bg-[#1E3A8A]/45 dark:text-[#BFDBFE] px-2 py-0.5 font-bold">
                       Owner: {inspectedArchiveTicket.roleOwner}
                     </span>
-                    <span className="rounded bg-[#EBECF0] text-[#172B4D] px-2 py-0.5 font-bold">
+                    <span className="rounded bg-[var(--paper-2)] text-[var(--ink)] px-2 py-0.5 font-bold">
                       {inspectedArchiveTicket.points} Story Points
                     </span>
                   </div>
-                  <div className="rounded bg-[#F4F5F7] border border-[#DFE1E6] p-2.5 space-y-1">
-                    <p className="text-[10px] font-bold uppercase text-[#5E6C84]">QA &amp; Review Sign-Off</p>
-                    <p className="text-[11px] text-[#172B4D]">{inspectedArchiveTicket.qaNotes}</p>
+                  <div className="rounded bg-[var(--paper)] border border-[var(--line-soft)] p-2.5 space-y-1">
+                    <p className="text-[10px] font-bold uppercase text-[var(--ink-3)]">QA &amp; Review Sign-Off</p>
+                    <p className="text-[11px] text-[var(--ink)]">{inspectedArchiveTicket.qaNotes}</p>
                   </div>
                 </div>
               )}
@@ -1017,7 +1014,7 @@ export function JiraTool({
         </div>
       ) : boardView === "backlog" ? (
         <div className="flex-1 min-h-0 overflow-y-auto p-4 space-y-2 text-xs">
-          <p className="font-bold text-[#5E6C84] uppercase text-[11px]">
+          <p className="font-bold text-[var(--ink-3)] uppercase text-[11px]">
             Sprint {sprintNumber} Backlog ({1 + filteredCompanions.length} Issues · Drag or click any issue)
           </p>
           {[
@@ -1040,24 +1037,24 @@ export function JiraTool({
                 setSelectedTicketKey(item.key);
                 setBoardView("sprint");
               }}
-              className="w-full text-left rounded bg-white border border-[#DFE1E6] hover:border-[#0052CC] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 cursor-pointer"
+              className="w-full text-left rounded bg-[var(--surface)] border border-[var(--line-mid)] hover:border-[#0052CC] dark:hover:border-[#60A5FA] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 cursor-pointer"
             >
               <div className="flex items-center gap-2 min-w-0">
-                <span className="rounded bg-[#DEEBFF] text-[#0052CC] px-1.5 py-0.5 font-mono font-bold text-[10px]">
+                <span className="rounded bg-[#DEEBFF] text-[#0052CC] dark:bg-[#1E3A8A]/45 dark:text-[#BFDBFE] px-1.5 py-0.5 font-mono font-bold text-[10px]">
                   {item.type}
                 </span>
-                <span className="font-bold text-[#0052CC]">{item.key}</span>
-                <span className="font-semibold truncate">{item.title}</span>
+                <span className="font-bold text-[#0052CC] dark:text-[#93C5FD]">{item.key}</span>
+                <span className="font-semibold text-[var(--ink)] truncate">{item.title}</span>
               </div>
               <div className="flex items-center gap-2 text-[11px]">
-                <span className="rounded bg-[#EAE6FF] text-[#403294] px-1.5 py-0.5 text-[10px] font-bold">
+                <span className="rounded bg-[#EAE6FF] text-[#403294] dark:bg-violet-500/20 dark:text-violet-300 px-1.5 py-0.5 text-[10px] font-bold">
                   {item.label}
                 </span>
-                <span className="text-[#5E6C84]">{item.assignee}</span>
-                <span className="rounded bg-[#EBECF0] px-1.5 py-0.5 font-bold uppercase text-[10px]">
+                <span className="text-[var(--ink-3)]">{item.assignee}</span>
+                <span className="rounded bg-[var(--paper-2)] text-[var(--ink-2)] px-1.5 py-0.5 font-bold uppercase text-[10px]">
                   {item.col.replace("_", " ")}
                 </span>
-                <span className="rounded-full bg-[#DFE1E6] px-2 py-0.5 font-bold">
+                <span className="rounded-full bg-[var(--surface-2)] text-[var(--ink)] px-2 py-0.5 font-bold">
                   {item.points} pts
                 </span>
               </div>
@@ -1085,13 +1082,13 @@ export function JiraTool({
                   }}
                   className={`w-[280px] shrink-0 snap-start md:w-auto rounded p-2 space-y-2 min-h-[300px] border transition-colors ${
                     overWip
-                      ? "bg-[#FFEBE6] border-[#BF2600]"
-                      : "bg-[#EBECF0] border-transparent"
+                      ? "bg-[#FFEBE6] border-[#BF2600] dark:bg-rose-500/15 dark:border-rose-400"
+                      : "bg-[var(--paper-2)] border-transparent"
                   }`}
                 >
-                  <div className="flex items-center justify-between text-[10px] font-bold uppercase text-[#5E6C84] px-1">
+                  <div className="flex items-center justify-between text-[10px] font-bold uppercase text-[var(--ink-3)] px-1">
                     <span>{colMeta.title}</span>
-                    <span className={overWip ? "text-[#BF2600] font-black" : ""}>
+                    <span className={overWip ? "text-[#BF2600] dark:text-rose-300 font-black" : ""}>
                       {count}
                       {colMeta.wipLimit ? ` / max ${colMeta.wipLimit}` : ""}
                     </span>
@@ -1102,25 +1099,25 @@ export function JiraTool({
                       draggable
                       onDragStart={() => setDraggingKey(ticketKey)}
                       onClick={() => setSelectedTicketKey(ticketKey)}
-                      className={`rounded bg-white p-2.5 shadow-sm border-2 space-y-2 cursor-pointer ${
-                        isInspectingPrimary ? "border-[#0052CC] ring-2 ring-[#0052CC]/25" : "border-[#DFE1E6]"
+                      className={`rounded bg-[var(--surface)] p-2.5 shadow-sm border-2 space-y-2 cursor-pointer ${
+                        isInspectingPrimary ? "border-[#0052CC] dark:border-[#60A5FA] ring-2 ring-[#0052CC]/25" : "border-[var(--line-soft)]"
                       }`}
                     >
                       <div className="flex items-center justify-between text-[10px]">
-                        <span className="font-bold text-[#0052CC]">{ticketKey}</span>
-                        <span className="rounded-full bg-[#DEEBFF] text-[#0052CC] px-1.5 py-0.5 font-bold">
+                        <span className="font-bold text-[#0052CC] dark:text-[#93C5FD]">{ticketKey}</span>
+                        <span className="rounded-full bg-[#DEEBFF] text-[#0052CC] dark:bg-[#1E3A8A]/45 dark:text-[#BFDBFE] px-1.5 py-0.5 font-bold">
                           {jiraPoints} pts
                         </span>
                       </div>
-                      <p className="text-[11px] font-bold leading-snug">{effectivePrimaryTitle}</p>
+                      <p className="text-[11px] font-bold leading-snug text-[var(--ink)]">{effectivePrimaryTitle}</p>
                       <div className="flex flex-wrap gap-1 text-[9px] font-bold">
-                        <span className="rounded bg-[#FFEBE6] text-[#BF2600] px-1 py-0.5">
+                        <span className="rounded bg-[#FFEBE6] text-[#BF2600] dark:bg-rose-500/20 dark:text-rose-300 px-1 py-0.5">
                           {jiraPriority.split(" ")[0]}
                         </span>
-                        <span className="rounded bg-[#E3FCEF] text-[#006644] px-1 py-0.5">
+                        <span className="rounded bg-[#E3FCEF] text-[#006644] dark:bg-emerald-500/20 dark:text-emerald-300 px-1 py-0.5">
                           {primaryAssignee}
                         </span>
-                        <span className="rounded bg-[#EAE6FF] text-[#403294] px-1 py-0.5">
+                        <span className="rounded bg-[#EAE6FF] text-[#403294] dark:bg-violet-500/20 dark:text-violet-300 px-1 py-0.5">
                           {primaryLabel}
                         </span>
                       </div>
@@ -1132,7 +1129,7 @@ export function JiraTool({
                               key={target}
                               type="button"
                               onClick={() => moveTicketToColumn(ticketKey, target)}
-                              className="rounded bg-[#DEEBFF] text-[#0052CC] min-h-[32px] px-2 py-1 text-[10px] font-bold cursor-pointer"
+                              className="rounded bg-[#DEEBFF] text-[#0052CC] dark:bg-[#1E3A8A]/45 dark:text-[#BFDBFE] min-h-[32px] px-2 py-1 text-[10px] font-bold cursor-pointer"
                             >
                               → {target.replace("_", " ")}
                             </button>
@@ -1152,20 +1149,20 @@ export function JiraTool({
                         draggable
                         onDragStart={() => setDraggingKey(c.key)}
                         onClick={() => setSelectedTicketKey(c.key)}
-                        className={`rounded bg-white/95 p-2 shadow-sm border-2 space-y-1.5 cursor-pointer ${
-                          active ? "border-[#0052CC] ring-2 ring-[#0052CC]/25" : "border-[#DFE1E6]"
+                        className={`rounded bg-[var(--surface)] p-2 shadow-sm border-2 space-y-1.5 cursor-pointer ${
+                          active ? "border-[#0052CC] dark:border-[#60A5FA] ring-2 ring-[#0052CC]/25" : "border-[var(--line-soft)]"
                         }`}
                       >
                         <div className="flex items-center justify-between text-[10px]">
-                          <span className="font-bold text-[#5E6C84]">{c.key}</span>
-                          <span className="rounded bg-[#F4F5F7] px-1 py-0.5 font-semibold">{c.type}</span>
+                          <span className="font-bold text-[var(--ink-3)]">{c.key}</span>
+                          <span className="rounded bg-[var(--paper-2)] text-[var(--ink-2)] px-1 py-0.5 font-semibold">{c.type}</span>
                         </div>
-                        <p className="text-[11px] font-medium leading-snug">{c.title}</p>
+                        <p className="text-[11px] font-medium leading-snug text-[var(--ink)]">{c.title}</p>
                         <div className="flex flex-wrap gap-1 text-[9px] font-bold">
-                          <span className="rounded bg-[#EAE6FF] text-[#403294] px-1 py-0.5">
+                          <span className="rounded bg-[#EAE6FF] text-[#403294] dark:bg-violet-500/20 dark:text-violet-300 px-1 py-0.5">
                             {c.label}
                           </span>
-                          <span className="rounded bg-[#F4F5F7] text-[#5E6C84] px-1 py-0.5">
+                          <span className="rounded bg-[var(--paper-2)] text-[var(--ink-3)] px-1 py-0.5">
                             {c.assignee} · {c.points} pts
                           </span>
                         </div>
@@ -1176,7 +1173,7 @@ export function JiraTool({
                               e.stopPropagation();
                               moveTicketToColumn(c.key, nextCol);
                             }}
-                            className="rounded bg-[#F4F5F7] hover:bg-[#DEEBFF] text-[#0052CC] min-h-[32px] px-2 py-1 font-bold text-[9px] cursor-pointer"
+                            className="rounded bg-[var(--paper-2)] hover:bg-[#DEEBFF] dark:hover:bg-[#1E3A8A]/45 text-[#0052CC] dark:text-[#93C5FD] min-h-[32px] px-2 py-1 font-bold text-[9px] cursor-pointer"
                           >
                             → {nextCol.replace("_", " ")}
                           </button>
@@ -1190,21 +1187,21 @@ export function JiraTool({
           </div>
 
           {/* Interactive Selected Ticket Inspector */}
-          <div className="lg:col-span-5 rounded bg-white border border-[#DFE1E6] p-4 space-y-3 text-xs overflow-y-auto">
+          <div className="lg:col-span-5 rounded bg-[var(--surface)] border border-[var(--line-mid)] p-4 space-y-3 text-xs overflow-y-auto">
             {isInspectingPrimary ? (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DFE1E6] pb-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line-soft)] pb-2">
                   <div className="flex items-center gap-1.5">
                     <select
                       value={issueType}
                       onChange={(e) => setIssueType(e.target.value as "Story" | "Bug" | "Task")}
-                      className="rounded bg-[#DEEBFF] text-[#0052CC] px-1.5 py-0.5 font-bold text-[11px]"
+                      className="rounded bg-[#DEEBFF] text-[#0052CC] dark:bg-[#1E3A8A]/45 dark:text-[#BFDBFE] px-1.5 py-0.5 font-bold text-[11px]"
                     >
                       <option value="Story">Story</option>
                       <option value="Bug">Bug</option>
                       <option value="Task">Task</option>
                     </select>
-                    <span className="font-bold text-[#0052CC] text-sm">{ticketKey}</span>
+                    <span className="font-bold text-[#0052CC] dark:text-[#93C5FD] text-sm">{ticketKey}</span>
                   </div>
                   <div className="flex flex-wrap gap-1.5 items-center">
                     <select
@@ -1214,7 +1211,7 @@ export function JiraTool({
                         setJiraPriority(p);
                         persistToolPatch({ jiraPriority: p });
                       }}
-                      className="rounded border border-[#DFE1E6] bg-[#FAFBFC] px-1.5 py-0.5 text-[10px] font-bold"
+                      className="rounded border border-[var(--line-mid)] bg-[var(--field)] text-[var(--ink)] px-1.5 py-0.5 text-[10px] font-bold"
                     >
                       <option value="P0 Critical">P0 Critical</option>
                       <option value="P1 High">P1 High</option>
@@ -1227,7 +1224,7 @@ export function JiraTool({
                         setJiraPoints(pts);
                         persistToolPatch({ jiraPoints: pts });
                       }}
-                      className="rounded border border-[#DFE1E6] bg-[#FAFBFC] px-1.5 py-0.5 text-[10px] font-bold"
+                      className="rounded border border-[var(--line-mid)] bg-[var(--field)] text-[var(--ink)] px-1.5 py-0.5 text-[10px] font-bold"
                     >
                       {[1, 2, 3, 5, 8].map((pts) => (
                         <option key={pts} value={pts}>
@@ -1243,38 +1240,38 @@ export function JiraTool({
                     aria-label="Edit ticket title"
                     value={effectivePrimaryTitle}
                     onChange={(e) => setPrimaryTitleOverride(e.target.value)}
-                    className="w-full rounded border border-transparent hover:border-[#DFE1E6] focus:border-[#0052CC] px-1.5 py-1 font-bold text-sm focus:outline-none"
+                    className="w-full rounded border border-transparent hover:border-[var(--line-mid)] focus:border-[#0052CC] bg-transparent text-[var(--ink)] px-1.5 py-1 font-bold text-sm focus:outline-none"
                   />
                   <textarea
                     rows={2}
                     aria-label="Edit ticket description"
                     value={effectivePrimaryDesc}
                     onChange={(e) => setPrimaryDescOverride(e.target.value)}
-                    className="w-full rounded border border-[#DFE1E6] bg-[#FAFBFC] px-2 py-1.5 text-xs text-[#42526E]"
+                    className="w-full rounded border border-[var(--line-mid)] bg-[var(--field)] px-2 py-1.5 text-xs text-[var(--ink-2)]"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
                   <label className="space-y-0.5">
-                    <span className="text-[10px] font-bold text-[#5E6C84] block">Assignee</span>
+                    <span className="text-[10px] font-bold text-[var(--ink-3)] block">Assignee</span>
                     <input
                       value={primaryAssignee}
                       onChange={(e) => setPrimaryAssignee(e.target.value)}
-                      className="w-full rounded border border-[#DFE1E6] px-2 py-1 text-[11px] font-semibold"
+                      className="w-full rounded border border-[var(--line-mid)] bg-[var(--field)] text-[var(--ink)] px-2 py-1 text-[11px] font-semibold"
                     />
                   </label>
                   <label className="space-y-0.5">
-                    <span className="text-[10px] font-bold text-[#5E6C84] block">Label</span>
+                    <span className="text-[10px] font-bold text-[var(--ink-3)] block">Label</span>
                     <input
                       value={primaryLabel}
                       onChange={(e) => setPrimaryLabel(e.target.value)}
-                      className="w-full rounded border border-[#DFE1E6] px-2 py-1 text-[11px] font-semibold"
+                      className="w-full rounded border border-[var(--line-mid)] bg-[var(--field)] text-[var(--ink)] px-2 py-1 text-[11px] font-semibold"
                     />
                   </label>
                 </div>
 
                 <div className="space-y-1.5">
-                  <p className="font-bold text-[11px] uppercase text-[#5E6C84]">
+                  <p className="font-bold text-[11px] uppercase text-[var(--ink-3)]">
                     Subtasks ({primarySubtasks.filter((s) => s.done).length}/{primarySubtasks.length})
                   </p>
                   {primarySubtasks.map((sub, i) => (
@@ -1288,7 +1285,7 @@ export function JiraTool({
                           )
                         }
                       />
-                      <span className={sub.done ? "line-through text-[#5E6C84]" : ""}>{sub.label}</span>
+                      <span className={sub.done ? "line-through text-[var(--ink-3)]" : "text-[var(--ink)]"}>{sub.label}</span>
                     </label>
                   ))}
                   <div className="flex gap-1.5 pt-1">
@@ -1296,7 +1293,7 @@ export function JiraTool({
                       value={newSubtaskInput}
                       onChange={(e) => setNewSubtaskInput(e.target.value)}
                       placeholder="Add new subtask..."
-                      className="flex-1 rounded border border-[#DFE1E6] px-2 py-1 text-[11px]"
+                      className="flex-1 rounded border border-[var(--line-mid)] bg-[var(--field)] text-[var(--ink)] px-2 py-1 text-[11px]"
                     />
                     <button
                       type="button"
@@ -1305,14 +1302,14 @@ export function JiraTool({
                         setPrimarySubtasks((prev) => [...prev, { label: newSubtaskInput.trim(), done: false }]);
                         setNewSubtaskInput("");
                       }}
-                      className="rounded bg-[#EBECF0] hover:bg-[#DEEBFF] text-[#0052CC] px-2 py-1 font-bold text-[10px] cursor-pointer"
+                      className="rounded bg-[var(--paper-2)] hover:bg-[#DEEBFF] dark:hover:bg-[#1E3A8A]/45 text-[#0052CC] dark:text-[#93C5FD] px-2 py-1 font-bold text-[10px] cursor-pointer"
                     >
                       + Add
                     </button>
                   </div>
                 </div>
 
-                <div className="rounded bg-[#F4F5F7] p-2.5 space-y-1.5">
+                <div className="rounded bg-[var(--paper)] border border-[var(--line-soft)] p-2.5 space-y-1.5">
                   {(() => {
                     const acItems = [
                       "Works without crashing on null/zero inputs",
@@ -1322,7 +1319,7 @@ export function JiraTool({
                     const checkedCount = acItems.filter((_, i) => Boolean(jiraAcChecked[i])).length;
                     return (
                       <>
-                        <p className="font-bold text-[11px] uppercase text-[#5E6C84]">
+                        <p className="font-bold text-[11px] uppercase text-[var(--ink-3)]">
                           Acceptance Criteria ({checkedCount}/{acItems.length} Checked)
                         </p>
                         {acItems.map((ac, idx) => (
@@ -1338,7 +1335,7 @@ export function JiraTool({
                                 persistToolPatch({ jiraAcChecked: nextAc });
                               }}
                             />
-                            <span className={jiraAcChecked[idx] ? "line-through text-[#5E6C84]" : ""}>
+                            <span className={jiraAcChecked[idx] ? "line-through text-[var(--ink-3)]" : "text-[var(--ink)]"}>
                               {ac}
                             </span>
                           </label>
@@ -1348,13 +1345,13 @@ export function JiraTool({
                   })()}
                 </div>
 
-                <div className="space-y-2 border-t border-[#DFE1E6] pt-2">
-                  <p className="font-bold text-[11px] uppercase text-[#5E6C84]">
+                <div className="space-y-2 border-t border-[var(--line-soft)] pt-2">
+                  <p className="font-bold text-[11px] uppercase text-[var(--ink-3)]">
                     Activity &amp; Comments ({jiraComments.length})
                   </p>
                   <div className="max-h-28 overflow-y-auto space-y-1">
                     {jiraComments.map((c, i) => (
-                      <div key={i} className="rounded bg-[#FAFBFC] border border-[#DFE1E6] p-1.5 text-[11px]">
+                      <div key={i} className="rounded bg-[var(--paper)] border border-[var(--line-soft)] p-1.5 text-[11px] text-[var(--ink)]">
                         {c}
                       </div>
                     ))}
@@ -1374,7 +1371,7 @@ export function JiraTool({
                       value={newJiraComment}
                       onChange={(e) => setNewJiraComment(e.target.value)}
                       placeholder="Add status comment..."
-                      className="flex-1 rounded border border-[#DFE1E6] px-2 py-1 text-xs"
+                      className="flex-1 rounded border border-[var(--line-mid)] bg-[var(--field)] text-[var(--ink)] px-2 py-1 text-xs"
                     />
                     <button type="submit" className="rounded bg-[#0052CC] text-white px-2.5 py-1 text-xs font-bold cursor-pointer">
                       Post
@@ -1384,14 +1381,14 @@ export function JiraTool({
               </>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DFE1E6] pb-2">
-                  <span className="font-bold text-[#0052CC] text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line-soft)] pb-2">
+                  <span className="font-bold text-[#0052CC] dark:text-[#93C5FD] text-sm">
                     {selectedCompanion.key} ({selectedCompanion.type})
                   </span>
                   <select
                     value={selectedCompanion.col}
                     onChange={(e) => moveTicketToColumn(selectedCompanion.key, e.target.value as ColId)}
-                    className="rounded border border-[#DFE1E6] bg-[#DEEBFF] text-[#0052CC] px-2 py-0.5 text-[11px] font-bold"
+                    className="rounded border border-[var(--line-mid)] bg-[#DEEBFF] text-[#0052CC] dark:bg-[#1E3A8A]/45 dark:text-[#BFDBFE] px-2 py-0.5 text-[11px] font-bold"
                   >
                     <option value="todo">To Do</option>
                     <option value="in_progress">In Progress</option>
@@ -1399,23 +1396,23 @@ export function JiraTool({
                     <option value="done">Done</option>
                   </select>
                 </div>
-                <h3 className="font-bold text-sm">{selectedCompanion.title}</h3>
-                <p className="text-[#5E6C84]">{selectedCompanion.description}</p>
+                <h3 className="font-bold text-sm text-[var(--ink)]">{selectedCompanion.title}</h3>
+                <p className="text-[var(--ink-3)]">{selectedCompanion.description}</p>
                 <div className="flex flex-wrap gap-2 text-[11px]">
-                  <span className="rounded bg-[#FFEBE6] text-[#BF2600] px-2 py-0.5 font-bold">
+                  <span className="rounded bg-[#FFEBE6] text-[#BF2600] dark:bg-rose-500/20 dark:text-rose-300 px-2 py-0.5 font-bold">
                     {selectedCompanion.priority}
                   </span>
-                  <span className="rounded bg-[#EAE6FF] text-[#403294] px-2 py-0.5 font-bold">
+                  <span className="rounded bg-[#EAE6FF] text-[#403294] dark:bg-violet-500/20 dark:text-violet-300 px-2 py-0.5 font-bold">
                     {selectedCompanion.label}
                   </span>
-                  <span className="rounded bg-[#EBECF0] px-2 py-0.5 font-bold">
+                  <span className="rounded bg-[var(--paper-2)] text-[var(--ink)] px-2 py-0.5 font-bold">
                     {selectedCompanion.assignee} · {selectedCompanion.points} pts
                   </span>
                 </div>
                 <div className="space-y-1.5 pt-1">
-                  <p className="font-bold text-[11px] uppercase text-[#5E6C84]">Comments</p>
+                  <p className="font-bold text-[11px] uppercase text-[var(--ink-3)]">Comments</p>
                   {selectedCompanion.comments.map((cm, idx) => (
-                    <div key={idx} className="rounded bg-[#FAFBFC] border border-[#DFE1E6] p-1.5 text-[11px]">
+                    <div key={idx} className="rounded bg-[var(--paper)] border border-[var(--line-soft)] p-1.5 text-[11px] text-[var(--ink)]">
                       {cm}
                     </div>
                   ))}
@@ -1438,7 +1435,7 @@ export function JiraTool({
                       value={newJiraComment}
                       onChange={(e) => setNewJiraComment(e.target.value)}
                       placeholder="Comment on this ticket..."
-                      className="flex-1 rounded border border-[#DFE1E6] px-2 py-1 text-xs"
+                      className="flex-1 rounded border border-[var(--line-mid)] bg-[var(--field)] text-[var(--ink)] px-2 py-1 text-xs"
                     />
                     <button type="submit" className="rounded bg-[#0052CC] text-white px-2.5 py-1 text-xs font-bold cursor-pointer">
                       Post

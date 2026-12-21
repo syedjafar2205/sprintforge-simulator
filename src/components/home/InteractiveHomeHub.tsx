@@ -445,42 +445,44 @@ export function InteractiveHomeHub() {
         </section>
       )}
 
-      {/* 3. Polished Shortcut Grid with Screenshot-2 Style Category Pills & Brand Icon Tiles */}
+      {/* 3. Polished Shortcut Grid with Sticky Category Pills & Brand Icon Tiles */}
       <section aria-label="Quick launch visual shortcuts" className="space-y-4 min-w-0">
-        <div
-          role="region"
-          aria-label="Filter home shortcuts"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] p-2 shadow-[var(--sh-sm)] min-w-0"
-        >
+        <div className="sticky top-[calc(56px+env(safe-area-inset-top,0px))] z-20 -mx-1 px-1 py-2 bg-[var(--paper)]">
           <div
-            role="tablist"
-            aria-label="Shortcut categories"
-            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0"
+            role="region"
+            aria-label="Filter home shortcuts"
+            className="flex flex-nowrap items-center justify-between gap-2 sm:gap-3 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-1.5 sm:p-2 shadow-[var(--sh-sm)] min-w-0"
           >
-            {CATEGORY_TABS.map((tab) => {
-              const active = category === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setCategory(tab.id)}
-                  className={`inline-flex items-center gap-1.5 min-h-[36px] rounded-[8px] border px-2.5 sm:px-3 py-1 text-xs whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.97] transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-                    active
-                      ? `${tab.activeClass} shadow-xs`
-                      : "border-transparent bg-transparent text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] font-semibold"
-                  }`}
-                >
-                  <AppIconTile name={tab.icon} size={18} />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
+            <div
+              role="tablist"
+              aria-label="Shortcut categories"
+              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1"
+            >
+              {CATEGORY_TABS.map((tab) => {
+                const active = category === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setCategory(tab.id)}
+                    className={`inline-flex items-center gap-1.5 min-h-[36px] rounded-[8px] border px-2.5 sm:px-3 py-1 text-xs whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.97] transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                      active
+                        ? `${tab.activeClass} shadow-xs`
+                        : "border-transparent bg-transparent text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] font-semibold"
+                    }`}
+                  >
+                    <AppIconTile name={tab.icon} size={18} />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <span className="hidden sm:inline font-mono text-[11px] font-semibold text-[var(--ink-3)] tabular-nums px-2 shrink-0">
+              {filteredShortcuts.length} {filteredShortcuts.length === 1 ? "tool" : "tools"}
+            </span>
           </div>
-          <span className="font-mono text-[11px] font-semibold text-[var(--ink-3)] tabular-nums px-2 shrink-0">
-            {filteredShortcuts.length} {filteredShortcuts.length === 1 ? "tool" : "tools"}
-          </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">

@@ -74,25 +74,30 @@ export function CourseDrawer({
         onClick={onClose}
         aria-hidden="true"
       />
-      <aside className="relative z-10 flex h-dvh max-h-dvh w-[min(390px,92vw)] flex-col border-r-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xl)] pt-[env(safe-area-inset-top,0px)] overscroll-contain">
+      <aside className="rl-drawer-enter relative z-10 flex h-dvh max-h-dvh w-[min(392px,92vw)] flex-col border-r border-[var(--line-mid)] bg-[var(--surface)] shadow-[var(--sh-xl)] pt-[env(safe-area-inset-top,0px)] overscroll-contain">
         {/* Drawer Header */}
-        <div className="flex items-start justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] p-4">
-          <div className="min-w-0 space-y-1.5">
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--line-soft)] bg-[var(--paper-2)] p-4">
+          <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-1.5">
-              <Mark color={track?.color ?? "yellow"} className="!text-[10px]">
-                <Layers className="h-3 w-3" />
-                {track?.name ?? "Visual Track"}
+              <Mark color={track?.color ?? "indigo"} className="!text-[10.5px] !font-bold">
+                <Layers className="h-3 w-3 shrink-0" />
+                <span className="truncate">{track?.name ?? "Visual Track"}</span>
               </Mark>
-              <Mark color="surface" className="!text-[10px]">
-                Progress {totalCompletedCount} / {totalCatalogLessons}
-              </Mark>
+              <span className="inline-flex items-center rounded-md border border-[var(--line-soft)] bg-[var(--surface)] px-2 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--ink-2)] tabular-nums">
+                {totalCompletedCount} / {totalCatalogLessons} total
+              </span>
             </div>
-            <p className="text-xs font-extrabold text-[var(--ink)]">
-              {trackCompleted} / {trackLessons} lessons done in this track ({trackPct}%)
-            </p>
-            <div className="h-2 w-full overflow-hidden rounded-full border border-[var(--ink)] bg-[var(--surface)]">
+            <div className="flex items-center justify-between gap-2 text-xs">
+              <p className="font-bold text-[var(--ink)] tabular-nums">
+                {trackCompleted} / {trackLessons} lessons done
+              </p>
+              <span className="font-mono text-[11px] font-bold text-[var(--accent)] tabular-nums">
+                {trackPct}%
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-2)]">
               <div
-                className="h-full bg-[var(--acid)] transition-all duration-300"
+                className="h-full rounded-full bg-gradient-to-r from-[#4F46E5] to-[#6366F1] transition-[width] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)]"
                 style={{ width: `${trackPct}%` }}
               />
             </div>
@@ -102,16 +107,16 @@ export function CourseDrawer({
             size="sm"
             onClick={onClose}
             aria-label="Close modules drawer"
-            className="!h-8 !w-8 !p-0 shrink-0"
+            className="!h-9 !w-9 !p-0 shrink-0 !rounded-lg !border-[var(--line-mid)] !bg-[var(--surface)] !text-[var(--ink-2)] hover:!text-[var(--ink)] hover:!bg-[var(--hover)]"
           >
             <X className="h-4 w-4" />
           </Button>
         </div>
 
         {/* Single-Open Module Accordion */}
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pt-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] space-y-2">
+        <div className="rl-sidebar-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pt-3 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] space-y-2">
           {!track ? (
-            <p className="p-3 text-xs font-bold text-[var(--ink-2)]">
+            <p className="p-3 text-xs font-semibold text-[var(--ink-2)]">
               Loading track modules...
             </p>
           ) : (
@@ -122,48 +127,52 @@ export function CourseDrawer({
               return (
                 <div
                   key={`${track.id}-m-${mod.moduleNumber}`}
-                  className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper)] overflow-hidden"
+                  className={`rounded-xl border overflow-hidden transition-colors duration-150 ${
+                    isOpen
+                      ? "border-[var(--accent)]/35 bg-[var(--surface)] shadow-[var(--sh-sm)]"
+                      : "border-[var(--line-soft)] bg-[var(--paper)] hover:border-[var(--line-mid)]"
+                  }`}
                 >
                   <button
                     type="button"
                     onClick={() => setExpandedModuleIdx(isOpen ? null : mIdx)}
                     aria-expanded={isOpen}
-                    className={`flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors ${
+                    className={`flex w-full items-center justify-between gap-2.5 px-3 py-2.5 text-left cursor-pointer transition-colors duration-150 ${
                       isOpen
-                        ? "bg-[var(--paper-2)] border-b-2 border-[var(--ink)]"
+                        ? "bg-[var(--paper-2)]/80 border-b border-[var(--line-soft)]"
                         : "hover:bg-[var(--hover)]"
                     }`}
                   >
-                    <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className={`inline-flex h-6 min-w-6 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-1 font-mono text-[10px] font-black shrink-0 ${
+                        className={`inline-flex h-7 min-w-7 items-center justify-center rounded-lg border px-1 font-mono text-[10.5px] font-bold shrink-0 tabular-nums ${
                           modComplete
-                            ? "bg-[var(--acid)] text-[#111]"
+                            ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
                             : mIdx === activeModuleIdx
-                              ? "bg-[var(--yellow)] text-[#111]"
-                              : "bg-[var(--surface)] text-[var(--ink)]"
+                              ? "border-[var(--accent)]/40 bg-[var(--accent)]/12 text-[var(--accent)]"
+                              : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)]"
                         }`}
                       >
                         M{mod.moduleNumber}
                       </span>
                       <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-[var(--ink)] truncate">
+                        <p className="text-[13px] font-bold text-[var(--ink)] truncate">
                           {mod.title}
                         </p>
-                        <Label className="!text-[10px]">
+                        <Label className="!text-[10.5px] !font-medium !text-[var(--ink-3)] tabular-nums">
                           {modDone}/{mod.lessons.length} complete
                         </Label>
                       </div>
                     </div>
                     {isOpen ? (
-                      <ChevronDown className="h-4 w-4 shrink-0 text-[var(--ink)]" />
+                      <ChevronDown className="h-4 w-4 shrink-0 text-[var(--ink-2)]" />
                     ) : (
-                      <ChevronRight className="h-4 w-4 shrink-0 text-[var(--ink-2)]" />
+                      <ChevronRight className="h-4 w-4 shrink-0 text-[var(--ink-3)]" />
                     )}
                   </button>
 
                   {isOpen && (
-                    <div className="p-2 space-y-1 bg-[var(--surface)]">
+                    <div className="p-1.5 space-y-1 bg-[var(--surface)]">
                       {mod.lessons.map((lesson, lIdx) => {
                         const isActive = mIdx === activeModuleIdx && lIdx === activeLessonIdx;
                         const isDone = completedIds.includes(lesson.id);
@@ -179,36 +188,43 @@ export function CourseDrawer({
                               onSelectLesson(mIdx, lIdx);
                               onClose();
                             }}
-                            className={`flex w-full items-center justify-between gap-2 rounded-[var(--r-sm)] border-2 px-2.5 py-2 text-left text-xs transition-all ${
+                            className={`relative flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-[12.5px] cursor-pointer active:scale-[0.99] transition-[background-color,border-color,color,transform] duration-150 ${
                               isActive
-                                ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111] shadow-[var(--sh-sm)] font-black"
-                                : "border-transparent hover:border-[var(--ink)] hover:bg-[var(--paper-2)] font-semibold text-[var(--ink)]"
+                                ? "border-[var(--accent)]/35 bg-[var(--accent)]/10 text-[var(--ink)] font-bold"
+                                : "border-transparent hover:bg-[var(--hover)] text-[var(--ink-2)] hover:text-[var(--ink)] font-medium"
                             }`}
                           >
-                            <div className="flex items-center gap-2 min-w-0">
+                            {isActive && (
+                              <span
+                                aria-hidden="true"
+                                className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[var(--accent)]"
+                              />
+                            )}
+                            <div className="flex items-center gap-2 min-w-0 pl-0.5">
                               {lockedPro ? (
                                 <Lock className="h-3.5 w-3.5 shrink-0 text-[var(--ink-3)]" />
                               ) : isDone ? (
-                                <CheckCircle2
-                                  className={`h-3.5 w-3.5 shrink-0 ${
-                                    isActive ? "text-[#12804a]" : "text-[var(--success)]"
-                                  }`}
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--success)]" />
+                              ) : isActive ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="h-2.5 w-2.5 mx-[2px] rounded-full bg-[var(--accent)] shrink-0"
                                 />
                               ) : (
-                                <Circle className="h-3.5 w-3.5 shrink-0 opacity-40" />
+                                <Circle className="h-3.5 w-3.5 shrink-0 text-[var(--ink-4)]" />
                               )}
                               <span className="truncate">{lesson.title}</span>
                             </div>
                             <span
-                              className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                              className={`shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
                                 lockedPro
-                                  ? "bg-[var(--yellow)] border border-[var(--ink)] text-[#111]"
+                                  ? "border-amber-500/35 bg-amber-500/12 text-amber-800 dark:text-amber-300"
                                   : isActive
-                                    ? "bg-[#111]/10 text-[#111]"
-                                    : "bg-[var(--paper-2)] text-[var(--ink-3)]"
+                                    ? "border-[var(--accent)]/25 bg-[var(--accent)]/12 text-[var(--accent)]"
+                                    : "border-[var(--line-soft)] bg-[var(--paper-2)] text-[var(--ink-3)]"
                               }`}
                             >
-                              {lockedPro ? "🔒 Pro" : `${lesson.steps.length}s`}
+                              {lockedPro ? "Pro" : `${lesson.steps.length}s`}
                             </span>
                           </button>
                         );

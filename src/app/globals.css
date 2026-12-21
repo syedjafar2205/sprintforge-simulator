@@ -536,8 +536,11 @@ html[data-theme=dark] .btn-primary {
   opacity: 0;
   transition: opacity 0.35s ease;
 }
-.lq-bar:hover::before { opacity: 0.6; }
-.lq-bar:is(:hover, [data-focused])::after { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .lq-bar:hover::before { opacity: 0.6; }
+  .lq-bar:hover::after { opacity: 1; }
+}
+.lq-bar[data-focused]::after { opacity: 1; }
 .lq-bar[data-focused]::before { opacity: 1; width: 48%; }
 .lq-bar[data-focused] {
   background: #ffffff;

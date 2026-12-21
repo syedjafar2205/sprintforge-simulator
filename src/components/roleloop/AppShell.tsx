@@ -428,10 +428,10 @@ function SidebarNavLinks({
             aria-label={grp.label}
             className="mt-5 flex flex-col"
           >
-            <div className="mb-1 flex h-7 items-center gap-2 px-3 text-[13px] font-semibold text-white">
+            <div className="mb-1 flex h-8 items-center gap-2 px-3 text-[15px] font-bold tracking-[-0.01em] text-white">
               <GroupIcon
                 aria-hidden="true"
-                className="h-[15px] w-[15px] shrink-0"
+                className="h-[16px] w-[16px] shrink-0"
                 style={{ color: grp.tone }}
               />
               <span className="truncate">{grp.label}</span>
@@ -1481,7 +1481,7 @@ export function AppShell({
               onClick={() => setSmartSearchOpen(true)}
               aria-label="Smart Search"
               title="Smart Search (Ctrl K)"
-              className="btn press !h-9 !w-9 !p-0 sm:!w-auto sm:!px-2.5 inline-flex items-center gap-1.5 !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/45 text-xs font-semibold text-[var(--ink-2)] hover:text-[var(--ink)]"
+              className={`${sidebarHidden ? "inline-flex" : "inline-flex lg:hidden"} btn press !h-9 !w-9 !p-0 sm:!w-auto sm:!px-2.5 items-center gap-1.5 !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/45 text-xs font-semibold text-[var(--ink-2)] hover:text-[var(--ink)]`}
             >
               <Search className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden md:inline">Search</span>
@@ -1893,10 +1893,10 @@ export function AppShell({
             if (e.target === e.currentTarget) setHelpModalOpen(false);
           }}
         >
-          <div className="rl-sheet-enter relative w-full max-w-2xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] shadow-2xl overflow-hidden my-auto overscroll-contain">
-            <div className="flex items-start justify-between gap-4 border-b border-[var(--line)] bg-[var(--paper-2)] px-4 sm:px-6 py-4">
+          <div className="rl-sheet-enter relative w-full max-w-2xl rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--paper)] shadow-2xl overflow-hidden my-auto overscroll-contain">
+            <div className="flex items-start justify-between gap-4 border-b border-[var(--line-soft)] bg-[var(--paper-2)] px-4 sm:px-6 py-4">
               <div className="space-y-1">
-                <span className="inline-flex items-center gap-2 font-mono text-[11px] font-black uppercase tracking-wider text-emerald-700">
+                <span className="inline-flex items-center gap-2 font-mono text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                   <span className="h-2 w-2 rounded-full bg-emerald-600" />
                   Support Desk
                 </span>

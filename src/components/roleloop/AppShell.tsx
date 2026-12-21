@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, Download, FolderKanban, GraduationCap, HelpCircle, Home, KeyRound, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, ShieldCheck, Sparkles, Terminal, Trophy, User as UserIcon, Users, Workflow, Wrench, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, Download, FolderKanban, GraduationCap, HelpCircle, Home, KeyRound, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, Search, ShieldCheck, Sparkles, Terminal, Trophy, User as UserIcon, Users, Workflow, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import { TOTAL_VISUAL_LESSONS, VISUAL_TRACK_CATALOG } from "../../domain/visual-syllabus/catalog";
 import {
@@ -25,6 +25,7 @@ import {
 import { RoleLoopBrand } from "./RoleLoopLogo";
 import type { IsoIconName } from "./RoleLoopIsoIcon";
 import { AppIconTile, type AppIconName } from "./AppIconTile";
+import { OPEN_SMART_SEARCH_EVENT, SmartSearchPalette } from "./SmartSearchPalette";
 import { useScreenTransition } from "./ScreenLoader";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
 import { useDialogFocusTrap } from "./useDialogFocusTrap";
@@ -515,6 +516,62 @@ export function AppShell({
   const [helpModalOpen, setHelpModalOpen] = useState(false);
   const [aiKeyModalOpen, setAiKeyModalOpen] = useState(false);
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
+  const [smartSearchOpen, setSmartSearchOpen] = useState(false);
+  const sidebarScrollRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onOpen = () => setSmartSearchOpen(true);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        // Defer to VisualStudioShell's own Ctrl+K handler only if on /learn with search open?
+        // Actually global Smart Search should work across the app!
+        e.preventDefault();
+        setSmartSearchOpen((v) => !v);
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        e.key === "/" &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey &&
+        tag !== "INPUT" &&
+        tag !== "TEXTAREA" &&
+        tag !== "SELECT" &&
+        !target?.isContentEditable
+      ) {
+        e.preventDefault();
+        setSmartSearchOpen(true);
+      }
+    };
+    window.addEventListener(OPEN_SMART_SEARCH_EVENT, onOpen);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener(OPEN_SMART_SEARCH_EVENT, onOpen);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
+
+  useEffect(() => {
+    const scroller = sidebarScrollRef.current;
+    if (!scroller) return;
+    const updateFade = () => {
+      scroller.toggleAttribute("data-fade-top", scroller.scrollTop > 2);
+      scroller.toggleAttribute(
+        "data-fade-bottom",
+        scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 2
+      );
+    };
+    updateFade();
+    scroller.addEventListener("scroll", updateFade, { passive: true });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateFade) : null;
+    ro?.observe(scroller);
+    return () => {
+      scroller.removeEventListener("scroll", updateFade);
+      ro?.disconnect();
+    };
+  }, [collapsedGroups, sidebarHidden, mobileOpen]);
   const [aiKeyMeta, setAiKeyMeta] = useState<PersonalAiKeyMetaClient>({
     configured: false,
     provider: null,
@@ -1201,7 +1258,29 @@ export function AppShell({
         </button>
       </div>
 
-      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain px-3 py-4 min-h-0">
+      {/* Floating Sidebar Smart Search trigger pill (⌘K) */}
+      <div className="px-3 pt-3 shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            setMobileOpen(false);
+            setSmartSearchOpen(true);
+          }}
+          aria-label="Open smart search"
+          className="flex h-9 w-full items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3 text-[12.5px] font-medium text-white/75 transition-colors duration-150 hover:bg-white/[0.14] hover:text-white cursor-pointer"
+        >
+          <Search className="h-3.5 w-3.5 shrink-0 text-white/70" />
+          <span className="flex-1 text-left truncate">Search</span>
+          <span className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white/80 leading-none">
+            ⌘K
+          </span>
+        </button>
+      </div>
+
+      <div
+        ref={sidebarScrollRef}
+        className="rl-sidebar-scroll scroll-fade-y flex-1 overflow-y-auto overscroll-contain px-3 py-3.5 min-h-0"
+      >
         <nav
           data-tour="tour-sidebar-nav"
           className="flex flex-col min-h-0"
@@ -1264,13 +1343,13 @@ export function AppShell({
       <Suspense fallback={null}>
         <ScrollToTopOnRouteChange />
       </Suspense>
-      {/* Desktop Midnight Indigo Sidebar */}
+      {/* Floating Detached Midnight Indigo Sidebar */}
       {!sidebarHidden && (
         <aside
-          className="hidden lg:block print:hidden shrink-0 border-r border-white/10 bg-[var(--sidebar-bg)]"
-          style={{ width: "var(--sidebar-width)" }}
+          className="hidden lg:block print:hidden shrink-0 pl-2.5 py-2.5 bg-[var(--paper)]"
+          style={{ width: "calc(var(--sidebar-width) + 10px)" }}
         >
-          <div className="sticky top-0 h-dvh">
+          <div className="sticky top-2.5 h-[calc(100dvh-20px)] overflow-hidden rounded-2xl border border-white/15 bg-[var(--sidebar-bg)] shadow-[0_14px_38px_-14px_rgba(14,16,48,0.58)]">
             {sidebarContent}
           </div>
         </aside>
@@ -1372,6 +1451,17 @@ export function AppShell({
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
             {headerRight}
+            <button
+              type="button"
+              onClick={() => setSmartSearchOpen(true)}
+              aria-label="Smart Search"
+              title="Smart Search (⌘K)"
+              className="btn press !h-9 !w-9 !p-0 sm:!w-auto sm:!px-2.5 inline-flex items-center gap-1.5 !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/45 text-xs font-semibold text-[var(--ink-2)] hover:text-[var(--ink)]"
+            >
+              <Search className="h-3.5 w-3.5 shrink-0" />
+              <span className="hidden md:inline">Search</span>
+              <span className="hidden lg:inline-flex rl-kbd !min-w-0 !h-[18px] !text-[9.5px]">⌘K</span>
+            </button>
             <button
               type="button"
               onClick={() => setAiKeyModalOpen(true)}
@@ -1889,6 +1979,10 @@ export function AppShell({
       <DataPrivacyModal
         open={privacyModalOpen}
         onClose={() => setPrivacyModalOpen(false)}
+      />
+      <SmartSearchPalette
+        open={smartSearchOpen}
+        onClose={() => setSmartSearchOpen(false)}
       />
     </div>
   );

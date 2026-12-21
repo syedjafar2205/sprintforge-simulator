@@ -54,6 +54,8 @@ import {
 } from "../roleloop/PersonalAiKeyModal";
 import { AiStudioKeyGate } from "./AiStudioKeyGate";
 import { GlassIrisOrb } from "./GlassIrisOrb";
+import { SmartSearchInput } from "../roleloop/SmartSearchInput";
+import { getSmartAutocomplete, parseSmartQuery, SMART_CHIP_KINDS } from "../../lib/smart-search";
 import "./glass-iris.css";
 
 const THREADS_STORAGE_KEY = "roleloop_ai_studio_threads_v1";
@@ -673,6 +675,7 @@ export function AiArchitectConsole() {
   const [threads, setThreads] = useState<StudioThread[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [heroSmartQuery, setHeroSmartQuery] = useState("");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [artifactOpen, setArtifactOpen] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -719,6 +722,15 @@ export function AiArchitectConsole() {
     }
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
       setSidebarOpen(false);
+    }
+    try {
+      const prefill = window.sessionStorage.getItem("roleloop_ai_studio_prefill");
+      if (prefill && prefill.trim()) {
+        window.sessionStorage.removeItem("roleloop_ai_studio_prefill");
+        setPromptInput(prefill.trim());
+      }
+    } catch {
+      // ignore storage errors
     }
   }, []);
 
@@ -1354,21 +1366,24 @@ export function AiArchitectConsole() {
         <button
           type="button"
           onClick={() => handleNewThread()}
-          className="gi-press flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-[#4f46e5] to-[#2f6bff] px-3 py-2 text-xs font-bold text-white shadow-[0_6px_18px_-8px_rgba(79,70,229,0.55)] hover:opacity-95 cursor-pointer"
+          className="btn-gloss flex h-9 w-full items-center justify-center gap-1.5 rounded-xl px-3 text-xs"
+          data-tone="indigo"
         >
           <Plus className="h-3.5 w-3.5" />
           New Project
         </button>
 
-        <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[var(--ink-3)]" />
-          <input
-            type="text"
+        <div className="flex h-9 items-center gap-2 rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] px-2.5 focus-within:border-[var(--accent)]">
+          <Search className="h-3.5 w-3.5 shrink-0 text-[var(--ink-3)]" />
+          <SmartSearchInput
             value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search chats..."
+            onValueChange={setSearchQuery}
+            ghost={getSmartAutocomplete(searchQuery)}
+            placeholder="Smart search chats..."
             aria-label="Search project chats"
-            className="w-full rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] py-1.5 pl-8 pr-2.5 text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:border-[var(--accent)] focus:outline-none"
+            explain={false}
+            className="h-full flex-1"
+            inputClassName="h-full text-xs font-medium"
           />
         </div>
       </div>
@@ -1689,7 +1704,8 @@ export function AiArchitectConsole() {
               type="submit"
               disabled={!promptInput.trim()}
               aria-label="Send prompt"
-              className="gi-press inline-flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#4f46e5] to-[#2f6bff] text-white shadow-[0_6px_16px_-6px_rgba(79,70,229,0.65)] disabled:opacity-35 cursor-pointer"
+              className="btn-gloss inline-flex h-8 w-8 items-center justify-center !rounded-xl !p-0 disabled:opacity-35"
+              data-tone="indigo"
             >
               <ArrowUp className="h-4 w-4" />
             </button>
@@ -1928,8 +1944,77 @@ export function AiArchitectConsole() {
 
                 <div
                   style={{ animationDelay: "130ms" }}
-                  className="mt-5 w-full text-left gi-enter-up"
+                  className="mt-5 w-full text-left gi-enter-up space-y-2.5"
                 >
+                  {/* Liquid Smart Search Capsule for AI Studio: inline entity detection + Enter to ask */}
+                  <div className="lq-bar flex items-center gap-2.5 !h-[44px] !px-3.5" data-focused={heroSmartQuery.trim() ? "true" : undefined}>
+                    <Search className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+                    <SmartSearchInput
+                      value={heroSmartQuery}
+                      onValueChange={setHeroSmartQuery}
+                      ghost={getSmartAutocomplete(heroSmartQuery)}
+                      onKeyDown={(e) => {
+                        const ghost = getSmartAutocomplete(heroSmartQuery);
+                        const atEnd = e.currentTarget.selectionStart === heroSmartQuery.length;
+                        if ((e.key === "Tab" || e.key === "ArrowRight") && ghost && atEnd) {
+                          e.preventDefault();
+                          setHeroSmartQuery(heroSmartQuery + ghost + " ");
+                        } else if (e.key === "Enter" && heroSmartQuery.trim()) {
+                          e.preventDefault();
+                          const q = heroSmartQuery.trim();
+                          setHeroSmartQuery("");
+                          void sendPrompt(q);
+                        }
+                      }}
+                      placeholder="Smart search topics (e.g. postgres auth api -java)..."
+                      aria-label="Smart search AI Studio prompt"
+                      className="h-full flex-1"
+                      inputClassName="h-full text-[13px] font-medium"
+                    />
+                    {heroSmartQuery ? (
+                      <button
+                        type="button"
+                        aria-label="Send smart search to AI Studio"
+                        onClick={() => {
+                          const q = heroSmartQuery.trim();
+                          setHeroSmartQuery("");
+                          void sendPrompt(q);
+                        }}
+                        className="btn-gloss inline-flex h-7 w-7 shrink-0 items-center justify-center !rounded-full !p-0"
+                        data-tone="indigo"
+                      >
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    ) : (
+                      <span className="hidden sm:inline-flex rl-kbd !text-[9.5px] shrink-0">↵</span>
+                    )}
+                  </div>
+                  {(() => {
+                    const chips = parseSmartQuery(heroSmartQuery).chips;
+                    if (!chips.length) return null;
+                    return (
+                      <div className="flex flex-wrap items-center gap-1.5 px-1 text-[11px] text-[var(--ink-3)]">
+                        <span className="font-semibold">Detected:</span>
+                        {chips.slice(0, 6).map((c, i) => (
+                          <span
+                            key={`${c.value}-${i}`}
+                            className="inline-flex items-center gap-1 rounded-full border border-[var(--line-soft)] bg-[var(--surface)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--ink)]"
+                          >
+                            <span
+                              className="h-1.5 w-1.5 rounded-full"
+                              style={{
+                                backgroundColor: c.negated
+                                  ? "#e11d48"
+                                  : SMART_CHIP_KINDS[c.type].lightTone,
+                              }}
+                            />
+                            {c.negated ? "not " : ""}
+                            {c.label}
+                          </span>
+                        ))}
+                      </div>
+                    );
+                  })()}
                   {renderComposer("hero")}
                 </div>
 

@@ -57,7 +57,8 @@ function cx(...classes: Array<string | false | null | undefined>): string {
 
 export interface ButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: "default" | "primary" | "accent" | "danger" | "ghost";
+  variant?: "default" | "primary" | "gloss" | "accent" | "danger" | "ghost";
+  glossTone?: "blue" | "indigo" | "violet" | "ember" | "emerald" | "ink";
   size?: "sm" | "md" | "lg";
   accentColor?: RoleLoopColor | string;
 }
@@ -66,6 +67,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
   (
     {
       variant = "default",
+      glossTone = "blue",
       size = "md",
       accentColor,
       className,
@@ -86,8 +88,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const variantClass =
       variant === "primary"
         ? "btn-primary !border-transparent"
-        : variant === "ghost"
-          ? "!bg-transparent !border-transparent !shadow-none hover:!bg-[var(--hover)]"
+        : variant === "gloss"
+          ? "btn-gloss !border-transparent"
+          : variant === "ghost"
+            ? "!bg-transparent !border-transparent !shadow-none hover:!bg-[var(--hover)]"
           : "";
 
     const resolvedAccent = resolveColorVar(accentColor);
@@ -112,6 +116,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         type={type}
+        data-tone={variant === "gloss" ? glossTone : undefined}
         className={cx("btn press", sizeClass, variantClass, className)}
         style={{ ...variantStyle, ...style }}
         {...props}

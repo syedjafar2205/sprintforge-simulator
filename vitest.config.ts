@@ -5,9 +5,12 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   resolve: {
-    alias: {
-      "@": path.resolve(__dirname, "./src"),
-    },
+    alias: [
+      { find: "@", replacement: path.resolve(__dirname, "./src") },
+      { find: /^wobli$/, replacement: path.resolve(__dirname, "./node_modules/wobli/dist/index.js") },
+      { find: /^wobli\/react$/, replacement: path.resolve(__dirname, "./node_modules/wobli/dist/Sticker.js") },
+      { find: /^wobli\/icons\/(.*)$/, replacement: path.resolve(__dirname, "./node_modules/wobli/dist/icons/$1.js") },
+    ],
   },
   test: {
     environment: "node",

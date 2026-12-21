@@ -23,11 +23,11 @@ import {
   PWA_INSTALLED_EVENT,
 } from "@/lib/pwa-install-state";
 import { RoleLoopBrand } from "./RoleLoopLogo";
-import { RoleLoopIsoIcon, type IsoIconName } from "./RoleLoopIsoIcon";
+import type { IsoIconName } from "./RoleLoopIsoIcon";
+import { WobliIcon } from "./WobliIcon";
 import { useScreenTransition } from "./ScreenLoader";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
 import { useDialogFocusTrap } from "./useDialogFocusTrap";
-import { RoleLoopSticker } from "./RoleLoopSticker";
 import { ThemeToggle, Label, Mark } from "./ui";
 import {
   AI_KEY_UPDATED_EVENT,
@@ -1359,9 +1359,12 @@ export function AppShell({
               <div className="card max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:top-[calc(62px+env(safe-area-inset-top,0px))] sm:absolute sm:right-0 sm:top-11 sm:w-80 p-4 space-y-2.5 z-50 origin-top-right rl-sheet-enter overscroll-contain max-h-[calc(100dvh-8rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] overflow-y-auto">
                 <Label>Notifications</Label>
                 {notifications.length === 0 ? (
-                  <p className="text-xs font-medium text-[var(--ink-3)] py-4 text-center">
-                    No notifications yet.
-                  </p>
+                  <div className="flex flex-col items-center gap-2 py-3 text-center">
+                    <WobliIcon name="empty_inbox" size={64} loop={true} />
+                    <p className="text-xs font-medium text-[var(--ink-3)]">
+                      No notifications yet.
+                    </p>
+                  </div>
                 ) : (
                   notifications.slice(0, 5).map((n) => (
                     <div

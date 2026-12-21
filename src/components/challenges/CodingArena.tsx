@@ -88,6 +88,7 @@ import {
   useFirstTimeScreenTour,
 } from "../roleloop/LobbyWalkthrough";
 import { Button, Card, Label, Mark } from "../roleloop/ui";
+import { WobliIcon } from "../roleloop/WobliIcon";
 
 export interface CodingArenaProps {
   questions: InterviewBankQuestion[];
@@ -793,7 +794,7 @@ export function CodingArena({
               </span>
             </div>
             <h1 className="headline text-lg sm:text-xl flex items-center gap-2">
-              <Code2 className="h-5 w-5 text-[var(--accent)] shrink-0" />
+              <WobliIcon name="coding_arena" size={34} loop={false} replayOnHover={true} />
               {arenaMode === "assessments"
                 ? "Skill Assessments"
                 : arenaMode === "notebook"

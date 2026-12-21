@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { RoleLoopIsoIcon, type IsoIconName } from "../../components/roleloop/RoleLoopIsoIcon";
+import { WobliIcon, type WobliIconName } from "../../components/roleloop/WobliIcon";
 import {
   LobbyTourButton,
   LobbyWalkthrough,
@@ -611,12 +612,19 @@ function CompanyToolsContent() {
 
               {showSteps && (
                 <div className="pt-2 border-t border-[var(--line-soft)] space-y-2">
-                  <p className="text-xs text-[var(--ink-2)] leading-snug">
-                    <strong className="font-extrabold text-[var(--ink)]">
-                      {toolMeta[activeTool].label} ({ws.roleDef.name} · Sprint {ws.progress.sprintNumber}/5):
-                    </strong>{" "}
-                    {guide.whyWeUse}
-                  </p>
+                  <div className="flex items-start gap-2.5">
+                    <WobliIcon
+                      name={toolMeta[activeTool].isoIcon as WobliIconName}
+                      size={40}
+                      loop={true}
+                    />
+                    <p className="text-xs text-[var(--ink-2)] leading-snug pt-1">
+                      <strong className="font-extrabold text-[var(--ink)]">
+                        {toolMeta[activeTool].label} ({ws.roleDef.name} · Sprint {ws.progress.sprintNumber}/5):
+                      </strong>{" "}
+                      {guide.whyWeUse}
+                    </p>
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[11px] text-[var(--ink-2)]">
                     {guide.howToUse.map((step) => (
                       <div

@@ -4,28 +4,12 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  Award,
-  BookOpen,
-  Bot,
-  Briefcase,
-  ClipboardCheck,
   Clock,
-  Code2,
-  FolderKanban,
-  GraduationCap,
-  Layers,
   Loader2,
   Lock,
-  Mic,
-  Puzzle,
-  Sparkles,
-  Terminal,
-  Trophy,
-  Users,
-  Workflow,
-  Wrench,
   X,
 } from "lucide-react";
+import { WobliIcon, type WobliIconName } from "../roleloop/WobliIcon";
 import { getUserPlanStatus } from "../../domain/plans";
 import type { User } from "../../domain/types";
 import { TOTAL_VISUAL_LESSONS } from "../../domain/visual-syllabus/catalog";
@@ -46,7 +30,7 @@ interface HubShortcut {
   title: string;
   category: Exclude<HubCategory, "all">;
   href: string;
-  icon: React.ElementType;
+  wobliIcon: WobliIconName;
   purpose: string;
   meta: string;
   locked?: boolean;
@@ -100,7 +84,7 @@ export function InteractiveHomeHub() {
         title: "Visual Learning Hub",
         category: "learn",
         href: "/learn",
-        icon: Layers,
+        wobliIcon: "visual_hub",
         purpose: "Animated lessons for SQL, Java DSA, Python, React & System Design.",
         meta: `${TOTAL_VISUAL_LESSONS} lessons`,
       },
@@ -109,7 +93,7 @@ export function InteractiveHomeHub() {
         title: "AI & Agentic AI",
         category: "learn",
         href: "/ai-academy",
-        icon: Bot,
+        wobliIcon: "ai_academy",
         purpose: "LLMs, ML math, RAG, fine-tuning, evals & live browser labs.",
         meta: "176 lessons",
       },
@@ -118,7 +102,7 @@ export function InteractiveHomeHub() {
         title: "Coding Playground",
         category: "learn",
         href: "/playground",
-        icon: Terminal,
+        wobliIcon: "playground",
         purpose: "Run Java, Python, SQL, JS/TS & HTML/CSS live in browser.",
         meta: "5 IDEs",
       },
@@ -127,7 +111,7 @@ export function InteractiveHomeHub() {
         title: "AI Studio",
         category: "ai_suite",
         href: "/ai-studio",
-        icon: Sparkles,
+        wobliIcon: "ai_studio",
         purpose: "Architecture blueprints, SQL DDL, APIs & starter code on your key.",
         meta: "BYOK",
       },
@@ -136,7 +120,7 @@ export function InteractiveHomeHub() {
         title: "AI Workflows",
         category: "ai_suite",
         href: isProLocked ? "/pricing?upgrade=pro" : "/workflows",
-        icon: Workflow,
+        wobliIcon: "workflows",
         purpose: "Visual node builder for AI agents, approvals & automated evals.",
         meta: isProLocked ? "Pro" : "Builder",
         locked: isProLocked,
@@ -146,7 +130,7 @@ export function InteractiveHomeHub() {
         title: "Agent Guide",
         category: "ai_suite",
         href: "/agent-guide",
-        icon: GraduationCap,
+        wobliIcon: "agent_guide",
         purpose: "Step-by-step guide to building RAG, MCP & tool-calling agents.",
         meta: "Guide",
       },
@@ -155,7 +139,7 @@ export function InteractiveHomeHub() {
         title: "My Work",
         category: "practice",
         href: "/workspace",
-        icon: Code2,
+        wobliIcon: "my_work",
         purpose: "Daily engineering tickets, code verification & sprint standups.",
         meta: "14 roles",
       },
@@ -164,7 +148,7 @@ export function InteractiveHomeHub() {
         title: "Coding Arena",
         category: "practice",
         href: "/challenges",
-        icon: Trophy,
+        wobliIcon: "coding_arena",
         purpose: "Interview problems in Python, Java & SQL with live test judge.",
         meta: "360 problems",
       },
@@ -173,7 +157,7 @@ export function InteractiveHomeHub() {
         title: "My Projects",
         category: "practice",
         href: "/workspace?tab=roadmap",
-        icon: FolderKanban,
+        wobliIcon: "projects",
         purpose: "Pick from beginner foundations to AI capstone builds.",
         meta: "125 projects",
       },
@@ -182,7 +166,7 @@ export function InteractiveHomeHub() {
         title: "My Team",
         category: "practice",
         href: isProLocked ? "/pricing?upgrade=pro" : "/flow",
-        icon: Users,
+        wobliIcon: "team",
         purpose: "See how BA, Dev, QA, Security & DevOps hand off tickets.",
         meta: isProLocked ? "Pro" : "Sprint flow",
         locked: isProLocked,
@@ -192,7 +176,7 @@ export function InteractiveHomeHub() {
         title: "Work Tools",
         category: "practice",
         href: isProLocked ? "/pricing?upgrade=pro" : "/tools",
-        icon: Wrench,
+        wobliIcon: "work_tools",
         purpose: "API Sandbox, DB Studio, PR Gate, Sprint Board & Bug Monitor.",
         meta: isProLocked ? "Pro" : "7 tools",
         locked: isProLocked,
@@ -202,7 +186,7 @@ export function InteractiveHomeHub() {
         title: "Qualifier Test",
         category: "hired",
         href: isProLocked ? "/pricing?upgrade=pro" : "/qualifier",
-        icon: ClipboardCheck,
+        wobliIcon: "qualifier",
         purpose: "Timed placement aptitude and coding mock assessments.",
         meta: isProLocked ? "Pro" : "10 mocks",
         locked: isProLocked,
@@ -212,7 +196,7 @@ export function InteractiveHomeHub() {
         title: "Interview Prep",
         category: "hired",
         href: "/interviews",
-        icon: Mic,
+        wobliIcon: "interviews",
         purpose: "Role-specific Tech, System Design, Managerial & HR practice.",
         meta: "4 rounds",
       },
@@ -221,7 +205,7 @@ export function InteractiveHomeHub() {
         title: "My Portfolio",
         category: "hired",
         href: isProLocked ? "/portfolio/priya_strict" : `/portfolio/${portfolioSlug}`,
-        icon: Award,
+        wobliIcon: "portfolio",
         purpose: "Shareable proof-of-work profile & 1-page ATS resume builder.",
         meta: isProLocked ? "Preview" : "Live",
       },
@@ -254,36 +238,45 @@ export function InteractiveHomeHub() {
     <div className="mx-auto w-full max-w-[1160px] space-y-6 min-w-0">
       <h1 className="sr-only">RoleLoop Home Shortcuts</h1>
 
-      {/* 1. Primary "Continue Where You Left Off" / Up Next Card (1 clear primary CTA) */}
+      {/* 1. Primary "Continue Where You Left Off" / Up Next Card (1 clear primary CTA + Wobli centerpiece) */}
       <section
         aria-label="Continue where you left off"
         className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 min-w-0"
       >
-        <div className="space-y-1.5 min-w-0 flex-1">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
-            {upNext ? "Continue where you left off" : "Up next"}
-          </p>
-          <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--ink)] truncate">
-            {upNext ? upNext.title : "Start Visual SQL Track"}
-          </h2>
-          <p className="text-sm text-[var(--ink-2)] truncate">
-            {upNext
-              ? `${upNext.progressLabel} · ${formatRelativeResumeTime(upNext.updatedAt)}`
-              : "57 free interactive lessons — master databases visually from zero."}
-          </p>
-          {upNext && (
-            <div className="pt-1.5 flex items-center gap-3 max-w-sm">
-              <div className="h-1.5 flex-1 rounded-full bg-[var(--paper-2)] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-[var(--accent)]"
-                  style={{ width: `${Math.max(upNext.percent > 0 ? 4 : 0, upNext.percent)}%` }}
-                />
+        <div className="flex items-center gap-4 min-w-0 flex-1">
+          <div className="hidden min-[440px]:flex shrink-0 items-center justify-center rounded-2xl bg-[var(--paper)] border border-[var(--line-soft)] p-1.5">
+            <WobliIcon
+              name={upNext?.kind === "ai_academy" ? "ai_academy" : upNext?.kind === "workspace_project" ? "my_work" : upNext?.kind === "coding_arena" ? "coding_arena" : upNext?.kind === "qualifier" ? "qualifier" : upNext?.kind === "interviews" ? "interviews" : "visual_hub"}
+              size={58}
+              loop={true}
+            />
+          </div>
+          <div className="space-y-1.5 min-w-0 flex-1">
+            <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
+              {upNext ? "Continue where you left off" : "Up next"}
+            </p>
+            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-[var(--ink)] truncate">
+              {upNext ? upNext.title : "Start Visual SQL Track"}
+            </h2>
+            <p className="text-sm text-[var(--ink-2)] truncate">
+              {upNext
+                ? `${upNext.progressLabel} · ${formatRelativeResumeTime(upNext.updatedAt)}`
+                : "57 free interactive lessons — master databases visually from zero."}
+            </p>
+            {upNext && (
+              <div className="pt-1.5 flex items-center gap-3 max-w-sm">
+                <div className="h-1.5 flex-1 rounded-full bg-[var(--paper-2)] overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-[var(--accent)]"
+                    style={{ width: `${Math.max(upNext.percent > 0 ? 4 : 0, upNext.percent)}%` }}
+                  />
+                </div>
+                <span className="font-mono text-xs font-semibold text-[var(--ink-2)] tabular-nums shrink-0">
+                  {upNext.percent}%
+                </span>
               </div>
-              <span className="font-mono text-xs font-semibold text-[var(--ink-2)] tabular-nums shrink-0">
-                {upNext.percent}%
-              </span>
-            </div>
-          )}
+            )}
+          </div>
         </div>
 
         <Link
@@ -388,7 +381,6 @@ export function InteractiveHomeHub() {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           {filteredShortcuts.map((item) => {
-            const Icon = item.icon;
             const isPending = pendingId === item.id;
             return (
               <Link
@@ -399,11 +391,16 @@ export function InteractiveHomeHub() {
               >
                 <div className="flex items-start justify-between gap-3 min-w-0">
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] shrink-0">
+                    <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-[var(--paper)] border border-[var(--line-soft)] shrink-0">
                       {isPending ? (
-                        <Loader2 className="h-4.5 w-4.5 animate-spin text-[var(--accent)]" />
+                        <Loader2 className="h-5 w-5 animate-spin text-[var(--accent)]" />
                       ) : (
-                        <Icon className="h-4.5 w-4.5" />
+                        <WobliIcon
+                          name={item.wobliIcon}
+                          size={44}
+                          loop={false}
+                          replayOnHover={true}
+                        />
                       )}
                     </span>
                     <h3 className="text-sm font-bold text-[var(--ink)] truncate">

@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { RoleLoopIsoIcon, type IsoIconName } from "../../components/roleloop/RoleLoopIsoIcon";
-import { WobliIcon, type WobliIconName } from "../../components/roleloop/WobliIcon";
+import { AppIconTile, type AppIconName } from "../../components/roleloop/AppIconTile";
 import {
   LobbyTourButton,
   LobbyWalkthrough,
@@ -613,10 +613,9 @@ function CompanyToolsContent() {
               {showSteps && (
                 <div className="pt-2 border-t border-[var(--line-soft)] space-y-2">
                   <div className="flex items-start gap-2.5">
-                    <WobliIcon
-                      name={toolMeta[activeTool].isoIcon as WobliIconName}
+                    <AppIconTile
+                      name={toolMeta[activeTool].isoIcon as AppIconName}
                       size={40}
-                      loop={true}
                     />
                     <p className="text-xs text-[var(--ink-2)] leading-snug pt-1">
                       <strong className="font-extrabold text-[var(--ink)]">

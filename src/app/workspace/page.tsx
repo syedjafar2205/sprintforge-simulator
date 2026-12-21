@@ -248,6 +248,7 @@ function StrictRoleDailyWorkspaceContent() {
     if (!data) return;
     const pNum = data.progress.projectNumber;
     const done = data.dailyState.completedTasks.length;
+    if (done < 1) return;
     const total = Math.max(14, done);
     const pName = data.projectTrack?.name?.split(":")[0] || `Project ${pNum}`;
     recordRecentLearning({

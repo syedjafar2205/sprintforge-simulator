@@ -680,6 +680,7 @@ export function VisualStudioShell({
     const totalCount = allLessons.length;
     if (totalCount === 0) return;
     const doneInTrack = allLessons.filter((l) => completedIds.includes(l.id)).length;
+    if (doneInTrack < 1) return;
     const percent = clampRealPercent(doneInTrack, totalCount);
     recordRecentLearning({
       id: `track:${trackId}`,

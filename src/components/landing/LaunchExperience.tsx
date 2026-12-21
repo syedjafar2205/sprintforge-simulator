@@ -381,17 +381,17 @@ export function LaunchExperience({
         ref={navRef}
         className="sticky top-0 z-40 w-full border-b border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-md pt-[env(safe-area-inset-top)]"
       >
-        <div className="max-w-[1440px] mx-auto w-full h-[64px] sm:h-[74px] px-2.5 min-[400px]:px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-1.5 sm:gap-4 relative">
+        <div className="max-w-[1440px] mx-auto w-full h-[64px] sm:h-[74px] px-2.5 min-[400px]:px-4 sm:px-4 lg:px-8 flex items-center justify-between gap-1.5 sm:gap-2 lg:gap-4 relative">
           {/* Brand Logo */}
           <Link
             href="/"
             className="flex items-center no-underline shrink-0"
             aria-label="RoleLoop Home"
           >
-            <span className="inline-flex sm:hidden">
+            <span className="inline-flex lg:hidden">
               <RoleLoopBrand size={30} compact />
             </span>
-            <span className="hidden sm:inline-flex">
+            <span className="hidden lg:inline-flex">
               <RoleLoopBrand size={38} />
             </span>
           </Link>

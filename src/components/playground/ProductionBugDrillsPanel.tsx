@@ -96,18 +96,6 @@ export function ProductionBugDrillsPanel() {
     setSelectedId(id);
     setEvaluation(null);
     setShowHint(false);
-    const chosen = PRODUCTION_BUG_DRILLS.find((d) => d.id === id);
-    if (chosen) {
-      recordRecentLearning({
-        id: "lab:bug_drills",
-        kind: "bug_drill",
-        title: `${chosen.ticketKey} · ${chosen.title}`,
-        subtitle: `${chosen.language.toUpperCase()} Production Incident`,
-        href: "/playground?lab=bug_drills",
-        percent: clampRealPercent(solvedIds.length, PRODUCTION_BUG_DRILLS.length),
-        progressLabel: `${solvedIds.length}/${PRODUCTION_BUG_DRILLS.length} solved`,
-      });
-    }
     if (typeof window !== "undefined") {
       window.dispatchEvent(new Event("roleloop:action-pulse"));
     }
@@ -136,15 +124,17 @@ export function ProductionBugDrillsPanel() {
           }),
         }).catch(() => {});
       }
-      recordRecentLearning({
-        id: "lab:bug_drills",
-        kind: "bug_drill",
-        title: `${activeDrill.ticketKey} · ${activeDrill.title}`,
-        subtitle: `${activeDrill.language.toUpperCase()} Production Incident`,
-        href: "/playground?lab=bug_drills",
-        percent: clampRealPercent(nextSolved.length, PRODUCTION_BUG_DRILLS.length),
-        progressLabel: `${nextSolved.length}/${PRODUCTION_BUG_DRILLS.length} solved`,
-      });
+      if (nextSolved.length >= 1) {
+        recordRecentLearning({
+          id: "lab:bug_drills",
+          kind: "bug_drill",
+          title: `${activeDrill.ticketKey} · ${activeDrill.title}`,
+          subtitle: `${activeDrill.language.toUpperCase()} Production Incident`,
+          href: "/playground?lab=bug_drills",
+          percent: clampRealPercent(nextSolved.length, PRODUCTION_BUG_DRILLS.length),
+          progressLabel: `${nextSolved.length}/${PRODUCTION_BUG_DRILLS.length} solved`,
+        });
+      }
     } finally {
       setRunningTests(false);
     }

@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { WobliIcon, type WobliIconName } from "./WobliIcon";
+import { AppIconTile, type AppIconName } from "./AppIconTile";
 
 export type RoleLoopStickerName =
   | "online-course"
@@ -20,7 +20,7 @@ export type RoleLoopStickerName =
   | "empty-inbox"
   | "error-404";
 
-const STICKER_TO_WOBLI: Record<RoleLoopStickerName, WobliIconName> = {
+const STICKER_TO_ICON: Record<RoleLoopStickerName, AppIconName> = {
   "online-course": "visual_hub",
   "terminal-cursor": "playground",
   "kanban-move": "projects",
@@ -62,8 +62,8 @@ export function RoleLoopSticker({
 }: RoleLoopStickerProps) {
   const displayClass =
     hideOnMobile || /\bhidden\b/.test(className) ? "hidden sm:inline-flex" : "inline-flex";
-  const wobliName = STICKER_TO_WOBLI[name] ?? "visual_hub";
-  const innerSize = framed ? Math.max(24, size - 10) : size;
+  const iconName = STICKER_TO_ICON[name] ?? "visual_hub";
+  const innerSize = framed ? Math.max(24, size - 12) : size;
 
   return (
     <span
@@ -73,16 +73,13 @@ export function RoleLoopSticker({
       style={{ width: size, height: size }}
       className={`rl-sticker-box ${displayClass} shrink-0 items-center justify-center select-none ${
         framed
-          ? "rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] p-1"
+          ? "rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-1 shadow-xs"
           : ""
       } ${className.replace(/\bhidden\b/g, "").replace(/\bsm:inline-flex\b/g, "").trim()}`}
     >
-      <WobliIcon
-        name={wobliName}
+      <AppIconTile
+        name={iconName}
         size={innerSize}
-        loop={true}
-        line={0.5}
-        depth={0.85}
         decorative={true}
       />
     </span>

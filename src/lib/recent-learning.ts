@@ -60,6 +60,19 @@ function isSafeInternalHref(href: string): boolean {
   return typeof href === "string" && href.startsWith("/") && !href.startsWith("//");
 }
 
+/**
+ * Strict completion gate: merely opening/viewing a course (0 completed topics/quizzes/tasks)
+ * must NOT appear under Recent Learning on Home.
+ */
+export function hasRealLearningProgress(item: Pick<RecentLearningItem, "percent" | "progressLabel">): boolean {
+  const label = (item.progressLabel || "").trim();
+  const fractionMatch = /^(\d+)\s*\/\s*(\d+)/.exec(label);
+  if (fractionMatch) {
+    return Number(fractionMatch[1]) >= 1;
+  }
+  return Number.isFinite(item.percent) && item.percent >= 1;
+}
+
 function sanitizeItem(raw: unknown): RecentLearningItem | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
@@ -104,7 +117,7 @@ export function readRecentLearning(scope?: string): RecentLearningItem[] {
     if (!Array.isArray(parsed)) return [];
     return parsed
       .map(sanitizeItem)
-      .filter((x): x is RecentLearningItem => x !== null)
+      .filter((x): x is RecentLearningItem => x !== null && hasRealLearningProgress(x))
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .slice(0, MAX_RECENT_LEARNING);
   } catch {
@@ -116,12 +129,15 @@ export function upsertRecentLearning(
   current: RecentLearningItem[],
   incoming: Omit<RecentLearningItem, "updatedAt"> & { updatedAt?: number }
 ): RecentLearningItem[] {
+  const cleanedCurrent = current.filter((item) => hasRealLearningProgress(item));
   const safe = sanitizeItem({
     ...incoming,
     updatedAt: incoming.updatedAt ?? Date.now(),
   });
-  if (!safe) return current.slice(0, MAX_RECENT_LEARNING);
-  const filtered = current.filter((item) => item.id !== safe.id);
+  if (!safe || !hasRealLearningProgress(safe)) {
+    return cleanedCurrent.slice(0, MAX_RECENT_LEARNING);
+  }
+  const filtered = cleanedCurrent.filter((item) => item.id !== safe.id);
   return [safe, ...filtered]
     .sort((a, b) => b.updatedAt - a.updatedAt)
     .slice(0, MAX_RECENT_LEARNING);
@@ -164,7 +180,7 @@ export function mergeAndStoreServerRecentLearning(
   const local = readRecentLearning(scope);
   const byId = new Map<string, RecentLearningItem>();
   for (const item of [...serverItems.map(sanitizeItem), ...local]) {
-    if (!item) continue;
+    if (!item || !hasRealLearningProgress(item)) continue;
     const prev = byId.get(item.id);
     if (!prev || item.updatedAt > prev.updatedAt) {
       byId.set(item.id, item);

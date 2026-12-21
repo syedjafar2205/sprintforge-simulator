@@ -104,20 +104,23 @@ export default function AiAcademyPage() {
             : [];
           const merged = Array.from(new Set([...localIds, ...cloudIds]));
           setMasteredTopicIds(merged);
+          // Only list AI Academy in Recent Learning once at least 1 topic + quiz is completed.
           const totalAi = ALL_AI_ACADEMY_LESSONS.length;
           const aiDone = merged.filter((id) => /^(ai-|agent|llm|rag)/i.test(id)).length;
-          recordRecentLearning(
-            {
-              id: "academy:ai",
-              kind: "ai_academy",
-              title: "AI & Agentic AI Academy",
-              subtitle: `${totalAi} visual lessons & 25 hands-on AI Labs`,
-              href: "/ai-academy",
-              percent: clampRealPercent(aiDone, totalAi),
-              progressLabel: `${aiDone}/${totalAi} lessons`,
-            },
-            uid
-          );
+          if (aiDone >= 1) {
+            recordRecentLearning(
+              {
+                id: "academy:ai",
+                kind: "ai_academy",
+                title: "AI & Agentic AI Academy",
+                subtitle: `${totalAi} visual lessons & 25 hands-on AI Labs`,
+                href: "/ai-academy",
+                percent: clampRealPercent(aiDone, totalAi),
+                progressLabel: `${aiDone}/${totalAi} lessons`,
+              },
+              uid
+            );
+          }
         }
       )
       .finally(() => setReady(true));
@@ -125,6 +128,22 @@ export default function AiAcademyPage() {
 
   function handleSaveMastered(next: string[]) {
     setMasteredTopicIds(next);
+    const totalAi = ALL_AI_ACADEMY_LESSONS.length;
+    const aiDone = next.filter((id) => /^(ai-|agent|llm|rag)/i.test(id)).length;
+    if (aiDone >= 1) {
+      recordRecentLearning(
+        {
+          id: "academy:ai",
+          kind: "ai_academy",
+          title: "AI & Agentic AI Academy",
+          subtitle: `${totalAi} visual lessons & 25 hands-on AI Labs`,
+          href: "/ai-academy",
+          percent: clampRealPercent(aiDone, totalAi),
+          progressLabel: `${aiDone}/${totalAi} lessons`,
+        },
+        userScope
+      );
+    }
     try {
       localStorage.setItem(`roleloop_learn_done_${userScope}`, JSON.stringify(next));
     } catch {

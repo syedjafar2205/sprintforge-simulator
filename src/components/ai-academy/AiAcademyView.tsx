@@ -33,7 +33,7 @@ import { getDetailedProjectSpec } from "../../domain/projects-100";
 import { CourseDrawer } from "../learn/CourseDrawer";
 import { DailyWarmupModal } from "../learn/DailyWarmupModal";
 import { LiveSandboxDrawer, type SandboxLang } from "../learn/LiveSandboxDrawer";
-import { WobliIcon } from "../roleloop/WobliIcon";
+import { AppIconTile } from "../roleloop/AppIconTile";
 import { TopicMasteryQuiz } from "../learn/TopicMasteryQuiz";
 import { TrackCertificateModal } from "../learn/TrackCertificateModal";
 import { AppliedTechCanvasEngine } from "../learn/engines/AppliedTechCanvasEngine";
@@ -302,7 +302,7 @@ export function AiAcademyView({
       <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 min-w-0">
           <h1 className="headline text-sm sm:text-base text-[var(--ink)] flex items-center gap-2 truncate">
-            <WobliIcon name="ai_academy" size={32} loop={false} replayOnHover={true} />
+            <AppIconTile name="ai_academy" size={32} />
             <span>AI &amp; Agentic AI Academy</span>
           </h1>
           <span className="inline-flex items-center rounded-md border border-[#12804a]/30 bg-[#12804a]/10 px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#12804a] dark:text-[#6ee7b7] shrink-0 tabular-nums">

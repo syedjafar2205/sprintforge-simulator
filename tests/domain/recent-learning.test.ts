@@ -77,6 +77,57 @@ describe("Recent 5 Continue Learning (Netflix/Udemy shelf)", () => {
     expect(afterProtocolRel[0].id).toBe("track:t4");
   });
 
+  it("rejects 0% / 0-completed entries so just opening a course never appears as Recent Learning", () => {
+    const existing: RecentLearningItem[] = [
+      {
+        id: "track:sql",
+        kind: "visual_track",
+        title: "SQL · Basics",
+        subtitle: "Module 1",
+        href: "/learn?track=sql",
+        percent: 0,
+        progressLabel: "0/57 lessons",
+        updatedAt: 1000,
+      },
+      {
+        id: "track:java",
+        kind: "visual_track",
+        title: "Java · Arrays",
+        subtitle: "Module 1",
+        href: "/learn?track=java",
+        percent: 12,
+        progressLabel: "5/40 lessons",
+        updatedAt: 2000,
+      },
+    ];
+    const next = upsertRecentLearning(existing, {
+      id: "academy:ai",
+      kind: "ai_academy",
+      title: "AI & Agentic AI Academy",
+      subtitle: "176 lessons",
+      href: "/ai-academy",
+      percent: 0,
+      progressLabel: "0/176 lessons",
+      updatedAt: 9999,
+    });
+    expect(next).toHaveLength(1);
+    expect(next[0].id).toBe("track:java");
+
+    // 1/250 rounds to 0% visually, yet represents 1 real completed topic+quiz — keep it!
+    const withOneOfMany = upsertRecentLearning(next, {
+      id: "track:big",
+      kind: "visual_track",
+      title: "Big Track",
+      subtitle: "Module 1",
+      href: "/learn?track=core_cs",
+      percent: 0,
+      progressLabel: "1/250 lessons",
+      updatedAt: 10_000,
+    });
+    expect(withOneOfMany).toHaveLength(2);
+    expect(withOneOfMany[0].id).toBe("track:big");
+  });
+
   it("formats relative resume timestamps cleanly", () => {
     const now = 10_000_000;
     expect(formatRelativeResumeTime(now - 20_000, now)).toBe("Just now");

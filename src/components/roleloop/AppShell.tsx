@@ -24,7 +24,7 @@ import {
 } from "@/lib/pwa-install-state";
 import { RoleLoopBrand } from "./RoleLoopLogo";
 import type { IsoIconName } from "./RoleLoopIsoIcon";
-import { WobliIcon, type WobliIconName } from "./WobliIcon";
+import { AppIconTile, type AppIconName } from "./AppIconTile";
 import { useScreenTransition } from "./ScreenLoader";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
 import { useDialogFocusTrap } from "./useDialogFocusTrap";
@@ -202,7 +202,7 @@ function SidebarNavLinks({
       return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
 
-  const linkWobliMap: Record<string, WobliIconName> = {
+  const linkIconMap: Record<string, AppIconName> = {
     "AI Studio": "ai_studio",
     "AI Workflows": "workflows",
     "Agent Guide": "agent_guide",
@@ -230,7 +230,7 @@ function SidebarNavLinks({
             : pathname.startsWith(item.href);
     const isPending = pendingHref === item.href;
     const ItemIcon = item.icon;
-    const wobliName = linkWobliMap[item.label];
+    const tileName = linkIconMap[item.label];
     return (
       <Link
         key={item.href + item.label}
@@ -244,28 +244,21 @@ function SidebarNavLinks({
         }`}
       >
         <span className="min-w-0 flex-1 flex items-center gap-2.5">
-          <span
-            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] ${
-              isActive
-                ? "bg-[#eef2ff] border border-[#c7d2fe]"
-                : "bg-white/95 shadow-xs"
-            }`}
-          >
-            {isPending ? (
+          {isPending ? (
+            <span className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] bg-[#eef2ff]">
               <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#4F46E5]" />
-            ) : wobliName ? (
-              <WobliIcon
-                name={wobliName}
-                size={24}
-                loop={false}
-                replayOnHover={true}
-                surface="light"
-                depth={0.75}
-              />
-            ) : (
-              <ItemIcon className="h-4 w-4 shrink-0 text-[#4F46E5]" />
-            )}
-          </span>
+            </span>
+          ) : tileName ? (
+            <AppIconTile
+              name={tileName}
+              size={26}
+              className="ring-1 ring-white/15"
+            />
+          ) : (
+            <span className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] bg-[#4F46E5] text-white">
+              <ItemIcon className="h-3.5 w-3.5 shrink-0" />
+            </span>
+          )}
           <span className="truncate">{item.label}</span>
         </span>
         {item.locked && (
@@ -337,26 +330,17 @@ function SidebarNavLinks({
             : "bg-[#0F1030] border border-white/[0.14] text-white font-bold hover:bg-[#0B0C26] hover:border-white/[0.28]"
         }`}
       >
-        <span
-          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] ${
-            isHomeActive
-              ? "bg-[#eef2ff] border border-[#c7d2fe]"
-              : "bg-white/95 shadow-xs"
-          }`}
-        >
-          {isHomePending ? (
+        {isHomePending ? (
+          <span className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] bg-[#eef2ff]">
             <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#4F46E5]" />
-          ) : (
-            <WobliIcon
-              name="dashboard"
-              size={24}
-              loop={false}
-              replayOnHover={true}
-              surface="light"
-              depth={0.75}
-            />
-          )}
-        </span>
+          </span>
+        ) : (
+          <AppIconTile
+            name="home"
+            size={26}
+            className="ring-1 ring-white/15"
+          />
+        )}
         <span className="truncate">Home</span>
       </Link>
 
@@ -1429,7 +1413,7 @@ export function AppShell({
                 <Label>Notifications</Label>
                 {notifications.length === 0 ? (
                   <div className="flex flex-col items-center gap-2 py-3 text-center">
-                    <WobliIcon name="empty_inbox" size={64} loop={true} />
+                    <AppIconTile name="empty_inbox" size={48} className="mb-1" />
                     <p className="text-xs font-medium text-[var(--ink-3)]">
                       No notifications yet.
                     </p>

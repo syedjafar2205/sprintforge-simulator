@@ -28,26 +28,40 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
       - run: npx tsc --noEmit
       - run: npm test
-      - run: npm run build
+      - name: Build production app
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee next-build.log
       - name: Run headless Playwright E2E smoke check
         run: |
           set -o pipefail
           npm install --no-save @playwright/test
           npx playwright install chromium --with-deps
           npx playwright test --config=e2e/playwright.config.mjs --reporter=list,github 2>&1 | tee playwright-e2e.log
-      - name: Publish Playwright failure summary
+      - name: Publish failure summary
         if: failure()
         run: |
-          echo "### Playwright E2E Failure Output" >> "$GITHUB_STEP_SUMMARY"
-          echo '```text' >> "$GITHUB_STEP_SUMMARY"
-          tail -n 120 playwright-e2e.log >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "No playwright-e2e.log found." >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
-      - name: Upload Playwright failure artifacts
+          if [ -f playwright-e2e.log ]; then
+            echo "### Playwright E2E Failure Output" >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 120 playwright-e2e.log >> "$GITHUB_STEP_SUMMARY" 2>/dev/null
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          elif [ -f next-build.log ]; then
+            echo "### Next.js Build Failure Output" >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 120 next-build.log >> "$GITHUB_STEP_SUMMARY" 2>/dev/null
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### CI Failure Output" >> "$GITHUB_STEP_SUMMARY"
+            echo "No build or E2E log file found." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload failure artifacts
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-failure-artifacts
+          name: ci-failure-artifacts
           path: |
+            next-build.log
             playwright-e2e.log
             e2e/test-results/
             test-results/

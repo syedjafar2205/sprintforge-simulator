@@ -811,15 +811,27 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
 
   await page.getByRole("button", { name: /Open navigation/i }).click();
   const mobileNav1 = page.getByRole("navigation", { name: "Main navigation" }).last();
-  const showPractice1 = mobileNav1.getByRole("button", { name: /Show Practice section/i });
-  if (await showPractice1.isVisible()) await showPractice1.click();
-  await mobileNav1.getByRole("link", { name: /My Projects/i }).click();
+  await expect(
+    mobileNav1.getByRole("button", { name: /(Show|Hide) Practice section/i })
+  ).toBeVisible();
+  const mobileProjectsLink = mobileNav1.getByRole("link", { name: /My Projects/i });
+  if (!(await mobileProjectsLink.isVisible())) {
+    await mobileNav1.getByRole("button", { name: /Show Practice section/i }).click();
+  }
+  await expect(mobileProjectsLink).toBeVisible();
+  await mobileProjectsLink.click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.getByRole("button", { name: /Open navigation/i }).click();
   const mobileNav2 = page.getByRole("navigation", { name: "Main navigation" }).last();
-  const showPractice2 = mobileNav2.getByRole("button", { name: /Show Practice section/i });
-  if (await showPractice2.isVisible()) await showPractice2.click();
-  await mobileNav2.getByRole("link", { name: /^My Work$/i }).click();
+  await expect(
+    mobileNav2.getByRole("button", { name: /(Show|Hide) Practice section/i })
+  ).toBeVisible();
+  const mobileMyWorkLink = mobileNav2.getByRole("link", { name: /^My Work$/i });
+  if (!(await mobileMyWorkLink.isVisible())) {
+    await mobileNav2.getByRole("button", { name: /Show Practice section/i }).click();
+  }
+  await expect(mobileMyWorkLink).toBeVisible();
+  await mobileMyWorkLink.click();
   await expect(page.locator("body")).toContainText("Simple Task");
 
   // Drag Ask Help to TOP of desktop viewport -> strictly opens BELOW without overlapping trigger or leaving viewport

@@ -125,10 +125,14 @@ interface NavItem {
 function SidebarNavLinks({
   navItems,
   pendingHref,
+  collapsedGroups,
+  onToggleGroup,
   onNavigate,
 }: {
   navItems: NavItem[];
   pendingHref?: string | null;
+  collapsedGroups: Record<string, boolean>;
+  onToggleGroup: (label: string) => void;
   onNavigate: (href: string) => void;
 }) {
   const pathname = usePathname();
@@ -337,36 +341,6 @@ function SidebarNavLinks({
     },
   ];
 
-  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem("roleloop_sidebar_collapsed_sections");
-      const parsed = raw ? (JSON.parse(raw) as unknown) : null;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        setCollapsedGroups(parsed as Record<string, boolean>);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
-  function toggleGroup(label: string) {
-    setCollapsedGroups((prev) => {
-      const currentlyCollapsed = prev[label] !== false;
-      const next = { ...prev, [label]: !currentlyCollapsed };
-      try {
-        window.localStorage.setItem(
-          "roleloop_sidebar_collapsed_sections",
-          JSON.stringify(next)
-        );
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
-  }
-
   const isHomeActive = pathname === "/home";
   const isHomePending = pendingHref === "/home";
 
@@ -426,7 +400,7 @@ function SidebarNavLinks({
           >
             <button
               type="button"
-              onClick={() => toggleGroup(grp.label)}
+              onClick={() => onToggleGroup(grp.label)}
               aria-expanded={!isCollapsed}
               aria-label={`${isCollapsed ? "Show" : "Hide"} ${grp.label} section`}
               className={`w-full px-2 py-1.5 flex items-center justify-between gap-1.5 rounded-[6px] border shrink-0 cursor-pointer transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.985] ${grp.headerClass}`}
@@ -512,6 +486,35 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isStandaloneApp, setIsStandaloneApp] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
+  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("roleloop_sidebar_collapsed_sections");
+      const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        setCollapsedGroups(parsed as Record<string, boolean>);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  function toggleSidebarGroup(label: string) {
+    setCollapsedGroups((prev) => {
+      const currentlyCollapsed = prev[label] !== false;
+      const next = { ...prev, [label]: !currentlyCollapsed };
+      try {
+        window.localStorage.setItem(
+          "roleloop_sidebar_collapsed_sections",
+          JSON.stringify(next)
+        );
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -1260,6 +1263,8 @@ export function AppShell({
               <SidebarNavLinks
                 navItems={navItems}
                 pendingHref={pendingNavHref}
+                collapsedGroups={collapsedGroups}
+                onToggleGroup={toggleSidebarGroup}
                 onNavigate={(href) => {
                   setMobileOpen(false);
                   try {

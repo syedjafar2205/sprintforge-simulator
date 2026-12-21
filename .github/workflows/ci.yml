@@ -31,6 +31,25 @@ jobs:
       - run: npm run build
       - name: Run headless Playwright E2E smoke check
         run: |
+          set -o pipefail
           npm install --no-save @playwright/test
           npx playwright install chromium --with-deps
-          npx playwright test --config=e2e/playwright.config.mjs
+          npx playwright test --config=e2e/playwright.config.mjs --reporter=list,github 2>&1 | tee playwright-e2e.log
+      - name: Publish Playwright failure summary
+        if: failure()
+        run: |
+          echo "### Playwright E2E Failure Output" >> "$GITHUB_STEP_SUMMARY"
+          echo '```text' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 120 playwright-e2e.log >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo "No playwright-e2e.log found." >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload Playwright failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failure-artifacts
+          path: |
+            playwright-e2e.log
+            e2e/test-results/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7

@@ -131,11 +131,11 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
     expect(box!.y + box!.height).toBeLessThanOrEqual(804);
   }
 
-  // Verify bottom tab bar has Menu on the far left, opens native drawer, dropdowns default CLOSED, Show/Hide section arrow works & closes cleanly
+  // Verify bottom tab bar has 5 crisp primary tabs starting with Home, while header Menu opens native drawer
   const mobileTabBar = page.locator('nav[aria-label="Mobile app navigation"]');
   const firstTabText = await mobileTabBar.locator("a, button").first().innerText();
-  expect(firstTabText.trim()).toBe("Menu");
-  await mobileTabBar.getByRole("button", { name: /Open navigation/i }).click();
+  expect(firstTabText.trim()).toBe("Home");
+  await page.locator("header").getByRole("button", { name: /Open navigation/i }).click();
   await expect(page.getByRole("button", { name: /Close navigation/i })).toBeVisible();
   const showLearnBtn = page.getByRole("button", { name: /Show Learn section/i });
   await expect(showLearnBtn).toBeVisible();
@@ -145,18 +145,15 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
   await expect(page.getByRole("button", { name: /Show Learn section/i })).toBeVisible();
   await page.getByRole("button", { name: /Close navigation/i }).click();
 
-  // Verify top-right header has Install App + AI Help before Notifications bell on mobile
-  const installBtn = page.locator("header").getByRole("button", { name: /Install RoleLoop App/i });
-  const helpBtn = page.locator("header").getByRole("button", { name: /Ask RoleLoop Help Guide/i });
+  // Verify minimal mobile header (Notifications + unified Account menu containing Install App & Ask AI Copilot)
   const bellBtn = page.locator("header").getByRole("button", { name: /Notifications/i });
-  await expect(installBtn).toBeVisible();
-  await expect(helpBtn).toBeVisible();
+  const accountBtn = page.locator("header").getByRole("button", { name: /Account menu/i });
   await expect(bellBtn).toBeVisible();
-  const helpBox = await helpBtn.boundingBox();
-  const bellBox = await bellBtn.boundingBox();
-  expect(helpBox).not.toBeNull();
-  expect(bellBox).not.toBeNull();
-  expect(helpBox!.x).toBeLessThan(bellBox!.x);
+  await expect(accountBtn).toBeVisible();
+  await accountBtn.click();
+  await expect(page.getByRole("menuitem", { name: /Install App/i })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /Ask AI Copilot/i })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // Verify active bottom tab has crisp dark pill state
   await page.goto("/learn", { waitUntil: "domcontentloaded" });
@@ -164,16 +161,18 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
   const learnTabPillBg = await mobileTabBar
     .getByRole("link", { name: /^Learn$/i })
     .locator("span")
-    .nth(1)
+    .first()
     .evaluate((el) => window.getComputedStyle(el).backgroundColor);
   expect(learnTabPillBg).toBe("rgb(27, 27, 75)");
 
-  // Verify Install button hides immediately when app is already installed
+  // Verify Install App menuitem hides immediately when app is already installed
   await page.evaluate(() => {
     window.localStorage.setItem("roleloop_pwa_installed", "1");
     window.dispatchEvent(new Event("roleloop:pwa-installed"));
   });
-  await expect(installBtn).toHaveCount(0);
+  await accountBtn.click();
+  await expect(page.getByRole("menuitem", { name: /Install App/i })).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.evaluate(() => window.localStorage.removeItem("roleloop_pwa_installed"));
 
   // Verify switching tabs via bottom bar resets scroll position to the very top

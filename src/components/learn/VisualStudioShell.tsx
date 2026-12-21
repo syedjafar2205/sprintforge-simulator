@@ -1017,21 +1017,19 @@ export function VisualStudioShell({
                     aria-selected={isActive}
                     aria-label={`${TRACK_SHORT_LABELS[meta.id]} (${meta.lessonCount} lessons)`}
                     onClick={() => handleSelectTrack(meta.id)}
-                    className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:!h-8 px-2.5 rounded-xl border text-xs whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:!h-8 px-2.5 rounded-lg border text-xs whitespace-nowrap transition-colors duration-150 shrink-0 cursor-pointer ${
                       isActive
-                        ? "border-[#4F46E5] bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold shadow-xs"
-                        : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[#4F46E5]/40 hover:text-[var(--ink)] font-semibold"
+                        ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)] font-bold"
+                        : "border-transparent bg-transparent text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] font-medium"
                     }`}
                   >
-                    <span className={`inline-flex h-5 w-5 items-center justify-center rounded-md shrink-0 shadow-2xs ${TRACK_BADGE_COLORS[meta.id]}`}>
-                      {loadingTrackId === meta.id ? (
-                        <Loader2 className="h-3 w-3 animate-spin" />
-                      ) : (
-                        <Icon className="h-3 w-3" />
-                      )}
-                    </span>
+                    {loadingTrackId === meta.id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                    ) : (
+                      <Icon className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                    )}
                     <span>{TRACK_SHORT_LABELS[meta.id]}</span>
-                    {isLocked && <Lock className="h-2.5 w-2.5 opacity-75 shrink-0" />}
+                    {isLocked && <Lock className="h-3 w-3 opacity-60 shrink-0" />}
                   </button>
                 );
               })}
@@ -1699,7 +1697,7 @@ export function VisualStudioShell({
                       key={hit.lessonId}
                       type="button"
                       onClick={() => handleJumpToSearchHit(hit)}
-                      className="flex w-full items-center justify-between gap-2 rounded-[var(--r-sm)] border-2 border-transparent hover:border-[var(--ink)] bg-[var(--paper)] hover:bg-[var(--yellow)] hover:text-[#111] px-3 py-2 text-left transition-all"
+                      className="flex w-full items-center justify-between gap-2 rounded-[var(--r-sm)] border-2 border-transparent hover:border-[var(--ink)] bg-[var(--paper)] hover:bg-[var(--yellow)] hover:text-[#111] px-3 py-2 text-left transition-colors"
                     >
                       <div className="min-w-0 space-y-0.5">
                         <div className="flex items-center gap-1.5">

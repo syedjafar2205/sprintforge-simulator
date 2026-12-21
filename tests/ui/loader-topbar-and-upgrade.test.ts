@@ -182,10 +182,9 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(appShellSrc).toContain('label: "Practice"');
     expect(appShellSrc).toContain('label: "Get Hired"');
     expect(appShellSrc).not.toContain("Active Project");
-    expect(appShellSrc).toContain("border-l-violet-400");
-    expect(appShellSrc).toContain("border-l-sky-400");
-    expect(appShellSrc).toContain("border-l-emerald-400");
-    expect(appShellSrc).toContain("border-l-amber-400");
+    expect(appShellSrc).not.toContain("<ExploreMenu");
+    expect(appShellSrc).not.toContain("<ContinueLearningShelf");
+    expect(appShellSrc).toContain('aria-label="Account menu"');
 
     const visualStudioSrc = fs.readFileSync(
       path.join(root, "src/components/learn/VisualStudioShell.tsx"),
@@ -403,17 +402,17 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(javaExplainHtml).toContain("Variable");
     expect(javaExplainHtml).not.toContain("CTE / Window Function");
 
-    // Help button lives cleanly in the Top Bar beside Sign Out & header wordmark hides cleanly on mobile xs
+    // Utilities live cleanly in the unified Account menu (zero duplicates across header & sidebar)
     const appShellRaw = fs.readFileSync(
       path.join(process.cwd(), "src/components/roleloop/AppShell.tsx"),
       "utf8"
     );
-    expect(appShellRaw).toContain('aria-label="Help"');
+    expect(appShellRaw).toContain('aria-label="Account menu"');
+    expect(appShellRaw).toContain("Help &amp; Support");
+    expect(appShellRaw).toContain("Privacy &amp; Data");
     expect(appShellRaw).toContain("RoleLoopBrand");
     expect(appShellRaw).toContain('aria-label="Mobile app navigation"');
-    expect(appShellRaw).toContain('aria-label="Log Out"');
-    expect(appShellRaw).toContain("flex flex-col gap-1.5");
-    expect(appShellRaw).toContain("p-1.5 space-y-0.5");
+    expect(appShellRaw).toContain("Log Out");
     expect(appShellRaw).toContain('aria-label="Session Inactivity Check"');
     expect(appShellRaw).toContain(
       "Still working? You have been inactive for 5 minutes. Continue your session or log out safely."

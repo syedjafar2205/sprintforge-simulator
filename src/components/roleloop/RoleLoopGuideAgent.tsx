@@ -1028,7 +1028,7 @@ export function RoleLoopGuideAgent({
             aria-expanded={open}
             aria-label="Ask RoleLoop Help Guide (drag to move)"
             title="Ask any RoleLoop question or drag to move"
-            className="press touch-none inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--surface)]/95 backdrop-blur-sm text-[var(--ink)] hover:border-[var(--accent)] px-2.5 sm:px-3.5 h-9 sm:h-11 text-[11px] sm:text-xs font-black shadow-[var(--sh-lg)] cursor-grab active:cursor-grabbing opacity-95 hover:opacity-100"
+            className="press touch-none inline-flex items-center gap-1.5 rounded-full border border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-sm text-[var(--ink)] hover:border-[var(--accent)] px-3 h-10 text-xs font-bold shadow-[var(--sh)] cursor-grab active:cursor-grabbing"
           >
             <GripHorizontal className="h-3.5 w-3.5 opacity-55 shrink-0 hidden sm:inline" />
             <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[var(--accent)] shrink-0" />

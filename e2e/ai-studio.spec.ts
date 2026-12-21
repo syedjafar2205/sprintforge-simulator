@@ -259,9 +259,9 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await page.waitForTimeout(250);
   await assertZeroHorizontalOverflow(page, "360x800 /ai-studio chat");
 
-  // Open Key Ring modal on mobile via real mobile navigation menu drawer
-  await page.getByRole("button", { name: "Open navigation" }).click();
-  await page.getByRole("button", { name: "My AI Key" }).first().click();
+  // Open Key Ring modal on mobile via unified Account menu
+  await page.locator("header").getByRole("button", { name: /Account menu/i }).click();
+  await page.getByRole("menuitem", { name: /My AI Key/i }).click();
   await expect(page.getByRole("dialog", { name: "My Personal AI API Key" })).toBeVisible();
   await page.waitForTimeout(200);
   await assertZeroHorizontalOverflow(page, "360x800 /ai-studio key ring modal");

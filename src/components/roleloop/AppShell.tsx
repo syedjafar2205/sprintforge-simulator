@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, Download, FolderKanban, GraduationCap, HelpCircle, Home, KeyRound, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, ShieldCheck, Sparkles, Terminal, Trophy, Users, Workflow, Wrench, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, Download, FolderKanban, GraduationCap, HelpCircle, Home, KeyRound, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, ShieldCheck, Sparkles, Terminal, Trophy, User as UserIcon, Users, Workflow, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import { TOTAL_VISUAL_LESSONS, VISUAL_TRACK_CATALOG } from "../../domain/visual-syllabus/catalog";
 import {
@@ -16,8 +16,6 @@ import {
 import type { AppNotification, User } from "../../domain/types";
 import { clearAllClientSessionData } from "@/lib/client-logout-cleanup";
 import { BackButton } from "./BackButton";
-import { ContinueLearningShelf } from "./ContinueLearningShelf";
-import { ExploreMenu } from "./ExploreMenu";
 import { PWA_INSTALL_TRIGGER_EVENT } from "./PwaInstallPrompt";
 import {
   checkPwaInstalledAsync,
@@ -148,7 +146,6 @@ function SidebarNavLinks({
     "/flow",
   ]);
   const createHrefs = new Set(["/ai-studio", "/workflows", "/agent-guide"]);
-  const newHrefs = new Set(["/challenges", "/ai-studio", "/workflows", "/agent-guide", "/interviews"]);
 
   const learnOrder = [
     "Visual Learning Hub",
@@ -214,7 +211,6 @@ function SidebarNavLinks({
           : item.href === "/workspace"
             ? pathname === "/workspace" && tabParam !== "roadmap"
             : pathname.startsWith(item.href);
-    const isNew = newHrefs.has(item.href);
     const isPending = pendingHref === item.href;
     const ItemIcon = item.icon;
     return (
@@ -222,55 +218,36 @@ function SidebarNavLinks({
         key={item.href + item.label}
         href={item.href}
         onClick={() => onNavigate(item.href)}
-        className={`flex items-center justify-between gap-2 rounded-[7px] px-2.5 py-[4px] text-[12.5px] leading-tight transition-colors no-underline ${
+        aria-current={isActive ? "page" : undefined}
+        className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-[13px] leading-tight transition-colors duration-150 no-underline ${
           isActive
-            ? "bg-white text-[#1B1B4B] font-extrabold shadow-sm"
-            : "text-white/90 font-semibold hover:bg-white/10 hover:text-white"
+            ? "bg-white text-[#1B1B4B] font-bold"
+            : "text-white/80 font-medium hover:bg-white/[0.08] hover:text-white"
         }`}
       >
-        <span className="min-w-0 flex-1 flex items-center gap-2">
+        <span className="min-w-0 flex-1 flex items-center gap-2.5">
           {isPending ? (
             <Loader2
               className={`h-4 w-4 shrink-0 animate-spin ${
                 isActive ? "text-[#4F46E5]" : "text-indigo-200"
               }`}
             />
-          ) : item.isoIcon ? (
-            <RoleLoopIsoIcon name={item.isoIcon} size={18} />
           ) : (
             <ItemIcon
               className={`h-4 w-4 shrink-0 ${
-                isActive ? "text-[#4F46E5]" : "text-[#A5B4FC]"
+                isActive ? "text-[#4F46E5]" : "text-white/60"
               }`}
             />
           )}
           <span className="truncate">{item.label}</span>
-          {isNew && !isActive && !isPending && (
-            <span className="rounded bg-[#7C3AED] px-1.5 py-0.5 text-[9.5px] font-bold text-white leading-none shrink-0">
-              New
-            </span>
-          )}
-          {item.locked && (
-            <span
-              className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold shrink-0 ${
-                isActive
-                  ? "bg-[#1B1B4B]/10 text-[#1B1B4B]"
-                  : "bg-white/12 text-white/90"
-              }`}
-            >
-              <Lock className="h-2.5 w-2.5" />
-              Pro
-            </span>
-          )}
         </span>
-        {isPending ? (
-          <Loader2
-            className={`h-3.5 w-3.5 shrink-0 animate-spin ${
-              isActive ? "text-[#4F46E5]" : "text-white/80"
+        {item.locked && (
+          <Lock
+            aria-label="Pro feature"
+            className={`h-3 w-3 shrink-0 ${
+              isActive ? "text-[#1B1B4B]/60" : "text-white/45"
             }`}
           />
-        ) : (
-          isActive && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#1B1B4B]" />
         )}
       </Link>
     );
@@ -280,105 +257,42 @@ function SidebarNavLinks({
     label: string;
     icon: React.ElementType;
     links: NavItem[];
-    wrapperClass: string;
-    headerClass: string;
-    iconClass: string;
-    pillClass: string;
-    dotClass: string;
-    chevronClass: string;
   }> = [
-    {
-      label: "AI Suite",
-      icon: Sparkles,
-      links: createLinks,
-      wrapperClass:
-        "border-violet-400/35 border-l-[3px] border-l-violet-400 bg-violet-500/[0.11]",
-      headerClass:
-        "bg-violet-500/[0.18] hover:bg-violet-500/[0.28] border-violet-300/25",
-      iconClass: "text-violet-300",
-      pillClass: "bg-violet-400/25 text-violet-100 border border-violet-300/25",
-      dotClass: "bg-violet-300",
-      chevronClass: "text-violet-200/90",
-    },
-    {
-      label: "Learn",
-      icon: BookOpen,
-      links: learnLinks,
-      wrapperClass:
-        "border-sky-400/35 border-l-[3px] border-l-sky-400 bg-sky-500/[0.11]",
-      headerClass:
-        "bg-sky-500/[0.18] hover:bg-sky-500/[0.28] border-sky-300/25",
-      iconClass: "text-sky-300",
-      pillClass: "bg-sky-400/25 text-sky-100 border border-sky-300/25",
-      dotClass: "bg-sky-300",
-      chevronClass: "text-sky-200/90",
-    },
-    {
-      label: "Practice",
-      icon: Puzzle,
-      links: practiceLinks,
-      wrapperClass:
-        "border-emerald-400/35 border-l-[3px] border-l-emerald-400 bg-emerald-500/[0.11]",
-      headerClass:
-        "bg-emerald-500/[0.18] hover:bg-emerald-500/[0.28] border-emerald-300/25",
-      iconClass: "text-emerald-300",
-      pillClass: "bg-emerald-400/25 text-emerald-100 border border-emerald-300/25",
-      dotClass: "bg-emerald-300",
-      chevronClass: "text-emerald-200/90",
-    },
-    {
-      label: "Get Hired",
-      icon: Briefcase,
-      links: hiredLinks,
-      wrapperClass:
-        "border-amber-400/35 border-l-[3px] border-l-amber-400 bg-amber-500/[0.11]",
-      headerClass:
-        "bg-amber-500/[0.18] hover:bg-amber-500/[0.28] border-amber-300/25",
-      iconClass: "text-amber-300",
-      pillClass: "bg-amber-400/25 text-amber-100 border border-amber-300/25",
-      dotClass: "bg-amber-300",
-      chevronClass: "text-amber-200/90",
-    },
+    { label: "AI Suite", icon: Sparkles, links: createLinks },
+    { label: "Learn", icon: BookOpen, links: learnLinks },
+    { label: "Practice", icon: Puzzle, links: practiceLinks },
+    { label: "Get Hired", icon: Briefcase, links: hiredLinks },
   ];
 
   const isHomeActive = pathname === "/home";
   const isHomePending = pendingHref === "/home";
 
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-3">
       <Link
         href="/home"
         onClick={() => onNavigate("/home")}
         aria-current={isHomeActive ? "page" : undefined}
-        className={`flex items-center justify-between gap-2 rounded-[9px] border px-2.5 py-2 text-[12.5px] leading-tight no-underline transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.985] ${
+        className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] leading-tight no-underline transition-colors duration-150 ${
           isHomeActive
-            ? "bg-white border-white text-[#1B1B4B] font-extrabold shadow-sm"
-            : "bg-white/[0.06] border-white/12 text-white/95 font-bold hover:bg-white/[0.12] hover:border-white/20"
+            ? "bg-white text-[#1B1B4B] font-bold"
+            : "text-white/85 font-medium hover:bg-white/[0.08] hover:text-white"
         }`}
       >
-        <span className="min-w-0 flex items-center gap-2">
-          {isHomePending ? (
-            <Loader2
-              className={`h-4 w-4 shrink-0 animate-spin ${
-                isHomeActive ? "text-[#4F46E5]" : "text-indigo-200"
-              }`}
-            />
-          ) : (
-            <Home
-              className={`h-4 w-4 shrink-0 ${
-                isHomeActive ? "text-[#4F46E5]" : "text-[#A5B4FC]"
-              }`}
-            />
-          )}
-          <span className="truncate">Home</span>
-        </span>
-        {isHomeActive ? (
-          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#1B1B4B]" />
+        {isHomePending ? (
+          <Loader2
+            className={`h-4 w-4 shrink-0 animate-spin ${
+              isHomeActive ? "text-[#4F46E5]" : "text-indigo-200"
+            }`}
+          />
         ) : (
-          <span className="rounded bg-white/12 px-1.5 py-0.5 font-mono text-[9px] font-bold text-indigo-200 leading-none shrink-0">
-            Map
-          </span>
+          <Home
+            className={`h-4 w-4 shrink-0 ${
+              isHomeActive ? "text-[#4F46E5]" : "text-white/65"
+            }`}
+          />
         )}
+        <span className="truncate">Home</span>
       </Link>
 
       {groups.map((grp) => {
@@ -394,46 +308,34 @@ function SidebarNavLinks({
                 : pathname.startsWith(item.href)
         );
         return (
-          <div
-            key={grp.label}
-            className={`rounded-[9px] border p-1.5 space-y-0.5 transition-colors duration-150 ${grp.wrapperClass}`}
-          >
+          <div key={grp.label} className="space-y-0.5">
             <button
               type="button"
               onClick={() => onToggleGroup(grp.label)}
               aria-expanded={!isCollapsed}
               aria-label={`${isCollapsed ? "Show" : "Hide"} ${grp.label} section`}
-              className={`w-full px-2 py-1.5 flex items-center justify-between gap-1.5 rounded-[6px] border shrink-0 cursor-pointer transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.985] ${grp.headerClass}`}
+              className="w-full px-2.5 py-1.5 flex items-center justify-between gap-2 rounded-lg text-white/60 hover:text-white/95 hover:bg-white/[0.05] cursor-pointer transition-colors duration-150"
             >
-              <span className="flex items-center gap-1.5 min-w-0">
-                <GroupIcon className={`h-3.5 w-3.5 shrink-0 ${grp.iconClass}`} />
-                <span className="text-[10.5px] font-extrabold text-white tracking-wide uppercase truncate">
+              <span className="flex items-center gap-2 min-w-0">
+                <GroupIcon className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                <span className="text-[11px] font-bold tracking-wider uppercase truncate">
                   {grp.label}
                 </span>
                 {isCollapsed && hasActiveLink && (
                   <span
-                    className={`h-1.5 w-1.5 rounded-full shrink-0 ${grp.dotClass}`}
+                    className="h-1.5 w-1.5 rounded-full bg-white/85 shrink-0"
                     aria-hidden="true"
                   />
                 )}
               </span>
-              <span className="flex items-center gap-1 shrink-0">
-                {isCollapsed && (
-                  <span
-                    className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-extrabold leading-none tabular-nums ${grp.pillClass}`}
-                  >
-                    {grp.links.length}
-                  </span>
-                )}
-                <ChevronDown
-                  className={`h-3.5 w-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none ${grp.chevronClass} ${
-                    isCollapsed ? "-rotate-90" : "rotate-0"
-                  }`}
-                />
-              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 shrink-0 opacity-65 transition-transform duration-150 ease-out ${
+                  isCollapsed ? "-rotate-90" : "rotate-0"
+                }`}
+              />
             </button>
             {!isCollapsed && (
-              <div className="flex flex-col gap-0.5 pt-0.5">
+              <div className="flex flex-col gap-0.5 pl-1 pt-0.5">
                 {grp.links.map(renderLink)}
               </div>
             )}
@@ -536,8 +438,27 @@ export function AppShell({
   const [networkState, setNetworkState] = useState<"online" | "offline" | "reconnected">("online");
   const [signingOut, setSigningOut] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
-  const [exploreOpen, setExploreOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    function onOutside(e: MouseEvent) {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setAccountMenuOpen(false);
+    }
+    document.addEventListener("mousedown", onOutside);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [accountMenuOpen]);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [upgradePricingCtx, setUpgradePricingCtx] = useState<{
     planStatus?: UserPlanStatus;
@@ -1208,205 +1129,73 @@ export function AppShell({
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[var(--sidebar-bg)] text-white">
-      <div className="h-[46px] px-3 border-b border-white/15 flex items-center justify-between gap-2 shrink-0">
+      <div className="h-[56px] px-4 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
         <Link href="/home" className="flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
           <RoleLoopBrand size={22} />
         </Link>
         <button
           type="button"
           onClick={toggleDesktopSidebar}
-          className="hidden lg:inline-flex items-center justify-center h-7 w-7 rounded-[7px] border border-white/15 bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer shrink-0"
+          className="hidden lg:inline-flex items-center justify-center h-8 w-8 rounded-lg text-white/70 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
           aria-label="Hide menu"
           title="Hide sidebar"
         >
-          <PanelLeftClose className="h-3.5 w-3.5" />
+          <PanelLeftClose className="h-4 w-4" />
         </button>
-        <div className="flex items-center gap-1.5 lg:hidden">
-          <ThemeToggle className="min-[400px]:hidden !h-7 !px-2 !border-white/15 !bg-white/10 !text-white text-[11px]" />
-          <button
-            type="button"
-            onClick={() => setMobileOpen(false)}
-            className="inline-flex items-center justify-center h-7 w-7 rounded-[7px] border border-white/15 bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer shrink-0"
-            aria-label="Close navigation"
-            title="Close navigation"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      </div>
-
-      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-2 min-h-0">
-        <div className="flex flex-col gap-1.5">
-          <ContinueLearningShelf
-            variant="compact"
-            onNavigate={(href) => {
-              setMobileOpen(false);
-              const targetPath = href.split("?")[0];
-              if (targetPath !== pathname) {
-                setPendingNavHref(href);
-                setNavigating(true);
-                triggerScreenLoad();
-                setTimeout(() => {
-                  setNavigating(false);
-                  setPendingNavHref(null);
-                }, 900);
-              }
-            }}
-          />
-
-          <nav
-            data-tour="tour-sidebar-nav"
-            className="flex-1 flex flex-col min-h-0"
-            aria-label="Main navigation"
-          >
-            <Suspense fallback={null}>
-              <SidebarNavLinks
-                navItems={navItems}
-                pendingHref={pendingNavHref}
-                collapsedGroups={collapsedGroups}
-                onToggleGroup={toggleSidebarGroup}
-                onNavigate={(href) => {
-                  setMobileOpen(false);
-                  try {
-                    window.sessionStorage.setItem("roleloop_has_navigated", "1");
-                  } catch {
-                    // ignore storage errors
-                  }
-                  const targetPath = href.split("?")[0];
-                  if (targetPath !== pathname) {
-                    setPendingNavHref(href);
-                    setNavigating(true);
-                    triggerScreenLoad();
-                    setTimeout(() => {
-                      setNavigating(false);
-                      setPendingNavHref(null);
-                    }, 900);
-                  }
-                }}
-              />
-            </Suspense>
-          </nav>
-        </div>
-      </div>
-
-      {/* Compact Pinned Footer: My AI Key + Privacy & Data + Plan & Billing + Log Out */}
-      <div className="shrink-0 border-t border-white/15 bg-[var(--sidebar-bg)] p-2 space-y-1.5">
-        <div className="grid grid-cols-2 gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              setMobileOpen(false);
-              setAiKeyModalOpen(true);
-            }}
-            aria-label="My AI Key"
-            className="min-w-0 flex items-center justify-between gap-1 rounded-[8px] border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-2 py-1.5 text-white/95 text-[11.5px] font-bold transition-colors cursor-pointer"
-          >
-            <span className="flex items-center gap-1.5 min-w-0">
-              <KeyRound
-                className={`h-3.5 w-3.5 shrink-0 ${
-                  !aiKeyMeta.configured
-                    ? "text-indigo-200"
-                    : aiKeyMeta.keys?.[0]?.quota?.status === "cooldown"
-                      ? "text-rose-300"
-                      : aiKeyMeta.keys?.[0]?.quota?.status === "low"
-                        ? "text-amber-300"
-                        : "text-emerald-300"
-                }`}
-              />
-              <span className="whitespace-nowrap">AI Key</span>
-            </span>
-            <span
-              className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] font-extrabold uppercase tracking-tight tabular-nums ${
-                !aiKeyMeta.configured
-                  ? "bg-white/12 text-white/85"
-                  : aiKeyMeta.keys?.[0]?.quota?.status === "cooldown"
-                    ? "bg-rose-400/20 text-rose-200 border border-rose-300/35"
-                    : aiKeyMeta.keys?.[0]?.quota?.status === "low"
-                      ? "bg-amber-400/20 text-amber-200 border border-amber-300/35"
-                      : "bg-emerald-400/20 text-emerald-200 border border-emerald-300/30"
-              }`}
-            >
-              {!aiKeyMeta.configured
-                ? "Add"
-                : aiKeyMeta.keys?.[0]?.quota
-                  ? aiKeyMeta.keys[0].quota.status === "cooldown"
-                    ? "0%"
-                    : aiKeyMeta.keys[0].quota.status === "low"
-                      ? `Low ${aiKeyMeta.keys[0].quota.remainingPct}%`
-                      : `${aiKeyMeta.keys[0].quota.remainingPct}%`
-                  : "On"}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setMobileOpen(false);
-              setPrivacyModalOpen(true);
-            }}
-            aria-label="Privacy & Data"
-            className="min-w-0 flex items-center justify-center gap-1.5 rounded-[8px] border border-white/15 bg-white/[0.06] hover:bg-white/[0.12] px-2 py-1.5 text-white/95 text-[11.5px] font-bold transition-colors cursor-pointer"
-          >
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-indigo-200" />
-            <span className="truncate">Privacy &amp; Data</span>
-          </button>
-        </div>
-        <Link
-          href="/pricing"
-          onClick={() => {
-            setMobileOpen(false);
-            if (!pathname.startsWith("/pricing")) {
-              setPendingNavHref("/pricing");
-              setNavigating(true);
-              setTimeout(() => {
-                setNavigating(false);
-                setPendingNavHref(null);
-              }, 900);
-            }
-          }}
-          className={`w-full flex items-center justify-between gap-2 rounded-[8px] border px-2.5 py-1.5 text-left transition-colors no-underline ${
-            pathname.startsWith("/pricing")
-              ? "border-white bg-white text-[#1B1B4B] font-extrabold"
-              : "border-[#818CF8]/40 bg-[#4F46E5]/25 text-white hover:bg-[#4F46E5]/40 font-bold"
-          }`}
+        <button
+          type="button"
+          onClick={() => setMobileOpen(false)}
+          className="inline-flex lg:hidden items-center justify-center h-9 w-9 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+          aria-label="Close navigation"
+          title="Close navigation"
         >
-          <span className="flex items-center gap-2 min-w-0">
-            {pendingNavHref === "/pricing" ? (
-              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-amber-300" />
-            ) : (
-              <Sparkles className="h-4 w-4 shrink-0 text-amber-300" />
-            )}
-            <span className="truncate text-[13px]">Plan &amp; Billing</span>
-          </span>
-          <span
-            className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider ${
-              pathname.startsWith("/pricing")
-                ? "bg-[#1B1B4B]/10 text-[#1B1B4B]"
-                : isProLocked
-                  ? "bg-amber-400/20 text-amber-200 border border-amber-300/30"
-                  : "bg-emerald-400/20 text-emerald-200 border border-emerald-300/30"
-            }`}
-          >
-            {isProLocked ? "Upgrade" : "Pro"}
-          </span>
-        </Link>
-        {pathname !== "/" && (
-          <button
-            type="button"
-            disabled={signingOut}
-            onClick={() => void handleUniversalSignOut()}
-            aria-label="Log Out"
-            className="w-full flex items-center justify-between gap-2 rounded-[8px] border border-white/15 bg-white/[0.06] hover:bg-rose-500/20 hover:border-rose-400/40 px-2.5 py-1.5 text-white/90 hover:text-white text-[13px] font-bold transition-colors cursor-pointer disabled:opacity-60"
-          >
-            <span className="flex items-center gap-2 min-w-0">
-              {signingOut ? (
-                <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-              ) : (
-                <LogOut className="h-4 w-4 shrink-0" />
-              )}
-              <span className="truncate">{signingOut ? "Logging Out…" : "Log Out"}</span>
-            </span>
-          </button>
-        )}
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain px-3 py-4 min-h-0">
+        <nav
+          data-tour="tour-sidebar-nav"
+          className="flex flex-col min-h-0"
+          aria-label="Main navigation"
+        >
+          <Suspense fallback={null}>
+            <SidebarNavLinks
+              navItems={navItems}
+              pendingHref={pendingNavHref}
+              collapsedGroups={collapsedGroups}
+              onToggleGroup={toggleSidebarGroup}
+              onNavigate={(href) => {
+                setMobileOpen(false);
+                try {
+                  window.sessionStorage.setItem("roleloop_has_navigated", "1");
+                } catch {
+                  // ignore storage errors
+                }
+                const targetPath = href.split("?")[0];
+                if (targetPath !== pathname) {
+                  setPendingNavHref(href);
+                  setNavigating(true);
+                  triggerScreenLoad();
+                  setTimeout(() => {
+                    setNavigating(false);
+                    setPendingNavHref(null);
+                  }, 900);
+                }
+              }}
+            />
+          </Suspense>
+        </nav>
+      </div>
+
+      {/* Minimal footer hint: plan status only (utilities live inside Account menu) */}
+      <div className="shrink-0 border-t border-white/10 px-4 py-3 flex items-center justify-between gap-2 text-xs text-white/70">
+        <span className="truncate font-semibold">
+          {effectiveUser?.name || "Student"}
+        </span>
+        <span className="shrink-0 rounded-md bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white/90">
+          {isProLocked ? "Starter" : "Pro"}
+        </span>
       </div>
     </div>
   );
@@ -1465,23 +1254,32 @@ export function AppShell({
               : "Back online"}
           </div>
         )}
-        {/* Sticky Responsive Header (56px content + safe-area-inset-top across Mobile, Tablet & Desktop) */}
+        {/* Minimal Sticky Header (56px, max 3–4 items: nav/back + breadcrumb | Notifications + AI Key + Account menu) */}
         <header
-          className={`sticky top-0 ${notifOpen || exploreOpen ? "z-[60]" : "z-40"} print:hidden flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-md px-2.5 sm:px-6 min-h-[calc(56px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)]`}
+          className={`sticky top-0 ${notifOpen || accountMenuOpen ? "z-[130]" : "z-40"} print:hidden flex flex-nowrap items-center justify-between gap-2 border-b border-[var(--line-soft)] bg-[var(--surface)]/95 backdrop-blur-md px-3 sm:px-6 min-h-[calc(56px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)]`}
         >
-          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="inline-flex lg:hidden items-center justify-center h-10 w-10 -ml-1 rounded-lg text-[var(--ink)] hover:bg-[var(--paper-2)] cursor-pointer shrink-0 transition-colors"
+              aria-label="Open navigation"
+              title="Open menu"
+            >
+              <Menu className="h-5 w-5" />
+            </button>
             {sidebarHidden && (
               <button
                 type="button"
                 onClick={toggleDesktopSidebar}
-                className="btn press hidden lg:inline-flex !h-10 !px-3 shrink-0"
+                className="btn press hidden lg:inline-flex !h-9 !px-2.5 shrink-0"
                 aria-label="Show menu"
                 title="Show menu"
               >
-                <PanelLeftOpen className="h-4.5 w-4.5" />
+                <PanelLeftOpen className="h-4 w-4" />
               </button>
             )}
-            {pathname !== "/" && (
+            {pathname !== "/" && pathname !== "/home" && (
               <div className="hidden lg:inline-flex shrink-0">
                 <BackButton
                   fallbackHref={getFallbackRouteForPath(pathname)}
@@ -1491,285 +1289,365 @@ export function AppShell({
               </div>
             )}
             <Link
-              href="/learn"
+              href="/home"
               className={`${sidebarHidden ? "inline-flex" : "lg:hidden inline-flex"} items-center no-underline shrink-0`}
               aria-label="RoleLoop Home"
             >
-              <RoleLoopBrand size={24} />
+              <RoleLoopBrand size={22} />
             </Link>
-            <div className="hidden lg:inline-flex shrink-0">
-              <ExploreMenu
-                portfolioHref={
-                  isProLocked ? "/portfolio/priya_strict" : `/portfolio/${effectivePortfolioUsername}`
-                }
-                onOpenChange={setExploreOpen}
-              />
-            </div>
             {activeRoleLabel && (
-              <Mark color={activeRoleColor} className="hidden lg:inline-flex !text-[12px] !py-1.5 !px-3 whitespace-nowrap truncate max-w-[260px]">
+              <span className="hidden lg:inline-flex items-center rounded-md border border-[var(--line-soft)] bg-[var(--paper)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-2)] whitespace-nowrap truncate max-w-[240px]">
                 {activeRoleLabel}
-              </Mark>
+              </span>
             )}
             {(navigating || actionBusy) && (
               <span
                 aria-hidden="true"
                 data-inline-spinner="true"
-                className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--accent)] shrink-0"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent)] shrink-0"
               >
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                <span className="hidden sm:inline">
-                  {navigating ? "Loading..." : "Syncing..."}
-                </span>
               </span>
             )}
           </div>
 
-          <div className="flex items-center gap-1 sm:gap-2 shrink-0 relative">
-            {effectiveUser && effectiveUser.userType === "student" && (
-              savedPlanStatus?.tier === "pro" ? (
-                <Link
-                  href="/pricing"
-                  className="hidden sm:inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[#12804a]/40 bg-[#12804a]/10 px-2.5 py-1.5 text-[12px] font-black text-[#12804a] dark:text-[#6ee7b7] hover:bg-[#12804a]/15 no-underline whitespace-nowrap shrink-0"
-                >
-                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                  <span>Pro Active ✓</span>
-                </Link>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => void openUpgradeModal()}
-                  aria-label="Switch to Pro Paid Plan"
-                  className="press inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[#4F46E5] bg-[#4F46E5] hover:bg-[#4338CA] px-2 sm:px-2.5 py-1 text-[11px] sm:text-[12px] font-bold text-white whitespace-nowrap shrink-0 !h-8 sm:!h-9 transition-colors"
-                >
-                  <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-                  {savedPlanStatus?.tier === "free_trial" && (
-                    <span className="hidden lg:inline">
-                      {savedPlanStatus.trialDaysLeft}d Trial ·
-                    </span>
-                  )}
-                  <span className="hidden min-[440px]:inline">Switch to Pro</span>
-                  <span className="min-[440px]:hidden">Pro</span>
-                </button>
-              )
-            )}
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
             {headerRight}
-            {!isStandaloneApp && (
-              <button
-                type="button"
-                onClick={() => window.dispatchEvent(new Event(PWA_INSTALL_TRIGGER_EVENT))}
-                className="btn press lg:hidden !h-8 sm:!h-10 !px-2 sm:!px-2.5 shrink-0"
-                aria-label="Install RoleLoop App"
-                title="Install RoleLoop App to Home Screen"
-              >
-                <Download className="h-4 w-4 text-[var(--accent)] shrink-0" />
-              </button>
-            )}
             <button
               type="button"
-              onClick={() => window.dispatchEvent(new Event(HELP_COPILOT_TOGGLE_EVENT))}
-              className="btn press lg:hidden !h-8 sm:!h-10 !px-2 sm:!px-2.5 shrink-0"
-              aria-label="Ask RoleLoop Help Guide"
-              title="Ask RoleLoop AI Copilot"
+              onClick={() => setAiKeyModalOpen(true)}
+              aria-label="My AI Key"
+              title={aiKeyMeta.configured ? "Manage Personal AI API Key" : "Add Free Personal AI API Key"}
+              className={`hidden sm:inline-flex btn press !h-9 !px-2.5 text-xs font-semibold items-center gap-1.5 tabular-nums ${
+                !aiKeyMeta.configured
+                  ? ""
+                  : aiKeyMeta.keys?.[0]?.quota?.status === "cooldown"
+                    ? "!border-rose-500/40 !bg-rose-500/10 !text-rose-700 dark:!text-rose-300"
+                    : aiKeyMeta.keys?.[0]?.quota?.status === "low"
+                      ? "!border-amber-500/40 !bg-amber-500/10 !text-amber-700 dark:!text-amber-300"
+                      : "!border-emerald-600/35 !bg-emerald-500/10 !text-emerald-700 dark:!text-emerald-300"
+              }`}
             >
-              <Sparkles className="h-4 w-4 text-[var(--accent)] shrink-0" />
+              <KeyRound className="h-3.5 w-3.5 shrink-0" />
+              <span>
+                {!aiKeyMeta.configured
+                  ? "AI Key"
+                  : aiKeyMeta.keys?.[0]?.quota
+                    ? aiKeyMeta.keys[0].quota.status === "cooldown"
+                      ? "0%"
+                      : `${aiKeyMeta.keys[0].quota.remainingPct}%`
+                    : "Ready"}
+              </span>
             </button>
             <button
               type="button"
-              onClick={() => void handleToggleNotif()}
-              className="btn press !h-8 sm:!h-10 !px-2 sm:!px-3 relative"
+              onClick={() => {
+                setAccountMenuOpen(false);
+                void handleToggleNotif();
+              }}
+              className="btn press !h-9 !w-9 !p-0 sm:!w-auto sm:!px-2.5 relative"
               aria-label="Notifications"
             >
-              <Bell className="h-4.5 w-4.5" />
+              <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
-                <span className="ml-1 rounded-full bg-[#d4291b] text-white px-1.5 text-[11px] font-black">
+                <span className="absolute -top-1 -right-1 rounded-full bg-[#dc2626] text-white px-1 min-w-[16px] h-[16px] text-[10px] leading-[16px] font-bold tabular-nums">
                   {unreadCount}
                 </span>
               )}
             </button>
             {notifOpen && (
-              <div className="card max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-[calc(64px+env(safe-area-inset-top,0px))] sm:absolute sm:right-0 sm:top-12 sm:w-80 p-3.5 space-y-2 z-50 overscroll-contain max-h-[calc(100dvh-8rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] overflow-y-auto">
+              <div className="card max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:top-[calc(62px+env(safe-area-inset-top,0px))] sm:absolute sm:right-0 sm:top-11 sm:w-80 p-4 space-y-2.5 z-50 origin-top-right rl-sheet-enter overscroll-contain max-h-[calc(100dvh-8rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] overflow-y-auto">
                 <Label>Notifications</Label>
                 {notifications.length === 0 ? (
-                  <div className="flex flex-col items-center gap-2 py-3 text-center">
-                    <RoleLoopSticker name="empty-inbox" size={52} />
-                    <p className="text-xs font-semibold text-[var(--ink-3)]">No notifications yet.</p>
-                  </div>
+                  <p className="text-xs font-medium text-[var(--ink-3)] py-4 text-center">
+                    No notifications yet.
+                  </p>
                 ) : (
                   notifications.slice(0, 5).map((n) => (
                     <div
                       key={n.id}
-                      className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper)] p-2.5 text-xs space-y-0.5"
+                      className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] p-3 text-xs space-y-0.5"
                     >
-                      <p className="font-extrabold">{n.title}</p>
+                      <p className="font-bold text-[var(--ink)]">{n.title}</p>
                       <p className="text-[var(--ink-2)]">{n.message}</p>
                     </div>
                   ))
                 )}
               </div>
             )}
-            <ThemeToggle className="hidden min-[400px]:inline-flex !h-8 sm:!h-9 !px-2 sm:!px-2.5 text-xs sm:text-[13px]" />
-            <button
-              type="button"
-              onClick={() => setAiKeyModalOpen(true)}
-              aria-label="My AI Key"
-              title={aiKeyMeta.configured ? "Update Personal AI API Key" : "Add Free Personal AI API Key"}
-              className={`hidden sm:inline-flex btn press !h-8 sm:!h-9 !px-2 sm:!px-2.5 text-xs sm:text-[13px] font-bold items-center gap-1.5 ${
-                !aiKeyMeta.configured
-                  ? ""
-                  : aiKeyMeta.keys?.[0]?.quota?.status === "cooldown"
-                    ? "!border-rose-500/45 !bg-rose-500/12 !text-rose-700 dark:!text-rose-300"
-                    : aiKeyMeta.keys?.[0]?.quota?.status === "low"
-                      ? "!border-amber-500/45 !bg-amber-500/12 !text-amber-700 dark:!text-amber-300"
-                      : "!border-[#12804a]/45 !bg-[#12804a]/10 !text-[#12804a] dark:!text-emerald-300"
-              }`}
-            >
-              <KeyRound className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden xl:inline">
-                {!aiKeyMeta.configured
-                  ? "AI Key"
-                  : aiKeyMeta.keys?.[0]?.quota
-                    ? aiKeyMeta.keys[0].quota.status === "cooldown"
-                      ? "AI Key · Cooldown"
-                      : aiKeyMeta.keys[0].quota.status === "low"
-                        ? `Low · ${aiKeyMeta.keys[0].quota.remainingPct}%`
-                        : `AI Key · ${aiKeyMeta.keys[0].quota.remainingPct}%`
-                    : "AI Key ✓"}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setHelpModalOpen(true)}
-              className="hidden sm:inline-flex btn press !h-8 sm:!h-9 !px-2 sm:!px-2.5 text-xs sm:text-[13px] font-bold"
-              title="Help & Contact Support"
-              aria-label="Help"
-            >
-              <HelpCircle className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-              <span className="hidden lg:inline">Help</span>
-            </button>
+
+            {/* Single Unified Account Menu holding Theme, Plan & Billing, Install App, Copilot, Support, Privacy & Log Out */}
+            <div ref={accountMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setNotifOpen(false);
+                  setAccountMenuOpen((v) => !v);
+                }}
+                aria-expanded={accountMenuOpen}
+                aria-haspopup="menu"
+                aria-label="Account menu"
+                className="btn press !h-9 !px-2 sm:!px-2.5 gap-1.5 text-xs font-semibold"
+              >
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[var(--accent)]/12 text-[var(--accent)] shrink-0">
+                  <UserIcon className="h-3.5 w-3.5" />
+                </span>
+                <span className="hidden md:inline max-w-[110px] truncate">
+                  {effectiveUser?.name?.split(" ")[0] || "Account"}
+                </span>
+                <ChevronDown
+                  className={`h-3.5 w-3.5 text-[var(--ink-3)] transition-transform duration-150 ${
+                    accountMenuOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {accountMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Account actions"
+                  className="fixed sm:absolute right-3 sm:right-0 top-[calc(62px+env(safe-area-inset-top,0px))] sm:top-11 z-50 w-[min(264px,calc(100vw-24px))] rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-[var(--sh-xl)] p-1.5 space-y-1 origin-top-right rl-sheet-enter"
+                >
+                  <div className="px-2.5 py-2 border-b border-[var(--line-soft)] flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-[var(--ink)] truncate">
+                        {effectiveUser?.name || "Student Account"}
+                      </p>
+                      <p className="text-[11px] text-[var(--ink-3)] truncate">
+                        {effectiveUser?.email || (isProLocked ? "Free Starter" : "RoleLoop Pro")}
+                      </p>
+                    </div>
+                    <span className="shrink-0 rounded-md border border-[var(--line-soft)] bg-[var(--paper-2)] px-1.5 py-0.5 font-mono text-[9.5px] font-bold uppercase text-[var(--ink-2)]">
+                      {savedPlanStatus?.tier === "pro" ? "Pro" : "Starter"}
+                    </span>
+                  </div>
+
+                  {effectiveUser?.userType === "student" && savedPlanStatus?.tier !== "pro" ? (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        void openUpgradeModal();
+                      }}
+                      className="w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-bold text-[var(--accent)] hover:bg-[var(--hover)] cursor-pointer transition-colors"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                        <span>Upgrade to Pro</span>
+                      </span>
+                      <span className="font-mono text-[10px] opacity-80">₹199/mo</span>
+                    </button>
+                  ) : (
+                    <Link
+                      href="/pricing"
+                      role="menuitem"
+                      onClick={() => setAccountMenuOpen(false)}
+                      className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--hover)] no-underline transition-colors"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                      <span>Plan &amp; Billing</span>
+                    </Link>
+                  )}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      setAiKeyModalOpen(true);
+                    }}
+                    className="sm:hidden w-full flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer transition-colors"
+                  >
+                    <span className="flex items-center gap-2">
+                      <KeyRound className="h-3.5 w-3.5 shrink-0 text-[var(--ink-2)]" />
+                      <span>My AI Key</span>
+                    </span>
+                    <span className="font-mono text-[10px] text-[var(--ink-3)] tabular-nums">
+                      {!aiKeyMeta.configured
+                        ? "Add"
+                        : aiKeyMeta.keys?.[0]?.quota
+                          ? `${aiKeyMeta.keys[0].quota.remainingPct}%`
+                          : "On"}
+                    </span>
+                  </button>
+
+                  <div className="px-2.5 py-1.5 flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-[var(--ink-2)]">Theme</span>
+                    <ThemeToggle className="!h-8 !px-2 text-xs" />
+                  </div>
+
+                  {!isStandaloneApp && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        window.dispatchEvent(new Event(PWA_INSTALL_TRIGGER_EVENT));
+                      }}
+                      className="lg:hidden w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer transition-colors"
+                    >
+                      <Download className="h-3.5 w-3.5 shrink-0 text-[var(--ink-2)]" />
+                      <span>Install App</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      window.dispatchEvent(new Event(HELP_COPILOT_TOGGLE_EVENT));
+                    }}
+                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer transition-colors"
+                  >
+                    <Bot className="h-3.5 w-3.5 shrink-0 text-[var(--ink-2)]" />
+                    <span>Ask AI Copilot</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      setHelpModalOpen(true);
+                    }}
+                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer transition-colors"
+                  >
+                    <HelpCircle className="h-3.5 w-3.5 shrink-0 text-[var(--ink-2)]" />
+                    <span>Help &amp; Support</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setAccountMenuOpen(false);
+                      setPrivacyModalOpen(true);
+                    }}
+                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer transition-colors"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-[var(--ink-2)]" />
+                    <span>Privacy &amp; Data</span>
+                  </button>
+
+                  {pathname !== "/" && (
+                    <div className="pt-1 mt-1 border-t border-[var(--line-soft)]">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={signingOut}
+                        onClick={() => {
+                          setAccountMenuOpen(false);
+                          void handleUniversalSignOut();
+                        }}
+                        className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[var(--danger)] hover:bg-rose-500/10 cursor-pointer disabled:opacity-60 transition-colors"
+                      >
+                        <LogOut className="h-3.5 w-3.5 shrink-0" />
+                        <span>{signingOut ? "Logging Out…" : "Log Out"}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
         <main
           id="main-content"
           key={pathname}
-          className={`rl-page-enter flex-1 w-full mx-auto min-w-0 overflow-x-clip ${
+          className={`flex-1 w-full mx-auto min-w-0 overflow-x-clip ${
             pathname.startsWith("/ai-studio")
               ? "flex flex-col max-w-none p-0"
               : pathname.startsWith("/workflows")
                 ? "flex flex-col max-w-[1480px] p-2 sm:p-2.5 lg:py-2 lg:px-3 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-2"
-                : "max-w-[1480px] p-3 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:p-4 sm:pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:p-5 lg:pb-24"
+                : "max-w-[1480px] p-3 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:p-5 sm:pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:p-6 lg:pb-20"
           }`}
         >
           {children}
         </main>
 
-        {/* Native Android / iOS Portrait Bottom Tab Bar */}
+        {/* Native Android / iOS Portrait Bottom Tab Bar (5 crisp primary destinations) */}
         <nav
           aria-label="Mobile app navigation"
-          className="rl-mobile-tabbar fixed bottom-0 left-0 right-0 z-[50] lg:hidden print:hidden border-t border-[var(--line-mid)] shadow-[0_-4px_20px_rgba(22,24,46,0.08)]"
+          className="rl-mobile-tabbar fixed bottom-0 left-0 right-0 z-[50] lg:hidden print:hidden border-t border-[var(--line-soft)]"
         >
           <div className="grid grid-cols-5 h-[62px] max-w-lg mx-auto px-1">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Open navigation"
-              aria-pressed={mobileOpen}
-              className={`rl-mobile-tab-item relative flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 px-1 cursor-pointer transition-colors ${
-                mobileOpen
-                  ? "text-[#1B1B4B] dark:text-white font-black"
-                  : "text-[var(--ink-3)] font-semibold"
-              }`}
-            >
-              {mobileOpen && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-0 left-1/2 -translate-x-1/2 h-[2.5px] w-7 rounded-full bg-[#1B1B4B] dark:bg-[#818CF8]"
-                />
-              )}
-              <span
-                className={`flex items-center justify-center rounded-full px-3 py-1 transition-all ${
-                  mobileOpen
-                    ? "bg-[#1B1B4B] text-white dark:bg-[#4F46E5] dark:text-white shadow-sm"
-                    : "bg-transparent"
-                }`}
-              >
-                <Menu className="h-[19px] w-[19px]" />
-              </span>
-              <span className="text-[10.5px] leading-none tracking-tight">Menu</span>
-            </button>
             {[
+              {
+                href: "/home",
+                label: "Home",
+                icon: Home,
+                active: pathname === "/home",
+              },
               {
                 href: !isProLocked || starterVisualAllowed ? "/learn" : "/pricing?upgrade=pro",
                 label: "Learn",
-                isoIcon: "visual_hub" as IsoIconName,
+                icon: BookOpen,
                 active: pathname.startsWith("/learn") || pathname.startsWith("/ai-academy"),
               },
               {
                 href: "/workspace",
                 label: "Work",
-                isoIcon: "my_work" as IsoIconName,
+                icon: Code2,
                 active: pathname.startsWith("/workspace") || pathname.startsWith("/tools") || pathname.startsWith("/flow"),
               },
               {
                 href: "/playground",
                 label: "Code",
-                isoIcon: "playground" as IsoIconName,
+                icon: Terminal,
                 active: pathname.startsWith("/playground") || pathname.startsWith("/challenges"),
               },
               {
                 href: "/qualifier",
                 label: "Tests",
-                isoIcon: "qualifier" as IsoIconName,
+                icon: ClipboardCheck,
                 active: pathname.startsWith("/qualifier") || pathname.startsWith("/interviews"),
               },
             ].map((tab) => {
+              const TabIcon = tab.icon;
               const isTabPending = pendingNavHref === tab.href;
               return (
-              <Link
-                key={tab.label}
-                href={tab.href}
-                prefetch={true}
-                onClick={() => {
-                  window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
-                  const targetPath = tab.href.split("?")[0];
-                  if (targetPath !== pathname) {
-                    setPendingNavHref(tab.href);
-                    setNavigating(true);
-                    triggerScreenLoad();
-                    setTimeout(() => {
-                      setNavigating(false);
-                      setPendingNavHref(null);
-                    }, 900);
-                  }
-                }}
-                aria-current={tab.active ? "page" : undefined}
-                className={`rl-mobile-tab-item relative flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 px-1 no-underline transition-colors ${
-                  tab.active || isTabPending
-                    ? "text-[#1B1B4B] dark:text-white font-black"
-                    : "text-[var(--ink-3)] font-semibold"
-                }`}
-              >
-                {(tab.active || isTabPending) && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-0 left-1/2 -translate-x-1/2 h-[2.5px] w-7 rounded-full bg-[#1B1B4B] dark:bg-[#818CF8]"
-                  />
-                )}
-                <span
-                  className={`flex items-center justify-center rounded-full px-3 py-1 transition-all ${
+                <Link
+                  key={tab.label}
+                  href={tab.href}
+                  prefetch={true}
+                  onClick={() => {
+                    window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
+                    const targetPath = tab.href.split("?")[0];
+                    if (targetPath !== pathname) {
+                      setPendingNavHref(tab.href);
+                      setNavigating(true);
+                      triggerScreenLoad();
+                      setTimeout(() => {
+                        setNavigating(false);
+                        setPendingNavHref(null);
+                      }, 900);
+                    }
+                  }}
+                  aria-current={tab.active ? "page" : undefined}
+                  className={`rl-mobile-tab-item relative flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 px-1 no-underline min-h-[44px] ${
                     tab.active || isTabPending
-                      ? "bg-[#1B1B4B] text-white dark:bg-[#4F46E5] dark:text-white shadow-sm"
-                      : "bg-transparent"
+                      ? "text-[#1B1B4B] dark:text-white font-bold"
+                      : "text-[var(--ink-3)] font-medium"
                   }`}
                 >
-                  {isTabPending ? (
-                    <Loader2 className="h-[19px] w-[19px] animate-spin text-white" />
-                  ) : (
-                    <RoleLoopIsoIcon name={tab.isoIcon} size={20} />
-                  )}
-                </span>
-                <span className="text-[10.5px] leading-none tracking-tight">{tab.label}</span>
-              </Link>
+                  <span
+                    className={`flex items-center justify-center rounded-full px-3 py-1 ${
+                      tab.active || isTabPending
+                        ? "bg-[#1B1B4B] text-white dark:bg-[#4F46E5] dark:text-white"
+                        : "bg-transparent"
+                    }`}
+                  >
+                    {isTabPending ? (
+                      <Loader2 className="h-[18px] w-[18px] animate-spin text-white" />
+                    ) : (
+                      <TabIcon className="h-[18px] w-[18px]" />
+                    )}
+                  </span>
+                  <span className="text-[10.5px] leading-none tracking-tight">{tab.label}</span>
+                </Link>
               );
             })}
           </div>

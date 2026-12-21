@@ -846,7 +846,7 @@ export function CodingArena({
               >
                 <span>Mistake Notebook</span>
                 {dueMistakeCount > 0 && (
-                  <span className="rounded-full bg-amber-500 text-[#111] px-1.5 py-0.2 font-mono text-[10px] font-black">
+                  <span className="rounded-full bg-amber-500 text-[#111] px-1.5 py-0.2 font-mono text-[10px] font-black tabular-nums">
                     {dueMistakeCount}
                   </span>
                 )}
@@ -906,7 +906,7 @@ export function CodingArena({
       {/* Sticky Interactive Controls: Language Icons + Search + Pattern Dropdown + Difficulty Progression */}
       <Card
         data-tour="ch-sticky-controls"
-        className="md:sticky md:top-[56px] z-30 p-3 sm:p-4 space-y-2.5 bg-[var(--surface)]/95 backdrop-blur-sm shadow-[var(--sh-sm)]"
+        className="md:sticky md:top-[56px] z-30 p-3 sm:p-4 space-y-2.5 bg-[var(--surface)]/95 backdrop-blur-sm !border-[var(--line-soft)] !shadow-none"
       >
         <div
           data-tour="ch-filters"

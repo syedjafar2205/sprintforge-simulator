@@ -1693,7 +1693,7 @@ export function WorkflowBuilderShell() {
                   activeWorkflow.status === "published" ? "draft" : "published"
                 )
               }
-              className={`min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 h-7.5 rounded-full border px-2.5 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer disabled:opacity-70 transition-all active:scale-[0.97] ${
+              className={`min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 h-7.5 rounded-full border px-2.5 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer disabled:opacity-70 transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.97] ${
                 publishing
                   ? "border-[#4F46E5]/40 bg-[#4F46E5]/12 text-[#4F46E5] dark:text-[#A5B4FC]"
                   : activeWorkflow.status === "published"
@@ -2691,7 +2691,7 @@ export function WorkflowBuilderShell() {
                 isFullscreen
                   ? "flex-1 min-h-0"
                   : "h-[calc(100dvh-290px)] min-h-[320px] max-h-[460px] lg:h-[62vh] lg:min-h-[460px] lg:max-h-none lg:flex-1 lg:[@media(min-height:640px)]:min-h-[260px]"
-              } relative transition-all`}
+              } relative`}
             >
               {/* Floating Single-Line Status Toast (Zero Layout Shift) */}
               {statusBanner && (

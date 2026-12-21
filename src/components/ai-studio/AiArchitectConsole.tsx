@@ -1537,7 +1537,7 @@ export function AiArchitectConsole() {
             <div className="space-y-1">
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--paper-2)]">
                 <div
-                  className={`h-full rounded-full transition-all duration-300 ${
+                  className={`h-full rounded-full transition-[width] duration-150 ${
                     primaryQuota.status === "cooldown"
                       ? "bg-rose-500"
                       : primaryQuota.status === "low"

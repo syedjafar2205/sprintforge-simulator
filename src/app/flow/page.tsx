@@ -309,7 +309,7 @@ export default function SprintDeliveryFlowPage() {
                                 setSelectedRoleId(st.roleId);
                                 setStageFilter(st.stageNumber);
                               }}
-                              className={`w-full text-left rounded-lg border px-2.5 py-2 transition-all cursor-pointer ${
+                              className={`w-full text-left rounded-lg border px-2.5 py-2 transition-colors cursor-pointer ${
                                 isSelectedSeat
                                   ? "border-[var(--accent)] bg-[var(--accent)] text-white shadow-xs"
                                   : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]/60"

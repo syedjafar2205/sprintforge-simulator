@@ -224,19 +224,30 @@ html[data-theme=dark] .card-accent {
   box-shadow: var(--sh);
 }
 
-/* Smooth modern press interaction */
+/* Smooth modern press interaction (no hover lift on frequent UI controls) */
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+button,
+[role="button"] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
 .press {
   transition:
-    transform var(--dur) var(--ease),
-    box-shadow var(--dur) var(--ease),
-    background-color var(--dur) var(--ease),
-    border-color var(--dur) var(--ease);
+    transform 120ms var(--ease-out),
+    background-color 140ms ease,
+    border-color 140ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .press:hover:not(:disabled) {
-    transform: translateY(-1px);
-    box-shadow: var(--sh);
+    border-color: var(--ink-3);
   }
 }
 
@@ -310,21 +321,21 @@ html[data-theme="dark"] .rl-mobile-tabbar {
 
 @keyframes rl-sheet-in {
   from {
-    transform: translate3d(0, 24px, 0);
+    transform: translate3d(0, 10px, 0) scale(0.97);
     opacity: 0;
   }
   to {
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
     opacity: 1;
   }
 }
 
 .rl-drawer-enter {
-  animation: rl-drawer-in 200ms var(--ease-out) both;
+  animation: rl-drawer-in 180ms var(--ease-out) both;
 }
 
 .rl-sheet-enter {
-  animation: rl-sheet-in 180ms var(--ease-out) both;
+  animation: rl-sheet-in 160ms var(--ease-out) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -526,15 +537,15 @@ html[data-theme=dark] .btn-primary {
 }
 
 .rl-motion-card {
-  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    transform 140ms var(--ease-out),
+    border-color 150ms ease,
+    background-color 150ms ease;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .rl-motion-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 10px 28px rgba(27, 27, 75, 0.08);
+    border-color: var(--ink-3);
   }
 }
 
@@ -580,17 +591,8 @@ html[data-theme=dark] .btn-primary {
   animation: rl-stagger-rise 600ms cubic-bezier(0.22, 1, 0.36, 1) 180ms both;
 }
 
-@keyframes rl-iso-float-kf {
-  0%, 100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-3.5px);
-  }
-}
-
 .rl-iso-float {
-  animation: rl-iso-float-kf 2.8s ease-in-out infinite;
+  animation: none;
 }
 
 @media (orientation: landscape) and (max-height: 540px) {
@@ -600,35 +602,10 @@ html[data-theme=dark] .btn-primary {
   }
 }
 
-/* Minimal, crisp route & tab transitions */
-@keyframes rl-page-enter-kf {
-  0% {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes rl-tab-enter-kf {
-  0% {
-    opacity: 0;
-    transform: translateY(4px) scale(0.996);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.rl-page-enter {
-  animation: rl-page-enter-kf 210ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-
+/* High-frequency route and tab switches stay instant (remove-animations) */
+.rl-page-enter,
 .rl-tab-enter {
-  animation: rl-tab-enter-kf 170ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1186,37 +1163,13 @@ html[data-theme=dark] .btn-primary {
   height: 0;
 }
 
-/* Blinking live-support beacon (composite-only opacity + transform) */
-@keyframes rl-help-blink {
-  0%,
-  100% {
-    opacity: 1;
-    transform: scale3d(1, 1, 1);
-  }
-  50% {
-    opacity: 0.32;
-    transform: scale3d(0.84, 0.84, 1);
-  }
-}
-
-@keyframes rl-help-ring {
-  0% {
-    opacity: 0.72;
-    transform: scale3d(0.85, 0.85, 1);
-  }
-  80%,
-  100% {
-    opacity: 0;
-    transform: scale3d(2.1, 2.1, 1);
-  }
-}
-
+/* Static live-support indicator (removed infinite blinking/ring loops) */
 .rl-help-dot {
-  animation: rl-help-blink 1.35s var(--ease-out) infinite;
+  animation: none;
 }
 
 .rl-help-dot-ring {
-  animation: rl-help-ring 1.65s var(--ease-out) infinite;
+  display: none;
 }
 
 @media print {
@@ -1403,43 +1356,11 @@ html[data-theme="dark"] .lobby-themed-stage[data-lobby-theme="sunset"] .lobby-he
   pointer-events: none !important;
 }
 
-/* RoleLoop-native 2.5D sticker micro-animations (GPU composite only) */
-@keyframes rl-stk-float {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(0, -2.5px, 0); }
-}
-@keyframes rl-stk-slide {
-  0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(3px, -2px, 0); }
-}
-@keyframes rl-stk-blink {
-  0%, 49% { opacity: 1; }
-  50%, 100% { opacity: 0.15; }
-}
-@keyframes rl-stk-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.72; }
-}
-@keyframes rl-stk-wave {
-  0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(-10deg); }
-  60% { transform: rotate(9deg); }
-}
-
-.rl-stk-float { animation: rl-stk-float 3s ease-in-out infinite; }
-.rl-stk-slide { animation: rl-stk-slide 2.8s ease-in-out infinite; }
-.rl-stk-blink { animation: rl-stk-blink 1.1s steps(2, end) infinite; }
-.rl-stk-pulse { animation: rl-stk-pulse 2.4s ease-in-out infinite; }
-.rl-stk-wave { animation: rl-stk-wave 2.6s ease-in-out infinite; }
-
-@media (prefers-reduced-motion: reduce) {
-  .rl-stk-float,
-  .rl-stk-slide,
-  .rl-stk-blink,
-  .rl-stk-pulse,
-  .rl-stk-wave {
-    animation: none !important;
-    transform: none !important;
-    opacity: 1 !important;
-  }
+/* Calm static sticker classes (removed infinite decorative loops) */
+.rl-stk-float,
+.rl-stk-slide,
+.rl-stk-blink,
+.rl-stk-pulse,
+.rl-stk-wave {
+  animation: none;
 }

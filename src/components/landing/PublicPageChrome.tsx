@@ -225,11 +225,6 @@ export function PublicPageChrome({
                       Cookie Policy
                     </Link>
                   </li>
-                  <li>
-                    <Link href="/security" className="hover:text-[var(--ink)] hover:underline">
-                      Compliance &amp; Trust
-                    </Link>
-                  </li>
                 </ul>
               </div>
             </div>
@@ -237,13 +232,7 @@ export function PublicPageChrome({
 
           <div className="mt-10 pt-5 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-3 text-[11px] font-semibold text-[var(--ink-3)]">
             <span>&copy; {new Date().getFullYear()} RoleLoop. All rights reserved.</span>
-            <div className="flex flex-wrap items-center gap-4">
-              <Link href="/about" className="hover:underline">About</Link>
-              <Link href="/security" className="hover:underline">Security</Link>
-              <Link href="/help" className="hover:underline">Help</Link>
-              <Link href="/privacy" className="hover:underline">Privacy</Link>
-              <Link href="/terms" className="hover:underline">Terms</Link>
-            </div>
+            <span>Built in India for day-one software engineers.</span>
           </div>
         </div>
       </footer>

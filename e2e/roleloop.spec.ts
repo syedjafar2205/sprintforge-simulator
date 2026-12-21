@@ -274,7 +274,8 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("body")).toContainText("Simple Task");
   await expect(page.locator("body")).toContainText("Task Explanation");
 
-  await page.getByRole("button", { name: /Switch to Pro Paid Plan/i }).click();
+  await page.locator("header").getByRole("button", { name: /Account menu/i }).click();
+  await page.getByRole("menuitem", { name: /Upgrade to Pro/i }).click();
   const freeUpgradeDialog = page.getByRole("dialog", { name: /Upgrade to RoleLoop Pro/i });
   await expect(freeUpgradeDialog).toBeVisible();
   await expect(freeUpgradeDialog.getByRole("button", { name: /Pay ₹199\/mo & Unlock Pro/i })).toBeVisible();
@@ -303,7 +304,8 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await adminCtx.close();
 
   // Sign out & sign back in so the student session refreshes to Pro
-  await page.getByRole("button", { name: /^Log Out$/i }).first().click();
+  await page.locator("header").getByRole("button", { name: /Account menu/i }).click();
+  await page.getByRole("menuitem", { name: /^Log Out$/i }).click();
   await expect(page).toHaveURL("/");
   await page.locator("header").getByRole("button", { name: /^Sign Up \/ Sign In$/i }).click();
   await page.getByLabel("Email", { exact: true }).fill(proEmail);
@@ -311,7 +313,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.getByRole("button", { name: /^Show password$/i })).toBeVisible();
   await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
   await page.waitForURL(/\/home/);
-  await expect(page.locator("header")).toContainText(/Pro Active/i);
+  await expect(page.locator("aside")).toContainText("Pro");
   await page.goto("/workspace");
   await page.waitForURL(/\/workspace/);
 
@@ -437,12 +439,12 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("body")).toContainText(/Work input is empty|Write your solution/i);
   await expect(submitBtn).toBeDisabled();
 
-  // Top bar Help button right beside Sign Out & compact sidebar Plan & Billing + Need Help? visible inside viewport
-  await expect(page.locator("header").getByRole("button", { name: /^Help$/i })).toBeVisible();
+  // Help & Plan & Billing live cleanly inside the unified Account menu (zero sidebar/header duplicates)
   await expect(page.locator("aside")).not.toContainText("STAGE 1");
-  const billingLinkBox = await page.locator("aside").getByRole("link", { name: /Plan & Billing/i }).boundingBox();
-  expect(billingLinkBox).not.toBeNull();
-  expect(billingLinkBox!.y + billingLinkBox!.height).toBeLessThanOrEqual(720);
+  await page.locator("header").getByRole("button", { name: /Account menu/i }).click();
+  await expect(page.getByRole("menuitem", { name: /Help & Support/i })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /Plan & Billing/i })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   // "What do these words mean?" & Hinglish controls remain removed across the app
   await expect(page.getByRole("button", { name: /What do these words mean\?/i })).toHaveCount(0);
@@ -472,7 +474,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("aside")).toContainText("AI Workflows");
   await expect(page.locator("aside")).toContainText("Agent Guide");
   await expect(page.locator("aside")).toContainText("Get Hired");
-  await expect(page.locator("aside")).toContainText("Plan & Billing");
+  await expect(page.locator("aside")).not.toContainText("Plan & Billing");
   await expect(page.locator("aside")).not.toContainText("CURRENT PLAN");
   await expect(page.locator("aside")).not.toContainText("Quality & Process Gate");
   await page.getByRole("button", { name: "Hide menu" }).click();
@@ -796,9 +798,9 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.getByRole("button", { name: /Question Map/i })).toBeVisible();
 
   await page.goto("/workspace");
-  // 360px Mobile AI Help popup fits strictly inside viewport without overlapping or overflowing
-  const mobileAskBtn = page.getByRole("button", { name: /Ask RoleLoop Help Guide/i });
-  await mobileAskBtn.click();
+  // 360px Mobile AI Help popup opens cleanly via unified Account menu and fits inside viewport
+  await page.locator("header").getByRole("button", { name: /Account menu/i }).click();
+  await page.getByRole("menuitem", { name: /Ask AI Copilot/i }).click();
   const helpDialogMobile = page.getByRole("dialog", { name: /RoleLoop Help Assistant/i });
   await expect(helpDialogMobile).toBeVisible();
   const mobileHelpBox = await helpDialogMobile.boundingBox();
@@ -976,8 +978,8 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("aside")).toContainText("My Team");
   await expect(page.locator("aside")).toContainText("My Work");
   await expect(page.locator("aside")).toContainText("Work Tools");
-  await expect(page.locator("aside")).toContainText("Pro");
-  await expect(page.locator("header")).toContainText(/5d Trial|Switch to Pro/i);
+  await expect(page.locator("aside")).toContainText("Starter");
+  await expect(page.locator("header")).toContainText(/Account|Riya/i);
   await expect(page.locator("body")).toContainText("Backend Developer");
   await expect(page.locator("body")).toContainText("Simple Task");
   await expect(page.locator("body")).toContainText("Task Explanation");
@@ -1002,8 +1004,7 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("body")).toContainText("Done for today!");
   await expect(page.getByRole("link", { name: /Try Next Visual Lesson/i })).toBeVisible();
 
-  // Free Starter allows Sample Portfolio & Track 1 /learn while keeping Company Tools & Flow gated to Pro
-  await expect(page.locator("aside")).toContainText(/Pro/i);
+  await expect(page.locator("aside")).toContainText(/Starter/i);
   await page.locator("aside").getByRole("button", { name: /Show Get Hired section/i }).click();
   await page.locator("aside").getByRole("link", { name: /My Portfolio/i }).click();
   await expect(page).toHaveURL(/\/portfolio\/priya_strict/);
@@ -1097,12 +1098,14 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.getByRole("button", { name: /Pay ₹199\/mo & Unlock Pro/i })).toBeVisible();
   await page.goto("/workspace");
   await page.waitForURL(/\/workspace/);
-  await page.getByRole("button", { name: /Switch to Pro Paid Plan/i }).click();
+  await page.locator("header").getByRole("button", { name: /Account menu/i }).click();
+  await page.getByRole("menuitem", { name: /Upgrade to Pro/i }).click();
   await expect(page.getByRole("dialog", { name: /Upgrade to RoleLoop Pro/i })).toBeVisible();
   await page.getByRole("button", { name: /Close upgrade popup/i }).click();
 
   // Sign out cleanly, register a 2nd account from the SAME IP -> Free Starter succeeds with zero IP restriction!
-  await page.getByRole("button", { name: /^Log Out$/i }).first().click();
+  await page.locator("header").getByRole("button", { name: /Account menu/i }).click();
+  await page.getByRole("menuitem", { name: /^Log Out$/i }).click();
   await expect(page).toHaveURL("/");
   const secondEmail = `neha_ip_e2e_${Date.now()}@testmail.in`;
   await page.locator("header").getByRole("button", { name: /^Sign Up \/ Sign In$/i }).click();
@@ -1124,8 +1127,9 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /^Start Learning$/i }).click();
   await page.waitForURL(/\/learn/);
   await expect(page.locator("body")).not.toContainText(/Shared Wi-Fi Limit Reached on This IP|Free Limit Exceeded/i);
-  await expect(page.locator("header")).toContainText(/5d Trial|Switch to Pro|Pro/i);
-  await page.getByRole("button", { name: /^Log Out$/i }).first().click();
+  await expect(page.locator("aside")).toContainText(/Starter|Pro/i);
+  await page.locator("header").getByRole("button", { name: /Account menu/i }).click();
+  await page.getByRole("menuitem", { name: /^Log Out$/i }).click();
 
   // Trying a wrong/different password for first student MUST fail & stay unauthenticated!
   await expect(page).toHaveURL("/");
@@ -1143,7 +1147,8 @@ test("Student email OTP verification registration and password-only login work e
   await page.waitForURL(/\/home/);
   await expect(page.getByRole("region", { name: /Quick launch visual shortcuts/i })).toBeVisible();
 
-  await page.getByRole("button", { name: /^Log Out$/i }).first().click();
+  await page.locator("header").getByRole("button", { name: /Account menu/i }).click();
+  await page.getByRole("menuitem", { name: /^Log Out$/i }).click();
   await expect(page).toHaveURL("/");
   await page.goto("/workspace");
   await expect(page).toHaveURL(/\?login=required/);

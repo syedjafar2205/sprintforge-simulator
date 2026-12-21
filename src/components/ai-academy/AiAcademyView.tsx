@@ -382,7 +382,7 @@ export function AiAcademyView({
         <div className="space-y-3">
           <div
             data-tour="ai-selectors"
-            className="md:sticky md:top-[56px] z-30 rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-sm px-3 py-2 shadow-[var(--sh-sm)] flex flex-col gap-2"
+            className="md:sticky md:top-[56px] z-30 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)]/95 backdrop-blur-sm px-3 py-2 flex flex-col gap-2"
           >
             {/* Row 1: Clickable AI Category Icon Pills + Explore Topics Button */}
             <div className="flex items-center justify-between gap-2 min-w-0">
@@ -391,19 +391,10 @@ export function AiAcademyView({
                 aria-label="AI Academy Categories"
                 className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1"
               >
-                {AI_ATLAS_CATEGORIES.map((cat, cIdx) => {
+                {AI_ATLAS_CATEGORIES.map((cat) => {
                   const Icon = CATEGORY_ICONS[cat.id];
                   const isSelected = cat.id === categoryId;
                   const isLockedCat = !effectivePro && cat.id !== "basics" && cat.id !== "stories";
-                  const badgePalette = [
-                    "bg-[#4F46E5] text-white",
-                    "bg-[#7C3AED] text-white",
-                    "bg-[#0284C7] text-white",
-                    "bg-[#0F766E] text-white",
-                    "bg-[#EA580C] text-white",
-                    "bg-[#DB2777] text-white",
-                    "bg-[#059669] text-white",
-                  ][cIdx % 7]!;
                   return (
                     <button
                       key={cat.id}
@@ -411,17 +402,15 @@ export function AiAcademyView({
                       role="tab"
                       aria-selected={isSelected}
                       onClick={() => handleSelectCategory(cat.id)}
-                      className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:!h-8 px-2.5 rounded-xl border text-xs whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:!h-8 px-2.5 rounded-lg border text-xs whitespace-nowrap transition-colors duration-150 shrink-0 cursor-pointer ${
                         isSelected
-                          ? "border-[#4F46E5] bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold shadow-xs"
-                          : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[#4F46E5]/40 hover:text-[var(--ink)] font-semibold"
+                          ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)] font-bold"
+                          : "border-transparent bg-transparent text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] font-medium"
                       }`}
                     >
-                      <span className={`inline-flex h-5 w-5 items-center justify-center rounded-md shrink-0 shadow-2xs ${badgePalette}`}>
-                        <Icon className="h-3 w-3" />
-                      </span>
+                      <Icon className="h-3.5 w-3.5 shrink-0 opacity-75" />
                       <span>{cat.shortLabel}</span>
-                      {isLockedCat && <Lock className="h-2.5 w-2.5 opacity-75 shrink-0" />}
+                      {isLockedCat && <Lock className="h-3 w-3 opacity-60 shrink-0" />}
                     </button>
                   );
                 })}

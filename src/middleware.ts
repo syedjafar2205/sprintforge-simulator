@@ -243,7 +243,8 @@ export async function middleware(request: NextRequest) {
       );
     }
     if (
-      (pathname.startsWith("/workspace") ||
+      (pathname.startsWith("/home") ||
+        pathname.startsWith("/workspace") ||
         pathname.startsWith("/onboarding") ||
         pathname.startsWith("/flow") ||
         pathname.startsWith("/tools") ||

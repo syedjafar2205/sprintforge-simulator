@@ -310,7 +310,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
   await expect(page.getByRole("button", { name: /^Show password$/i })).toBeVisible();
   await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
-  await page.waitForURL(/\/ai-studio/);
+  await page.waitForURL(/\/home/);
   await expect(page.locator("header")).toContainText(/Pro Active/i);
   await page.goto("/workspace");
   await page.waitForURL(/\/workspace/);
@@ -323,19 +323,24 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("aside")).not.toContainText("Full Company View");
   await expect(page.locator("aside")).not.toContainText("Simple View");
   await expect(page.locator("aside")).not.toContainText("YOUR STAGE");
+  await expect(page.locator("aside")).toContainText("Home");
   await expect(page.locator("aside")).toContainText("Learn");
   await expect(page.locator("aside")).toContainText("Practice");
   await expect(page.locator("aside")).toContainText("AI Suite");
+  await expect(page.locator("aside")).toContainText("Get Hired");
+  // Sections start closed by default; expand to verify links inside
+  await page.locator("aside").getByRole("button", { name: /Show AI Suite section/i }).click();
   await expect(page.locator("aside")).toContainText("AI Studio");
   await expect(page.locator("aside")).toContainText("AI Workflows");
   await expect(page.locator("aside")).toContainText("Agent Guide");
-  await expect(page.locator("aside")).toContainText("Get Hired");
+  await page.locator("aside").getByRole("button", { name: /Show Practice section/i }).click();
   await expect(page.locator("aside")).toContainText("My Projects");
   await expect(page.locator("aside")).toContainText("My Team");
   await expect(page.locator("aside")).toContainText("My Work");
   await expect(page.locator("aside")).toContainText("Work Tools");
 
   // Pro user checks Verified Portfolio
+  await page.locator("aside").getByRole("button", { name: /Show Get Hired section/i }).click();
   await page.locator("aside").getByRole("link", { name: /My Portfolio/i }).click();
   await page.waitForURL(/\/portfolio\//);
   await expect(page.locator("body")).toContainText("Verified Resume Highlights");
@@ -805,10 +810,16 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await helpDialogMobile.getByRole("button", { name: /Close Help Guide/i }).click();
 
   await page.getByRole("button", { name: /Open navigation/i }).click();
-  await page.getByRole("navigation", { name: "Main navigation" }).last().getByRole("link", { name: /My Projects/i }).click();
+  const mobileNav1 = page.getByRole("navigation", { name: "Main navigation" }).last();
+  const showPractice1 = mobileNav1.getByRole("button", { name: /Show Practice section/i });
+  if (await showPractice1.isVisible()) await showPractice1.click();
+  await mobileNav1.getByRole("link", { name: /My Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.getByRole("button", { name: /Open navigation/i }).click();
-  await page.getByRole("navigation", { name: "Main navigation" }).last().getByRole("link", { name: /^My Work$/i }).click();
+  const mobileNav2 = page.getByRole("navigation", { name: "Main navigation" }).last();
+  const showPractice2 = mobileNav2.getByRole("button", { name: /Show Practice section/i });
+  if (await showPractice2.isVisible()) await showPractice2.click();
+  await mobileNav2.getByRole("link", { name: /^My Work$/i }).click();
   await expect(page.locator("body")).toContainText("Simple Task");
 
   // Drag Ask Help to TOP of desktop viewport -> strictly opens BELOW without overlapping trigger or leaving viewport
@@ -938,13 +949,17 @@ test("Student email OTP verification registration and password-only login work e
   await page.evaluate(() => localStorage.removeItem("roleloop_user"));
   await page.reload();
   await page.waitForURL(/\/workspace/);
+  await expect(page.locator("aside")).toContainText("Home");
   await expect(page.locator("aside")).toContainText("Learn");
   await expect(page.locator("aside")).toContainText("Practice");
   await expect(page.locator("aside")).toContainText("AI Suite");
+  await expect(page.locator("aside")).toContainText("Get Hired");
+  // Sections start closed by default; expand to verify links inside
+  await page.locator("aside").getByRole("button", { name: /Show AI Suite section/i }).click();
   await expect(page.locator("aside")).toContainText("AI Studio");
   await expect(page.locator("aside")).toContainText("AI Workflows");
   await expect(page.locator("aside")).toContainText("Agent Guide");
-  await expect(page.locator("aside")).toContainText("Get Hired");
+  await page.locator("aside").getByRole("button", { name: /Show Practice section/i }).click();
   await expect(page.locator("aside")).toContainText("My Projects");
   await expect(page.locator("aside")).toContainText("My Team");
   await expect(page.locator("aside")).toContainText("My Work");
@@ -977,6 +992,7 @@ test("Student email OTP verification registration and password-only login work e
 
   // Free Starter allows Sample Portfolio & Track 1 /learn while keeping Company Tools & Flow gated to Pro
   await expect(page.locator("aside")).toContainText(/Pro/i);
+  await page.locator("aside").getByRole("button", { name: /Show Get Hired section/i }).click();
   await page.locator("aside").getByRole("link", { name: /My Portfolio/i }).click();
   await expect(page).toHaveURL(/\/portfolio\/priya_strict/);
 
@@ -1109,13 +1125,11 @@ test("Student email OTP verification registration and password-only login work e
     /Incorrect password/i
   );
 
-  // Sign back in as first student via exact password-only login -> lands cleanly in AI Studio (/ai-studio)!
+  // Sign back in as first student via exact password-only login -> lands cleanly on interactive Home dashboard (/home)!
   await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
   await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
-  await page.waitForURL(/\/ai-studio/);
-  await expect(
-    page.getByRole("heading", { name: /Unlock RoleLoop AI Studio|RoleLoop AI Studio/i })
-  ).toBeVisible();
+  await page.waitForURL(/\/home/);
+  await expect(page.getByText(/Interactive Visual Map/i)).toBeVisible();
 
   await page.getByRole("button", { name: /^Log Out$/i }).first().click();
   await expect(page).toHaveURL("/");

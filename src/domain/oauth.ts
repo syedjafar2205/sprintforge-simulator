@@ -120,7 +120,7 @@ export function resolvePostOAuthRedirectPath(user: User): string {
   if (plan.planSelectionPending || plan.trialExpired) {
     return "/pricing?onboarding=1";
   }
-  return "/ai-studio";
+  return "/home";
 }
 
 export function buildOAuthErrorRedirect(

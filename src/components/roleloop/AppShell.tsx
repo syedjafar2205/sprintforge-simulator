@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, Download, FolderKanban, GraduationCap, HelpCircle, KeyRound, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, ShieldCheck, Sparkles, Terminal, Trophy, Users, Workflow, Wrench, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, Download, FolderKanban, GraduationCap, HelpCircle, Home, KeyRound, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, ShieldCheck, Sparkles, Terminal, Trophy, Users, Workflow, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import { TOTAL_VISUAL_LESSONS, VISUAL_TRACK_CATALOG } from "../../domain/visual-syllabus/catalog";
 import {
@@ -310,7 +310,8 @@ function SidebarNavLinks({
 
   function toggleGroup(label: string) {
     setCollapsedGroups((prev) => {
-      const next = { ...prev, [label]: !prev[label] };
+      const currentlyCollapsed = prev[label] !== false;
+      const next = { ...prev, [label]: !currentlyCollapsed };
       try {
         window.localStorage.setItem(
           "roleloop_sidebar_collapsed_sections",
@@ -323,11 +324,49 @@ function SidebarNavLinks({
     });
   }
 
+  const isHomeActive = pathname === "/home";
+  const isHomePending = pendingHref === "/home";
+
   return (
     <div className="flex flex-col gap-1.5">
+      <Link
+        href="/home"
+        onClick={() => onNavigate("/home")}
+        aria-current={isHomeActive ? "page" : undefined}
+        className={`flex items-center justify-between gap-2 rounded-[9px] border px-2.5 py-2 text-[12.5px] leading-tight no-underline transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.985] ${
+          isHomeActive
+            ? "bg-white border-white text-[#1B1B4B] font-extrabold shadow-sm"
+            : "bg-white/[0.06] border-white/12 text-white/95 font-bold hover:bg-white/[0.12] hover:border-white/20"
+        }`}
+      >
+        <span className="min-w-0 flex items-center gap-2">
+          {isHomePending ? (
+            <Loader2
+              className={`h-4 w-4 shrink-0 animate-spin ${
+                isHomeActive ? "text-[#4F46E5]" : "text-indigo-200"
+              }`}
+            />
+          ) : (
+            <Home
+              className={`h-4 w-4 shrink-0 ${
+                isHomeActive ? "text-[#4F46E5]" : "text-[#A5B4FC]"
+              }`}
+            />
+          )}
+          <span className="truncate">Home</span>
+        </span>
+        {isHomeActive ? (
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#1B1B4B]" />
+        ) : (
+          <span className="rounded bg-white/12 px-1.5 py-0.5 font-mono text-[9px] font-bold text-indigo-200 leading-none shrink-0">
+            Map
+          </span>
+        )}
+      </Link>
+
       {groups.map((grp) => {
         const GroupIcon = grp.icon;
-        const isCollapsed = Boolean(collapsedGroups[grp.label]);
+        const isCollapsed = collapsedGroups[grp.label] !== false;
         const hasActiveLink = grp.links.some((item) =>
           item.href === "/"
             ? pathname === "/"
@@ -1122,7 +1161,7 @@ export function AppShell({
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[var(--sidebar-bg)] text-white">
       <div className="h-[46px] px-3 border-b border-white/15 flex items-center justify-between gap-2 shrink-0">
-        <Link href="/learn" className="flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
+        <Link href="/home" className="flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
           <RoleLoopBrand size={22} />
         </Link>
         <button
@@ -1270,7 +1309,7 @@ export function AppShell({
                         : "text-emerald-300"
                 }`}
               />
-              <span className="truncate">My AI Key</span>
+              <span className="truncate">AI Key</span>
             </span>
             <span
               className={`shrink-0 rounded px-1 py-0.5 font-mono text-[8.5px] font-extrabold uppercase tracking-wider ${

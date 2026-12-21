@@ -24,7 +24,7 @@ import {
 } from "@/lib/pwa-install-state";
 import { RoleLoopBrand } from "./RoleLoopLogo";
 import type { IsoIconName } from "./RoleLoopIsoIcon";
-import { WobliIcon } from "./WobliIcon";
+import { WobliIcon, type WobliIconName } from "./WobliIcon";
 import { useScreenTransition } from "./ScreenLoader";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
 import { useDialogFocusTrap } from "./useDialogFocusTrap";
@@ -202,6 +202,23 @@ function SidebarNavLinks({
       return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
 
+  const linkWobliMap: Record<string, WobliIconName> = {
+    "AI Studio": "ai_studio",
+    "AI Workflows": "workflows",
+    "Agent Guide": "agent_guide",
+    "Visual Learning Hub": "visual_hub",
+    "AI & Agentic AI": "ai_academy",
+    "Coding Playground": "playground",
+    "Coding Arena": "coding_arena",
+    "My Projects": "projects",
+    "My Team": "team",
+    "My Work": "my_work",
+    "Work Tools": "work_tools",
+    "Qualifier Test": "qualifier",
+    "Interview Prep": "interviews",
+    "My Portfolio": "portfolio",
+  };
+
   const renderLink = (item: NavItem) => {
     const isActive =
       item.href === "/"
@@ -213,32 +230,42 @@ function SidebarNavLinks({
             : pathname.startsWith(item.href);
     const isPending = pendingHref === item.href;
     const ItemIcon = item.icon;
+    const wobliName = linkWobliMap[item.label];
     return (
       <Link
         key={item.href + item.label}
         href={item.href}
         onClick={() => onNavigate(item.href)}
         aria-current={isActive ? "page" : undefined}
-        className={`flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-[13px] leading-tight transition-colors duration-150 no-underline ${
+        className={`group flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[13px] leading-tight transition-colors duration-150 no-underline ${
           isActive
-            ? "bg-white text-[#1B1B4B] font-bold"
-            : "text-white/80 font-medium hover:bg-white/[0.08] hover:text-white"
+            ? "bg-white text-[#1B1B4B] font-bold shadow-xs"
+            : "text-white/85 font-medium hover:bg-white/[0.09] hover:text-white"
         }`}
       >
         <span className="min-w-0 flex-1 flex items-center gap-2.5">
-          {isPending ? (
-            <Loader2
-              className={`h-4 w-4 shrink-0 animate-spin ${
-                isActive ? "text-[#4F46E5]" : "text-indigo-200"
-              }`}
-            />
-          ) : (
-            <ItemIcon
-              className={`h-4 w-4 shrink-0 ${
-                isActive ? "text-[#4F46E5]" : "text-white/60"
-              }`}
-            />
-          )}
+          <span
+            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] ${
+              isActive
+                ? "bg-[#eef2ff] border border-[#c7d2fe]"
+                : "bg-white/95 shadow-xs"
+            }`}
+          >
+            {isPending ? (
+              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#4F46E5]" />
+            ) : wobliName ? (
+              <WobliIcon
+                name={wobliName}
+                size={24}
+                loop={false}
+                replayOnHover={true}
+                surface="light"
+                depth={0.75}
+              />
+            ) : (
+              <ItemIcon className="h-4 w-4 shrink-0 text-[#4F46E5]" />
+            )}
+          </span>
           <span className="truncate">{item.label}</span>
         </span>
         {item.locked && (
@@ -256,42 +283,80 @@ function SidebarNavLinks({
   const groups: Array<{
     label: string;
     icon: React.ElementType;
+    chipClass: string;
+    activeRingClass: string;
+    dotClass: string;
     links: NavItem[];
   }> = [
-    { label: "AI Suite", icon: Sparkles, links: createLinks },
-    { label: "Learn", icon: BookOpen, links: learnLinks },
-    { label: "Practice", icon: Puzzle, links: practiceLinks },
-    { label: "Get Hired", icon: Briefcase, links: hiredLinks },
+    {
+      label: "AI Suite",
+      icon: Sparkles,
+      chipClass: "bg-[#7C3AED]/30 text-[#DDD6FE] ring-1 ring-[#A78BFA]/35",
+      activeRingClass: "border-[#A78BFA]/45",
+      dotClass: "bg-[#A78BFA]",
+      links: createLinks,
+    },
+    {
+      label: "Learn",
+      icon: BookOpen,
+      chipClass: "bg-[#0284C7]/30 text-[#BAE6FD] ring-1 ring-[#38BDF8]/35",
+      activeRingClass: "border-[#38BDF8]/45",
+      dotClass: "bg-[#38BDF8]",
+      links: learnLinks,
+    },
+    {
+      label: "Practice",
+      icon: Puzzle,
+      chipClass: "bg-[#10B981]/30 text-[#A7F3D0] ring-1 ring-[#34D399]/35",
+      activeRingClass: "border-[#34D399]/45",
+      dotClass: "bg-[#34D399]",
+      links: practiceLinks,
+    },
+    {
+      label: "Get Hired",
+      icon: Briefcase,
+      chipClass: "bg-[#F59E0B]/30 text-[#FDE68A] ring-1 ring-[#FBBF24]/35",
+      activeRingClass: "border-[#FBBF24]/45",
+      dotClass: "bg-[#FBBF24]",
+      links: hiredLinks,
+    },
   ];
 
   const isHomeActive = pathname === "/home";
   const isHomePending = pendingHref === "/home";
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex flex-col gap-2.5">
       <Link
         href="/home"
         onClick={() => onNavigate("/home")}
         aria-current={isHomeActive ? "page" : undefined}
-        className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] leading-tight no-underline transition-colors duration-150 ${
+        className={`flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] leading-tight no-underline transition-colors duration-150 ${
           isHomeActive
-            ? "bg-white text-[#1B1B4B] font-bold"
-            : "text-white/85 font-medium hover:bg-white/[0.08] hover:text-white"
+            ? "bg-white text-[#1B1B4B] font-bold shadow-xs"
+            : "bg-[#0F1030] border border-white/[0.14] text-white font-bold hover:bg-[#0B0C26] hover:border-white/[0.28]"
         }`}
       >
-        {isHomePending ? (
-          <Loader2
-            className={`h-4 w-4 shrink-0 animate-spin ${
-              isHomeActive ? "text-[#4F46E5]" : "text-indigo-200"
-            }`}
-          />
-        ) : (
-          <Home
-            className={`h-4 w-4 shrink-0 ${
-              isHomeActive ? "text-[#4F46E5]" : "text-white/65"
-            }`}
-          />
-        )}
+        <span
+          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] ${
+            isHomeActive
+              ? "bg-[#eef2ff] border border-[#c7d2fe]"
+              : "bg-white/95 shadow-xs"
+          }`}
+        >
+          {isHomePending ? (
+            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#4F46E5]" />
+          ) : (
+            <WobliIcon
+              name="dashboard"
+              size={24}
+              loop={false}
+              replayOnHover={true}
+              surface="light"
+              depth={0.75}
+            />
+          )}
+        </span>
         <span className="truncate">Home</span>
       </Link>
 
@@ -308,34 +373,38 @@ function SidebarNavLinks({
                 : pathname.startsWith(item.href)
         );
         return (
-          <div key={grp.label} className="space-y-0.5">
+          <div key={grp.label} className="space-y-1">
             <button
               type="button"
               onClick={() => onToggleGroup(grp.label)}
               aria-expanded={!isCollapsed}
               aria-label={`${isCollapsed ? "Show" : "Hide"} ${grp.label} section`}
-              className="w-full px-2.5 py-1.5 flex items-center justify-between gap-2 rounded-lg text-white/60 hover:text-white/95 hover:bg-white/[0.05] cursor-pointer transition-colors duration-150"
+              className={`w-full px-2 py-2 flex items-center justify-between gap-2 rounded-xl border bg-[#0E1030] text-white hover:bg-[#090B24] hover:border-white/30 cursor-pointer transition-colors duration-150 shadow-xs ${
+                hasActiveLink || !isCollapsed ? grp.activeRingClass : "border-white/[0.14]"
+              }`}
             >
-              <span className="flex items-center gap-2 min-w-0">
-                <GroupIcon className="h-3.5 w-3.5 shrink-0 opacity-75" />
-                <span className="text-[11px] font-bold tracking-wider uppercase truncate">
+              <span className="flex items-center gap-2.5 min-w-0">
+                <span className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${grp.chipClass}`}>
+                  <GroupIcon className="h-3.5 w-3.5 shrink-0" />
+                </span>
+                <span className="text-[11.5px] font-extrabold tracking-[0.06em] uppercase truncate text-white">
                   {grp.label}
                 </span>
                 {isCollapsed && hasActiveLink && (
                   <span
-                    className="h-1.5 w-1.5 rounded-full bg-white/85 shrink-0"
+                    className={`h-2 w-2 rounded-full shrink-0 ${grp.dotClass}`}
                     aria-hidden="true"
                   />
                 )}
               </span>
               <ChevronDown
-                className={`h-3.5 w-3.5 shrink-0 opacity-65 transition-transform duration-150 ease-out ${
+                className={`h-4 w-4 shrink-0 text-white/75 transition-transform duration-150 ease-out ${
                   isCollapsed ? "-rotate-90" : "rotate-0"
                 }`}
               />
             </button>
             {!isCollapsed && (
-              <div className="flex flex-col gap-0.5 pl-1 pt-0.5">
+              <div className="flex flex-col gap-0.5 pl-1.5 pt-0.5">
                 {grp.links.map(renderLink)}
               </div>
             )}
@@ -1129,9 +1198,9 @@ export function AppShell({
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-[var(--sidebar-bg)] text-white">
-      <div className="h-[56px] px-4 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+      <div className="h-[60px] px-4 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
         <Link href="/home" className="flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
-          <RoleLoopBrand size={22} />
+          <RoleLoopBrand size={32} variant="dark" />
         </Link>
         <button
           type="button"
@@ -1293,7 +1362,7 @@ export function AppShell({
               className={`${sidebarHidden ? "inline-flex" : "lg:hidden inline-flex"} items-center no-underline shrink-0`}
               aria-label="RoleLoop Home"
             >
-              <RoleLoopBrand size={22} />
+              <RoleLoopBrand size={30} compact />
             </Link>
             {activeRoleLabel && (
               <span className="hidden lg:inline-flex items-center rounded-md border border-[var(--line-soft)] bg-[var(--paper)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-2)] whitespace-nowrap truncate max-w-[240px]">

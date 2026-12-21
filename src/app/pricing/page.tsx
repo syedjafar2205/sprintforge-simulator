@@ -178,7 +178,7 @@ export default function PricingPage() {
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
       <header className="sticky top-0 z-40 w-full border-b border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-sm pt-[env(safe-area-inset-top)]">
-        <div className="max-w-7xl mx-auto w-full h-[48px] px-2.5 sm:px-5 lg:px-8 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2">
+        <div className="max-w-7xl mx-auto w-full h-[56px] px-2.5 sm:px-5 lg:px-8 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2">
           <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
             <BackButton fallbackHref="/" label="Home" hideLabelOnMobile />
             <Link
@@ -186,7 +186,7 @@ export default function PricingPage() {
               className="flex items-center no-underline shrink-0"
               aria-label="RoleLoop Home"
             >
-              <RoleLoopBrand size={22} />
+              <RoleLoopBrand size={32} />
             </Link>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">

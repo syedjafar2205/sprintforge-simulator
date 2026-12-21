@@ -126,7 +126,7 @@ export default function PressPage() {
                   Primary Lockup
                 </p>
                 <div className="mt-2">
-                  <RoleLoopBrand size={40} />
+                  <RoleLoopBrand size={48} />
                 </div>
               </div>
               <div className="flex flex-col items-center">

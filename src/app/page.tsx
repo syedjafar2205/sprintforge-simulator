@@ -537,7 +537,7 @@ function HomePageContent() {
             {/* Auth Card: Aligned Student | Institute Portals */}
             <Card className="p-4 sm:p-5 space-y-3 shadow-[var(--sh-xl)]">
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
-                <RoleLoopBrand size={20} />
+                <RoleLoopBrand size={32} />
                 <button
                   ref={authCloseBtnRef}
                   type="button"

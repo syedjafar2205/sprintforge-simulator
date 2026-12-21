@@ -256,7 +256,7 @@ export default function OnboardingPage() {
     <div className="min-h-dvh bg-[var(--paper)] flex flex-col">
       <header className="w-full max-w-3xl mx-auto px-4 sm:px-6 pb-2.5 pt-[max(0.75rem,env(safe-area-inset-top,0px))] flex items-center justify-between gap-3">
         <Link href="/" className="inline-flex items-center shrink-0">
-          <RoleLoopBrand size={25} />
+          <RoleLoopBrand size={34} />
         </Link>
         <div className="flex items-center gap-2">
           <ThemeToggle />

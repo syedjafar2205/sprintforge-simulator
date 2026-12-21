@@ -599,7 +599,7 @@ export default function InstituteDashboardPage() {
         <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
           <BackButton fallbackHref="/" label="Home" hideLabelOnMobile />
           <Link href="/institute" aria-label="Institute Portal Home" className="inline-flex items-center shrink-0 no-underline">
-            <RoleLoopBrand size={24} />
+            <RoleLoopBrand size={32} />
           </Link>
           <Mark color="lavender" className="truncate max-w-[84px] sm:max-w-[200px] lg:max-w-none">
             <Building2 className="h-3.5 w-3.5 shrink-0" />

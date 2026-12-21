@@ -109,7 +109,7 @@ export function ResetPasswordCard({
     <Card className="w-full max-w-md mx-auto p-6 sm:p-8 bg-[var(--surface)] space-y-5">
       {showBrandHeader && (
         <div className="flex justify-center">
-          <RoleLoopBrand size={28} />
+          <RoleLoopBrand size={36} />
         </div>
       )}
 

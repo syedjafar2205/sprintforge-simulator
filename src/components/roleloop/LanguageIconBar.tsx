@@ -11,7 +11,7 @@ export interface LangIconOption {
   countLabel?: string;
 }
 
-function LangSvgIcon({ id, className = "h-4 w-4" }: { id: LangIconId; className?: string }) {
+export function LangSvgIcon({ id, className = "h-5 w-5" }: { id: LangIconId; className?: string }) {
   switch (id) {
     case "python":
       return (

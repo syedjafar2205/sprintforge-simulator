@@ -28,8 +28,8 @@ function DefaultBlurredWorkspaceBackdrop({ user }: { user?: User | null }) {
         className="hidden lg:flex flex-col shrink-0 border-r-2 border-[var(--ink)] bg-[var(--surface)]"
         style={{ width: "var(--sidebar-width)" }}
       >
-        <div className="h-[48px] px-3 border-b-2 border-[var(--ink)] flex items-center">
-          <RoleLoopBrand size={22} />
+        <div className="h-[56px] px-3 border-b-2 border-[var(--ink)] flex items-center">
+          <RoleLoopBrand size={32} />
         </div>
         <div className="p-3 space-y-2.5 text-xs font-bold">
           <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5">

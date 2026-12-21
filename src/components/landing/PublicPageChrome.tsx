@@ -30,7 +30,7 @@ export function PublicPageChrome({
         <div className="mx-auto max-w-[1220px] px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2 sm:gap-4 min-w-0">
             <Link href="/" aria-label="RoleLoop Home" className="shrink-0">
-              <RoleLoopBrand size={26} />
+              <RoleLoopBrand size={34} />
             </Link>
 
             <nav
@@ -108,7 +108,7 @@ export function PublicPageChrome({
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
             <div className="md:col-span-4 space-y-3">
               <Link href="/" aria-label="RoleLoop Home" className="inline-flex items-center no-underline">
-                <RoleLoopBrand size={28} />
+                <RoleLoopBrand size={36} />
               </Link>
               <p className="text-xs font-medium text-[var(--ink-2)] leading-relaxed max-w-xs">
                 RoleLoop bridges college fundamentals and day-one IT readiness through simulated

@@ -69,6 +69,7 @@ import { useScreenReady } from "../roleloop/ScreenLoader";
 import { Button, Mark } from "../roleloop/ui";
 import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
 import { RoleLoopSticker } from "../roleloop/RoleLoopSticker";
+import { LangSvgIcon, type LangIconId } from "../roleloop/LanguageIconBar";
 import { CourseDrawer } from "./CourseDrawer";
 import { CoreCsRapidFireQuiz } from "./CoreCsRapidFireQuiz";
 import { DailyWarmupModal } from "./DailyWarmupModal";
@@ -130,6 +131,14 @@ const TRACK_BADGE_COLORS: Record<VisualTrackId, string> = {
   llm: "bg-[#6D28D9] text-white",
   pm: "bg-[#4F46E5] text-white",
   sdlc_adlc: "bg-[#0284C7] text-white",
+};
+
+const TRACK_LANG_ICON_ID: Partial<Record<VisualTrackId, LangIconId>> = {
+  python: "python",
+  java: "java",
+  sql: "sql",
+  web: "html",
+  js_react: "js",
 };
 
 const TRACK_ICONS: Record<VisualTrackId, React.ComponentType<{ className?: string }>> = {
@@ -1003,10 +1012,12 @@ export function VisualStudioShell({
             <div
               role="tablist"
               aria-label="Select tech track"
-              className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1"
+              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1"
             >
               {VISUAL_TRACK_CATALOG.filter((m) => m.id !== "ml" && m.id !== "llm").map((meta) => {
                 const Icon = TRACK_ICONS[meta.id];
+                const langIconId = TRACK_LANG_ICON_ID[meta.id];
+                const badgeColor = TRACK_BADGE_COLORS[meta.id] ?? "bg-[#4F46E5] text-white";
                 const isActive = meta.id === trackId;
                 const isLocked = !fullHubAllowed && meta.id !== "sql";
                 return (
@@ -1017,16 +1028,22 @@ export function VisualStudioShell({
                     aria-selected={isActive}
                     aria-label={`${TRACK_SHORT_LABELS[meta.id]} (${meta.lessonCount} lessons)`}
                     onClick={() => handleSelectTrack(meta.id)}
-                    className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:!h-8 px-2.5 rounded-lg border text-xs whitespace-nowrap transition-colors duration-150 shrink-0 cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:!h-9 px-2.5 sm:px-3 rounded-[8px] border text-xs whitespace-nowrap transition-colors duration-150 shrink-0 cursor-pointer ${
                       isActive
-                        ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)] font-bold"
-                        : "border-transparent bg-transparent text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] font-medium"
+                        ? "border-[var(--accent)] bg-[var(--accent)]/12 text-[var(--accent)] font-extrabold shadow-xs"
+                        : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--line-mid)] hover:text-[var(--ink)] font-semibold"
                     }`}
                   >
                     {loadingTrackId === meta.id ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-[var(--accent)]/15 text-[var(--accent)]">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                      </span>
+                    ) : langIconId ? (
+                      <LangSvgIcon id={langIconId} className="h-5 w-5 shrink-0" />
                     ) : (
-                      <Icon className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                      <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] ${badgeColor}`}>
+                        <Icon className="h-3 w-3 shrink-0" />
+                      </span>
                     )}
                     <span>{TRACK_SHORT_LABELS[meta.id]}</span>
                     {isLocked && <Lock className="h-3 w-3 opacity-60 shrink-0" />}

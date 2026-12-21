@@ -564,7 +564,7 @@ export default function SuperAdminPage() {
               className="flex items-center no-underline shrink-0"
               aria-label="RoleLoop Home"
             >
-              <RoleLoopBrand size={24} />
+              <RoleLoopBrand size={32} />
             </Link>
             <Mark color="coral" className="hidden sm:inline-flex truncate">
               <ShieldCheck className="h-3.5 w-3.5" />

@@ -39,7 +39,8 @@ export type WobliIconName =
   | "badge_unlocked"
   | "step_progress"
   | "bell_ring"
-  | "ai_chat";
+  | "ai_chat"
+  | "dashboard";
 
 const ICON_LOADERS: Record<WobliIconName, () => Promise<{ default: Icon }>> = {
   visual_hub: () => import("wobli/icons/online-course"),
@@ -77,6 +78,7 @@ const ICON_LOADERS: Record<WobliIconName, () => Promise<{ default: Icon }>> = {
   step_progress: () => import("wobli/icons/step-progress"),
   bell_ring: () => import("wobli/icons/bell-ring"),
   ai_chat: () => import("wobli/icons/ai-chat-reply"),
+  dashboard: () => import("wobli/icons/dashboard-live"),
 };
 
 const ICON_CACHE = new Map<WobliIconName, Icon>();
@@ -138,6 +140,8 @@ export interface WobliIconProps {
   line?: number;
   /** Extruded 3D slab depth scale (0 = flat, 1 = full isometric slab). */
   depth?: number;
+  /** Force light or dark wobli palette (useful on always-dark sidebars). */
+  surface?: "auto" | "dark" | "light";
   label?: string;
   decorative?: boolean;
   className?: string;
@@ -156,12 +160,15 @@ export function WobliIcon({
   replayOnHover,
   line = 0.5,
   depth = 0.85,
+  surface = "auto",
   label,
   decorative = true,
   className = "",
 }: WobliIconProps) {
   const [icon, setIcon] = useState<Icon | null>(() => ICON_CACHE.get(name) ?? null);
-  const isDark = useIsDarkTheme();
+  const isDocDark = useIsDarkTheme();
+  const useDarkPalette =
+    surface === "dark" ? true : surface === "light" ? false : isDocDark;
 
   useEffect(() => {
     const cached = ICON_CACHE.get(name);
@@ -197,7 +204,7 @@ export function WobliIcon({
       {icon ? (
         <Sticker
           icon={icon}
-          palette={isDark ? DARK_PALETTE : LIGHT_PALETTE}
+          palette={useDarkPalette ? DARK_PALETTE : LIGHT_PALETTE}
           line={line}
           depth={depth}
           loop={loop}

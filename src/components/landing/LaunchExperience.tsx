@@ -389,10 +389,10 @@ export function LaunchExperience({
             aria-label="RoleLoop Home"
           >
             <span className="inline-flex sm:hidden">
-              <RoleLoopBrand size={24} compact />
+              <RoleLoopBrand size={30} compact />
             </span>
             <span className="hidden sm:inline-flex">
-              <RoleLoopBrand size={32} />
+              <RoleLoopBrand size={38} />
             </span>
           </Link>
 
@@ -1548,7 +1548,7 @@ export function LaunchExperience({
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
             <div className="md:col-span-4 space-y-3">
               <Link href="/" aria-label="RoleLoop Home" className="inline-flex items-center no-underline">
-                <RoleLoopBrand size={28} />
+                <RoleLoopBrand size={36} />
               </Link>
               <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-sm">
                 The simulated software engineering workspace for students and colleges. Master 14 roles across 125 Real-Time Projects, 25 AI Live Labs, 360 Coding Arena problems &amp; 176 AI visual lessons with verified proof.

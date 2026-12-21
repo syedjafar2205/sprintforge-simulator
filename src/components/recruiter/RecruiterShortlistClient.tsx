@@ -242,7 +242,7 @@ export function RecruiterShortlistClient({
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <BackButton fallbackHref="/" label="Back" hideLabelOnMobile />
             <Link href="/" aria-label="RoleLoop Home" className="inline-flex items-center shrink-0 no-underline">
-              <RoleLoopBrand size={22} />
+              <RoleLoopBrand size={32} />
             </Link>
             <Mark color="acid" className="hidden md:inline-flex !text-[11px] !py-1 !px-2.5 truncate">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" />

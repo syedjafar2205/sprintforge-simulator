@@ -56,6 +56,16 @@ export interface AiAcademyViewProps {
 
 type AcademyTab = "lessons" | "labs" | "projects";
 
+const CATEGORY_BADGE_COLORS: Record<AiAtlasCategoryId, string> = {
+  basics: "bg-[#4F46E5] text-white",
+  ml: "bg-[#9333EA] text-white",
+  llm: "bg-[#0284C7] text-white",
+  agents_mcp: "bg-[#0F766E] text-white",
+  advanced_multimodal: "bg-[#EA580C] text-white",
+  aiops_mlops: "bg-[#059669] text-white",
+  stories: "bg-[#D97706] text-white",
+};
+
 const CATEGORY_ICONS: Record<
   AiAtlasCategoryId,
   React.ComponentType<{ className?: string }>
@@ -394,6 +404,7 @@ export function AiAcademyView({
               >
                 {AI_ATLAS_CATEGORIES.map((cat) => {
                   const Icon = CATEGORY_ICONS[cat.id];
+                  const badgeColor = CATEGORY_BADGE_COLORS[cat.id] ?? "bg-[#4F46E5] text-white";
                   const isSelected = cat.id === categoryId;
                   const isLockedCat = !effectivePro && cat.id !== "basics" && cat.id !== "stories";
                   return (
@@ -403,13 +414,15 @@ export function AiAcademyView({
                       role="tab"
                       aria-selected={isSelected}
                       onClick={() => handleSelectCategory(cat.id)}
-                      className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:!h-8 px-2.5 rounded-lg border text-xs whitespace-nowrap transition-colors duration-150 shrink-0 cursor-pointer ${
+                      className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:!h-9 px-2.5 rounded-[8px] border text-xs whitespace-nowrap transition-colors duration-150 shrink-0 cursor-pointer ${
                         isSelected
-                          ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)] font-bold"
-                          : "border-transparent bg-transparent text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] font-medium"
+                          ? "border-[var(--accent)] bg-[var(--accent)]/12 text-[var(--accent)] font-extrabold shadow-xs"
+                          : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--line-mid)] hover:text-[var(--ink)] font-semibold"
                       }`}
                     >
-                      <Icon className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                      <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] ${badgeColor}`}>
+                        <Icon className="h-3 w-3 shrink-0" />
+                      </span>
                       <span>{cat.shortLabel}</span>
                       {isLockedCat && <Lock className="h-3 w-3 opacity-60 shrink-0" />}
                     </button>

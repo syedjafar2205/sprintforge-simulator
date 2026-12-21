@@ -1,7 +1,9 @@
 import React from "react";
 
+export type RoleLoopLogoVariant = "auto" | "dark" | "light";
+
 export function RoleLoopLogo({
-  size = 24,
+  size = 32,
   className = "",
 }: {
   size?: number;
@@ -17,66 +19,101 @@ export function RoleLoopLogo({
       className={`shrink-0 ${className}`}
     >
       <rect
-        x="12"
-        y="12"
-        width="232"
-        height="232"
-        rx="52"
+        x="8"
+        y="8"
+        width="240"
+        height="240"
+        rx="56"
         fill="#fadd7c"
-        stroke="#2b2a27"
-        strokeWidth="18"
+        stroke="#181816"
+        strokeWidth="12"
       />
-      <path
-        d="M 80.9 114.49 A 14 14 0 0 1 53.98 106.78 A 77 77 0 0 1 182.45 73.55 L 189.52 66.48 L 201.94 112.85 L 155.58 100.42 L 162.65 93.35 A 49 49 0 0 0 80.9 114.49 Z"
-        fill="#2b2a27"
-      />
-      <path
-        d="M 175.1 141.51 A 14 14 0 0 1 202.02 149.22 A 77 77 0 0 1 73.55 182.45 L 66.48 189.52 L 54.06 143.15 L 100.42 155.58 L 93.35 162.65 A 49 49 0 0 0 175.1 141.51 Z"
-        fill="#3554f5"
-      />
-      <circle cx="128" cy="128" r="17" fill="#2b2a27" />
+      <g transform="translate(128 128) scale(1.08) translate(-128 -128)">
+        <path
+          d="M 80.9 114.49 A 14 14 0 0 1 53.98 106.78 A 77 77 0 0 1 182.45 73.55 L 189.52 66.48 L 201.94 112.85 L 155.58 100.42 L 162.65 93.35 A 49 49 0 0 0 80.9 114.49 Z"
+          fill="#181816"
+        />
+        <path
+          d="M 175.1 141.51 A 14 14 0 0 1 202.02 149.22 A 77 77 0 0 1 73.55 182.45 L 66.48 189.52 L 54.06 143.15 L 100.42 155.58 L 93.35 162.65 A 49 49 0 0 0 175.1 141.51 Z"
+          fill="#2645e8"
+        />
+        <circle cx="128" cy="128" r="19" fill="#181816" />
+      </g>
     </svg>
   );
+}
+
+function resolveWordmarkFontSize(size: number, compact: boolean): number {
+  if (compact) return Math.max(15, Math.round(size * 0.54));
+  return Math.max(17, Math.min(30, Math.round(size * 0.58)));
 }
 
 export function RoleLoopWordmark({
   compact = false,
   className = "",
   hideOnXs = false,
+  size = 32,
+  variant = "auto",
 }: {
   compact?: boolean;
   className?: string;
   hideOnXs?: boolean;
+  size?: number;
+  variant?: RoleLoopLogoVariant;
 }) {
+  const fontSize = resolveWordmarkFontSize(size, compact);
+  const roleClass =
+    variant === "dark"
+      ? "text-white"
+      : variant === "light"
+        ? "text-[#141628]"
+        : "text-[var(--ink)]";
+  const loopClass =
+    variant === "dark"
+      ? "text-[#fde047]"
+      : variant === "light"
+        ? "text-[#2645e8]"
+        : "text-[#2645e8] dark:text-[#93a8ff]";
+
   return (
     <span
+      style={{ fontSize: `${fontSize}px` }}
       className={`${
         hideOnXs ? "hidden min-[420px]:inline-flex" : "inline-flex"
-      } items-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#fadd7c] font-sans font-black tracking-tight leading-none shrink-0 ${
-        compact ? "px-1.5 py-1 text-xs" : "px-2 py-1 text-sm"
-      } ${className}`}
+      } items-baseline font-sans font-black tracking-[-0.03em] leading-none shrink-0 ${className}`}
     >
-      <span className="text-[#181816]">Role</span>
-      <span className="text-[#2645e8]">Loop</span>
+      <span className={roleClass}>Role</span>
+      <span className={loopClass}>Loop</span>
     </span>
   );
 }
 
 export function RoleLoopBrand({
-  size = 24,
+  size = 32,
   compact = false,
   className = "",
   hideWordmarkOnXs = false,
+  variant = "auto",
 }: {
   size?: number;
   compact?: boolean;
   className?: string;
   hideWordmarkOnXs?: boolean;
+  variant?: RoleLoopLogoVariant;
 }) {
   return (
-    <span className={`inline-flex items-center gap-1.5 sm:gap-2 shrink-0 ${className}`}>
+    <span
+      className={`inline-flex items-center shrink-0 ${
+        compact ? "gap-1.5" : "gap-2 sm:gap-2.5"
+      } ${className}`}
+    >
       <RoleLoopLogo size={size} />
-      <RoleLoopWordmark compact={compact} hideOnXs={hideWordmarkOnXs} />
+      <RoleLoopWordmark
+        compact={compact}
+        hideOnXs={hideWordmarkOnXs}
+        size={size}
+        variant={variant}
+      />
     </span>
   );
 }

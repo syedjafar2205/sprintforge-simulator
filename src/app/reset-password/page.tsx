@@ -22,7 +22,7 @@ function ResetPasswordInner() {
     <div className="min-h-dvh bg-[var(--paper)] flex flex-col">
       <header className="w-full max-w-5xl mx-auto px-4 sm:px-6 pb-4 pt-[max(1rem,env(safe-area-inset-top,0px))] flex items-center justify-between gap-4">
         <Link href="/" className="inline-flex items-center">
-          <RoleLoopBrand size={26} />
+          <RoleLoopBrand size={34} />
         </Link>
         <ThemeToggle />
       </header>

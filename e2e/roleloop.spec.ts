@@ -1129,7 +1129,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByLabel("Password", { exact: true }).fill("Verify@Pass99");
   await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
   await page.waitForURL(/\/home/);
-  await expect(page.getByText(/Interactive Visual Map/i)).toBeVisible();
+  await expect(page.getByRole("region", { name: /Quick launch visual shortcuts/i })).toBeVisible();
 
   await page.getByRole("button", { name: /^Log Out$/i }).first().click();
   await expect(page).toHaveURL("/");

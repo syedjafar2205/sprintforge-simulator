@@ -6,26 +6,17 @@ import {
   ArrowRight,
   BookOpen,
   Briefcase,
-  CheckCircle2,
-  KeyRound,
   Layers,
   Loader2,
   Lock,
   Puzzle,
-  Search,
   Sparkles,
-  X,
 } from "lucide-react";
 import { getUserPlanStatus } from "../../domain/plans";
 import type { User } from "../../domain/types";
-import { TOTAL_VISUAL_LESSONS, VISUAL_TRACK_CATALOG } from "../../domain/visual-syllabus/catalog";
-import { ContinueLearningShelf } from "../roleloop/ContinueLearningShelf";
+import { TOTAL_VISUAL_LESSONS } from "../../domain/visual-syllabus/catalog";
 import { RoleLoopIsoIcon, type IsoIconName } from "../roleloop/RoleLoopIsoIcon";
-import {
-  AI_KEY_UPDATED_EVENT,
-  dispatchOpenAiKeyModal,
-  type PersonalAiKeyMetaClient,
-} from "../roleloop/PersonalAiKeyModal";
+import { dispatchOpenAiKeyModal } from "../roleloop/PersonalAiKeyModal";
 import { useScreenTransition } from "../roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../roleloop/SessionGuard";
 
@@ -106,70 +97,6 @@ const CATEGORY_META: Array<{
   },
 ];
 
-const JOURNEY_STAGES: Array<{
-  id: Exclude<HubCategory, "all">;
-  step: string;
-  title: string;
-  metric: string;
-  desc: string;
-  href: string;
-  isoIcon: IsoIconName;
-  dotClass: string;
-  ringClass: string;
-}> = [
-  {
-    id: "learn",
-    step: "01",
-    title: "Learn Visually",
-    metric: `${VISUAL_TRACK_CATALOG.length} Tracks`,
-    desc: `${TOTAL_VISUAL_LESSONS} animated lessons + SQL free`,
-    href: "/learn",
-    isoIcon: "visual_hub",
-    dotClass: "bg-sky-500",
-    ringClass: "border-sky-500/30 hover:border-sky-500/65",
-  },
-  {
-    id: "ai_suite",
-    step: "02",
-    title: "AI Suite",
-    metric: "Eco Saver",
-    desc: "Architect Studio, Key Ring & Workflows",
-    href: "/ai-studio",
-    isoIcon: "ai_academy",
-    dotClass: "bg-violet-500",
-    ringClass: "border-violet-500/30 hover:border-violet-500/65",
-  },
-  {
-    id: "practice",
-    step: "03",
-    title: "Real Projects",
-    metric: "125 Apps",
-    desc: "14 roles, daily sprints & 360 Arena Qs",
-    href: "/workspace",
-    isoIcon: "my_work",
-    dotClass: "bg-emerald-500",
-    ringClass: "border-emerald-500/30 hover:border-emerald-500/65",
-  },
-  {
-    id: "hired",
-    step: "04",
-    title: "Get Hired",
-    metric: "ATS Ready",
-    desc: "10 mocks, 4-round prep & share link",
-    href: "/qualifier",
-    isoIcon: "portfolio",
-    dotClass: "bg-amber-500",
-    ringClass: "border-amber-500/30 hover:border-amber-500/65",
-  },
-];
-
-function getTimeGreeting(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good Morning";
-  if (hour < 17) return "Good Afternoon";
-  return "Good Evening";
-}
-
 function MiniVisualBars({
   bars,
   color,
@@ -200,20 +127,10 @@ function MiniVisualBars({
 export function InteractiveHomeHub() {
   const { triggerScreenLoad } = useScreenTransition();
   const [user, setUser] = useState<User | null>(null);
-  const [aiKeyMeta, setAiKeyMeta] = useState<PersonalAiKeyMetaClient>({
-    configured: false,
-    provider: null,
-    maskedHint: null,
-    updatedAt: null,
-    keys: [],
-  });
   const [category, setCategory] = useState<HubCategory>("all");
-  const [query, setQuery] = useState("");
   const [pendingId, setPendingId] = useState<string | null>(null);
-  const [greeting, setGreeting] = useState("Welcome back");
 
   useEffect(() => {
-    setGreeting(getTimeGreeting());
     const loadUser = () => {
       try {
         const raw = window.localStorage.getItem("roleloop_user");
@@ -231,30 +148,8 @@ export function InteractiveHomeHub() {
     };
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    const fetchKey = async () => {
-      try {
-        const res = await fetch("/api/ai-key", { cache: "no-store" });
-        if (!res.ok || !active) return;
-        const data = (await res.json()) as PersonalAiKeyMetaClient;
-        if (active) setAiKeyMeta(data);
-      } catch {
-        // non-blocking metadata check
-      }
-    };
-    void fetchKey();
-    const onKeyUpdate = () => void fetchKey();
-    window.addEventListener(AI_KEY_UPDATED_EVENT, onKeyUpdate);
-    return () => {
-      active = false;
-      window.removeEventListener(AI_KEY_UPDATED_EVENT, onKeyUpdate);
-    };
-  }, []);
-
   const planStatus = useMemo(() => (user ? getUserPlanStatus(user) : null), [user]);
   const isProLocked = Boolean(planStatus && !planStatus.hasProAccess);
-  const firstName = user?.name?.trim().split(/\s+/)[0] || "Builder";
   const portfolioSlug = user?.githubUsername?.trim() || "priya_strict";
 
   const shortcuts: HubShortcut[] = useMemo(
@@ -446,21 +341,11 @@ export function InteractiveHomeHub() {
   );
 
   const filteredShortcuts = useMemo(() => {
-    const q = query.trim().toLowerCase();
     return shortcuts.filter((item) => {
       if (category !== "all" && item.category !== category) return false;
-      if (!q) return true;
-      return (
-        item.title.toLowerCase().includes(q) ||
-        item.description.toLowerCase().includes(q) ||
-        item.stat.toLowerCase().includes(q)
-      );
+      return true;
     });
-  }, [shortcuts, category, query]);
-
-  const primaryKey = aiKeyMeta.keys?.[0];
-  const keyPct = primaryKey?.quota?.remainingPct;
-  const keyStatus = primaryKey?.quota?.status;
+  }, [shortcuts, category]);
 
   function handleNavigate(id: string) {
     setPendingId(id);
@@ -470,204 +355,9 @@ export function InteractiveHomeHub() {
 
   return (
     <div className="mx-auto w-full max-w-[1320px] px-3 sm:px-5 lg:px-6 py-4 sm:py-6 space-y-5 min-w-0">
-      {/* 1. Compact Visual Command Header */}
-      <section
-        aria-label="Home Dashboard overview"
-        className="relative overflow-hidden rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)]"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-20 -right-16 h-56 w-56 rounded-full bg-[#4F46E5]/12 blur-3xl dark:bg-[#6366F1]/20"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 left-12 h-48 w-48 rounded-full bg-sky-500/10 blur-3xl dark:bg-sky-400/12"
-        />
+      <h1 className="sr-only">RoleLoop Home Shortcuts</h1>
 
-        <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="space-y-1.5 min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#4F46E5]/25 bg-[#4F46E5]/8 px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#4F46E5] dark:text-[#A5B4FC]">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                RoleLoop Home
-              </span>
-              {planStatus && (
-                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--line-mid)] bg-[var(--paper)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ink-2)]">
-                  <CheckCircle2 className="h-3 w-3 text-emerald-500 shrink-0" />
-                  {planStatus.badgeLabel}
-                </span>
-              )}
-            </div>
-            <h1 className="text-xl sm:text-2xl lg:text-[28px] font-black tracking-tight text-[var(--ink)] leading-tight">
-              {greeting}, {firstName} — where do you want to go?
-            </h1>
-            <p className="text-xs sm:text-sm text-[var(--ink-2)] max-w-2xl">
-              Tap any visual card or map stage below to jump directly into learning, AI building, real engineering sprints, or interview prep.
-            </p>
-          </div>
-
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => dispatchOpenAiKeyModal()}
-              className="inline-flex items-center justify-between gap-2.5 rounded-xl border border-[var(--line-mid)] bg-[var(--paper)] hover:border-[#4F46E5]/45 px-3 py-2 text-left transition-[border-color,transform] duration-150 ease-out active:scale-[0.98] cursor-pointer"
-            >
-              <span className="flex items-center gap-2 min-w-0">
-                <span
-                  className={`inline-flex h-8 w-8 items-center justify-center rounded-lg shrink-0 ${
-                    !aiKeyMeta.configured
-                      ? "bg-[#4F46E5]/12 text-[#4F46E5] dark:text-[#A5B4FC]"
-                      : keyStatus === "cooldown"
-                        ? "bg-rose-500/15 text-rose-600 dark:text-rose-300"
-                        : keyStatus === "low"
-                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
-                          : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                  }`}
-                >
-                  <KeyRound className="h-4 w-4" />
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
-                    AI Key Ring
-                  </span>
-                  <span className="block text-xs font-extrabold text-[var(--ink)] tabular-nums truncate">
-                    {!aiKeyMeta.configured
-                      ? "Add Free Key"
-                      : keyStatus === "cooldown"
-                        ? "Cooldown · 0%"
-                        : typeof keyPct === "number"
-                          ? `${keyPct}% left · Ready`
-                          : "Connected"}
-                  </span>
-                </span>
-              </span>
-              <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-3)] shrink-0" />
-            </button>
-
-            <div className="relative min-w-0 sm:w-[220px]">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-3)]"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                aria-label="Search tools and shortcuts"
-                placeholder="Jump to tool..."
-                className="w-full h-12 sm:h-11 rounded-xl border border-[var(--line-mid)] bg-[var(--paper)] pl-9 pr-8 text-base sm:text-xs font-semibold text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none focus:border-[#4F46E5] focus:ring-2 focus:ring-[#4F46E5]/20"
-              />
-              {query && (
-                <button
-                  type="button"
-                  onClick={() => setQuery("")}
-                  aria-label="Clear shortcut search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 inline-flex h-5 w-5 items-center justify-center rounded-full text-[var(--ink-3)] hover:bg-[var(--hover)] hover:text-[var(--ink)] cursor-pointer"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* 2. Interactive Pictorial Journey Map (4 Connected Stages) */}
-        <div className="relative mt-5 pt-4 border-t border-[var(--line-soft)]">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <p className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
-              Interactive Visual Map · Click a Stage to Filter or Launch
-            </p>
-            {category !== "all" && (
-              <button
-                type="button"
-                onClick={() => setCategory("all")}
-                className="text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC] hover:underline cursor-pointer"
-              >
-                Show all stages
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 relative">
-            {JOURNEY_STAGES.map((stage, idx) => {
-              const selected = category === stage.id;
-              return (
-                <div key={stage.id} className="relative flex flex-col min-w-0">
-                  {idx < JOURNEY_STAGES.length - 1 && (
-                    <span
-                      aria-hidden="true"
-                      className="hidden lg:flex pointer-events-none absolute -right-2.5 top-1/2 -translate-y-1/2 z-10 h-5 w-5 items-center justify-center rounded-full border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-3)] shadow-xs"
-                    >
-                      <ArrowRight className="h-3 w-3" />
-                    </span>
-                  )}
-                  <div
-                    className={`group flex flex-col justify-between gap-2.5 rounded-xl border bg-[var(--paper)] p-3 transition-[border-color,box-shadow,transform] duration-150 ease-out ${
-                      selected
-                        ? "border-[#4F46E5] ring-2 ring-[#4F46E5]/18 shadow-[var(--sh-sm)]"
-                        : stage.ringClass
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCategory((prev) => (prev === stage.id ? "all" : stage.id))
-                      }
-                      aria-pressed={selected}
-                      className="flex items-start justify-between gap-2 text-left cursor-pointer w-full"
-                    >
-                      <span className="flex items-center gap-2.5 min-w-0">
-                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] shrink-0 shadow-xs transition-transform duration-150 ease-out group-hover:scale-105">
-                          <RoleLoopIsoIcon name={stage.isoIcon} size={26} />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="flex items-center gap-1.5 font-mono text-[9.5px] font-extrabold text-[var(--ink-3)] uppercase tracking-wider">
-                            <span className={`h-1.5 w-1.5 rounded-full ${stage.dotClass}`} />
-                            Step {stage.step}
-                          </span>
-                          <span className="block text-[13.5px] font-extrabold text-[var(--ink)] truncate">
-                            {stage.title}
-                          </span>
-                        </span>
-                      </span>
-                      <span className="rounded-md bg-[var(--surface)] border border-[var(--line-soft)] px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[var(--ink-2)] whitespace-nowrap shrink-0 tabular-nums">
-                        {stage.metric}
-                      </span>
-                    </button>
-
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] text-[var(--ink-2)] truncate">
-                        {stage.desc}
-                      </span>
-                      <Link
-                        href={stage.href}
-                        onClick={() => handleNavigate(`stage-${stage.id}`)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-[var(--surface)] border border-[var(--line-mid)] hover:border-[#4F46E5]/50 hover:text-[#4F46E5] dark:hover:text-[#A5B4FC] px-2 py-1 text-[10.5px] font-extrabold text-[var(--ink)] no-underline shrink-0 transition-[border-color,color,transform] duration-150 active:scale-[0.97]"
-                      >
-                        {pendingId === `stage-${stage.id}` ? (
-                          <Loader2 className="h-3 w-3 animate-spin" />
-                        ) : (
-                          <>
-                            Open
-                            <ArrowRight className="h-3 w-3" />
-                          </>
-                        )}
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Continue Learning (Recent 5 with real %) */}
-      <ContinueLearningShelf
-        onNavigate={() => triggerScreenLoad()}
-      />
-
-      {/* 4. Visual Shortcuts Grid with Category Tabs */}
+      {/* Visual Shortcuts Grid with Category Tabs */}
       <section aria-label="Quick launch visual shortcuts" className="space-y-3 min-w-0">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
@@ -706,86 +396,68 @@ export function InteractiveHomeHub() {
           </span>
         </div>
 
-        {filteredShortcuts.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[var(--line-mid)] bg-[var(--surface)] p-8 text-center space-y-2">
-            <p className="text-sm font-extrabold text-[var(--ink)]">
-              No shortcuts match &ldquo;{query}&rdquo;
-            </p>
-            <button
-              type="button"
-              onClick={() => {
-                setQuery("");
-                setCategory("all");
-              }}
-              className="text-xs font-bold text-[#4F46E5] dark:text-[#A5B4FC] hover:underline cursor-pointer"
-            >
-              Reset filters
-            </button>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 min-[440px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-            {filteredShortcuts.map((item) => {
-              const isPending = pendingId === item.id;
-              return (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  onClick={() => handleNavigate(item.id)}
-                  className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 no-underline shadow-[var(--sh-sm)] hover:border-[#4F46E5]/55 hover:shadow-[var(--sh)] transition-[border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.985] min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
-                >
-                  <div className="flex items-start justify-between gap-2.5">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] shrink-0 transition-transform duration-150 ease-out group-hover:scale-105">
-                        {isPending ? (
-                          <Loader2 className="h-5 w-5 animate-spin text-[#4F46E5]" />
-                        ) : (
-                          <RoleLoopIsoIcon name={item.isoIcon} size={28} />
-                        )}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <h2 className="text-[13.5px] font-extrabold text-[var(--ink)] truncate">
-                            {item.title}
-                          </h2>
-                        </div>
-                        <span className="font-mono text-[10px] font-bold text-[var(--ink-3)] tabular-nums block truncate">
-                          {item.stat}
-                        </span>
-                      </div>
-                    </div>
-
-                    <MiniVisualBars bars={item.bars} color={item.accentHex} />
-                  </div>
-
-                  <p className="text-[11.5px] leading-relaxed text-[var(--ink-2)] line-clamp-2">
-                    {item.description}
-                  </p>
-
-                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line-soft)]">
-                    <div className="flex items-center gap-1.5 min-w-0">
-                      {item.badge && (
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider shrink-0 ${
-                            item.proOnly
-                              ? "bg-[var(--paper-2)] text-[var(--ink-2)] border border-[var(--line-mid)]"
-                              : "bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC]"
-                          }`}
-                        >
-                          {item.proOnly && <Lock className="h-2.5 w-2.5" />}
-                          {item.badge}
-                        </span>
+        <div className="grid grid-cols-1 min-[440px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+          {filteredShortcuts.map((item) => {
+            const isPending = pendingId === item.id;
+            return (
+              <Link
+                key={item.id}
+                href={item.href}
+                onClick={() => handleNavigate(item.id)}
+                className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 no-underline shadow-[var(--sh-sm)] hover:border-[#4F46E5]/55 hover:shadow-[var(--sh)] transition-[border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.985] min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              >
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] shrink-0 transition-transform duration-150 ease-out group-hover:scale-105">
+                      {isPending ? (
+                        <Loader2 className="h-5 w-5 animate-spin text-[#4F46E5]" />
+                      ) : (
+                        <RoleLoopIsoIcon name={item.isoIcon} size={28} />
                       )}
-                    </div>
-                    <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] group-hover:translate-x-0.5 transition-transform duration-150">
-                      Open
-                      <ArrowRight className="h-3.5 w-3.5" />
                     </span>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <h2 className="text-[13.5px] font-extrabold text-[var(--ink)] truncate">
+                          {item.title}
+                        </h2>
+                      </div>
+                      <span className="font-mono text-[10px] font-bold text-[var(--ink-3)] tabular-nums block truncate">
+                        {item.stat}
+                      </span>
+                    </div>
                   </div>
-                </Link>
-              );
-            })}
-          </div>
-        )}
+
+                  <MiniVisualBars bars={item.bars} color={item.accentHex} />
+                </div>
+
+                <p className="text-[11.5px] leading-relaxed text-[var(--ink-2)] line-clamp-2">
+                  {item.description}
+                </p>
+
+                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line-soft)]">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    {item.badge && (
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider shrink-0 ${
+                          item.proOnly
+                            ? "bg-[var(--paper-2)] text-[var(--ink-2)] border border-[var(--line-mid)]"
+                            : "bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC]"
+                        }`}
+                      >
+                        {item.proOnly && <Lock className="h-2.5 w-2.5" />}
+                        {item.badge}
+                      </span>
+                    )}
+                  </div>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] group-hover:translate-x-0.5 transition-transform duration-150">
+                    Open
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
       </section>
 
       {/* 5. First-Time Quick Start Strip */}

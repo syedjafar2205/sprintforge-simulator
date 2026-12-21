@@ -137,12 +137,9 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
   expect(firstTabText.trim()).toBe("Home");
   await page.locator("header").getByRole("button", { name: /Open navigation/i }).click();
   await expect(page.getByRole("button", { name: /Close navigation/i })).toBeVisible();
-  const showLearnBtn = page.getByRole("button", { name: /Show Learn section/i });
-  await expect(showLearnBtn).toBeVisible();
-  await showLearnBtn.click();
-  await expect(page.getByRole("button", { name: /Hide Learn section/i })).toBeVisible();
-  await page.getByRole("button", { name: /Hide Learn section/i }).click();
-  await expect(page.getByRole("button", { name: /Show Learn section/i })).toBeVisible();
+  const mobileDrawerNav = page.getByRole("navigation", { name: "Main navigation" }).last();
+  await expect(mobileDrawerNav.getByText("Learn", { exact: true })).toBeVisible();
+  await expect(mobileDrawerNav.getByRole("link", { name: /Visual Learning Hub/i })).toBeVisible();
   await page.getByRole("button", { name: /Close navigation/i }).click();
 
   // Verify minimal mobile header (Notifications + unified Account menu containing Install App & Ask AI Copilot)

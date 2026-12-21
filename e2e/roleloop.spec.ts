@@ -330,19 +330,16 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("aside")).toContainText("Practice");
   await expect(page.locator("aside")).toContainText("AI Suite");
   await expect(page.locator("aside")).toContainText("Get Hired");
-  // Sections start closed by default; expand to verify links inside
-  await page.locator("aside").getByRole("button", { name: /Show AI Suite section/i }).click();
+  // Prefr-style always-open sections: verify links are directly visible
   await expect(page.locator("aside")).toContainText("AI Studio");
   await expect(page.locator("aside")).toContainText("AI Workflows");
   await expect(page.locator("aside")).toContainText("Agent Guide");
-  await page.locator("aside").getByRole("button", { name: /Show Practice section/i }).click();
   await expect(page.locator("aside")).toContainText("My Projects");
   await expect(page.locator("aside")).toContainText("My Team");
   await expect(page.locator("aside")).toContainText("My Work");
   await expect(page.locator("aside")).toContainText("Work Tools");
 
   // Pro user checks Verified Portfolio
-  await page.locator("aside").getByRole("button", { name: /Show Get Hired section/i }).click();
   await page.locator("aside").getByRole("link", { name: /My Portfolio/i }).click();
   await page.waitForURL(/\/portfolio\//);
   await expect(page.locator("body")).toContainText("Verified Resume Highlights");
@@ -813,25 +810,13 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
 
   await page.getByRole("button", { name: /Open navigation/i }).click();
   const mobileNav1 = page.getByRole("navigation", { name: "Main navigation" }).last();
-  await expect(
-    mobileNav1.getByRole("button", { name: /(Show|Hide) Practice section/i })
-  ).toBeVisible();
   const mobileProjectsLink = mobileNav1.getByRole("link", { name: /My Projects/i });
-  if (!(await mobileProjectsLink.isVisible())) {
-    await mobileNav1.getByRole("button", { name: /Show Practice section/i }).click();
-  }
   await expect(mobileProjectsLink).toBeVisible();
   await mobileProjectsLink.click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await page.getByRole("button", { name: /Open navigation/i }).click();
   const mobileNav2 = page.getByRole("navigation", { name: "Main navigation" }).last();
-  await expect(
-    mobileNav2.getByRole("button", { name: /(Show|Hide) Practice section/i })
-  ).toBeVisible();
   const mobileMyWorkLink = mobileNav2.getByRole("link", { name: /^My Work$/i });
-  if (!(await mobileMyWorkLink.isVisible())) {
-    await mobileNav2.getByRole("button", { name: /Show Practice section/i }).click();
-  }
   await expect(mobileMyWorkLink).toBeVisible();
   await mobileMyWorkLink.click();
   await expect(page.locator("body")).toContainText("Simple Task");
@@ -968,12 +953,10 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("aside")).toContainText("Practice");
   await expect(page.locator("aside")).toContainText("AI Suite");
   await expect(page.locator("aside")).toContainText("Get Hired");
-  // Sections start closed by default; expand to verify links inside
-  await page.locator("aside").getByRole("button", { name: /Show AI Suite section/i }).click();
+  // Prefr-style always-open sections: verify links are directly visible
   await expect(page.locator("aside")).toContainText("AI Studio");
   await expect(page.locator("aside")).toContainText("AI Workflows");
   await expect(page.locator("aside")).toContainText("Agent Guide");
-  await page.locator("aside").getByRole("button", { name: /Show Practice section/i }).click();
   await expect(page.locator("aside")).toContainText("My Projects");
   await expect(page.locator("aside")).toContainText("My Team");
   await expect(page.locator("aside")).toContainText("My Work");
@@ -1005,7 +988,6 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.getByRole("link", { name: /Try Next Visual Lesson/i })).toBeVisible();
 
   await expect(page.locator("aside")).toContainText(/Starter/i);
-  await page.locator("aside").getByRole("button", { name: /Show Get Hired section/i }).click();
   await page.locator("aside").getByRole("link", { name: /My Portfolio/i }).click();
   await expect(page).toHaveURL(/\/portfolio\/priya_strict/);
 

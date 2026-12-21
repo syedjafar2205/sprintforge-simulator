@@ -44,8 +44,8 @@ export function RoleLoopLogo({
 }
 
 function resolveWordmarkFontSize(size: number, compact: boolean): number {
-  if (compact) return Math.max(15, Math.round(size * 0.54));
-  return Math.max(17, Math.min(30, Math.round(size * 0.58)));
+  const scale = compact ? 0.54 : 0.56;
+  return Math.max(16, Math.min(28, Math.round(size * scale)));
 }
 
 export function RoleLoopWordmark({
@@ -70,10 +70,10 @@ export function RoleLoopWordmark({
         : "text-[var(--ink)]";
   const loopClass =
     variant === "dark"
-      ? "text-[#fde047]"
+      ? "text-[#7da2ff]"
       : variant === "light"
         ? "text-[#2645e8]"
-        : "text-[#2645e8] dark:text-[#93a8ff]";
+        : "text-[#2645e8] dark:text-[#7da2ff]";
 
   return (
     <span

@@ -97,9 +97,8 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await page.getByRole("button", { name: /^Start Learning$/i }).click();
   await page.waitForURL(/\/learn/);
 
-  // Navigate to AI Suite -> AI Studio via desktop sidebar (sections default closed)
+  // Navigate to AI Suite -> AI Studio via desktop sidebar (Prefr-style always-open sections)
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await nav.getByRole("button", { name: /Show AI Suite section/i }).click();
   await nav.getByRole("link", { name: /^AI Studio/i }).click();
   await page.waitForURL(/\/ai-studio/);
 

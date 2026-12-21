@@ -1986,7 +1986,7 @@ export function AiArchitectConsole() {
                         <ArrowRight className="h-3.5 w-3.5" />
                       </button>
                     ) : (
-                      <span className="hidden sm:inline-flex rl-kbd !text-[9.5px] shrink-0">↵</span>
+                      <span className="hidden sm:inline-flex rl-kbd shrink-0">Enter</span>
                     )}
                   </div>
                   {(() => {

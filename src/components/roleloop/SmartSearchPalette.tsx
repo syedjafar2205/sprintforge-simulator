@@ -329,9 +329,9 @@ export function SmartSearchPalette({
           </div>
 
           <div className="hidden sm:flex items-center justify-between border-t border-[var(--line-soft)] bg-[var(--paper)]/60 px-4 py-2 text-[11px] text-[var(--ink-3)]">
-            <span className="inline-flex items-center gap-2">
-              <span className="inline-flex items-center gap-1"><span className="rl-kbd">↑↓</span> Navigate</span>
-              <span className="inline-flex items-center gap-1"><span className="rl-kbd">↵</span> Open</span>
+            <span className="inline-flex items-center gap-3">
+              <span className="inline-flex items-center gap-1"><span className="rl-kbd">↑</span><span className="rl-kbd">↓</span> Navigate</span>
+              <span className="inline-flex items-center gap-1"><span className="rl-kbd">Enter</span> Open</span>
               <span className="inline-flex items-center gap-1"><span className="rl-kbd">Tab</span> Complete</span>
             </span>
             <span>Try <code className="font-mono text-[10.5px]">sql -java</code></span>

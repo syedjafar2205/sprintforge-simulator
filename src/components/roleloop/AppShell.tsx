@@ -1,6 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useRef, useState } from "react";
+import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -121,17 +121,24 @@ interface NavItem {
   locked?: boolean;
 }
 
+function rowCentre(list: HTMLElement, key: string | null): number | null {
+  if (!key) return null;
+  const escaped =
+    typeof CSS !== "undefined" && typeof CSS.escape === "function"
+      ? CSS.escape(key)
+      : key.replace(/(["\\])/g, "\\$1");
+  const row = list.querySelector<HTMLElement>(`[data-nav-key="${escaped}"]`);
+  if (!row || !row.offsetHeight) return null;
+  return row.getBoundingClientRect().top - list.getBoundingClientRect().top + row.offsetHeight / 2;
+}
+
 function SidebarNavLinks({
   navItems,
   pendingHref,
-  collapsedGroups,
-  onToggleGroup,
   onNavigate,
 }: {
   navItems: NavItem[];
   pendingHref?: string | null;
-  collapsedGroups: Record<string, boolean>;
-  onToggleGroup: (label: string) => void;
   onNavigate: (href: string) => void;
 }) {
   const pathname = usePathname();
@@ -203,191 +210,235 @@ function SidebarNavLinks({
       return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
 
-  const linkIconMap: Record<string, AppIconName> = {
-    "AI Studio": "ai_studio",
-    "AI Workflows": "workflows",
-    "Agent Guide": "agent_guide",
-    "Visual Learning Hub": "visual_hub",
-    "AI & Agentic AI": "ai_academy",
-    "Coding Playground": "playground",
-    "Coding Arena": "coding_arena",
-    "My Projects": "projects",
-    "My Team": "team",
-    "My Work": "my_work",
-    "Work Tools": "work_tools",
-    "Qualifier Test": "qualifier",
-    "Interview Prep": "interviews",
-    "My Portfolio": "portfolio",
-  };
+  const isHrefActive = (href: string) =>
+    href === "/"
+      ? pathname === "/"
+      : href === "/workspace?tab=roadmap"
+        ? pathname === "/workspace" && tabParam === "roadmap"
+        : href === "/workspace"
+          ? pathname === "/workspace" && tabParam !== "roadmap"
+          : pathname.startsWith(href);
 
-  const renderLink = (item: NavItem) => {
-    const isActive =
-      item.href === "/"
-        ? pathname === "/"
-        : item.href === "/workspace?tab=roadmap"
-          ? pathname === "/workspace" && tabParam === "roadmap"
-          : item.href === "/workspace"
-            ? pathname === "/workspace" && tabParam !== "roadmap"
-            : pathname.startsWith(item.href);
+  const groups: Array<{
+    label: string;
+    Icon: React.ElementType;
+    tone: string;
+    links: NavItem[];
+  }> = [
+    {
+      label: "Learn",
+      Icon: BookOpen,
+      tone: "#38bdf8",
+      links: learnLinks,
+    },
+    {
+      label: "AI Suite",
+      Icon: Sparkles,
+      tone: "#a78bfa",
+      links: createLinks,
+    },
+    {
+      label: "Practice",
+      Icon: Puzzle,
+      tone: "#34d399",
+      links: practiceLinks,
+    },
+    {
+      label: "Get Hired",
+      Icon: Briefcase,
+      tone: "#fbbf24",
+      links: hiredLinks,
+    },
+  ];
+
+  const HOME_TONE = "#818cf8";
+  const toneOf = new Map<string, string>([["/home", HOME_TONE]]);
+  for (const grp of groups) {
+    for (const item of grp.links) {
+      toneOf.set(item.href, grp.tone);
+    }
+  }
+
+  const routeActiveKey =
+    pathname === "/home"
+      ? "/home"
+      : groups.flatMap((g) => g.links).find((item) => isHrefActive(item.href))?.href ?? null;
+  const activeKey = pendingHref ?? routeActiveKey;
+
+  const [lastKey, setLastKey] = useState<string | null>(activeKey);
+  const [flash, setFlash] = useState(0);
+  if (lastKey !== activeKey) {
+    setLastKey(activeKey);
+    setFlash((n) => n + 1);
+  }
+
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const [dotPos, setDotPos] = useState<{ y: number; visible: boolean; animate: boolean }>({
+    y: 0,
+    visible: false,
+    animate: false,
+  });
+  const hasShownDotRef = useRef(false);
+  const activeKeyRef = useRef<string | null>(activeKey);
+  activeKeyRef.current = activeKey;
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const y = rowCentre(list, activeKey);
+    if (y === null) {
+      hasShownDotRef.current = false;
+      setDotPos((prev) => (prev.visible ? { ...prev, visible: false } : prev));
+      return;
+    }
+    const shouldAnimate = hasShownDotRef.current;
+    hasShownDotRef.current = true;
+    setDotPos({ y, visible: true, animate: shouldAnimate });
+  }, [activeKey, navItems.length]);
+
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => {
+      const y = rowCentre(list, activeKeyRef.current);
+      if (y !== null) {
+        hasShownDotRef.current = true;
+        setDotPos({ y, visible: true, animate: false });
+      }
+    });
+    ro.observe(list);
+    return () => ro.disconnect();
+  }, []);
+
+  const activeTone = (activeKey && toneOf.get(activeKey)) || HOME_TONE;
+
+  const renderLink = (item: NavItem, tone: string) => {
+    const isActive = item.href === activeKey;
     const isPending = pendingHref === item.href;
-    const ItemIcon = item.icon;
-    const tileName = linkIconMap[item.label];
     return (
       <Link
         key={item.href + item.label}
         href={item.href}
+        data-nav-key={item.href}
         onClick={() => onNavigate(item.href)}
-        aria-current={isActive ? "page" : undefined}
-        className={`group relative flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[13px] leading-tight transition-colors duration-150 no-underline ${
-          isActive
-            ? "bg-white/[0.12] text-white font-semibold ring-1 ring-white/15"
-            : "text-white/80 font-medium hover:bg-white/[0.07] hover:text-white"
-        }`}
+        aria-current={isHrefActive(item.href) ? "page" : undefined}
+        className="group flex h-8 items-center justify-between gap-2 rounded-md px-3 text-[13px] leading-tight no-underline focus-visible:outline-2 focus-visible:outline-white/70 focus-visible:outline-offset-[-2px]"
       >
-        {isActive && (
-          <span
-            aria-hidden="true"
-            className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#818CF8]"
-          />
-        )}
-        <span className="min-w-0 flex-1 flex items-center gap-2.5 pl-0.5">
-          {isPending ? (
-            <span className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] bg-[#eef2ff]">
-              <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#4F46E5]" />
-            </span>
-          ) : tileName ? (
-            <AppIconTile
-              name={tileName}
-              size={26}
-              className="ring-1 ring-white/15"
+        <span
+          className={`flex min-w-0 max-w-[calc(100%-16px)] items-center gap-2 transition-[transform,color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+            isActive
+              ? "translate-x-[13px] font-medium text-white"
+              : "font-normal text-white/65 group-hover:text-white"
+          }`}
+        >
+          <span className="relative min-w-0 truncate">
+            {item.label}
+            {isActive && flash > 0 && (
+              <span
+                key={flash}
+                aria-hidden="true"
+                className="nav-flash pointer-events-none absolute inset-0 truncate"
+                style={{ color: tone }}
+              >
+                {item.label}
+              </span>
+            )}
+          </span>
+          {isPending && (
+            <Loader2
+              aria-hidden="true"
+              className="h-3 w-3 shrink-0 animate-spin text-white/80"
             />
-          ) : (
-            <span className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] bg-[#4F46E5] text-white">
-              <ItemIcon className="h-3.5 w-3.5 shrink-0" />
-            </span>
           )}
-          <span className="truncate">{item.label}</span>
         </span>
         {item.locked && (
           <Lock
             aria-label="Pro feature"
-            className="h-3 w-3 shrink-0 text-white/60"
+            className="h-3 w-3 shrink-0 text-white/45 group-hover:text-white/70"
           />
         )}
       </Link>
     );
   };
 
-  const groups: Array<{
-    label: string;
-    iconName: AppIconName;
-    dotClass: string;
-    activeRingClass: string;
-    links: NavItem[];
-  }> = [
-    {
-      label: "Learn",
-      iconName: "cat_learn",
-      dotClass: "bg-[#0284C7]",
-      activeRingClass: "ring-2 ring-[#38BDF8]/70",
-      links: learnLinks,
-    },
-    {
-      label: "AI Suite",
-      iconName: "cat_ai_suite",
-      dotClass: "bg-[#7C3AED]",
-      activeRingClass: "ring-2 ring-[#A78BFA]/70",
-      links: createLinks,
-    },
-    {
-      label: "Practice",
-      iconName: "cat_practice",
-      dotClass: "bg-[#059669]",
-      activeRingClass: "ring-2 ring-[#34D399]/70",
-      links: practiceLinks,
-    },
-    {
-      label: "Get Hired",
-      iconName: "cat_hired",
-      dotClass: "bg-[#D97706]",
-      activeRingClass: "ring-2 ring-[#FBBF24]/70",
-      links: hiredLinks,
-    },
-  ];
-
-  const isHomeActive = pathname === "/home";
+  const isHomeSelected = activeKey === "/home";
   const isHomePending = pendingHref === "/home";
 
   return (
-    <div className="flex flex-col gap-2.5">
-      <Link
-        href="/home"
-        onClick={() => onNavigate("/home")}
-        aria-current={isHomeActive ? "page" : undefined}
-        className={`flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-[13px] leading-tight no-underline transition-colors duration-150 text-white font-bold ${
-          isHomeActive
-            ? "bg-white/[0.12] border-white/35 ring-1 ring-[#818CF8]/50"
-            : "bg-transparent border-white/20 hover:bg-white/[0.08] hover:border-white/35"
+    <div ref={listRef} className="relative flex flex-col pb-4">
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute left-[11px] top-[-3px] h-[6px] w-[6px] rounded-full ${
+          dotPos.animate
+            ? "transition-[transform,opacity,background-color] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)]"
+            : "transition-[opacity,background-color] duration-150"
         }`}
-      >
-        {isHomePending ? (
-          <span className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] bg-[#eef2ff]">
-            <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#4F46E5]" />
+        style={{
+          transform: `translate3d(0, ${dotPos.y}px, 0) scale(${dotPos.visible ? 1 : 0.4})`,
+          opacity: dotPos.visible ? 1 : 0,
+          backgroundColor: activeTone,
+        }}
+      />
+
+      <div role="group" aria-label="Overview" className="flex flex-col">
+        <Link
+          href="/home"
+          data-nav-key="/home"
+          onClick={() => onNavigate("/home")}
+          aria-current={pathname === "/home" ? "page" : undefined}
+          className="group flex h-8 items-center gap-2 rounded-md px-3 text-[13px] leading-tight no-underline focus-visible:outline-2 focus-visible:outline-white/70 focus-visible:outline-offset-[-2px]"
+        >
+          <span
+            className={`flex min-w-0 items-center gap-2 transition-[transform,color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+              isHomeSelected
+                ? "translate-x-[13px] font-medium text-white"
+                : "font-normal text-white/70 group-hover:text-white"
+            }`}
+          >
+            <span className="relative min-w-0 truncate">
+              Home
+              {isHomeSelected && flash > 0 && (
+                <span
+                  key={flash}
+                  aria-hidden="true"
+                  className="nav-flash pointer-events-none absolute inset-0 truncate"
+                  style={{ color: HOME_TONE }}
+                >
+                  Home
+                </span>
+              )}
+            </span>
+            {isHomePending && (
+              <Loader2
+                aria-hidden="true"
+                className="h-3 w-3 shrink-0 animate-spin text-white/80"
+              />
+            )}
           </span>
-        ) : (
-          <AppIconTile
-            name="home"
-            size={26}
-          />
-        )}
-        <span className="truncate">Home</span>
-      </Link>
+        </Link>
+      </div>
 
       {groups.map((grp) => {
-        const isCollapsed = collapsedGroups[grp.label] !== false;
-        const hasActiveLink = grp.links.some((item) =>
-          item.href === "/"
-            ? pathname === "/"
-            : item.href === "/workspace?tab=roadmap"
-              ? pathname === "/workspace" && tabParam === "roadmap"
-              : item.href === "/workspace"
-                ? pathname === "/workspace" && tabParam !== "roadmap"
-                : pathname.startsWith(item.href)
-        );
+        if (grp.links.length === 0) return null;
+        const GroupIcon = grp.Icon;
         return (
-          <div key={grp.label} className="space-y-1">
-            <button
-              type="button"
-              onClick={() => onToggleGroup(grp.label)}
-              aria-expanded={!isCollapsed}
-              aria-label={`${isCollapsed ? "Show" : "Hide"} ${grp.label} section`}
-              className={`w-full px-2.5 py-2 flex items-center justify-between gap-2 rounded-lg bg-white text-[#1B1B4B] font-bold hover:bg-[#F8FAFC] cursor-pointer transition-colors duration-150 shadow-xs ${
-                hasActiveLink ? grp.activeRingClass : ""
-              }`}
-            >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <AppIconTile name={grp.iconName} size={26} />
-                <span className="text-[12.5px] font-extrabold tracking-[0.02em] uppercase truncate text-[#1B1B4B]">
-                  {grp.label}
-                </span>
-                {isCollapsed && hasActiveLink && (
-                  <span
-                    className={`h-2 w-2 rounded-full shrink-0 ${grp.dotClass}`}
-                    aria-hidden="true"
-                  />
-                )}
-              </span>
-              <ChevronDown
-                className={`h-4 w-4 shrink-0 text-[#1B1B4B]/70 transition-transform duration-150 ease-out ${
-                  isCollapsed ? "-rotate-90" : "rotate-0"
-                }`}
+          <div
+            key={grp.label}
+            role="group"
+            aria-label={grp.label}
+            className="mt-5 flex flex-col"
+          >
+            <div className="mb-1 flex h-7 items-center gap-2 px-3 text-[13px] font-semibold text-white">
+              <GroupIcon
+                aria-hidden="true"
+                className="h-[15px] w-[15px] shrink-0"
+                style={{ color: grp.tone }}
               />
-            </button>
-            {!isCollapsed && (
-              <div className="flex flex-col gap-0.5 pl-1.5 pt-0.5">
-                {grp.links.map(renderLink)}
-              </div>
-            )}
+              <span className="truncate">{grp.label}</span>
+            </div>
+            <div className="flex flex-col">
+              {grp.links.map((item) => renderLink(item, grp.tone))}
+            </div>
           </div>
         );
       })}
@@ -437,35 +488,6 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [isStandaloneApp, setIsStandaloneApp] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
-  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem("roleloop_sidebar_collapsed_sections");
-      const parsed = raw ? (JSON.parse(raw) as unknown) : null;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        setCollapsedGroups(parsed as Record<string, boolean>);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
-  function toggleSidebarGroup(label: string) {
-    setCollapsedGroups((prev) => {
-      const currentlyCollapsed = prev[label] !== false;
-      const next = { ...prev, [label]: !currentlyCollapsed };
-      try {
-        window.localStorage.setItem(
-          "roleloop_sidebar_collapsed_sections",
-          JSON.stringify(next)
-        );
-      } catch {
-        // ignore storage errors
-      }
-      return next;
-    });
-  }
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -571,7 +593,7 @@ export function AppShell({
       scroller.removeEventListener("scroll", updateFade);
       ro?.disconnect();
     };
-  }, [collapsedGroups, sidebarHidden, mobileOpen]);
+  }, [sidebarHidden, mobileOpen]);
   const [aiKeyMeta, setAiKeyMeta] = useState<PersonalAiKeyMetaClient>({
     configured: false,
     provider: null,
@@ -1258,7 +1280,7 @@ export function AppShell({
         </button>
       </div>
 
-      {/* Floating Sidebar Smart Search trigger pill (⌘K) */}
+      {/* Floating Sidebar Smart Search trigger pill (Ctrl K) */}
       <div className="px-3 pt-3 shrink-0">
         <button
           type="button"
@@ -1271,15 +1293,15 @@ export function AppShell({
         >
           <Search className="h-3.5 w-3.5 shrink-0 text-white/70" />
           <span className="flex-1 text-left truncate">Search</span>
-          <span className="rounded bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white/80 leading-none">
-            ⌘K
+          <span className="inline-flex items-center gap-1 rounded-md bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white/85 whitespace-nowrap leading-normal">
+            Ctrl K
           </span>
         </button>
       </div>
 
       <div
         ref={sidebarScrollRef}
-        className="rl-sidebar-scroll scroll-fade-y flex-1 overflow-y-auto overscroll-contain px-3 py-3.5 min-h-0"
+        className="rl-sidebar-scroll scroll-fade-y flex-1 overflow-y-auto overscroll-contain px-2.5 py-3.5 min-h-0"
       >
         <nav
           data-tour="tour-sidebar-nav"
@@ -1290,8 +1312,6 @@ export function AppShell({
             <SidebarNavLinks
               navItems={navItems}
               pendingHref={pendingNavHref}
-              collapsedGroups={collapsedGroups}
-              onToggleGroup={toggleSidebarGroup}
               onNavigate={(href) => {
                 setMobileOpen(false);
                 try {
@@ -1431,7 +1451,12 @@ export function AppShell({
               className={`${sidebarHidden ? "inline-flex" : "lg:hidden inline-flex"} items-center no-underline shrink-0`}
               aria-label="RoleLoop Home"
             >
-              <RoleLoopBrand size={30} compact />
+              <span className="inline-flex sm:hidden">
+                <RoleLoopBrand size={28} compact />
+              </span>
+              <span className="hidden sm:inline-flex">
+                <RoleLoopBrand size={32} />
+              </span>
             </Link>
             {activeRoleLabel && (
               <span className="hidden lg:inline-flex items-center rounded-md border border-[var(--line-soft)] bg-[var(--paper)] px-2.5 py-1 text-xs font-semibold text-[var(--ink-2)] whitespace-nowrap truncate max-w-[240px]">
@@ -1455,12 +1480,12 @@ export function AppShell({
               type="button"
               onClick={() => setSmartSearchOpen(true)}
               aria-label="Smart Search"
-              title="Smart Search (⌘K)"
+              title="Smart Search (Ctrl K)"
               className="btn press !h-9 !w-9 !p-0 sm:!w-auto sm:!px-2.5 inline-flex items-center gap-1.5 !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/45 text-xs font-semibold text-[var(--ink-2)] hover:text-[var(--ink)]"
             >
               <Search className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden md:inline">Search</span>
-              <span className="hidden lg:inline-flex rl-kbd !min-w-0 !h-[18px] !text-[9.5px]">⌘K</span>
+              <span className="hidden lg:inline-flex rl-kbd !min-w-0 !h-[20px] !px-1.5 !text-[9.5px]">Ctrl K</span>
             </button>
             <button
               type="button"

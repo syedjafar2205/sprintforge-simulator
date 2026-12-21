@@ -237,13 +237,19 @@ function SidebarNavLinks({
         href={item.href}
         onClick={() => onNavigate(item.href)}
         aria-current={isActive ? "page" : undefined}
-        className={`group flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[13px] leading-tight transition-colors duration-150 no-underline ${
+        className={`group relative flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-[13px] leading-tight transition-colors duration-150 no-underline ${
           isActive
-            ? "bg-white text-[#1B1B4B] font-bold shadow-xs"
-            : "text-white/85 font-medium hover:bg-white/[0.09] hover:text-white"
+            ? "bg-white/[0.12] text-white font-semibold ring-1 ring-white/15"
+            : "text-white/80 font-medium hover:bg-white/[0.07] hover:text-white"
         }`}
       >
-        <span className="min-w-0 flex-1 flex items-center gap-2.5">
+        {isActive && (
+          <span
+            aria-hidden="true"
+            className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-[#818CF8]"
+          />
+        )}
+        <span className="min-w-0 flex-1 flex items-center gap-2.5 pl-0.5">
           {isPending ? (
             <span className="inline-flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] bg-[#eef2ff]">
               <Loader2 className="h-4 w-4 shrink-0 animate-spin text-[#4F46E5]" />
@@ -264,9 +270,7 @@ function SidebarNavLinks({
         {item.locked && (
           <Lock
             aria-label="Pro feature"
-            className={`h-3 w-3 shrink-0 ${
-              isActive ? "text-[#1B1B4B]/60" : "text-white/45"
-            }`}
+            className="h-3 w-3 shrink-0 text-white/60"
           />
         )}
       </Link>
@@ -319,8 +323,10 @@ function SidebarNavLinks({
         href="/home"
         onClick={() => onNavigate("/home")}
         aria-current={isHomeActive ? "page" : undefined}
-        className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] leading-tight no-underline transition-colors duration-150 bg-white text-[#1B1B4B] font-bold shadow-xs hover:bg-[#F8FAFC] ${
-          isHomeActive ? "ring-2 ring-[#818CF8]/80" : ""
+        className={`flex items-center gap-2.5 rounded-lg border px-2.5 py-2 text-[13px] leading-tight no-underline transition-colors duration-150 text-white font-bold ${
+          isHomeActive
+            ? "bg-white/[0.12] border-white/35 ring-1 ring-[#818CF8]/50"
+            : "bg-transparent border-white/20 hover:bg-white/[0.08] hover:border-white/35"
         }`}
       >
         {isHomePending ? (

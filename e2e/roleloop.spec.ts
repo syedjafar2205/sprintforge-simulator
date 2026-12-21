@@ -315,10 +315,10 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.goto("/workspace");
   await page.waitForURL(/\/workspace/);
 
-  // Simplified Workspace & clean sidebar without Lobby or view toggle
+  // Simplified Workspace & clean sidebar without Lobby, Active Project, or view toggle
   await expect(page.locator("body")).toContainText("Simple Task");
   await expect(page.locator("body")).toContainText("Task Explanation");
-  await expect(page.locator("aside")).toContainText("Project 1 · Week 1");
+  await expect(page.locator("aside")).not.toContainText("Active Project");
   await expect(page.locator("aside")).not.toContainText("Lobby");
   await expect(page.locator("aside")).not.toContainText("Full Company View");
   await expect(page.locator("aside")).not.toContainText("Simple View");

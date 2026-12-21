@@ -6,15 +6,30 @@ import {
   ArrowRight,
   BookOpen,
   Briefcase,
+  ClipboardCheck,
+  Clock,
+  Code2,
   Layers,
   Loader2,
   Lock,
+  Mic,
   Puzzle,
   Sparkles,
+  Terminal,
+  Trophy,
+  X,
 } from "lucide-react";
 import { getUserPlanStatus } from "../../domain/plans";
 import type { User } from "../../domain/types";
 import { TOTAL_VISUAL_LESSONS } from "../../domain/visual-syllabus/catalog";
+import {
+  formatRelativeResumeTime,
+  readRecentLearning,
+  RECENT_LEARNING_UPDATED_EVENT,
+  removeRecentLearningItem,
+  type RecentLearningItem,
+  type RecentLearningKind,
+} from "../../lib/recent-learning";
 import { RoleLoopIsoIcon, type IsoIconName } from "../roleloop/RoleLoopIsoIcon";
 import { dispatchOpenAiKeyModal } from "../roleloop/PersonalAiKeyModal";
 import { useScreenTransition } from "../roleloop/ScreenLoader";
@@ -46,6 +61,9 @@ const CATEGORY_META: Array<{
   accentText: string;
   accentBg: string;
   accentBorder: string;
+  activeClass: string;
+  inactiveHoverClass: string;
+  cardHoverBorder: string;
 }> = [
   {
     id: "all",
@@ -54,6 +72,9 @@ const CATEGORY_META: Array<{
     accentText: "text-[#4F46E5] dark:text-[#A5B4FC]",
     accentBg: "bg-[#4F46E5]/10",
     accentBorder: "border-[#4F46E5]/35",
+    activeClass: "bg-[#1B1B4B] border-[#1B1B4B] text-white dark:bg-[#4F46E5] dark:border-[#4F46E5] shadow-sm",
+    inactiveHoverClass: "hover:border-[#4F46E5]/45 hover:text-[var(--ink)]",
+    cardHoverBorder: "hover:border-[#4F46E5]/55",
   },
   {
     id: "learn",
@@ -62,8 +83,11 @@ const CATEGORY_META: Array<{
     tagline: "Visual Concepts",
     icon: BookOpen,
     accentText: "text-sky-700 dark:text-sky-300",
-    accentBg: "bg-sky-500/10",
+    accentBg: "bg-sky-500/12",
     accentBorder: "border-sky-500/35",
+    activeClass: "bg-sky-700 border-sky-700 text-white dark:bg-sky-600 dark:border-sky-600 shadow-sm",
+    inactiveHoverClass: "hover:border-sky-500/50 hover:bg-sky-500/[0.06] hover:text-sky-800 dark:hover:text-sky-200",
+    cardHoverBorder: "hover:border-sky-500/60",
   },
   {
     id: "ai_suite",
@@ -72,8 +96,11 @@ const CATEGORY_META: Array<{
     tagline: "Build With AI",
     icon: Sparkles,
     accentText: "text-violet-700 dark:text-violet-300",
-    accentBg: "bg-violet-500/10",
+    accentBg: "bg-violet-500/12",
     accentBorder: "border-violet-500/35",
+    activeClass: "bg-violet-600 border-violet-600 text-white dark:bg-violet-500 dark:border-violet-500 shadow-sm",
+    inactiveHoverClass: "hover:border-violet-500/50 hover:bg-violet-500/[0.06] hover:text-violet-800 dark:hover:text-violet-200",
+    cardHoverBorder: "hover:border-violet-500/60",
   },
   {
     id: "practice",
@@ -82,8 +109,11 @@ const CATEGORY_META: Array<{
     tagline: "Ship Real Work",
     icon: Puzzle,
     accentText: "text-emerald-700 dark:text-emerald-300",
-    accentBg: "bg-emerald-500/10",
+    accentBg: "bg-emerald-500/12",
     accentBorder: "border-emerald-500/35",
+    activeClass: "bg-emerald-700 border-emerald-700 text-white dark:bg-emerald-600 dark:border-emerald-600 shadow-sm",
+    inactiveHoverClass: "hover:border-emerald-500/50 hover:bg-emerald-500/[0.06] hover:text-emerald-800 dark:hover:text-emerald-200",
+    cardHoverBorder: "hover:border-emerald-500/60",
   },
   {
     id: "hired",
@@ -92,10 +122,82 @@ const CATEGORY_META: Array<{
     tagline: "Prove & Apply",
     icon: Briefcase,
     accentText: "text-amber-700 dark:text-amber-300",
-    accentBg: "bg-amber-500/10",
+    accentBg: "bg-amber-500/12",
     accentBorder: "border-amber-500/35",
+    activeClass: "bg-amber-700 border-amber-700 text-white dark:bg-amber-600 dark:border-amber-600 shadow-sm",
+    inactiveHoverClass: "hover:border-amber-500/50 hover:bg-amber-500/[0.06] hover:text-amber-800 dark:hover:text-amber-200",
+    cardHoverBorder: "hover:border-amber-500/60",
   },
 ];
+
+const RECENT_KIND_STYLE: Record<
+  RecentLearningKind,
+  {
+    icon: React.ElementType;
+    label: string;
+    barClass: string;
+    badgeClass: string;
+    dotClass: string;
+    hoverBorder: string;
+  }
+> = {
+  visual_track: {
+    icon: BookOpen,
+    label: "Learn",
+    barClass: "bg-sky-500",
+    badgeClass: "bg-sky-500/12 text-sky-700 dark:text-sky-300",
+    dotClass: "bg-sky-500",
+    hoverBorder: "hover:border-sky-500/55",
+  },
+  ai_academy: {
+    icon: Sparkles,
+    label: "AI Suite",
+    barClass: "bg-violet-500",
+    badgeClass: "bg-violet-500/12 text-violet-700 dark:text-violet-300",
+    dotClass: "bg-violet-500",
+    hoverBorder: "hover:border-violet-500/55",
+  },
+  workspace_project: {
+    icon: Code2,
+    label: "Practice",
+    barClass: "bg-emerald-500",
+    badgeClass: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+    dotClass: "bg-emerald-500",
+    hoverBorder: "hover:border-emerald-500/55",
+  },
+  bug_drill: {
+    icon: Terminal,
+    label: "Debug",
+    barClass: "bg-emerald-500",
+    badgeClass: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+    dotClass: "bg-emerald-500",
+    hoverBorder: "hover:border-emerald-500/55",
+  },
+  coding_arena: {
+    icon: Trophy,
+    label: "Arena",
+    barClass: "bg-emerald-500",
+    badgeClass: "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+    dotClass: "bg-emerald-500",
+    hoverBorder: "hover:border-emerald-500/55",
+  },
+  qualifier: {
+    icon: ClipboardCheck,
+    label: "Get Hired",
+    barClass: "bg-amber-500",
+    badgeClass: "bg-amber-500/12 text-amber-700 dark:text-amber-300",
+    dotClass: "bg-amber-500",
+    hoverBorder: "hover:border-amber-500/55",
+  },
+  interviews: {
+    icon: Mic,
+    label: "Interview",
+    barClass: "bg-amber-500",
+    badgeClass: "bg-amber-500/12 text-amber-700 dark:text-amber-300",
+    dotClass: "bg-amber-500",
+    hoverBorder: "hover:border-amber-500/55",
+  },
+};
 
 function MiniVisualBars({
   bars,
@@ -129,6 +231,7 @@ export function InteractiveHomeHub() {
   const [user, setUser] = useState<User | null>(null);
   const [category, setCategory] = useState<HubCategory>("all");
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [recentItems, setRecentItems] = useState<RecentLearningItem[]>([]);
 
   useEffect(() => {
     const loadUser = () => {
@@ -138,12 +241,16 @@ export function InteractiveHomeHub() {
       } catch {
         setUser(null);
       }
+      setRecentItems(readRecentLearning());
     };
+    const loadRecent = () => setRecentItems(readRecentLearning());
     loadUser();
     window.addEventListener(SESSION_AUTH_EVENT, loadUser);
+    window.addEventListener(RECENT_LEARNING_UPDATED_EVENT, loadRecent);
     window.addEventListener("storage", loadUser);
     return () => {
       window.removeEventListener(SESSION_AUTH_EVENT, loadUser);
+      window.removeEventListener(RECENT_LEARNING_UPDATED_EVENT, loadRecent);
       window.removeEventListener("storage", loadUser);
     };
   }, []);
@@ -353,66 +460,174 @@ export function InteractiveHomeHub() {
     window.setTimeout(() => setPendingId(null), 1100);
   }
 
+  function handleRemoveRecent(id: string) {
+    setRecentItems(removeRecentLearningItem(id));
+  }
+
   return (
-    <div className="mx-auto w-full max-w-[1320px] px-3 sm:px-5 lg:px-6 py-4 sm:py-6 space-y-5 min-w-0">
+    <div className="mx-auto w-full max-w-[1320px] px-3 sm:px-5 lg:px-6 pb-4 sm:pb-6 pt-1 sm:pt-2 space-y-4 min-w-0">
       <h1 className="sr-only">RoleLoop Home Shortcuts</h1>
 
-      {/* Visual Shortcuts Grid with Category Tabs */}
-      <section aria-label="Quick launch visual shortcuts" className="space-y-3 min-w-0">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-            {CATEGORY_META.map((cat) => {
-              const Icon = cat.icon;
-              const active = category === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setCategory(cat.id)}
-                  aria-pressed={active}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.97] ${
-                    active
-                      ? "bg-[#1B1B4B] border-[#1B1B4B] text-white dark:bg-[#4F46E5] dark:border-[#4F46E5]"
-                      : "bg-[var(--surface)] border-[var(--line-mid)] text-[var(--ink-2)] hover:border-[#4F46E5]/40 hover:text-[var(--ink)]"
+      {/* Sticky Category Filter Bar */}
+      <div
+        role="region"
+        aria-label="Filter home shortcuts"
+        className="sticky top-[calc(56px+env(safe-area-inset-top,0px))] z-20 -mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 py-2.5 bg-[var(--paper)]/92 backdrop-blur-md border-b border-[var(--line-soft)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 min-w-0"
+      >
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 min-w-0">
+          {CATEGORY_META.map((cat) => {
+            const Icon = cat.icon;
+            const active = category === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setCategory(cat.id)}
+                aria-pressed={active}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.97] motion-reduce:transition-none ${
+                  active
+                    ? cat.activeClass
+                    : `bg-[var(--surface)] border-[var(--line-mid)] text-[var(--ink-2)] ${cat.inactiveHoverClass}`
+                }`}
+              >
+                <Icon
+                  className={`h-4 w-4 shrink-0 ${
+                    active ? "text-white" : cat.accentText
                   }`}
+                />
+                <span>{cat.label}</span>
+                {cat.stepNum && (
+                  <span
+                    className={`font-mono text-[10px] font-bold tabular-nums ${
+                      active ? "text-white/85" : "text-[var(--ink-3)]"
+                    }`}
+                  >
+                    {cat.stepNum}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <span className="font-mono text-[11px] font-bold text-[var(--ink-3)] tabular-nums shrink-0">
+          {filteredShortcuts.length} shortcut{filteredShortcuts.length === 1 ? "" : "s"}
+        </span>
+      </div>
+
+      {/* Interactive Recent Activity — shown ONLY when student has real activity */}
+      {recentItems.length > 0 && (
+        <section
+          aria-label="Recent activity"
+          className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 sm:p-4 space-y-3 shadow-[var(--sh-sm)] min-w-0"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="inline-flex h-2 w-2 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+              <h2 className="text-[12.5px] font-extrabold uppercase tracking-wider text-[var(--ink)] truncate">
+                Recent Activity
+              </h2>
+              <span className="rounded-full bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[var(--ink-2)] tabular-nums shrink-0">
+                {recentItems.length}
+              </span>
+            </div>
+            <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--ink-3)] shrink-0">
+              <Clock className="h-3.5 w-3.5" />
+              Pick up right where you stopped
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2.5">
+            {recentItems.map((item) => {
+              const style = RECENT_KIND_STYLE[item.kind] ?? RECENT_KIND_STYLE.visual_track;
+              const KindIcon = style.icon;
+              const isPending = pendingId === `recent-${item.id}`;
+              return (
+                <div
+                  key={item.id}
+                  className={`group relative flex flex-col justify-between gap-2.5 rounded-xl border border-[var(--line-mid)] bg-[var(--paper)] p-3 transition-[border-color,box-shadow,transform] duration-150 ease-out hover:shadow-[var(--sh-sm)] active:scale-[0.985] motion-reduce:transition-none min-w-0 ${style.hoverBorder}`}
                 >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  <span>{cat.label}</span>
-                  {cat.stepNum && (
-                    <span
-                      className={`font-mono text-[9.5px] opacity-80 tabular-nums ${
-                        active ? "text-indigo-200" : "text-[var(--ink-3)]"
-                      }`}
-                    >
-                      {cat.stepNum}
-                    </span>
-                  )}
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveRecent(item.id)}
+                    aria-label={`Remove ${item.title} from recent activity`}
+                    title="Dismiss"
+                    className="absolute top-2 right-2 z-10 inline-flex h-6 w-6 items-center justify-center rounded-md text-[var(--ink-3)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)] cursor-pointer transition-colors"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+
+                  <Link
+                    href={item.href}
+                    onClick={() => handleNavigate(`recent-${item.id}`)}
+                    className="flex flex-col gap-2 no-underline min-w-0 pr-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-lg"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg shrink-0 ${style.badgeClass}`}
+                      >
+                        {isPending ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                          <KindIcon className="h-4 w-4" />
+                        )}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-[12px] font-extrabold text-[var(--ink)] truncate">
+                          {item.title}
+                        </p>
+                        <p className="text-[10.5px] font-semibold text-[var(--ink-3)] truncate">
+                          {formatRelativeResumeTime(item.updatedAt)} · {item.progressLabel}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <div className="h-1.5 w-full rounded-full bg-[var(--surface-2)] overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none ${style.barClass}`}
+                          style={{ width: `${Math.max(item.percent > 0 ? 6 : 0, item.percent)}%` }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between text-[10.5px]">
+                        <span className="inline-flex items-center gap-1 font-bold text-[var(--ink-2)]">
+                          <span className={`h-1.5 w-1.5 rounded-full ${style.dotClass}`} aria-hidden="true" />
+                          {style.label}
+                        </span>
+                        <span className="font-mono font-extrabold text-[var(--ink)] tabular-nums">
+                          {item.percent}%
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                </div>
               );
             })}
           </div>
-          <span className="font-mono text-[11px] font-bold text-[var(--ink-3)] tabular-nums shrink-0">
-            {filteredShortcuts.length} shortcut{filteredShortcuts.length === 1 ? "" : "s"}
-          </span>
-        </div>
+        </section>
+      )}
 
+      {/* Visual Shortcuts Grid */}
+      <section aria-label="Quick launch visual shortcuts" className="space-y-3 min-w-0">
         <div className="grid grid-cols-1 min-[440px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           {filteredShortcuts.map((item) => {
             const isPending = pendingId === item.id;
+            const catStyle = CATEGORY_META.find((c) => c.id === item.category);
             return (
               <Link
                 key={item.id}
                 href={item.href}
                 onClick={() => handleNavigate(item.id)}
-                className="group relative flex flex-col justify-between gap-3 rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 no-underline shadow-[var(--sh-sm)] hover:border-[#4F46E5]/55 hover:shadow-[var(--sh)] transition-[border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.985] min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+                className={`group relative flex flex-col justify-between gap-3 rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 no-underline shadow-[var(--sh-sm)] hover:shadow-[var(--sh)] transition-[border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.985] motion-reduce:transition-none min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                  catStyle?.cardHoverBorder ?? "hover:border-[#4F46E5]/55"
+                }`}
               >
                 <div className="flex items-start justify-between gap-2.5">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] shrink-0 transition-transform duration-150 ease-out group-hover:scale-105">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="inline-flex h-[52px] w-[52px] items-center justify-center rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] shrink-0 transition-transform duration-150 ease-out group-hover:scale-105 motion-reduce:transition-none">
                       {isPending ? (
-                        <Loader2 className="h-5 w-5 animate-spin text-[#4F46E5]" />
+                        <Loader2 className="h-6 w-6 animate-spin text-[#4F46E5]" />
                       ) : (
-                        <RoleLoopIsoIcon name={item.isoIcon} size={28} />
+                        <RoleLoopIsoIcon name={item.isoIcon} size={36} />
                       )}
                     </span>
                     <div className="min-w-0">
@@ -441,7 +656,7 @@ export function InteractiveHomeHub() {
                         className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider shrink-0 ${
                           item.proOnly
                             ? "bg-[var(--paper-2)] text-[var(--ink-2)] border border-[var(--line-mid)]"
-                            : "bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC]"
+                            : `${catStyle?.accentBg ?? "bg-[#4F46E5]/10"} ${catStyle?.accentText ?? "text-[#4F46E5] dark:text-[#A5B4FC]"}`
                         }`}
                       >
                         {item.proOnly && <Lock className="h-2.5 w-2.5" />}
@@ -449,7 +664,11 @@ export function InteractiveHomeHub() {
                       </span>
                     )}
                   </div>
-                  <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] group-hover:translate-x-0.5 transition-transform duration-150">
+                  <span
+                    className={`inline-flex items-center gap-1 text-[11px] font-extrabold group-hover:translate-x-0.5 transition-transform duration-150 motion-reduce:transition-none ${
+                      catStyle?.accentText ?? "text-[#4F46E5] dark:text-[#A5B4FC]"
+                    }`}
+                  >
                     Open
                     <ArrowRight className="h-3.5 w-3.5" />
                   </span>

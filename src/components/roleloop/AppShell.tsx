@@ -26,7 +26,6 @@ import {
 } from "@/lib/pwa-install-state";
 import { RoleLoopBrand } from "./RoleLoopLogo";
 import { RoleLoopIsoIcon, type IsoIconName } from "./RoleLoopIsoIcon";
-import { ProjectProductLogo } from "./ProjectProductLogo";
 import { useScreenTransition } from "./ScreenLoader";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
 import { useDialogFocusTrap } from "./useDialogFocusTrap";
@@ -66,16 +65,6 @@ const DataPrivacyModal = dynamic(
 const AUTH_CACHE_TTL_MS = 45_000;
 const NOTIFS_CACHE_TTL_MS = 45_000;
 let authVerifyCache: { ts: number; user: User | null } | null = null;
-
-function getMainProjectName(raw: string): string {
-  const strippedPrefix = raw.replace(/^Project\s+\d+\/\d+\s*[·\-]\s*/i, "").trim();
-  const afterSquad =
-    /\bSquad\b/i.test(strippedPrefix) && strippedPrefix.includes("·")
-      ? strippedPrefix.split("·").slice(1).join("·").trim()
-      : strippedPrefix;
-  const mainName = afterSquad.split(/\s*(?::|—)\s*/)[0]?.trim();
-  return mainName || strippedPrefix || raw;
-}
 
 let appShellMountedOnce = false;
 
@@ -287,11 +276,65 @@ function SidebarNavLinks({
     label: string;
     icon: React.ElementType;
     links: NavItem[];
+    wrapperClass: string;
+    headerClass: string;
+    iconClass: string;
+    pillClass: string;
+    dotClass: string;
+    chevronClass: string;
   }> = [
-    { label: "AI Suite", icon: Sparkles, links: createLinks },
-    { label: "Learn", icon: BookOpen, links: learnLinks },
-    { label: "Practice", icon: Puzzle, links: practiceLinks },
-    { label: "Get Hired", icon: Briefcase, links: hiredLinks },
+    {
+      label: "AI Suite",
+      icon: Sparkles,
+      links: createLinks,
+      wrapperClass:
+        "border-violet-400/35 border-l-[3px] border-l-violet-400 bg-violet-500/[0.11]",
+      headerClass:
+        "bg-violet-500/[0.18] hover:bg-violet-500/[0.28] border-violet-300/25",
+      iconClass: "text-violet-300",
+      pillClass: "bg-violet-400/25 text-violet-100 border border-violet-300/25",
+      dotClass: "bg-violet-300",
+      chevronClass: "text-violet-200/90",
+    },
+    {
+      label: "Learn",
+      icon: BookOpen,
+      links: learnLinks,
+      wrapperClass:
+        "border-sky-400/35 border-l-[3px] border-l-sky-400 bg-sky-500/[0.11]",
+      headerClass:
+        "bg-sky-500/[0.18] hover:bg-sky-500/[0.28] border-sky-300/25",
+      iconClass: "text-sky-300",
+      pillClass: "bg-sky-400/25 text-sky-100 border border-sky-300/25",
+      dotClass: "bg-sky-300",
+      chevronClass: "text-sky-200/90",
+    },
+    {
+      label: "Practice",
+      icon: Puzzle,
+      links: practiceLinks,
+      wrapperClass:
+        "border-emerald-400/35 border-l-[3px] border-l-emerald-400 bg-emerald-500/[0.11]",
+      headerClass:
+        "bg-emerald-500/[0.18] hover:bg-emerald-500/[0.28] border-emerald-300/25",
+      iconClass: "text-emerald-300",
+      pillClass: "bg-emerald-400/25 text-emerald-100 border border-emerald-300/25",
+      dotClass: "bg-emerald-300",
+      chevronClass: "text-emerald-200/90",
+    },
+    {
+      label: "Get Hired",
+      icon: Briefcase,
+      links: hiredLinks,
+      wrapperClass:
+        "border-amber-400/35 border-l-[3px] border-l-amber-400 bg-amber-500/[0.11]",
+      headerClass:
+        "bg-amber-500/[0.18] hover:bg-amber-500/[0.28] border-amber-300/25",
+      iconClass: "text-amber-300",
+      pillClass: "bg-amber-400/25 text-amber-100 border border-amber-300/25",
+      dotClass: "bg-amber-300",
+      chevronClass: "text-amber-200/90",
+    },
   ];
 
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
@@ -379,35 +422,37 @@ function SidebarNavLinks({
         return (
           <div
             key={grp.label}
-            className="rounded-[9px] border border-white/12 bg-white/[0.04] p-1.5 space-y-0.5"
+            className={`rounded-[9px] border p-1.5 space-y-0.5 transition-colors duration-150 ${grp.wrapperClass}`}
           >
             <button
               type="button"
               onClick={() => toggleGroup(grp.label)}
               aria-expanded={!isCollapsed}
               aria-label={`${isCollapsed ? "Show" : "Hide"} ${grp.label} section`}
-              className="w-full px-2 py-1 flex items-center justify-between gap-1.5 rounded-[6px] bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 shrink-0 cursor-pointer transition-colors"
+              className={`w-full px-2 py-1.5 flex items-center justify-between gap-1.5 rounded-[6px] border shrink-0 cursor-pointer transition-[background-color,border-color,transform] duration-150 ease-out active:scale-[0.985] ${grp.headerClass}`}
             >
               <span className="flex items-center gap-1.5 min-w-0">
-                <GroupIcon className="h-3 w-3 text-[#A5B4FC] shrink-0" />
-                <span className="text-[10px] font-extrabold text-white/95 tracking-wide uppercase">
+                <GroupIcon className={`h-3.5 w-3.5 shrink-0 ${grp.iconClass}`} />
+                <span className="text-[10.5px] font-extrabold text-white tracking-wide uppercase truncate">
                   {grp.label}
                 </span>
                 {isCollapsed && hasActiveLink && (
                   <span
-                    className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0"
+                    className={`h-1.5 w-1.5 rounded-full shrink-0 ${grp.dotClass}`}
                     aria-hidden="true"
                   />
                 )}
               </span>
               <span className="flex items-center gap-1 shrink-0">
                 {isCollapsed && (
-                  <span className="rounded bg-white/12 px-1 py-0.5 font-mono text-[9px] font-bold text-indigo-200 leading-none tabular-nums">
+                  <span
+                    className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-extrabold leading-none tabular-nums ${grp.pillClass}`}
+                  >
                     {grp.links.length}
                   </span>
                 )}
                 <ChevronDown
-                  className={`h-3.5 w-3.5 text-white/80 transition-transform duration-200 ${
+                  className={`h-3.5 w-3.5 transition-transform duration-200 ease-out motion-reduce:transition-none ${grp.chevronClass} ${
                     isCollapsed ? "-rotate-90" : "rotate-0"
                   }`}
                 />
@@ -1189,52 +1234,6 @@ export function AppShell({
 
       <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-2 min-h-0">
         <div className="flex flex-col gap-1.5">
-          {(() => {
-            const rawTitle = getMainProjectName(groupName);
-            const cleanTitle = rawTitle
-              .replace(/\(\d+\/\d+\)/g, "")
-              .split("·")
-              .map((p) => p.trim())
-              .filter((p, i, arr) => p && arr.indexOf(p) === i)
-              .join(" · ");
-            return (
-              <Link
-                href="/workspace"
-                onClick={() => setMobileOpen(false)}
-                className="block shrink-0 rounded-[9px] border border-[#818CF8]/35 bg-gradient-to-br from-[#4F46E5]/30 via-white/[0.07] to-transparent px-2.5 py-1.5 space-y-0.5 hover:border-[#A5B4FC]/60 transition-colors no-underline group"
-              >
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="inline-flex items-center gap-1 font-mono text-[9px] font-extrabold uppercase tracking-wider text-[#C7D2FE]">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                    Active Project
-                  </span>
-                  <span className="rounded bg-white/12 px-1.5 py-0.5 font-mono text-[9px] font-bold text-white/90 whitespace-nowrap">
-                    {phaseNumber === 1 && sprintNumber === 1
-                      ? "Project 1 · Week 1"
-                      : `Project ${phaseNumber} · Week ${sprintNumber}`}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-1.5">
-                  <span className="flex items-center gap-1.5 min-w-0">
-                    <ProjectProductLogo
-                      projectNumber={phaseNumber}
-                      name={cleanTitle || "ShopFast Commerce"}
-                      size="xs"
-                      showMonogram={false}
-                    />
-                    <p
-                      className="text-[12.5px] font-extrabold leading-tight truncate text-white"
-                      title={groupName}
-                    >
-                      {cleanTitle || "ShopFast Commerce"}
-                    </p>
-                  </span>
-                  <ChevronRight className="h-3.5 w-3.5 text-white/60 group-hover:text-white shrink-0 transition-transform group-hover:translate-x-0.5" />
-                </div>
-              </Link>
-            );
-          })()}
-
           <ContinueLearningShelf
             variant="compact"
             onNavigate={(href) => {
@@ -1309,12 +1308,12 @@ export function AppShell({
                         : "text-emerald-300"
                 }`}
               />
-              <span className="truncate">AI Key</span>
+              <span className="whitespace-nowrap">AI Key</span>
             </span>
             <span
-              className={`shrink-0 rounded px-1 py-0.5 font-mono text-[8.5px] font-extrabold uppercase tracking-wider ${
+              className={`shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] font-extrabold uppercase tracking-tight tabular-nums ${
                 !aiKeyMeta.configured
-                  ? "bg-white/12 text-white/80"
+                  ? "bg-white/12 text-white/85"
                   : aiKeyMeta.keys?.[0]?.quota?.status === "cooldown"
                     ? "bg-rose-400/20 text-rose-200 border border-rose-300/35"
                     : aiKeyMeta.keys?.[0]?.quota?.status === "low"
@@ -1329,7 +1328,7 @@ export function AppShell({
                     ? "0%"
                     : aiKeyMeta.keys[0].quota.status === "low"
                       ? `Low ${aiKeyMeta.keys[0].quota.remainingPct}%`
-                      : `On · ${aiKeyMeta.keys[0].quota.remainingPct}%`
+                      : `${aiKeyMeta.keys[0].quota.remainingPct}%`
                   : "On"}
             </span>
           </button>

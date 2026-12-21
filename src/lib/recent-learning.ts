@@ -200,6 +200,23 @@ export function recordRecentLearning(
   return next;
 }
 
+export function removeRecentLearningItem(
+  id: string,
+  scope?: string
+): RecentLearningItem[] {
+  if (typeof window === "undefined") return [];
+  const key = resolveStorageKey(scope);
+  const next = readRecentLearning(scope).filter((item) => item.id !== id);
+  try {
+    window.localStorage.setItem(key, JSON.stringify(next));
+    window.dispatchEvent(new Event(RECENT_LEARNING_UPDATED_EVENT));
+  } catch {
+    // ignore storage errors
+  }
+  scheduleRecentLearningServerSync(next);
+  return next;
+}
+
 export function formatRelativeResumeTime(timestamp: number, now = Date.now()): string {
   const diffSec = Math.max(0, Math.floor((now - timestamp) / 1000));
   if (diffSec < 60) return "Just now";

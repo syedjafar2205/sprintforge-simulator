@@ -1775,7 +1775,7 @@ export function AppShell({
         {networkState !== "online" && (
           <div
             aria-live="polite"
-            className={`print:hidden px-3 py-1.5 text-center text-[11.5px] font-bold pt-[max(0.375rem,env(safe-area-inset-top,0px))] ${
+            className={`max-lg:fixed max-lg:top-[calc(56px+env(safe-area-inset-top,0px))] max-lg:left-0 max-lg:right-0 max-lg:z-[45] print:hidden px-3 py-1.5 text-center text-[11.5px] font-bold lg:pt-[max(0.375rem,env(safe-area-inset-top,0px))] ${
               networkState === "offline"
                 ? "bg-amber-500 text-[#111]"
                 : "bg-emerald-600 text-white"
@@ -1786,9 +1786,9 @@ export function AppShell({
               : "Back online"}
           </div>
         )}
-        {/* Minimal Sticky Header (56px fixed height, solid surface, GPU-locked — zero mobile scroll shake) */}
+        {/* Native fixed header on mobile (<lg) matching the rock-solid bottom tab bar; sticky on desktop (lg+) */}
         <header
-          className={`rl-sticky-stable sticky top-0 ${notifOpen || accountMenuOpen ? "z-[130]" : "z-40"} print:hidden flex flex-nowrap items-center justify-between gap-2 border-b border-[var(--line-soft)] bg-[var(--surface)] px-3 sm:px-6 h-[calc(56px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)]`}
+          className={`fixed top-0 left-0 right-0 lg:sticky lg:top-0 lg:left-auto lg:right-auto ${notifOpen || accountMenuOpen ? "z-[130]" : "z-40"} print:hidden flex flex-nowrap items-center justify-between gap-2 border-b border-[var(--line-soft)] bg-[var(--surface)] px-3 sm:px-6 h-[calc(56px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)]`}
         >
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
@@ -2108,12 +2108,12 @@ export function AppShell({
         <main
           id="main-content"
           key={pathname}
-          className={`flex-1 w-full mx-auto min-w-0 overflow-x-clip ${
+          className={`flex-1 w-full mx-auto min-w-0 ${
             pathname.startsWith("/ai-studio")
-              ? "flex flex-col max-w-none p-0"
+              ? "flex flex-col max-w-none p-0 max-lg:pt-[calc(56px+env(safe-area-inset-top,0px))]"
               : pathname.startsWith("/workflows")
-                ? "flex flex-col max-w-[1480px] p-2 sm:p-2.5 lg:py-2 lg:px-3 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-2"
-                : "max-w-[1480px] p-3 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:p-5 sm:pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:p-6 lg:pb-20"
+                ? "flex flex-col max-w-[1480px] p-2 sm:p-2.5 lg:py-2 lg:px-3 max-lg:pt-[calc(56px+env(safe-area-inset-top,0px)+0.5rem)] pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-2"
+                : "max-w-[1480px] p-3 max-lg:pt-[calc(56px+env(safe-area-inset-top,0px)+0.75rem)] pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:p-5 sm:max-lg:pt-[calc(56px+env(safe-area-inset-top,0px)+1.25rem)] sm:pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:p-6 lg:pb-20"
           }`}
         >
           {children}

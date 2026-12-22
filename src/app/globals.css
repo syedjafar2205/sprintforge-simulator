@@ -152,11 +152,10 @@ button,
   display: none;
 }
 
-/* Lock sticky headers & mobile toolbars onto a dedicated compositor layer to prevent scroll shake */
+/* Keep sticky bars flush with solid opaque surface (avoid transform: translate3d on sticky elements,
+   which causes vertical jitter/desync during momentum scrolling on iOS Safari / Chrome WebKit) */
 .rl-sticky-stable {
-  transform: translate3d(0, 0, 0);
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
+  will-change: auto;
 }
 
 @media (pointer: coarse) {

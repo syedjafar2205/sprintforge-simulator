@@ -1127,8 +1127,8 @@ function StrictRoleDailyWorkspaceContent() {
               </div>
             )}
 
-            {/* Minimal Sticky Single-Line Header: Active Project Logo, Role & Applicable Stack */}
-            <div className="rl-sticky-stable sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3 sm:px-3.5 py-2 sm:py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2 text-xs">
+            {/* Edge-to-edge Sticky Context Strip (solid outer surface so scrolled cards never peek behind corners) */}
+            <div className="sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 py-2 bg-[var(--surface)] border-b border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <ProjectProductLogo
                   projectNumber={progress.projectNumber}
@@ -1137,7 +1137,7 @@ function StrictRoleDailyWorkspaceContent() {
                   size="xs"
                   showMonogram={false}
                 />
-                <Mark color="surface">
+                <Mark color="surface" className="max-w-[240px] sm:max-w-none truncate">
                   Project {progress.projectNumber} · {projectTrack.name}
                 </Mark>
                 <Mark color={needsProjectSelection || needsRoleSelection ? "surface" : roleDef.color}>

@@ -308,8 +308,8 @@ export function FresherInterviewHub() {
 
   return (
     <div className="space-y-4">
-      {/* Sleek Sticky Single-Row Studio Top Bar (Desktop + Mobile) */}
-      <div className="rl-sticky-stable sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3 sm:px-3.5 py-2 sm:py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2 sm:gap-2.5">
+      {/* Edge-to-edge Sticky Single-Row Studio Top Bar */}
+      <div className="sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 py-2 bg-[var(--surface)] border-b border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2 sm:gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
           <h1 className="headline text-base sm:text-lg text-[var(--ink)] flex items-center gap-2 truncate">
             <Briefcase className="h-4 w-4 text-[var(--accent)] shrink-0" />

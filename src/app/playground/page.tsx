@@ -889,10 +889,10 @@ export default function ZeroInstallPlaygroundPage() {
           <SystemDesignSimPanel />
         ) : (
         <>
-        {/* Sticky Language Selection Bar ONLY (Desktop + Mobile, solid surface, zero scroll shake) */}
+        {/* Edge-to-edge Sticky Language Selection Bar ONLY (Desktop + Mobile, solid surface) */}
         <div
           data-tour="pg-controls"
-          className="rl-sticky-stable sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 py-2 bg-[var(--surface)] border-b border-[var(--line-soft)] shadow-[var(--sh-sm)]"
+          className="sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 py-2 bg-[var(--surface)] border-b border-[var(--line-soft)]"
         >
           <div className="flex items-center gap-2 min-w-0">
             <h1 className="sr-only">Browser Code Playground</h1>

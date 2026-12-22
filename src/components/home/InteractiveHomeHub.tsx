@@ -16,6 +16,7 @@ import { TOTAL_VISUAL_LESSONS } from "../../domain/visual-syllabus/catalog";
 import {
   formatRelativeResumeTime,
   hasRealLearningProgress,
+  mergeAndStoreServerRecentLearning,
   readRecentLearning,
   RECENT_LEARNING_UPDATED_EVENT,
   removeRecentLearningItem,
@@ -114,14 +115,41 @@ export function InteractiveHomeHub() {
       setRecentItems(readRecentLearning().filter(hasRealLearningProgress));
     };
     const loadRecent = () => setRecentItems(readRecentLearning().filter(hasRealLearningProgress));
+    const syncFromServer = () => {
+      try {
+        if (!window.localStorage.getItem("roleloop_user")) return;
+      } catch {
+        return;
+      }
+      void fetch("/api/tools/state", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data: { workspace?: { recentLearning?: unknown[] } } | null) => {
+          if (Array.isArray(data?.workspace?.recentLearning)) {
+            const merged = mergeAndStoreServerRecentLearning(data.workspace.recentLearning);
+            setRecentItems(merged.filter(hasRealLearningProgress));
+          }
+        })
+        .catch(() => {
+          // keep local state if offline
+        });
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        loadRecent();
+        syncFromServer();
+      }
+    };
     loadUser();
+    syncFromServer();
     window.addEventListener(SESSION_AUTH_EVENT, loadUser);
     window.addEventListener(RECENT_LEARNING_UPDATED_EVENT, loadRecent);
     window.addEventListener("storage", loadUser);
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener(SESSION_AUTH_EVENT, loadUser);
       window.removeEventListener(RECENT_LEARNING_UPDATED_EVENT, loadRecent);
       window.removeEventListener("storage", loadUser);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 

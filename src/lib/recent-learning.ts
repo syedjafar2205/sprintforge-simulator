@@ -153,7 +153,7 @@ function scheduleRecentLearningServerSync(items: RecentLearningItem[]): void {
   } catch {
     return;
   }
-  const sig = items.map((i) => `${i.id}:${i.percent}:${i.title}`).join("|");
+  const sig = items.map((i) => `${i.id}:${i.percent}:${i.title}:${Math.floor(i.updatedAt / 1000)}`).join("|");
   if (sig === lastSyncedSignature) return;
   if (syncTimer) clearTimeout(syncTimer);
   syncTimer = setTimeout(() => {

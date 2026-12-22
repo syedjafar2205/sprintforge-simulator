@@ -20,6 +20,7 @@ import {
   Network,
   Sparkles,
 } from "lucide-react";
+import { clampRealPercent, recordRecentLearning } from "../../lib/recent-learning";
 import { AI_ACADEMY_FREE_LESSON_IDS } from "../../domain/ai-academy-curriculum";
 import {
   AI_ATLAS_CATEGORIES,
@@ -166,10 +167,40 @@ export function AiAcademyView({
         return;
       }
       postedDoneRef.current.add(lessonId);
-      onSaveMasteredTopicIds(Array.from(new Set([...masteredTopicIds, lessonId])));
+      const nextIds = Array.from(new Set([...masteredTopicIds, lessonId]));
+      onSaveMasteredTopicIds(nextIds);
+      const catLessons = activeCategory.modules.flatMap((m) => m.lessons);
+      const doneInCat = catLessons.filter((l) => nextIds.includes(l.id)).length;
+      if (doneInCat >= 1 && catLessons.length > 0) {
+        recordRecentLearning({
+          id: `academy:${categoryId}`,
+          kind: "ai_academy",
+          title: `${activeCategory.shortLabel} · ${activeLesson.title}`,
+          subtitle: `Module ${activeModule.moduleNumber} · ${activeModule.title}`,
+          href: `/ai-academy?cat=${encodeURIComponent(categoryId)}`,
+          percent: clampRealPercent(doneInCat, catLessons.length),
+          progressLabel: `${doneInCat}/${catLessons.length} lessons`,
+        });
+      }
     },
-    [masteredSet, masteredTopicIds, onSaveMasteredTopicIds]
+    [activeCategory, activeLesson.title, activeModule.moduleNumber, activeModule.title, categoryId, masteredSet, masteredTopicIds, onSaveMasteredTopicIds]
   );
+
+  useEffect(() => {
+    const catLessons = activeCategory.modules.flatMap((m) => m.lessons);
+    if (catLessons.length === 0) return;
+    const doneInCat = catLessons.filter((l) => masteredSet.has(l.id)).length;
+    if (doneInCat < 1) return;
+    recordRecentLearning({
+      id: `academy:${categoryId}`,
+      kind: "ai_academy",
+      title: `${activeCategory.shortLabel} · ${activeLesson.title}`,
+      subtitle: `Module ${activeModule.moduleNumber} · ${activeModule.title}`,
+      href: `/ai-academy?cat=${encodeURIComponent(categoryId)}`,
+      percent: clampRealPercent(doneInCat, catLessons.length),
+      progressLabel: `${doneInCat}/${catLessons.length} lessons`,
+    });
+  }, [activeCategory, activeLesson.title, activeModule.moduleNumber, activeModule.title, categoryId, masteredSet]);
 
   const aiProjects = useMemo(
     () =>

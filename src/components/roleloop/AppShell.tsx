@@ -386,13 +386,13 @@ function SidebarNavLinks({
           data-nav-key="/home"
           onClick={() => onNavigate("/home")}
           aria-current={pathname === "/home" ? "page" : undefined}
-          className="group flex h-8 items-center gap-2 rounded-md px-3 text-[13px] leading-tight no-underline focus-visible:outline-2 focus-visible:outline-white/70 focus-visible:outline-offset-[-2px]"
+          className="group flex h-8 items-center gap-2 rounded-md px-3 text-[15px] leading-tight no-underline focus-visible:outline-2 focus-visible:outline-white/70 focus-visible:outline-offset-[-2px]"
         >
           <span
             className={`flex min-w-0 items-center gap-2 transition-[transform,color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
               isHomeSelected
-                ? "translate-x-[13px] font-medium text-white"
-                : "font-normal text-white/70 group-hover:text-white"
+                ? "translate-x-[13px] font-bold tracking-[-0.01em] text-[#c7d2fe]"
+                : "font-bold tracking-[-0.01em] text-[#a5b4fc] group-hover:text-[#c7d2fe]"
             }`}
           >
             <span className="relative min-w-0 truncate">

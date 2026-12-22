@@ -261,7 +261,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.getByLabel(/College \/ University Name/i).fill("VIT Vellore");
   await page.getByRole("button", { name: /^2026$/i }).click();
   await page.getByRole("button", { name: /^Start Learning$/i }).click();
-  await page.waitForURL(/\/learn/);
+  await page.waitForURL(/\/home/);
   await page.goto("/workspace");
   await page.waitForURL(/\/workspace/);
 
@@ -910,7 +910,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /^2026$/i }).click();
   await page.getByRole("button", { name: /^Start Learning$/i }).click();
 
-  await page.waitForURL(/\/learn/);
+  await page.waitForURL(/\/home/);
   await page.goto("/workspace");
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("header")).toContainText("Step 1 · Select Project");
@@ -1107,7 +1107,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByLabel("Full Name").fill("Neha Sharma");
   await page.getByLabel(/College \/ University Name/i).fill("SRM Institute");
   await page.getByRole("button", { name: /^Start Learning$/i }).click();
-  await page.waitForURL(/\/learn/);
+  await page.waitForURL(/\/home/);
   await expect(page.locator("body")).not.toContainText(/Shared Wi-Fi Limit Reached on This IP|Free Limit Exceeded/i);
   await expect(page.locator("aside")).toContainText(/Starter|Pro/i);
   await page.locator("header").getByRole("button", { name: /Account menu/i }).click();

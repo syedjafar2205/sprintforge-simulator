@@ -313,7 +313,7 @@ describe("Rolling 14-Slot Daily Rooms, Role-Affinity Quick Match, AI Drop-In & 3
       skillLevel: "zero",
       careerTrack: "fullstack_backend",
     });
-    expect(onboarded.redirectTo).toBe("/workspace");
+    expect(onboarded.redirectTo).toBe("/home");
     expect(onboarded.user.roleSelected).toBe(false);
     expect(onboarded.user.projectSelected).toBe(false);
 

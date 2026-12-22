@@ -136,10 +136,7 @@ export async function POST(request: Request) {
       );
       await flushPendingPgWrites();
       const planClaim = getStudentSessionPlanClaim(updatedUser);
-      const targetRedirect =
-        updatedUser.projectSelected === false || updatedUser.roleSelected === false
-          ? "/"
-          : "/workspace";
+      const targetRedirect = "/home";
       const res = NextResponse.json(
         {
           ok: true,

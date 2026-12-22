@@ -81,5 +81,5 @@ test("Keyboard accessibility, screen-reader labels & X-Request-Id health check",
   const startBtn = page.getByRole("button", { name: /^Start Learning$/i });
   await startBtn.focus();
   await page.keyboard.press("Enter");
-  await page.waitForURL(/\/learn/);
+  await page.waitForURL(/\/home/);
 });

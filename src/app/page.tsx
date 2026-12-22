@@ -286,7 +286,7 @@ function HomePageContent() {
     const loadLabel =
       targetRoute === "/onboarding"
         ? "Preparing your RoleLoop setup..."
-        : "Opening My Role Workspace...";
+        : "Opening Home...";
     setGateState("auth-handoff", false, loadLabel);
     triggerScreenLoad(loadLabel);
     if (rememberEmail) {

@@ -330,7 +330,7 @@ export function InteractiveHomeHub() {
   );
 
   const upNext = recentItems[0] ?? null;
-  const secondaryRecent = recentItems.slice(1, 5);
+  const secondaryRecent = recentItems.slice(1, 3);
   const firstName = (user?.name || "").trim().split(/\s+/)[0] || "";
 
   function handleNavigate(id: string) {

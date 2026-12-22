@@ -67,7 +67,7 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
   await page.getByLabel(/College \/ University Name/i).fill("NIT Calicut");
   await page.getByRole("button", { name: /^2026$/i }).click();
   await page.getByRole("button", { name: /^Start Learning$/i }).click();
-  await page.waitForURL(/\/learn/);
+  await page.waitForURL(/\/home/);
 
   // Upgrade to Pro via Admin Console so Pro-gated screens render in full
   const adminCtx = await browser.newContext();

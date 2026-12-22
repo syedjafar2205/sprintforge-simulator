@@ -3,7 +3,7 @@
 import React, { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, Download, FolderKanban, GraduationCap, HelpCircle, Home, KeyRound, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, Search, ShieldCheck, Sparkles, Terminal, Trophy, User as UserIcon, Users, Workflow, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import { TOTAL_VISUAL_LESSONS, VISUAL_TRACK_CATALOG } from "../../domain/visual-syllabus/catalog";
@@ -25,7 +25,8 @@ import {
 import { RoleLoopBrand } from "./RoleLoopLogo";
 import type { IsoIconName } from "./RoleLoopIsoIcon";
 import { AppIconTile, type AppIconName } from "./AppIconTile";
-import { OPEN_SMART_SEARCH_EVENT, SmartSearchPalette } from "./SmartSearchPalette";
+import { OPEN_SMART_SEARCH_EVENT } from "./SmartSearchPalette";
+import { filterRoleLoopCatalog, type SearchCatalogItem } from "@/lib/smart-search";
 import { useScreenTransition } from "./ScreenLoader";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
 import { useDialogFocusTrap } from "./useDialogFocusTrap";
@@ -132,14 +133,62 @@ function rowCentre(list: HTMLElement, key: string | null): number | null {
   return row.getBoundingClientRect().top - list.getBoundingClientRect().top + row.offsetHeight / 2;
 }
 
+function getCatalogPathScore(
+  query: string,
+  item: NavItem,
+  catalogItems: SearchCatalogItem[],
+  negatedTokens: string[],
+  terms: string[]
+): number {
+  const labelLower = item.label.toLowerCase();
+  const qLower = query.trim().toLowerCase();
+  const baseHref = item.href.split("?")[0];
+
+  if (negatedTokens.some((tok) => labelLower.includes(tok))) {
+    return -1;
+  }
+
+  let score = 0;
+  if (labelLower === qLower) score += 20;
+  else if (labelLower.startsWith(qLower)) score += 14;
+  else if (labelLower.includes(qLower)) score += 10;
+
+  const catalogIdx = catalogItems.findIndex(
+    (c) =>
+      c.href === item.href ||
+      (c.href.split("?")[0] === baseHref &&
+        !c.href.includes("?track=") &&
+        !c.href.includes("?tool="))
+  );
+  if (catalogIdx !== -1) {
+    score += Math.max(2, 12 - catalogIdx);
+  }
+
+  if (score === 0 && terms.length > 0) {
+    if (terms.every((t) => labelLower.includes(t))) {
+      score += 5;
+    }
+  }
+
+  return score;
+}
+
 function SidebarNavLinks({
   navItems,
   pendingHref,
   onNavigate,
+  searchQuery = "",
+  onClearSearch,
+  isProLocked = false,
+  onFirstMatchChange,
 }: {
   navItems: NavItem[];
   pendingHref?: string | null;
   onNavigate: (href: string) => void;
+  searchQuery?: string;
+  onClearSearch?: () => void;
+  isProLocked?: boolean;
+  onFirstMatchChange?: (href: string | null) => void;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -363,7 +412,144 @@ function SidebarNavLinks({
 
   const isHomeSelected = activeKey === "/home";
   const isHomePending = pendingHref === "/home";
-  const showGroupDot = dotPos.visible && !isHomeSelected;
+  const trimmedQuery = searchQuery.trim();
+  const isFiltering = trimmedQuery.length > 0;
+
+  const filterResult = isFiltering ? filterRoleLoopCatalog(trimmedQuery) : null;
+  const negatedTokens =
+    filterResult?.parsed.chips
+      .filter((c) => c.negated)
+      .map((c) => c.value.toLowerCase()) ?? [];
+  const queryTerms = filterResult?.parsed.terms ?? [];
+  const catalogMatches = filterResult?.items ?? [];
+
+  const homeMatchScore = isFiltering
+    ? getCatalogPathScore(
+        trimmedQuery,
+        {
+          href: "/home",
+          label: "Home",
+          icon: Home,
+          color: "indigo",
+          section: "HOME",
+        },
+        catalogMatches,
+        negatedTokens,
+        queryTerms
+      )
+    : 1;
+
+  const filteredGroups = isFiltering
+    ? groups
+        .map((grp) => ({
+          ...grp,
+          links: grp.links
+            .map((item) => ({
+              item,
+              score: getCatalogPathScore(
+                trimmedQuery,
+                item,
+                catalogMatches,
+                negatedTokens,
+                queryTerms
+              ),
+            }))
+            .filter((entry) => entry.score > 0)
+            .sort((a, b) => b.score - a.score)
+            .map((entry) => entry.item),
+        }))
+        .filter((grp) => grp.links.length > 0)
+    : groups;
+
+  const pricingItem = navItems.find((item) => item.href === "/pricing");
+  const showPricingMatch =
+    isFiltering && pricingItem
+      ? getCatalogPathScore(
+          trimmedQuery,
+          pricingItem,
+          catalogMatches,
+          negatedTokens,
+          queryTerms
+        ) > 0
+      : false;
+
+  const qWordBoundary = isFiltering
+    ? new RegExp(`\\b${trimmedQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i")
+    : null;
+
+  const extraSubMatches = isFiltering
+    ? catalogMatches
+        .filter((c) => {
+          if (c.group !== "Visual Tracks" && c.group !== "Work Tools") return false;
+          const lower = trimmedQuery.toLowerCase();
+          const titleHit =
+            c.title.toLowerCase().includes(lower) ||
+            (qWordBoundary ? qWordBoundary.test(c.title) : false);
+          const exactKeyword = c.keywords.some((k) => k.toLowerCase() === lower);
+          return titleHit || exactKeyword;
+        })
+        .slice(0, 3)
+        .map((c) => {
+          const isFreeSql = c.id === "tr-sql";
+          const locked = isProLocked && !isFreeSql;
+          return {
+            ...c,
+            resolvedHref: locked ? "/pricing?upgrade=pro" : c.href,
+            locked,
+          };
+        })
+    : [];
+
+  const showHomeInResults = !isFiltering || homeMatchScore > 0;
+  const firstMatchHref = isFiltering
+    ? (() => {
+        const candidates: Array<{ href: string; score: number }> = [];
+        if (homeMatchScore > 0) {
+          candidates.push({ href: "/home", score: homeMatchScore });
+        }
+        for (const grp of groups) {
+          for (const item of grp.links) {
+            const score = getCatalogPathScore(
+              trimmedQuery,
+              item,
+              catalogMatches,
+              negatedTokens,
+              queryTerms
+            );
+            if (score > 0) candidates.push({ href: item.href, score });
+          }
+        }
+        if (showPricingMatch && pricingItem) {
+          candidates.push({
+            href: pricingItem.href,
+            score: getCatalogPathScore(
+              trimmedQuery,
+              pricingItem,
+              catalogMatches,
+              negatedTokens,
+              queryTerms
+            ),
+          });
+        }
+        for (const sub of extraSubMatches) {
+          candidates.push({ href: sub.resolvedHref, score: 6 });
+        }
+        candidates.sort((a, b) => b.score - a.score);
+        return candidates[0]?.href ?? null;
+      })()
+    : null;
+
+  useEffect(() => {
+    onFirstMatchChange?.(firstMatchHref);
+  }, [firstMatchHref, onFirstMatchChange]);
+
+  const totalMatches =
+    (showHomeInResults ? 1 : 0) +
+    filteredGroups.reduce((sum, g) => sum + g.links.length, 0) +
+    (showPricingMatch ? 1 : 0) +
+    extraSubMatches.length;
+
+  const showGroupDot = dotPos.visible && !isHomeSelected && !isFiltering;
 
   return (
     <div ref={listRef} className="relative flex flex-col pb-4">
@@ -383,48 +569,50 @@ function SidebarNavLinks({
         }}
       />
 
-      <div role="group" aria-label="Overview" className="flex flex-col">
-        <Link
-          href="/home"
-          data-nav-key="/home"
-          onClick={() => onNavigate("/home")}
-          aria-current={pathname === "/home" ? "page" : undefined}
-          className={`group flex h-9 items-center gap-2.5 rounded-full px-3 text-[15px] font-bold tracking-[-0.01em] leading-tight no-underline transition-[background-color,border-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-2 focus-visible:outline-white/70 focus-visible:outline-offset-[-2px] ${
-            isHomeSelected
-              ? "border border-white/[0.18] bg-white/[0.11] text-[#e0e7ff] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_4px_14px_-6px_rgba(0,0,0,0.45)] backdrop-blur-md"
-              : "border border-transparent bg-transparent text-[#a5b4fc] hover:bg-white/[0.05] hover:text-[#c7d2fe]"
-          }`}
-        >
-          {isHomePending ? (
-            <Loader2
-              aria-hidden="true"
-              className="h-[16px] w-[16px] shrink-0 animate-spin text-[#c7d2fe]"
-            />
-          ) : (
-            <Home
-              aria-hidden="true"
-              className={`h-[16px] w-[16px] shrink-0 ${
-                isHomeSelected ? "text-[#a5b4fc]" : "text-[#818cf8] group-hover:text-[#a5b4fc]"
-              }`}
-            />
-          )}
-          <span className="relative min-w-0 truncate">
-            Home
-            {isHomeSelected && flash > 0 && (
-              <span
-                key={flash}
+      {showHomeInResults && (
+        <div role="group" aria-label="Overview" className="flex flex-col">
+          <Link
+            href="/home"
+            data-nav-key="/home"
+            onClick={() => onNavigate("/home")}
+            aria-current={pathname === "/home" ? "page" : undefined}
+            className={`group flex h-9 items-center gap-2.5 rounded-full px-3 text-[15px] font-bold tracking-[-0.01em] leading-tight no-underline transition-[background-color,border-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-2 focus-visible:outline-white/70 focus-visible:outline-offset-[-2px] ${
+              isHomeSelected
+                ? "border border-white/[0.18] bg-white/[0.11] text-[#e0e7ff] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_4px_14px_-6px_rgba(0,0,0,0.45)] backdrop-blur-md"
+                : "border border-transparent bg-transparent text-[#a5b4fc] hover:bg-white/[0.05] hover:text-[#c7d2fe]"
+            }`}
+          >
+            {isHomePending ? (
+              <Loader2
                 aria-hidden="true"
-                className="nav-flash pointer-events-none absolute inset-0 truncate"
-                style={{ color: HOME_TONE }}
-              >
-                Home
-              </span>
+                className="h-[16px] w-[16px] shrink-0 animate-spin text-[#c7d2fe]"
+              />
+            ) : (
+              <Home
+                aria-hidden="true"
+                className={`h-[16px] w-[16px] shrink-0 ${
+                  isHomeSelected ? "text-[#a5b4fc]" : "text-[#818cf8] group-hover:text-[#a5b4fc]"
+                }`}
+              />
             )}
-          </span>
-        </Link>
-      </div>
+            <span className="relative min-w-0 truncate">
+              Home
+              {isHomeSelected && flash > 0 && (
+                <span
+                  key={flash}
+                  aria-hidden="true"
+                  className="nav-flash pointer-events-none absolute inset-0 truncate"
+                  style={{ color: HOME_TONE }}
+                >
+                  Home
+                </span>
+              )}
+            </span>
+          </Link>
+        </div>
+      )}
 
-      {groups.map((grp) => {
+      {filteredGroups.map((grp, grpIdx) => {
         if (grp.links.length === 0) return null;
         const GroupIcon = grp.Icon;
         return (
@@ -432,7 +620,7 @@ function SidebarNavLinks({
             key={grp.label}
             role="group"
             aria-label={grp.label}
-            className="mt-5 flex flex-col"
+            className={`${!showHomeInResults && grpIdx === 0 ? "mt-1" : "mt-5"} flex flex-col`}
           >
             <div className="mb-1 flex h-8 items-center gap-2.5 px-3 text-[15px] font-bold tracking-[-0.01em] text-white">
               <GroupIcon
@@ -448,6 +636,66 @@ function SidebarNavLinks({
           </div>
         );
       })}
+
+      {isFiltering && showPricingMatch && pricingItem && (
+        <div role="group" aria-label="Account" className="mt-5 flex flex-col">
+          <div className="mb-1 flex h-8 items-center gap-2.5 px-3 text-[15px] font-bold tracking-[-0.01em] text-white">
+            <Sparkles aria-hidden="true" className="h-[16px] w-[16px] shrink-0 text-[#fbbf24]" />
+            <span className="truncate">Billing</span>
+          </div>
+          <div className="relative ml-[19.5px] flex flex-col gap-0.5 border-l border-white/[0.10] pl-3">
+            {renderLink(pricingItem, "#fbbf24")}
+          </div>
+        </div>
+      )}
+
+      {isFiltering && extraSubMatches.length > 0 && (
+        <div role="group" aria-label="Matching topics and tools" className="mt-5 flex flex-col">
+          <div className="mb-1 flex h-8 items-center gap-2.5 px-3 text-[13px] font-bold tracking-[-0.01em] text-white/80">
+            <Search aria-hidden="true" className="h-[14px] w-[14px] shrink-0 text-[#818cf8]" />
+            <span className="truncate">Topics &amp; Tools</span>
+          </div>
+          <div className="relative ml-[19.5px] flex flex-col gap-0.5 border-l border-white/[0.10] pl-3">
+            {extraSubMatches.map((sub) => (
+              <Link
+                key={sub.id}
+                href={sub.resolvedHref}
+                onClick={() => onNavigate(sub.resolvedHref)}
+                className="group relative -ml-[11px] flex h-[34px] items-center justify-between gap-2 rounded-full border border-transparent bg-transparent pl-[24px] pr-3 text-[13px] font-normal leading-tight text-white/75 no-underline transition-[background-color,color] duration-150 hover:bg-white/[0.06] hover:text-white focus-visible:outline-2 focus-visible:outline-white/70 focus-visible:outline-offset-[-2px]"
+              >
+                <span className="min-w-0 truncate">{sub.title}</span>
+                {sub.locked ? (
+                  <Lock aria-label="Pro feature" className="h-3 w-3 shrink-0 text-white/45" />
+                ) : sub.badge ? (
+                  <span className="shrink-0 rounded-full bg-white/10 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-white/75">
+                    {sub.badge}
+                  </span>
+                ) : null}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {isFiltering && totalMatches === 0 && (
+        <div className="mx-1 mt-4 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-4 text-center">
+          <p className="text-[12.5px] font-semibold text-white/80">
+            No menu items match &ldquo;{trimmedQuery}&rdquo;
+          </p>
+          <p className="mt-1 text-[11px] text-white/50">
+            Try sql, java, ai studio, jira, or resume
+          </p>
+          {onClearSearch && (
+            <button
+              type="button"
+              onClick={onClearSearch}
+              className="mt-3 inline-flex h-8 items-center rounded-full border border-white/15 bg-white/10 px-3 text-[11.5px] font-semibold text-white hover:bg-white/15 cursor-pointer"
+            >
+              Clear search
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -487,6 +735,7 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const pathname = usePathname();
+  const router = useRouter();
   const { triggerScreenLoad } = useScreenTransition();
   const [savedUser, setSavedUser] = useState<User | null>(() =>
     readCachedUserAfterHydration()
@@ -544,17 +793,42 @@ export function AppShell({
   const [helpModalOpen, setHelpModalOpen] = useState(false);
   const [aiKeyModalOpen, setAiKeyModalOpen] = useState(false);
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
-  const [smartSearchOpen, setSmartSearchOpen] = useState(false);
+  const [sidebarSearchQuery, setSidebarSearchQuery] = useState("");
+  const [focusSearchPending, setFocusSearchPending] = useState(false);
+  const desktopSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const mobileSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const firstSearchMatchRef = useRef<string | null>(null);
   const sidebarScrollRef = useRef<HTMLDivElement | null>(null);
 
+  const openAndFocusSidebarSearch = () => {
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setMobileOpen(true);
+    } else {
+      setSidebarHidden(false);
+    }
+    setFocusSearchPending(true);
+  };
+
   useEffect(() => {
-    const onOpen = () => setSmartSearchOpen(true);
+    if (!focusSearchPending) return;
+    const raf = window.requestAnimationFrame(() => {
+      const isMobile = window.innerWidth < 1024;
+      const target = isMobile ? mobileSearchInputRef.current : desktopSearchInputRef.current;
+      if (target) {
+        target.focus();
+        target.select();
+      }
+      setFocusSearchPending(false);
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [focusSearchPending, mobileOpen, sidebarHidden]);
+
+  useEffect(() => {
+    const onOpen = () => openAndFocusSidebarSearch();
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        // Defer to VisualStudioShell's own Ctrl+K handler only if on /learn with search open?
-        // Actually global Smart Search should work across the app!
         e.preventDefault();
-        setSmartSearchOpen((v) => !v);
+        openAndFocusSidebarSearch();
         return;
       }
       const target = e.target as HTMLElement | null;
@@ -570,7 +844,7 @@ export function AppShell({
         !target?.isContentEditable
       ) {
         e.preventDefault();
-        setSmartSearchOpen(true);
+        openAndFocusSidebarSearch();
       }
     };
     window.addEventListener(OPEN_SMART_SEARCH_EVENT, onOpen);
@@ -1260,7 +1534,27 @@ export function AppShell({
     },
   ];
 
-  const sidebarContent = (
+  const handleSidebarNavigate = (href: string) => {
+    setMobileOpen(false);
+    setSidebarSearchQuery("");
+    try {
+      window.sessionStorage.setItem("roleloop_has_navigated", "1");
+    } catch {
+      // ignore storage errors
+    }
+    const targetPath = href.split("?")[0];
+    if (targetPath !== pathname) {
+      setPendingNavHref(href);
+      setNavigating(true);
+      triggerScreenLoad();
+      setTimeout(() => {
+        setNavigating(false);
+        setPendingNavHref(null);
+      }, 900);
+    }
+  };
+
+  const renderSidebarContent = (isMobileDrawer: boolean) => (
     <div className="flex h-full flex-col bg-[var(--sidebar-bg)] text-white">
       <div className="h-[60px] px-4 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
         <Link href="/home" className="flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
@@ -1278,7 +1572,7 @@ export function AppShell({
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="inline-flex lg:hidden items-center justify-center h-9 w-9 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+          className="inline-flex lg:hidden items-center justify-center h-10 w-10 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
           aria-label="Close navigation"
           title="Close navigation"
         >
@@ -1286,27 +1580,56 @@ export function AppShell({
         </button>
       </div>
 
-      {/* Floating Sidebar Smart Search trigger pill (Ctrl K) */}
+      {/* Inline Sidebar Menu Search (filters the menu directly — no popup modal) */}
       <div className="px-3 pt-3 shrink-0">
-        <button
-          type="button"
-          onClick={() => {
-            setMobileOpen(false);
-            setSmartSearchOpen(true);
-          }}
-          aria-label="Open smart search"
-          className="flex h-9 w-full items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3 text-[12.5px] font-medium text-white/75 transition-colors duration-150 hover:bg-white/[0.14] hover:text-white cursor-pointer"
-        >
-          <Search className="h-3.5 w-3.5 shrink-0 text-white/70" />
-          <span className="flex-1 text-left truncate">Search</span>
-          <span className="inline-flex items-center gap-1 rounded-md bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white/85 whitespace-nowrap leading-normal">
-            Ctrl K
-          </span>
-        </button>
+        <div className="flex h-11 lg:h-9 w-full items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3 transition-colors duration-150 focus-within:border-[#818cf8]/75 focus-within:bg-white/[0.13] focus-within:ring-2 focus-within:ring-[#818cf8]/25">
+          <Search className="h-3.5 w-3.5 shrink-0 text-white/70" aria-hidden="true" />
+          <input
+            ref={isMobileDrawer ? mobileSearchInputRef : desktopSearchInputRef}
+            type="search"
+            value={sidebarSearchQuery}
+            onChange={(e) => setSidebarSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setSidebarSearchQuery("");
+                e.currentTarget.blur();
+              } else if (e.key === "Enter" && firstSearchMatchRef.current) {
+                e.preventDefault();
+                const targetHref = firstSearchMatchRef.current;
+                handleSidebarNavigate(targetHref);
+                router.push(targetHref);
+              }
+            }}
+            placeholder="Search menu..."
+            aria-label="Search menu"
+            autoComplete="off"
+            spellCheck={false}
+            className="min-w-0 flex-1 bg-transparent text-[13px] font-medium text-white placeholder:text-white/55 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+          />
+          {sidebarSearchQuery ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSidebarSearchQuery("");
+                const el = isMobileDrawer ? mobileSearchInputRef.current : desktopSearchInputRef.current;
+                el?.focus();
+              }}
+              aria-label="Clear search"
+              className="inline-flex h-7 w-7 lg:h-5 lg:w-5 shrink-0 items-center justify-center rounded-full bg-white/15 text-white/85 hover:bg-white/25 hover:text-white cursor-pointer"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          ) : (
+            <span className="hidden lg:inline-flex items-center gap-1 rounded-md bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white/85 whitespace-nowrap leading-normal shrink-0">
+              Ctrl K
+            </span>
+          )}
+        </div>
       </div>
 
       <div
-        ref={sidebarScrollRef}
+        ref={isMobileDrawer ? undefined : sidebarScrollRef}
         className="rl-sidebar-scroll scroll-fade-y flex-1 overflow-y-auto overscroll-contain px-2.5 py-3.5 min-h-0"
       >
         <nav
@@ -1318,24 +1641,17 @@ export function AppShell({
             <SidebarNavLinks
               navItems={navItems}
               pendingHref={pendingNavHref}
-              onNavigate={(href) => {
-                setMobileOpen(false);
-                try {
-                  window.sessionStorage.setItem("roleloop_has_navigated", "1");
-                } catch {
-                  // ignore storage errors
-                }
-                const targetPath = href.split("?")[0];
-                if (targetPath !== pathname) {
-                  setPendingNavHref(href);
-                  setNavigating(true);
-                  triggerScreenLoad();
-                  setTimeout(() => {
-                    setNavigating(false);
-                    setPendingNavHref(null);
-                  }, 900);
-                }
+              searchQuery={sidebarSearchQuery}
+              isProLocked={isProLocked}
+              onClearSearch={() => {
+                setSidebarSearchQuery("");
+                const el = isMobileDrawer ? mobileSearchInputRef.current : desktopSearchInputRef.current;
+                el?.focus();
               }}
+              onFirstMatchChange={(href) => {
+                firstSearchMatchRef.current = href;
+              }}
+              onNavigate={handleSidebarNavigate}
             />
           </Suspense>
         </nav>
@@ -1376,7 +1692,7 @@ export function AppShell({
           style={{ width: "calc(var(--sidebar-width) + 10px)" }}
         >
           <div className="sticky top-2.5 h-[calc(100dvh-20px)] overflow-hidden rounded-2xl border border-white/15 bg-[var(--sidebar-bg)] shadow-[0_14px_38px_-14px_rgba(14,16,48,0.58)]">
-            {sidebarContent}
+            {renderSidebarContent(false)}
           </div>
         </aside>
       )}
@@ -1389,7 +1705,7 @@ export function AppShell({
             onClick={() => setMobileOpen(false)}
           />
           <aside className="rl-drawer-enter relative z-10 w-[min(308px,86vw)] h-dvh overscroll-contain border-r border-white/10 bg-[var(--sidebar-bg)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] shadow-2xl">
-            {sidebarContent}
+            {renderSidebarContent(true)}
           </aside>
         </div>
       )}
@@ -1484,9 +1800,9 @@ export function AppShell({
             {headerRight}
             <button
               type="button"
-              onClick={() => setSmartSearchOpen(true)}
-              aria-label="Smart Search"
-              title="Smart Search (Ctrl K)"
+              onClick={openAndFocusSidebarSearch}
+              aria-label="Search menu"
+              title="Search menu (Ctrl K)"
               className={`${sidebarHidden ? "inline-flex" : "inline-flex lg:hidden"} btn press !h-11 !w-11 !p-0 sm:!h-9 sm:!w-auto sm:!px-2.5 items-center justify-center gap-1.5 !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/45 text-xs font-semibold text-[var(--ink-2)] hover:text-[var(--ink)]`}
             >
               <Search className="h-3.5 w-3.5 shrink-0" />
@@ -2010,10 +2326,6 @@ export function AppShell({
       <DataPrivacyModal
         open={privacyModalOpen}
         onClose={() => setPrivacyModalOpen(false)}
-      />
-      <SmartSearchPalette
-        open={smartSearchOpen}
-        onClose={() => setSmartSearchOpen(false)}
       />
     </div>
   );

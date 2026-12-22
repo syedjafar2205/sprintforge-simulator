@@ -5396,7 +5396,7 @@ export function completeStudentOnboarding(
     persistSingleUser(user);
     persistSingleStudentProgress(user.id);
     persistStateIfLocal(state);
-    return { user, redirectTo: "/workspace" };
+    return { user, redirectTo: "/home" };
   }
 
   const openInst = ensureOpenCohortInstitution(state);

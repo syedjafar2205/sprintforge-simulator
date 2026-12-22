@@ -684,7 +684,7 @@ export function QualifierClient({
             </header>
 
             {/* Sticky Filter Pills + Strict OA Mode Switch (Desktop + Mobile) */}
-            <div className="sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 py-2 bg-[var(--paper)]">
+            <div className="rl-sticky-stable sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 py-2 bg-[var(--paper)]">
               <div className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] px-3 sm:px-4 py-2 sm:py-2.5 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
                 <div
                   className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 -mx-1 px-1 pb-0.5"

@@ -68,12 +68,7 @@ export function RoleLoopWordmark({
       : variant === "light"
         ? "text-[#141628]"
         : "text-[var(--ink)]";
-  const loopClass =
-    variant === "dark"
-      ? "text-[#7da2ff]"
-      : variant === "light"
-        ? "text-[#2645e8]"
-        : "text-[#2645e8] dark:text-[#7da2ff]";
+  const loopClass = "text-[#4c70ff]";
 
   return (
     <span

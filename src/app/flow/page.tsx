@@ -188,7 +188,7 @@ export default function SprintDeliveryFlowPage() {
     >
       <div className="space-y-4">
         {/* Connected 3-Step Journey + Compact Sticky Top Switch Bar */}
-        <div className="sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 sm:px-4 py-2 sm:py-2.5 shadow-[var(--sh-sm)] space-y-2">
+        <div className="rl-sticky-stable sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 sm:px-4 py-2 sm:py-2.5 shadow-[var(--sh-sm)] space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-2 min-w-0">
               <div className="flex items-center gap-2 text-sm sm:text-base font-extrabold text-[var(--ink)]">

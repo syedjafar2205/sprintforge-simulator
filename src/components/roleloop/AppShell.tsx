@@ -1786,9 +1786,9 @@ export function AppShell({
               : "Back online"}
           </div>
         )}
-        {/* Minimal Sticky Header (56px, max 3–4 items: nav/back + breadcrumb | Notifications + AI Key + Account menu) */}
+        {/* Minimal Sticky Header (56px fixed height, solid surface, GPU-locked — zero mobile scroll shake) */}
         <header
-          className={`sticky top-0 ${notifOpen || accountMenuOpen ? "z-[130]" : "z-40"} print:hidden flex flex-nowrap items-center justify-between gap-2 border-b border-[var(--line-soft)] bg-[var(--surface)]/95 backdrop-blur-md px-3 sm:px-6 min-h-[calc(56px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)]`}
+          className={`rl-sticky-stable sticky top-0 ${notifOpen || accountMenuOpen ? "z-[130]" : "z-40"} print:hidden flex flex-nowrap items-center justify-between gap-2 border-b border-[var(--line-soft)] bg-[var(--surface)] px-3 sm:px-6 h-[calc(56px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)]`}
         >
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <button

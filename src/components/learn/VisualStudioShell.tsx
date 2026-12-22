@@ -1021,7 +1021,7 @@ export function VisualStudioShell({
         {/* Sleek Top Track Icon Bar + Explore Topics */}
         <div
           data-tour="learn-selectors"
-          className="sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)] flex flex-col gap-2"
+          className="rl-sticky-stable sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)] flex flex-col gap-2"
         >
           <div className="flex items-center justify-between gap-2 min-w-0">
             <div

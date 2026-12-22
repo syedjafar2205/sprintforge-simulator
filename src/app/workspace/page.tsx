@@ -1128,7 +1128,7 @@ function StrictRoleDailyWorkspaceContent() {
             )}
 
             {/* Minimal Sticky Single-Line Header: Active Project Logo, Role & Applicable Stack */}
-            <div className="sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3 sm:px-3.5 py-2 sm:py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="rl-sticky-stable sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3 sm:px-3.5 py-2 sm:py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <ProjectProductLogo
                   projectNumber={progress.projectNumber}

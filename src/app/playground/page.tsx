@@ -889,10 +889,10 @@ export default function ZeroInstallPlaygroundPage() {
           <SystemDesignSimPanel />
         ) : (
         <>
-        {/* Ultra-Clean Screenshot-1 Top Language Icon Strip + Quick Starters (Zero Stacked Cards) */}
+        {/* Sticky Language Selection Bar ONLY (Desktop + Mobile, solid surface, zero scroll shake) */}
         <div
           data-tour="pg-controls"
-          className="md:sticky md:top-[64px] z-30 rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-md px-3.5 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shadow-[var(--sh-sm)]"
+          className="rl-sticky-stable sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 py-2 bg-[var(--surface)] border-b border-[var(--line-soft)] shadow-[var(--sh-sm)]"
         >
           <div className="flex items-center gap-2 min-w-0">
             <h1 className="sr-only">Browser Code Playground</h1>
@@ -918,35 +918,36 @@ export default function ZeroInstallPlaygroundPage() {
               ]}
             />
           </div>
+        </div>
 
-          <div
-            data-tour="pg-starters"
-            className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 pb-0.5 md:pb-0"
-          >
-            {getFiveLineStarters(lang).map((item) => (
-              <button
-                key={item.title}
-                type="button"
-                onClick={() => {
-                  updateCode(item.code);
-                  setOutput(null);
-                }}
-                className="shrink-0 h-8 px-2.5 rounded-[8px] border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[var(--accent)] text-[11px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] transition-colors cursor-pointer whitespace-nowrap"
-              >
-                {item.title}
-              </button>
-            ))}
-            <Link
-              href="/challenges"
-              className="shrink-0 h-8 px-2.5 rounded-[8px] border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--accent)] inline-flex items-center text-[11px] font-extrabold text-[var(--accent)] no-underline whitespace-nowrap"
+        {/* Quick Starters Row (scrolls naturally so phones keep full room for the editor) */}
+        <div
+          data-tour="pg-starters"
+          className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 pb-0.5 md:pb-0"
+        >
+          {getFiveLineStarters(lang).map((item) => (
+            <button
+              key={item.title}
+              type="button"
+              onClick={() => {
+                updateCode(item.code);
+                setOutput(null);
+              }}
+              className="shrink-0 h-8 px-2.5 rounded-[8px] border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[var(--accent)] text-[11px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] transition-colors cursor-pointer whitespace-nowrap"
             >
-              Coding Arena →
-            </Link>
-            <LobbyTourButton
-              onClick={() => setPgTourOpen(true)}
-              ariaLabel="Start Coding Playground Tour"
-            />
-          </div>
+              {item.title}
+            </button>
+          ))}
+          <Link
+            href="/challenges"
+            className="shrink-0 h-8 px-2.5 rounded-[8px] border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--accent)] inline-flex items-center text-[11px] font-extrabold text-[var(--accent)] no-underline whitespace-nowrap"
+          >
+            Coding Arena →
+          </Link>
+          <LobbyTourButton
+            onClick={() => setPgTourOpen(true)}
+            ariaLabel="Start Coding Playground Tour"
+          />
         </div>
 
         {!proExamsAllowed && oaMode ? (

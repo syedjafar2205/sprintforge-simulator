@@ -152,6 +152,13 @@ button,
   display: none;
 }
 
+/* Lock sticky headers & mobile toolbars onto a dedicated compositor layer to prevent scroll shake */
+.rl-sticky-stable {
+  transform: translate3d(0, 0, 0);
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
 @media (pointer: coarse) {
   input,
   textarea:not(.rl-code-textarea),

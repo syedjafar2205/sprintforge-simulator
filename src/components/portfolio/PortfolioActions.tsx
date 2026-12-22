@@ -162,13 +162,13 @@ export function PortfolioActions({
 
   const isHero = tone === "hero";
   const heroPrimaryBtn =
-    "inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:h-9 px-3.5 rounded-xl bg-white text-[#1B1B4B] hover:bg-indigo-50 text-xs font-bold shadow-sm transition-colors cursor-pointer sm:whitespace-nowrap text-center";
+    "inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 rounded-xl bg-white text-[#1B1B4B] hover:bg-indigo-50 text-xs font-bold shadow-sm transition-colors cursor-pointer sm:whitespace-nowrap text-center";
   const heroGlassBtn =
-    "inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:h-9 px-3 rounded-xl bg-white/10 hover:bg-white/18 border border-white/15 text-white text-xs font-semibold transition-colors cursor-pointer sm:whitespace-nowrap text-center no-underline";
+    "inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-white/10 hover:bg-white/18 border border-white/15 text-white text-[11.5px] sm:text-xs font-semibold transition-colors cursor-pointer sm:whitespace-nowrap text-center no-underline leading-tight";
 
   return (
-    <div data-tour="pf-actions" className="grid grid-cols-1 min-[400px]:grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 print:hidden">
-      <div className="min-[400px]:col-span-2 sm:col-span-1 flex items-center gap-2">
+    <div data-tour="pf-actions" className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 print:hidden">
+      <div className="col-span-2 sm:col-span-1 flex items-center gap-2">
         <LobbyTourButton
           onClick={() => setTourOpen(true)}
           ariaLabel="Start Verified Portfolio Tour"
@@ -273,7 +273,7 @@ export function PortfolioActions({
           isHero
             ? heroGlassBtn
             : "btn press min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs justify-center sm:whitespace-nowrap bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]"
-        } ${hasCompletedTaskOrProject ? "min-[400px]:col-span-2 sm:col-span-1" : ""}`}
+        } ${hasCompletedTaskOrProject ? "col-span-2 sm:col-span-1" : ""}`}
       >
         <Share2 className={`h-3.5 w-3.5 ${isHero ? "text-indigo-200" : ""}`} />
         Share on LinkedIn

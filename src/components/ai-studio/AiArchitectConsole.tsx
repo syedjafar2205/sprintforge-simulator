@@ -1759,7 +1759,7 @@ export function AiArchitectConsole() {
   );
 
   return (
-    <div className="gi-studio flex h-[calc(100dvh-var(--header-height))] w-full min-w-0 max-w-full flex-col overflow-hidden pb-[62px] lg:pb-0">
+    <div className="gi-studio flex h-[calc(100dvh-var(--header-height)-env(safe-area-inset-top,0px))] lg:h-[calc(100dvh-var(--header-height))] w-full min-w-0 max-w-full flex-col overflow-hidden pb-[calc(62px+env(safe-area-inset-bottom,0px))] lg:pb-0">
       <div className="gi-top-glow" />
 
       {/* Minimal Integrated Sub-Header (NO duplicate Key pill, NO Hide Menus, NO breadcrumb clutter) */}

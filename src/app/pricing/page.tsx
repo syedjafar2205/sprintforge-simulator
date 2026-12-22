@@ -180,10 +180,10 @@ export default function PricingPage() {
       <header className="sticky top-0 z-40 w-full border-b border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-sm pt-[env(safe-area-inset-top)]">
         <div className="max-w-7xl mx-auto w-full h-[56px] px-2.5 sm:px-5 lg:px-8 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2">
           <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
-            <BackButton fallbackHref="/" label="Home" hideLabelOnMobile />
+            <BackButton fallbackHref="/" label="Home" hideLabelOnMobile className="!h-11 !w-11 sm:!h-9 sm:!w-auto" />
             <Link
               href="/"
-              className="flex items-center no-underline shrink-0"
+              className="flex items-center min-h-[44px] sm:min-h-0 no-underline shrink-0"
               aria-label="RoleLoop Home"
             >
               <RoleLoopBrand size={32} />
@@ -192,12 +192,12 @@ export default function PricingPage() {
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <Link
               href="/?login=required"
-              className="btn btn-primary press !h-8 !px-2.5 sm:!px-3 text-[11px] sm:text-xs whitespace-nowrap"
+              className="btn btn-primary press !h-11 !px-3.5 sm:!h-9 sm:!px-3.5 text-xs whitespace-nowrap"
             >
               <span className="sm:hidden">Sign In</span>
               <span className="hidden sm:inline">Sign In / Register</span>
             </Link>
-            <ThemeToggle />
+            <ThemeToggle className="!h-11 !w-11 !p-0 sm:!h-9 sm:!w-auto sm:!px-2.5" />
           </div>
         </div>
       </header>

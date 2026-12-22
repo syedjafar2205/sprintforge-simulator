@@ -1420,7 +1420,7 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="inline-flex lg:hidden items-center justify-center h-10 w-10 -ml-1 rounded-lg text-[var(--ink)] hover:bg-[var(--paper-2)] cursor-pointer shrink-0 transition-colors"
+              className="inline-flex lg:hidden items-center justify-center h-11 w-11 -ml-1.5 rounded-lg text-[var(--ink)] hover:bg-[var(--paper-2)] cursor-pointer shrink-0 transition-colors"
               aria-label="Open navigation"
               title="Open menu"
             >
@@ -1448,7 +1448,7 @@ export function AppShell({
             )}
             <Link
               href="/home"
-              className={`${sidebarHidden ? "inline-flex" : "lg:hidden inline-flex"} items-center no-underline shrink-0`}
+              className={`${sidebarHidden ? "inline-flex" : "lg:hidden inline-flex"} items-center min-h-[44px] sm:min-h-0 no-underline shrink-0`}
               aria-label="RoleLoop Home"
             >
               <span className="inline-flex sm:hidden">
@@ -1481,7 +1481,7 @@ export function AppShell({
               onClick={() => setSmartSearchOpen(true)}
               aria-label="Smart Search"
               title="Smart Search (Ctrl K)"
-              className={`${sidebarHidden ? "inline-flex" : "inline-flex lg:hidden"} btn press !h-9 !w-9 !p-0 sm:!w-auto sm:!px-2.5 items-center gap-1.5 !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/45 text-xs font-semibold text-[var(--ink-2)] hover:text-[var(--ink)]`}
+              className={`${sidebarHidden ? "inline-flex" : "inline-flex lg:hidden"} btn press !h-11 !w-11 !p-0 sm:!h-9 sm:!w-auto sm:!px-2.5 items-center justify-center gap-1.5 !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/45 text-xs font-semibold text-[var(--ink-2)] hover:text-[var(--ink)]`}
             >
               <Search className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden md:inline">Search</span>
@@ -1519,7 +1519,7 @@ export function AppShell({
                 setAccountMenuOpen(false);
                 void handleToggleNotif();
               }}
-              className="btn press !h-9 !w-9 !p-0 sm:!w-auto sm:!px-2.5 relative !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/40 !text-[var(--ink)]"
+              className="btn press !h-11 !w-11 !p-0 sm:!h-9 sm:!w-auto sm:!px-2.5 relative !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/40 !text-[var(--ink)]"
               aria-label="Notifications"
             >
               <Bell className="h-4 w-4" />
@@ -1564,7 +1564,7 @@ export function AppShell({
                 aria-expanded={accountMenuOpen}
                 aria-haspopup="menu"
                 aria-label="Account menu"
-                className="btn press !h-9 !px-2 sm:!px-2.5 gap-1.5 text-xs font-bold !border-[#4F46E5]/30 !bg-[#EEF2FF]/80 hover:!border-[#4F46E5]/55 dark:!border-[#818CF8]/35 dark:!bg-[#4F46E5]/18"
+                className="btn press !h-11 !px-2.5 sm:!h-9 sm:!px-2.5 gap-1.5 text-xs font-bold !border-[#4F46E5]/30 !bg-[#EEF2FF]/80 hover:!border-[#4F46E5]/55 dark:!border-[#818CF8]/35 dark:!bg-[#4F46E5]/18"
               >
                 <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#4F46E5] text-white shrink-0 shadow-xs">
                   <UserIcon className="h-3 w-3" />

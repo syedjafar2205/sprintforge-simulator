@@ -349,7 +349,7 @@ export function InteractiveHomeHub() {
             <h2 className="text-lg sm:text-[22px] font-extrabold tracking-[-0.02em] text-[var(--ink)] truncate">
               {upNext ? upNext.title : "Start Visual SQL Track"}
             </h2>
-            <p className="text-sm text-[var(--ink-2)] truncate">
+            <p className="text-sm text-[var(--ink-2)] leading-snug line-clamp-2 sm:line-clamp-none sm:truncate">
               {upNext
                 ? `${upNext.progressLabel} completed · pick up right where you paused.`
                 : "57 free interactive lessons — complete your first topic & quiz to track progress here."}

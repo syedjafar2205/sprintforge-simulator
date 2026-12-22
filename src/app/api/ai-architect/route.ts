@@ -149,9 +149,11 @@ export async function POST(request: Request) {
         ? 450
         : intent === "concept"
           ? Math.min(tierConfig.maxTokens, 900)
-          : intent === "coding_task"
-            ? Math.min(tierConfig.maxTokens, 2000)
-            : tierConfig.maxTokens;
+          : intent === "lesson"
+            ? Math.min(tierConfig.maxTokens, 2400)
+            : intent === "coding_task"
+              ? Math.min(tierConfig.maxTokens, 2000)
+              : tierConfig.maxTokens;
 
   const userPrompt = [
     historyLines.length > 0 ? `Recent conversation:\n${historyLines.join("\n\n")}` : "",

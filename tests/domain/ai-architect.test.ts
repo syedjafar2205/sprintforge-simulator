@@ -640,7 +640,7 @@ export function ok() { return true; }
     expect(classifyStudioIntent({ message: "Explain REST vs GraphQL", mode: "schema_api", tier: "architect" })).toBe("concept");
     expect(classifyStudioIntent({ message: "How does JWT work?" })).toBe("concept");
     const conceptPrompt = buildArchitectSystemPrompt("architecture", g, "eco", "concept");
-    expect(conceptPrompt).toContain("STRICTLY DO NOT include: design documents");
+    expect(conceptPrompt).toContain("STRICTLY DO NOT output: design documents");
     expect(conceptPrompt).not.toContain("## Database Schema & Indexes");
 
     // Mode 2: Open-Ended Build Request (missing details)
@@ -649,8 +649,8 @@ export function ok() { return true; }
     expect(classifyStudioIntent({ message: "Make a backend" })).toBe("open_build");
     expect(classifyStudioIntent({ message: "I want a SaaS product" })).toBe("open_build");
     const openBuildPrompt = buildArchitectSystemPrompt("architecture", g, "eco", "open_build");
-    expect(openBuildPrompt).toContain("3–5 short, crisp clarifying questions");
-    expect(openBuildPrompt).toContain("STRICTLY DO NOT dump a full architecture blueprint");
+    expect(openBuildPrompt).toContain("3–5 short, focused clarifying questions");
+    expect(openBuildPrompt).toContain("STRICTLY DO NOT dump a full design doc");
 
     // Mode 3: Multi-turn follow-up after clarifying questions -> Full A-to-Z blueprint!
     const followUpIntent = classifyStudioIntent({
@@ -674,7 +674,21 @@ export function ok() { return true; }
       classifyStudioIntent({ message: "Design a complete end-to-end E-Commerce backend & database schema" })
     ).toBe("blueprint");
 
-    // Mode 4: Specific Coding / Debugging / Refactor Task
+    // Mode 4: Formal Learning Lesson / Curriculum Module Request
+    expect(
+      classifyStudioIntent({ message: "Teach me Binary Search Trees", mode: "architecture", tier: "eco" })
+    ).toBe("lesson");
+    expect(
+      classifyStudioIntent({ message: "Lesson on SQL Indexing", tier: "architect" })
+    ).toBe("lesson");
+    const lessonPrompt = buildArchitectSystemPrompt("architecture", g, "eco", "lesson");
+    expect(lessonPrompt).toContain("Cambridge CS rigor");
+    expect(lessonPrompt).toContain("Topic & Scope");
+    expect(lessonPrompt).toContain("Common Mistakes & Edge Cases");
+    expect(lessonPrompt).toContain("Quick Check / Mini Exercise");
+    expect(lessonPrompt).toContain("MANDATORY SILENT SELF-AUDIT");
+
+    // Mode 5: Specific Coding / Debugging / Refactor Task
     expect(
       classifyStudioIntent({ message: "Fix this TypeError: Cannot read properties of undefined", tier: "eco" })
     ).toBe("coding_task");
@@ -685,7 +699,7 @@ export function ok() { return true; }
       classifyStudioIntent({ message: "Optimize this SQL query", tier: "eco" })
     ).toBe("coding_task");
     const codingPrompt = buildArchitectSystemPrompt("build_code", g, "eco", "coding_task");
-    expect(codingPrompt).toContain("Solve the exact problem directly");
+    expect(codingPrompt).toContain("Return the exact, clean, complete, working fix/code");
     expect(codingPrompt).toContain("STRICTLY DO NOT include unrelated design documents");
 
     // Greeting with concrete build details stays blueprint, not greeting

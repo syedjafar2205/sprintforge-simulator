@@ -176,7 +176,8 @@ export async function POST(request: Request) {
         k !== "masteredTopicIds" &&
         k !== "wrongAnswerQueue" &&
         k !== "bugFixSolvedIds" &&
-        k !== "recentLearning"
+        k !== "recentLearning" &&
+        k !== "dismissedTours"
     );
     if (hasProOnlyFields) {
       const proErr = enforceStudentPlanAccess(session, "pro_tools");
@@ -323,11 +324,24 @@ export async function POST(request: Request) {
           href,
           percent: pct,
           progressLabel: sanitizeText(String(r.progressLabel ?? `${pct}%`), 48),
+          ...(r.quizAttempted === true ? { quizAttempted: true } : {}),
           updatedAt,
         });
         if (cleanRecent.length >= 5) break;
       }
       sanitizedPatch.recentLearning = cleanRecent;
+    }
+    if (Array.isArray(patch.dismissedTours)) {
+      const existingTours = Array.isArray(getStudentToolWorkspace(session.id).dismissedTours)
+        ? getStudentToolWorkspace(session.id).dismissedTours!
+        : [];
+      const incomingTours = patch.dismissedTours
+        .filter((id): id is string => typeof id === "string")
+        .map((id) => id.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 60))
+        .filter(Boolean);
+      sanitizedPatch.dismissedTours = Array.from(
+        new Set([...existingTours, ...incomingTours])
+      ).slice(0, 60);
     }
     if (Array.isArray(patch.gitMergeSolvedIds)) {
       sanitizedPatch.gitMergeSolvedIds = Array.from(

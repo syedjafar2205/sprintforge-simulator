@@ -249,46 +249,146 @@ export const QUALIFIER_WALKTHROUGH_STEPS: WalkthroughStep[] = [
   },
 ];
 
+// Shared per-user promise so we fetch server-persisted dismissedTours at most once per user session
+let cachedTourUserId = "";
+let serverDismissedToursPromise: Promise<Set<string>> | null = null;
+const memoryDismissedTours = new Set<string>();
+
+function readCurrentTourUserId(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const raw = window.localStorage.getItem("roleloop_user");
+    if (!raw) return "";
+    const parsed = JSON.parse(raw) as { id?: string; email?: string };
+    return (parsed.id || parsed.email || "").trim().toLowerCase();
+  } catch {
+    return "";
+  }
+}
+
+function normalizeTourId(tourId: string): string {
+  return tourId.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 60);
+}
+
+function getServerDismissedTours(): Promise<Set<string>> {
+  const uid = readCurrentTourUserId();
+  if (!uid) return Promise.resolve(new Set());
+  if (uid !== cachedTourUserId) {
+    cachedTourUserId = uid;
+    serverDismissedToursPromise = null;
+    memoryDismissedTours.clear();
+  }
+  if (!serverDismissedToursPromise) {
+    serverDismissedToursPromise = fetch("/api/tools/state", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json: { workspace?: { dismissedTours?: unknown } } | null) => {
+        const set = new Set<string>();
+        const list = json?.workspace?.dismissedTours;
+        if (Array.isArray(list)) {
+          for (const raw of list) {
+            if (typeof raw !== "string") continue;
+            const id = normalizeTourId(raw);
+            if (!id) continue;
+            set.add(id);
+            memoryDismissedTours.add(id);
+            try {
+              window.localStorage.setItem(`roleloop_tour_v2_done_${id}`, "1");
+            } catch {
+              // ignore storage errors
+            }
+          }
+        }
+        return set;
+      })
+      .catch(() => new Set<string>());
+  }
+  return serverDismissedToursPromise;
+}
+
+function persistTourDismissedOnServer(tourId: string): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (!window.localStorage.getItem("roleloop_user")) return;
+  } catch {
+    return;
+  }
+  void fetch("/api/tools/state", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action: "save_state",
+      patch: { dismissedTours: [tourId] },
+    }),
+  }).catch(() => {});
+}
+
 /**
- * Auto-opens a screen walkthrough exactly once per browser user (per screen ID),
- * while allowing the user to replay it anytime via LobbyTourButton.
+ * Auto-opens a screen walkthrough exactly once per student (persisted both in
+ * localStorage AND server PostgreSQL `workspace.dismissedTours`), so deploys,
+ * code updates, logouts, or switching devices never replay a tour the user already
+ * skipped or completed. Only genuinely new screen tourIds auto-open once.
+ * Users can still replay anytime via LobbyTourButton.
  */
 export function useFirstTimeScreenTour(
   tourId: string,
   ready: boolean,
   _scopeId = "anon"
 ): [boolean, React.Dispatch<React.SetStateAction<boolean>>, () => void] {
+  const safeId = normalizeTourId(tourId);
   const [open, setOpen] = useState(false);
   const autoTriggeredRef = React.useRef(false);
 
   useEffect(() => {
-    if (!ready || autoTriggeredRef.current) return;
-    const key = `roleloop_tour_v2_done_${tourId}`;
+    if (!ready || autoTriggeredRef.current || !safeId) return;
+    const key = `roleloop_tour_v2_done_${safeId}`;
+    if (memoryDismissedTours.has(safeId)) {
+      autoTriggeredRef.current = true;
+      return;
+    }
     try {
       if (localStorage.getItem(key) === "1") {
+        memoryDismissedTours.add(safeId);
         autoTriggeredRef.current = true;
         return;
       }
     } catch {
       return;
     }
-    const timer = window.setTimeout(() => {
-      autoTriggeredRef.current = true;
-      setOpen(true);
-    }, 320);
-    return () => window.clearTimeout(timer);
-  }, [tourId, ready]);
+
+    let cancelled = false;
+    let timer: number | null = null;
+    void getServerDismissedTours().then((serverSet) => {
+      if (cancelled || autoTriggeredRef.current) return;
+      if (serverSet.has(safeId) || memoryDismissedTours.has(safeId)) {
+        autoTriggeredRef.current = true;
+        return;
+      }
+      timer = window.setTimeout(() => {
+        if (cancelled || autoTriggeredRef.current || memoryDismissedTours.has(safeId)) return;
+        autoTriggeredRef.current = true;
+        setOpen(true);
+      }, 320);
+    });
+
+    return () => {
+      cancelled = true;
+      if (timer !== null) window.clearTimeout(timer);
+    };
+  }, [safeId, ready]);
 
   const closeTour = useCallback(() => {
     autoTriggeredRef.current = true;
     setOpen(false);
-    const key = `roleloop_tour_v2_done_${tourId}`;
+    if (!safeId) return;
+    memoryDismissedTours.add(safeId);
+    const key = `roleloop_tour_v2_done_${safeId}`;
     try {
       localStorage.setItem(key, "1");
     } catch {
       // ignore storage errors
     }
-  }, [tourId]);
+    persistTourDismissedOnServer(safeId);
+  }, [safeId]);
 
   return [open, setOpen, closeTour];
 }

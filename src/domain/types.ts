@@ -513,8 +513,10 @@ export interface StudentToolWorkspace {
     href: string;
     percent: number;
     progressLabel: string;
+    quizAttempted?: boolean;
     updatedAt: number;
   }>;
+  dismissedTours?: string[];
   gitMergeSolvedIds?: string[];
   missedReviewTopicIds?: string[];
   playgroundSnippets?: SavedPlaygroundSnippet[];

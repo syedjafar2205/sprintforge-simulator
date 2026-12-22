@@ -31,7 +31,11 @@ export function clearAllClientSessionData(): void {
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const key = window.localStorage.key(i);
       if (!key) continue;
-      if (key.startsWith("roleloop_") && !PRESERVED_LOCAL_STORAGE_KEYS.has(key)) {
+      if (
+        key.startsWith("roleloop_") &&
+        !PRESERVED_LOCAL_STORAGE_KEYS.has(key) &&
+        !key.startsWith("roleloop_tour_v2_done_")
+      ) {
         keysToRemove.push(key);
       }
     }

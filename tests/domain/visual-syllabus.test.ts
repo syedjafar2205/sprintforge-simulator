@@ -11,6 +11,17 @@ import {
 describe("Visual Learning Hub Complete Syllabus & Deep-Link Resolver", () => {
   it("separates Java and Python Zero-to-Hero tracks, removes tools, and keeps all 18 visual tracks intact", () => {
     expect(VISUAL_TRACK_CATALOG).toHaveLength(18);
+    expect(VISUAL_TRACK_CATALOG.slice(0, 8).map((t) => t.id)).toEqual([
+      "java",
+      "python",
+      "sql",
+      "web",
+      "js_react",
+      "sysdesign",
+      "cloud",
+      "data_eng",
+    ]);
+    expect(resolveLegacyTrackAndModule(null, null).trackId).toBe("java");
     expect(VISUAL_TRACK_CATALOG.some((t) => t.id === ("tools" as string))).toBe(false);
     expect(TOTAL_VISUAL_LESSONS).toBe(582);
     expect(VISUAL_TRACK_CATALOG.find((t) => t.id === "sql")?.lessonCount).toBe(57);

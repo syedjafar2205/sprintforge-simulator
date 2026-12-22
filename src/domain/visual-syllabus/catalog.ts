@@ -63,6 +63,39 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     lessonCount: 21,
   },
   {
+    id: "sysdesign",
+    name: "System Design",
+    pillLabel: "System Design (41)",
+    level: "Basics → Advanced",
+    tagline:
+      "Start from 1 server + DB to live packet flows, millisecond telemetry, caching & whole-system architectures",
+    color: "cyan",
+    moduleCount: 9,
+    lessonCount: 41,
+  },
+  {
+    id: "cloud",
+    name: "Cloud Architecture & FinOps",
+    pillLabel: "Cloud (27)",
+    level: "Intermediate",
+    tagline:
+      "Compute, Kubernetes, VPC networking, storage tiers, CDN edge, IAM least privilege & multi-region DR",
+    color: "cyan",
+    moduleCount: 6,
+    lessonCount: 27,
+  },
+  {
+    id: "data_eng",
+    name: "Data Engineering & Lakehouse",
+    pillLabel: "Data Eng (31)",
+    level: "Intermediate",
+    tagline:
+      "Medallion lakehouses, Delta/Iceberg, Spark shuffles, Airflow DAGs, dbt contracts, Flink & CDC",
+    color: "mint",
+    moduleCount: 10,
+    lessonCount: 31,
+  },
+  {
     id: "backend",
     name: "Backend & Distributed Networking",
     pillLabel: "Backend & Net (39)",
@@ -85,17 +118,6 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     lessonCount: 13,
   },
   {
-    id: "sysdesign",
-    name: "System Design",
-    pillLabel: "System Design (41)",
-    level: "Basics → Advanced",
-    tagline:
-      "Start from 1 server + DB to live packet flows, millisecond telemetry, caching & whole-system architectures",
-    color: "cyan",
-    moduleCount: 9,
-    lessonCount: 41,
-  },
-  {
     id: "core_cs",
     name: "Core CS (OS, DBMS, CN & OOPs)",
     pillLabel: "Core CS (17)",
@@ -105,28 +127,6 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     color: "lavender",
     moduleCount: 4,
     lessonCount: 17,
-  },
-  {
-    id: "data_eng",
-    name: "Data Engineering & Lakehouse",
-    pillLabel: "Data Eng (31)",
-    level: "Intermediate",
-    tagline:
-      "Medallion lakehouses, Delta/Iceberg, Spark shuffles, Airflow DAGs, dbt contracts, Flink & CDC",
-    color: "mint",
-    moduleCount: 10,
-    lessonCount: 31,
-  },
-  {
-    id: "cloud",
-    name: "Cloud Architecture & FinOps",
-    pillLabel: "Cloud (27)",
-    level: "Intermediate",
-    tagline:
-      "Compute, Kubernetes, VPC networking, storage tiers, CDN edge, IAM least privilege & multi-region DR",
-    color: "cyan",
-    moduleCount: 6,
-    lessonCount: 27,
   },
   {
     id: "devops",
@@ -222,11 +222,11 @@ export function resolveLegacyTrackAndModule(
   trackParam: string | null | undefined,
   phaseOrModuleParam: string | number | null | undefined
 ): ResolvedTrackRoute {
-  const rawTrack = (trackParam ?? "sql").toLowerCase().trim();
+  const rawTrack = (trackParam ?? "java").toLowerCase().trim();
   const parsedNum = Number(phaseOrModuleParam ?? "1");
   const safeNum = Number.isFinite(parsedNum) && parsedNum >= 1 ? parsedNum : 1;
 
-  let trackId: VisualTrackId = "sql";
+  let trackId: VisualTrackId = "java";
   let defaultAlgoLang: AlgoLang = "java";
 
   if (rawTrack === "java" || rawTrack === "dsa" || rawTrack === "algo") {

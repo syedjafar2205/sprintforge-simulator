@@ -1255,7 +1255,7 @@ export function VisualStudioShell({
         {!fullHubAllowed && trackId !== "sql" ? (
           <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-6 sm:p-8 shadow-[var(--sh-md)] space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <Mark color="surface">Track 1 (SQL DB) Starter · Tracks 2–18 are Pro</Mark>
+              <Mark color="surface">SQL DB Free Starter · Other 17 Tracks are Pro</Mark>
               <span className="inline-flex items-center rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-black text-[var(--ink-2)]">
                 ₹199/mo
               </span>
@@ -1275,7 +1275,7 @@ export function VisualStudioShell({
                 variant="default"
                 onClick={() => handleSelectTrack("sql")}
               >
-                Back to Track 1 (SQL DB)
+                Open Free SQL Track (57 Lessons)
               </Button>
             </div>
 

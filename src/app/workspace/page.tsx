@@ -1127,8 +1127,8 @@ function StrictRoleDailyWorkspaceContent() {
               </div>
             )}
 
-            {/* Minimal Single-Line Header: Active Project Logo, Role & Applicable Stack */}
-            <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2 text-xs">
+            {/* Minimal Sticky Single-Line Header: Active Project Logo, Role & Applicable Stack */}
+            <div className="sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3 sm:px-3.5 py-2 sm:py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <ProjectProductLogo
                   projectNumber={progress.projectNumber}
@@ -1259,8 +1259,8 @@ function StrictRoleDailyWorkspaceContent() {
         <div key={viewTab} className="rl-tab-enter">
         {viewTab === "roadmap" ? (
           <div className="space-y-4">
-            {/* Sticky Top Search + Build Language Picker + Active Project Spotlight Bar */}
-            <div className="md:sticky md:top-[56px] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 pt-1 pb-2 bg-[var(--paper)]/95 backdrop-blur-sm">
+            {/* Sticky Top Search + Build Language Picker + Active Project Spotlight Bar (desktop/tablet; unpinned on compact phones so 277px spotlight never covers cards) */}
+            <div className="md:sticky md:top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 pt-1 pb-2 bg-[var(--paper)]">
               <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 sm:p-4 shadow-[var(--sh-sm)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">

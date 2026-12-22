@@ -509,13 +509,13 @@ function CompanyToolsContent() {
             className={
               isFullscreen
                 ? "shrink-0 border-b border-[var(--line-mid)] bg-[var(--surface)] px-3 sm:px-5 py-2 z-30 shadow-[var(--sh-sm)]"
-                : "space-y-2.5"
+                : "sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 pt-1 pb-2 bg-[var(--paper)] space-y-2.5"
             }
           >
             <div
               className={`rounded-[var(--r-lg)] border border-[var(--line-mid)] px-3 py-2 space-y-2 shadow-[var(--sh-sm)] ${
                 !isFullscreen
-                  ? "md:sticky md:top-[56px] z-30 bg-[var(--surface)]/95 backdrop-blur-sm"
+                  ? "bg-[var(--surface)]"
                   : "border-0 rounded-none shadow-none px-0 py-0"
               }`}
               data-tour="tools-picker"

@@ -38,6 +38,7 @@ import {
 } from "./PersonalAiKeyModal";
 
 const HELP_COPILOT_TOGGLE_EVENT = "roleloop:toggle-help-copilot";
+const SIDEBAR_SCROLL_STORAGE_KEY = "roleloop_sidebar_scroll_top";
 export const SET_SIDEBAR_HIDDEN_EVENT = "roleloop:set-sidebar-hidden";
 export const SIDEBAR_STATE_EVENT = "roleloop:sidebar-state";
 
@@ -799,6 +800,7 @@ export function AppShell({
   const mobileSearchInputRef = useRef<HTMLInputElement | null>(null);
   const firstSearchMatchRef = useRef<string | null>(null);
   const sidebarScrollRef = useRef<HTMLDivElement | null>(null);
+  const mobileSidebarScrollRef = useRef<HTMLDivElement | null>(null);
 
   const openAndFocusSidebarSearch = () => {
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
@@ -855,8 +857,41 @@ export function AppShell({
     };
   }, []);
 
+  // Restore saved sidebar scroll offset BEFORE paint so clicking bottom menu items
+  // (like Interview Prep or My Portfolio) never jumps the sidebar back to the top.
+  useLayoutEffect(() => {
+    const scroller = mobileOpen ? mobileSidebarScrollRef.current : sidebarScrollRef.current;
+    if (!scroller) return;
+    try {
+      const raw = window.sessionStorage.getItem(SIDEBAR_SCROLL_STORAGE_KEY);
+      if (raw !== null) {
+        const saved = Number(raw);
+        if (Number.isFinite(saved) && saved >= 0) {
+          scroller.scrollTop = saved;
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+    const activeEl = scroller.querySelector<HTMLElement>('[aria-current="page"]');
+    if (activeEl) {
+      const sRect = scroller.getBoundingClientRect();
+      const aRect = activeEl.getBoundingClientRect();
+      if (aRect.height > 0 && sRect.height > 0) {
+        if (aRect.top < sRect.top + 8 || aRect.bottom > sRect.bottom - 8) {
+          activeEl.scrollIntoView({ block: "nearest" });
+          try {
+            window.sessionStorage.setItem(SIDEBAR_SCROLL_STORAGE_KEY, String(scroller.scrollTop));
+          } catch {
+            // ignore storage errors
+          }
+        }
+      }
+    }
+  }, [pathname, sidebarHidden, mobileOpen]);
+
   useEffect(() => {
-    const scroller = sidebarScrollRef.current;
+    const scroller = mobileOpen ? mobileSidebarScrollRef.current : sidebarScrollRef.current;
     if (!scroller) return;
     const updateFade = () => {
       scroller.toggleAttribute("data-fade-top", scroller.scrollTop > 2);
@@ -865,12 +900,20 @@ export function AppShell({
         scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 2
       );
     };
+    const onScroll = () => {
+      updateFade();
+      try {
+        window.sessionStorage.setItem(SIDEBAR_SCROLL_STORAGE_KEY, String(scroller.scrollTop));
+      } catch {
+        // ignore storage errors
+      }
+    };
     updateFade();
-    scroller.addEventListener("scroll", updateFade, { passive: true });
+    scroller.addEventListener("scroll", onScroll, { passive: true });
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateFade) : null;
     ro?.observe(scroller);
     return () => {
-      scroller.removeEventListener("scroll", updateFade);
+      scroller.removeEventListener("scroll", onScroll);
       ro?.disconnect();
     };
   }, [sidebarHidden, mobileOpen]);
@@ -1535,13 +1578,22 @@ export function AppShell({
   ];
 
   const handleSidebarNavigate = (href: string) => {
-    setMobileOpen(false);
-    setSidebarSearchQuery("");
+    const activeScroller = mobileOpen
+      ? mobileSidebarScrollRef.current
+      : sidebarScrollRef.current;
     try {
+      if (activeScroller) {
+        window.sessionStorage.setItem(
+          SIDEBAR_SCROLL_STORAGE_KEY,
+          String(activeScroller.scrollTop)
+        );
+      }
       window.sessionStorage.setItem("roleloop_has_navigated", "1");
     } catch {
       // ignore storage errors
     }
+    setMobileOpen(false);
+    setSidebarSearchQuery("");
     const targetPath = href.split("?")[0];
     if (targetPath !== pathname) {
       setPendingNavHref(href);
@@ -1629,7 +1681,7 @@ export function AppShell({
       </div>
 
       <div
-        ref={isMobileDrawer ? undefined : sidebarScrollRef}
+        ref={isMobileDrawer ? mobileSidebarScrollRef : sidebarScrollRef}
         className="rl-sidebar-scroll scroll-fade-y flex-1 overflow-y-auto overscroll-contain px-2.5 py-3.5 min-h-0"
       >
         <nav

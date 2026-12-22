@@ -427,7 +427,7 @@ export function AiAcademyView({
         <div className="space-y-3">
           <div
             data-tour="ai-selectors"
-            className="md:sticky md:top-[56px] z-30 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)]/95 backdrop-blur-sm px-3 py-2 flex flex-col gap-2"
+            className="sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)] flex flex-col gap-2"
           >
             {/* Row 1: Clickable AI Category Icon Pills + Explore Topics Button */}
             <div className="flex items-center justify-between gap-2 min-w-0">

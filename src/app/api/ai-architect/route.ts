@@ -3,6 +3,7 @@ import {
   ARCHITECT_TIER_CONFIGS,
   buildArchitectGroundingContext,
   buildArchitectSystemPrompt,
+  classifyStudioIntent,
   type ArchitectMode,
   type ArchitectTier,
 } from "../../../domain/ai-architect";
@@ -121,8 +122,6 @@ export async function POST(request: Request) {
     attachedProjectNumber,
     attachedRoleId,
   });
-  const systemPrompt = buildArchitectSystemPrompt(mode, grounding, tier);
-
   const historyLines = Array.isArray(parsed.data.history)
     ? parsed.data.history
         .slice(-tierConfig.historyTurns)
@@ -133,9 +132,30 @@ export async function POST(request: Request) {
         })
     : [];
 
+  const intent = classifyStudioIntent({
+    message,
+    history: parsed.data.history,
+    mode,
+    tier,
+  });
+
+  const systemPrompt = buildArchitectSystemPrompt(mode, grounding, tier, intent);
+
+  // Scale maxTokens tightly to intent so greetings & quick questions never waste student quota
+  const effectiveMaxTokens =
+    intent === "greeting"
+      ? 220
+      : intent === "open_build"
+        ? 450
+        : intent === "concept"
+          ? Math.min(tierConfig.maxTokens, 900)
+          : intent === "coding_task"
+            ? Math.min(tierConfig.maxTokens, 2000)
+            : tierConfig.maxTokens;
+
   const userPrompt = [
     historyLines.length > 0 ? `Recent conversation:\n${historyLines.join("\n\n")}` : "",
-    `Active Studio Mode: ${mode}`,
+    intent === "blueprint" ? `Active Studio Mode: ${mode}` : "",
     `Student Request: ${message}`,
   ]
     .filter(Boolean)
@@ -178,6 +198,7 @@ export async function POST(request: Request) {
         send({
           type: "meta",
           aiSource: "personal_key",
+          intent,
           provider: personalKey.provider,
           credentialId: personalKey.credentialId,
           keyLabel: personalKey.label,
@@ -192,7 +213,7 @@ export async function POST(request: Request) {
             userPrompt,
             tier,
             tenantId: aiAccess.tenantId,
-            maxTokens: tierConfig.maxTokens,
+            maxTokens: effectiveMaxTokens,
             temperature: tierConfig.temperature,
             timeoutMs: tierConfig.timeoutMs,
             jsonMode: false,

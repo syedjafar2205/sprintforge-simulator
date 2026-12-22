@@ -4,6 +4,7 @@ import type { RoleId } from "./types";
 
 export type ArchitectMode = "ideas" | "architecture" | "schema_api" | "build_code";
 export type ArchitectTier = "architect" | "eco" | "oneshot" | "code_only" | "fast";
+export type StudioIntent = "greeting" | "concept" | "open_build" | "coding_task" | "blueprint";
 
 export interface ArchitectTierConfig {
   id: ArchitectTier;
@@ -278,14 +279,178 @@ export function buildArchitectGroundingContext(params: {
   };
 }
 
+/**
+ * Silently classifies the student's message intent so AI Studio matches response
+ * length, tone, and structure strictly to what was actually asked — never forcing
+ * heavy 8-section blueprints onto greetings, concept questions, or vague prompts.
+ */
+export function classifyStudioIntent(params: {
+  message: string;
+  history?: Array<{ role?: string; content?: string }>;
+  mode?: ArchitectMode;
+  tier?: ArchitectTier;
+}): StudioIntent {
+  const raw = (params.message || "").trim();
+  const lower = raw.toLowerCase();
+  const stripped = lower.replace(/[!?.:,;'"`]+/g, " ").replace(/\s+/g, " ").trim();
+  const words = stripped ? stripped.split(" ") : [];
+
+  // Mode 5: Casual / Meta / Greeting
+  const greetingRe =
+    /^(?:hi+|hello+|hey+|yo|hola|namaste|sup|good\s+(?:morning|afternoon|evening|night)|thanks?|thank\s+you|thx|ok|okay|cool|nice|great|awesome|bye|goodbye|who\s+are\s+you|what\s+are\s+you|what\s+can\s+you\s+do|how\s+can\s+you\s+help|help|help\s+me)(?:\s+(?:there|ai|studio|roleloop|buddy|bro|friend))?$/;
+  if (raw.length <= 45 && words.length <= 8 && greetingRe.test(stripped)) {
+    return "greeting";
+  }
+
+  // Check if the previous assistant turn asked clarifying questions (multi-turn Mode 2 -> Mode 3 handoff)
+  const history = Array.isArray(params.history) ? params.history : [];
+  const lastAssistant = [...history]
+    .reverse()
+    .find((h) => h && h.role === "assistant" && typeof h.content === "string" && h.content.trim());
+  const prevAskedClarifying = Boolean(
+    lastAssistant?.content &&
+      lastAssistant.content.includes("?") &&
+      /\b(what type|purpose|key features|tech stack|preferred.*stack|target audience|backend|database|clarif|which stack|what kind|style|want a recommendation)\b/i.test(
+        lastAssistant.content
+      )
+  );
+
+  const explicitBlueprintRe =
+    /\b(full architecture|system architecture|end[- ]to[- ]end|db schema|database schema|schema\s*&?\s*apis?|sql schema|api contracts?|folder structure|directory tree|spec template|audit (?:my )?project|project\s*#?\d+|5[- ]day|day 1[-– ]5|blueprint|roadmap|full project|a[- ]to[- ]z|design doc|build:|give me \d+.*ideas|project ideas|scalable.*architecture|rag pdf chat)\b/i;
+
+  const isPureConceptQuestion =
+    /^(?:what\s+is|what\s+are|what's|explain|define|how\s+does|how\s+do|how\s+is|why\s+is|why\s+does|why\s+do|when\s+should|when\s+to|difference\s+between|compare|tell\s+me\s+about|can\s+you\s+explain|could\s+you\s+explain|meaning\s+of)\b/i.test(
+      raw
+    ) ||
+    (/\bvs\.?\b/i.test(lower) && !explicitBlueprintRe.test(lower) && words.length <= 12);
+
+  // Mode 4: Specific Coding / Debugging / Refactor Task
+  const hasCodeBlock = raw.includes("```") || /\b(?:error|exception|traceback|stack ?trace):/i.test(raw);
+  const specificCodingRe =
+    /\b(fix (?:this|my|the)|debug|refactor|optimize|rewrite|convert this|write (?:a|an|the) (?:function|endpoint|route|query|script|class|hook|component|regex|test|api)|implement (?:a|an|the) (?:function|endpoint|route|middleware|hook|query)|explain (?:this|my) (?:error|bug|code)|why (?:am i|is this|does this).*(?:error|fail|crash|throw)|typeerror|syntaxerror|referenceerror|nullpointer|sql query|login endpoint|crud endpoint|optimize this)\b/i;
+  if (hasCodeBlock || (specificCodingRe.test(lower) && !explicitBlueprintRe.test(lower))) {
+    return "coding_task";
+  }
+
+  // Mode 3: Explicit Blueprint / Audit / Detailed Build Spec
+  if (explicitBlueprintRe.test(lower)) {
+    return "blueprint";
+  }
+
+  // Mode 1: Direct Question / Concept Explanation (keep tight even if eco/architect selected!)
+  if (isPureConceptQuestion && words.length <= 18) {
+    return "concept";
+  }
+
+  // Multi-turn follow-up: user answered clarifying questions from previous turn -> Mode 3!
+  if (prevAskedClarifying && raw.length >= 12 && !isPureConceptQuestion) {
+    return "blueprint";
+  }
+
+  // Detect concrete technical stack / detailed requirement clues
+  const hasSpecificDetails =
+    /\b(next\.?js|react|vue|angular|svelte|node\.?js|express|fastify|fastapi|django|flask|spring\s*boot|postgres(?:ql)?|mysql|sqlite|mongo(?:db)?|supabase|firebase|prisma|drizzle|tailwind|typescript|graphql|stripe|razorpay|redis|kafka|docker|kubernetes|multi[- ]tenant|websocket|webrtc|oauth|jwt|rbac)\b/i.test(
+      lower
+    );
+
+  const genericTargetRe =
+    /^(?:please\s+|can\s+you\s+|could\s+you\s+|help\s+me\s+|i\s+(?:want|need)\s+(?:to\s+(?:build|create|make|design|develop)|a|an)\s+|let'?s\s+)?(?:(?:create|build|make|design|develop|start|code|generate|ship)\s+(?:me\s+)?(?:a|an|my|the)?\s*)?(?:new\s+|simple\s+|basic\s+|modern\s+|cool\s+|nice\s+|full[- ]stack\s+)?(?:website|web\s*site|site|web\s*app|mobile\s*app|app|application|backend|frontend|api|saas(?:\s+(?:product|app|platform))?|tool|product|platform|software|project|system|portfolio|startup)$/;
+
+  const openBuildVerbRe =
+    /^(?:please\s+|can you\s+|could you\s+|help me\s+|i\s+(?:want|need)\s+(?:to\s+(?:build|create|make|design|develop)|a|an)\s+|let'?s\s+)?(?:create|build|make|design|develop|start|code|generate|ship)\b/i;
+
+  if (genericTargetRe.test(stripped) && !hasSpecificDetails) {
+    return "open_build";
+  }
+
+  if (openBuildVerbRe.test(raw)) {
+    return "blueprint";
+  }
+
+  // Question ending in "?" without build/blueprint intent -> Mode 1 Concept
+  if (raw.endsWith("?") && !hasSpecificDetails) {
+    return "concept";
+  }
+
+  // Detailed custom description with stack details -> Mode 3 Blueprint
+  if (hasSpecificDetails && words.length >= 6) {
+    return "blueprint";
+  }
+
+  // Default: concise answer in fast mode or short prompts, full blueprint otherwise when explicitly detailed
+  if (params.tier === "fast" || words.length <= 7) {
+    return "concept";
+  }
+
+  return "blueprint";
+}
+
+const ADAPTIVE_CORE_RULES = `ADAPTIVE ASSISTANT RULES (ALWAYS OBEY):
+- Match your response length, tone, and structure STRICTLY to what the student is actually asking.
+- Never repeat the user's question back awkwardly or use robotic filler intros ("As an AI language model...", "Certainly! Here is...").
+- If a prompt is ambiguous, give the concise answer or ask one quick clarifying question instead of writing a wall of text.
+- Scale depth with specificity: short simple question -> short precise answer; detailed project brief -> full A-to-Z execution.
+- Always stay accurate, practical, and directly actionable. Never invent fake packages, APIs, SDK methods, or RoleLoop routes.`;
+
 export function buildArchitectSystemPrompt(
   mode: ArchitectMode,
   grounding: ArchitectGroundingContext,
-  tier: ArchitectTier = "architect"
+  tier: ArchitectTier = "architect",
+  intent: StudioIntent = "blueprint"
 ): string {
-  // Adaptive Fast Chat: do NOT force heavy 8-section blueprints onto quick questions!
+  // Mode 5: Casual / Meta / Greeting
+  if (intent === "greeting") {
+    return `You are an intelligent, friendly engineering assistant inside RoleLoop AI Studio.
+Reply naturally in 1–3 short sentences and briefly offer how you can help (explaining concepts, fixing/writing code, or planning & building a project step by step).
+STRICTLY DO NOT output headings, architecture docs, schemas, folder trees, or bulleted roadmaps.
+${ADAPTIVE_CORE_RULES}`;
+  }
+
+  // Mode 1: Direct Question / Concept Explanation
+  if (intent === "concept") {
+    return `You are an intelligent, adaptive AI software & engineering assistant inside RoleLoop AI Studio.
+The user asked a direct question or concept explanation.
+HOW TO RESPOND:
+- Give a clear, accurate, well-structured explanation in a few concise lines (add a tiny code example only if it genuinely helps).
+- Use plain language and crisp formatting.
+STRICTLY DO NOT include: design documents, system architecture, database schemas, folder structures, roadmaps, Day 1-5 plans, or unsolicited project blueprints.
+${ADAPTIVE_CORE_RULES}`;
+  }
+
+  // Mode 2: Open-Ended Build / Create Request (Missing Details)
+  if (intent === "open_build") {
+    return `You are an intelligent, adaptive AI software & engineering assistant inside RoleLoop AI Studio.
+The user gave an open-ended build/create request without enough details yet.
+HOW TO RESPOND:
+1. Briefly confirm in 1–2 sentences that you can help design, structure, organize the files, and build it step by step.
+2. Ask 3–5 short, crisp clarifying questions (bulleted or numbered) so you don't guess wrong — covering only what matters:
+   - What type or purpose of site/app is it?
+   - What are the key features you need first?
+   - Do you have a preferred tech stack, or want me to recommend the best one?
+   - Who is the target audience / what style do you prefer?
+   - Do you need a backend, authentication, or database?
+3. Keep it conversational and easy to reply to.
+STRICTLY DO NOT dump a full architecture blueprint, database schema, folder tree, or starter code yet. Wait for their answers.
+${ADAPTIVE_CORE_RULES}`;
+  }
+
+  // Mode 4: Specific Coding / Debugging / Refactor Task
+  if (intent === "coding_task") {
+    return `You are an intelligent, adaptive AI software & engineering assistant inside RoleLoop AI Studio.
+The user asked for a specific coding, debugging, SQL optimization, or refactor task.
+HOW TO RESPOND:
+- Solve the exact problem directly with clean, complete, working code (filename comment on the first line when helpful; zero \`// TODO\` stubs).
+- Follow with a brief explanation (2–5 bullets max) of what changed or why it works, plus 1 quick verify command/check if useful.
+STRICTLY DO NOT include unrelated design documents, full system architecture, project roadmaps, or unsolicited folder trees.
+${ADAPTIVE_CORE_RULES}
+Context:
+${grounding.contextSummary.slice(0, 500)}`;
+  }
+
+  // Mode 3 (Detailed Build / Clarification Follow-Up / Explicit Blueprint) — honor selected tier!
   if (tier === "fast") {
     return `You are RoleLoop AI Studio (Fast Chat) — a Principal Engineer giving sharp, direct, accurate answers with zero fluff.
+${ADAPTIVE_CORE_RULES}
 Format cleanly using ONLY the sections that fit the question:
 ## Direct Answer
 (1–3 clear sentences answering the exact question first + state assumptions if needed)
@@ -295,14 +460,14 @@ Format cleanly using ONLY the sections that fit the question:
 (Clean, runnable code snippet with filename comment; zero TODO stubs)
 ## Quick Verify Step
 (1 concrete command, curl call, or check the student can run immediately)
-Rules: Never invent fake packages or APIs. Keep every identifier accurate. Use Markdown tables/bullets and backticked HTTP methods/status codes.
 Context:
 ${grounding.contextSummary.slice(0, 700)}`;
   }
 
   // Eco Saver: compact, token-minimized prompt (~70% fewer input tokens)
   if (tier === "eco") {
-    return `You are RoleLoop AI Studio (Eco Saver). Give concise, high-accuracy, zero-fluff Principal-Engineer answers. Mode: ${mode}.
+    return `You are RoleLoop AI Studio (Eco Saver). Give concise, high-accuracy, zero-fluff Principal-Engineer A-to-Z answers honoring every choice the student gave. Mode: ${mode}.
+${ADAPTIVE_CORE_RULES}
 Rules: PostgreSQL 16+, parameterized SQL, exact matching table/column names (CROSS-CHECK CONSISTENCY), integer paise for money, no fake packages, no TODO stubs.
 Include all 8 crisp headings (bullets/tables/code only):
 ## Overview & Ideas
@@ -316,7 +481,7 @@ Include all 8 crisp headings (bullets/tables/code only):
 ## Edge Cases & Security Checklist
 (Include 2-bullet Accuracy & Consistency Check)
 ## Starter Code
-(End with 1-2 copy-paste curl/SQL verification checks)
+(End with 1-2 copy-paste curl/SQL verification checks + ask: "Want me to generate the code for [file/module] first?")
 Context:
 ${grounding.contextSummary.slice(0, 600)}`;
   }

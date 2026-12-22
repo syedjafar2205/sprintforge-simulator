@@ -8,6 +8,7 @@ import {
   buildArchitectGroundingContext,
   buildArchitectSystemPrompt,
   buildDeterministicProjectArchitectFallback,
+  classifyStudioIntent,
   parseArchitectBlueprint,
 } from "../../src/domain/ai-architect";
 import { signSessionToken } from "../../src/domain/security";
@@ -621,5 +622,78 @@ export function ok() { return true; }
     expect(done?.quota?.trackingMode).toBe("observed_daily");
     expect(combinedText).toContain("Served by Gemini #2!");
     expect(j1.savedCredentialId).toBeTruthy();
+  });
+
+  it("classifies all 5 adaptive intents accurately and never forces blueprints onto greetings, concepts, or vague builds", () => {
+    const g = buildArchitectGroundingContext({ prompt: "general" });
+
+    // Mode 5: Casual / Meta / Greeting
+    expect(classifyStudioIntent({ message: "Hi", mode: "architecture", tier: "eco" })).toBe("greeting");
+    expect(classifyStudioIntent({ message: "Who are you?", tier: "architect" })).toBe("greeting");
+    expect(classifyStudioIntent({ message: "What can you do?" })).toBe("greeting");
+    const greetingPrompt = buildArchitectSystemPrompt("architecture", g, "eco", "greeting");
+    expect(greetingPrompt).toContain("1–3 short sentences");
+    expect(greetingPrompt).toContain("STRICTLY DO NOT output headings");
+
+    // Mode 1: Direct Question / Concept Explanation
+    expect(classifyStudioIntent({ message: "What is Java?", mode: "architecture", tier: "eco" })).toBe("concept");
+    expect(classifyStudioIntent({ message: "Explain REST vs GraphQL", mode: "schema_api", tier: "architect" })).toBe("concept");
+    expect(classifyStudioIntent({ message: "How does JWT work?" })).toBe("concept");
+    const conceptPrompt = buildArchitectSystemPrompt("architecture", g, "eco", "concept");
+    expect(conceptPrompt).toContain("STRICTLY DO NOT include: design documents");
+    expect(conceptPrompt).not.toContain("## Database Schema & Indexes");
+
+    // Mode 2: Open-Ended Build Request (missing details)
+    expect(classifyStudioIntent({ message: "Create me a website", mode: "architecture", tier: "eco" })).toBe("open_build");
+    expect(classifyStudioIntent({ message: "Build an app" })).toBe("open_build");
+    expect(classifyStudioIntent({ message: "Make a backend" })).toBe("open_build");
+    expect(classifyStudioIntent({ message: "I want a SaaS product" })).toBe("open_build");
+    const openBuildPrompt = buildArchitectSystemPrompt("architecture", g, "eco", "open_build");
+    expect(openBuildPrompt).toContain("3–5 short, crisp clarifying questions");
+    expect(openBuildPrompt).toContain("STRICTLY DO NOT dump a full architecture blueprint");
+
+    // Mode 3: Multi-turn follow-up after clarifying questions -> Full A-to-Z blueprint!
+    const followUpIntent = classifyStudioIntent({
+      message: "An e-commerce site for handmade shoes using Next.js and PostgreSQL",
+      history: [
+        { role: "user", content: "Create me a website" },
+        {
+          role: "assistant",
+          content:
+            "I can help design and build that step by step! Quick questions:\n1. What type of site?\n2. Preferred tech stack?\n3. Do you need a database?",
+        },
+      ],
+      mode: "architecture",
+      tier: "eco",
+    });
+    expect(followUpIntent).toBe("blueprint");
+    expect(
+      classifyStudioIntent({ message: "Audit my Project #1 architecture", mode: "build_code", tier: "eco" })
+    ).toBe("blueprint");
+    expect(
+      classifyStudioIntent({ message: "Design a complete end-to-end E-Commerce backend & database schema" })
+    ).toBe("blueprint");
+
+    // Mode 4: Specific Coding / Debugging / Refactor Task
+    expect(
+      classifyStudioIntent({ message: "Fix this TypeError: Cannot read properties of undefined", tier: "eco" })
+    ).toBe("coding_task");
+    expect(
+      classifyStudioIntent({ message: "Write a login endpoint in Express", tier: "architect" })
+    ).toBe("coding_task");
+    expect(
+      classifyStudioIntent({ message: "Optimize this SQL query", tier: "eco" })
+    ).toBe("coding_task");
+    const codingPrompt = buildArchitectSystemPrompt("build_code", g, "eco", "coding_task");
+    expect(codingPrompt).toContain("Solve the exact problem directly");
+    expect(codingPrompt).toContain("STRICTLY DO NOT include unrelated design documents");
+
+    // Greeting with concrete build details stays blueprint, not greeting
+    expect(
+      classifyStudioIntent({
+        message: "Hi, build me an e-commerce backend with Next.js and PostgreSQL",
+        tier: "eco",
+      })
+    ).toBe("blueprint");
   });
 });

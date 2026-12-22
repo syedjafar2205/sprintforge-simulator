@@ -322,15 +322,13 @@ function SidebarNavLinks({
         data-nav-key={item.href}
         onClick={() => onNavigate(item.href)}
         aria-current={isHrefActive(item.href) ? "page" : undefined}
-        className="group flex h-8 items-center justify-between gap-2 rounded-md px-3 text-[13px] leading-tight no-underline focus-visible:outline-2 focus-visible:outline-white/70 focus-visible:outline-offset-[-2px]"
+        className={`group relative -ml-[11px] flex h-[34px] items-center justify-between gap-2 rounded-full pl-[24px] pr-3 text-[13px] leading-tight no-underline transition-[background-color,border-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-2 focus-visible:outline-white/70 focus-visible:outline-offset-[-2px] ${
+          isActive
+            ? "border border-white/[0.18] bg-white/[0.11] font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_4px_14px_-6px_rgba(0,0,0,0.45)] backdrop-blur-md"
+            : "border border-transparent bg-transparent font-normal text-white/65 hover:bg-white/[0.05] hover:text-white"
+        }`}
       >
-        <span
-          className={`flex min-w-0 max-w-[calc(100%-16px)] items-center gap-2 transition-[transform,color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-            isActive
-              ? "translate-x-[13px] font-medium text-white"
-              : "font-normal text-white/65 group-hover:text-white"
-          }`}
-        >
+        <span className="flex min-w-0 flex-1 items-center gap-2">
           <span className="relative min-w-0 truncate">
             {item.label}
             {isActive && flash > 0 && (
@@ -354,7 +352,9 @@ function SidebarNavLinks({
         {item.locked && (
           <Lock
             aria-label="Pro feature"
-            className="h-3 w-3 shrink-0 text-white/45 group-hover:text-white/70"
+            className={`h-3 w-3 shrink-0 ${
+              isActive ? "text-white/70" : "text-white/40 group-hover:text-white/70"
+            }`}
           />
         )}
       </Link>
@@ -363,20 +363,23 @@ function SidebarNavLinks({
 
   const isHomeSelected = activeKey === "/home";
   const isHomePending = pendingHref === "/home";
+  const showGroupDot = dotPos.visible && !isHomeSelected;
 
   return (
     <div ref={listRef} className="relative flex flex-col pb-4">
+      {/* Single travelling glowing section dot aligned dead-center on the 19.5px guide rail */}
       <span
         aria-hidden="true"
-        className={`pointer-events-none absolute left-[11px] top-[-3px] h-[6px] w-[6px] rounded-full ${
+        className={`pointer-events-none absolute left-[16.5px] top-[-3.5px] z-10 h-[7px] w-[7px] rounded-full ${
           dotPos.animate
-            ? "transition-[transform,opacity,background-color] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)]"
-            : "transition-[opacity,background-color] duration-150"
+            ? "transition-[transform,opacity,background-color,box-shadow] duration-250 ease-[cubic-bezier(0.23,1,0.32,1)]"
+            : "transition-[opacity,background-color,box-shadow] duration-150"
         }`}
         style={{
-          transform: `translate3d(0, ${dotPos.y}px, 0) scale(${dotPos.visible ? 1 : 0.4})`,
-          opacity: dotPos.visible ? 1 : 0,
+          transform: `translate3d(0, ${dotPos.y}px, 0) scale(${showGroupDot ? 1 : 0.4})`,
+          opacity: showGroupDot ? 1 : 0,
           backgroundColor: activeTone,
+          boxShadow: `0 0 10px ${activeTone}`,
         }}
       />
 
@@ -386,33 +389,36 @@ function SidebarNavLinks({
           data-nav-key="/home"
           onClick={() => onNavigate("/home")}
           aria-current={pathname === "/home" ? "page" : undefined}
-          className="group flex h-8 items-center gap-2 rounded-md px-3 text-[15px] leading-tight no-underline focus-visible:outline-2 focus-visible:outline-white/70 focus-visible:outline-offset-[-2px]"
+          className={`group flex h-9 items-center gap-2.5 rounded-full px-3 text-[15px] font-bold tracking-[-0.01em] leading-tight no-underline transition-[background-color,border-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-2 focus-visible:outline-white/70 focus-visible:outline-offset-[-2px] ${
+            isHomeSelected
+              ? "border border-white/[0.18] bg-white/[0.11] text-[#e0e7ff] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_4px_14px_-6px_rgba(0,0,0,0.45)] backdrop-blur-md"
+              : "border border-transparent bg-transparent text-[#a5b4fc] hover:bg-white/[0.05] hover:text-[#c7d2fe]"
+          }`}
         >
-          <span
-            className={`flex min-w-0 items-center gap-2 transition-[transform,color] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] ${
-              isHomeSelected
-                ? "translate-x-[13px] font-bold tracking-[-0.01em] text-[#c7d2fe]"
-                : "font-bold tracking-[-0.01em] text-[#a5b4fc] group-hover:text-[#c7d2fe]"
-            }`}
-          >
-            <span className="relative min-w-0 truncate">
-              Home
-              {isHomeSelected && flash > 0 && (
-                <span
-                  key={flash}
-                  aria-hidden="true"
-                  className="nav-flash pointer-events-none absolute inset-0 truncate"
-                  style={{ color: HOME_TONE }}
-                >
-                  Home
-                </span>
-              )}
-            </span>
-            {isHomePending && (
-              <Loader2
+          {isHomePending ? (
+            <Loader2
+              aria-hidden="true"
+              className="h-[16px] w-[16px] shrink-0 animate-spin text-[#c7d2fe]"
+            />
+          ) : (
+            <Home
+              aria-hidden="true"
+              className={`h-[16px] w-[16px] shrink-0 ${
+                isHomeSelected ? "text-[#a5b4fc]" : "text-[#818cf8] group-hover:text-[#a5b4fc]"
+              }`}
+            />
+          )}
+          <span className="relative min-w-0 truncate">
+            Home
+            {isHomeSelected && flash > 0 && (
+              <span
+                key={flash}
                 aria-hidden="true"
-                className="h-3 w-3 shrink-0 animate-spin text-white/80"
-              />
+                className="nav-flash pointer-events-none absolute inset-0 truncate"
+                style={{ color: HOME_TONE }}
+              >
+                Home
+              </span>
             )}
           </span>
         </Link>
@@ -428,7 +434,7 @@ function SidebarNavLinks({
             aria-label={grp.label}
             className="mt-5 flex flex-col"
           >
-            <div className="mb-1 flex h-8 items-center gap-2 px-3 text-[15px] font-bold tracking-[-0.01em] text-white">
+            <div className="mb-1 flex h-8 items-center gap-2.5 px-3 text-[15px] font-bold tracking-[-0.01em] text-white">
               <GroupIcon
                 aria-hidden="true"
                 className="h-[16px] w-[16px] shrink-0"
@@ -436,7 +442,7 @@ function SidebarNavLinks({
               />
               <span className="truncate">{grp.label}</span>
             </div>
-            <div className="flex flex-col">
+            <div className="relative ml-[19.5px] flex flex-col gap-0.5 border-l border-white/[0.10] pl-3">
               {grp.links.map((item) => renderLink(item, grp.tone))}
             </div>
           </div>

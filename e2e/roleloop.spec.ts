@@ -940,7 +940,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("tablist", { name: "Select tech track" }).getByRole("tab", { name: /^Java \(/i }).click();
   await expect(page.locator("body")).toContainText("Unlock All 18 Tracks for ₹199/mo");
   await expect(page.locator("body")).toContainText(/Course Syllabus Preview/i);
-  await page.getByRole("button", { name: /Back to Track 1 \(SQL DB\)/i }).click();
+  await page.getByRole("button", { name: /Open Free SQL Track/i }).click();
   await expect(page.getByRole("button", { name: /Take Topic Quiz/i })).toBeVisible();
 
   // Navigate to Workspace & reload without localStorage -> Clean sidebar, simplified Workspace & valid submission pass!

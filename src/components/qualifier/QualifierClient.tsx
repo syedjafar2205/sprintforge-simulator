@@ -554,19 +554,30 @@ export function QualifierClient({
       });
   }, [activeMock.questions, reviewAttempt?.answers, answers, reviewFilter, solutionsByQ]);
 
-  const reviewSplit = useMemo(() => splitReviewQueue(wrongQueue), [wrongQueue]);
-  const qualWeakItems = useMemo(
-    () => reviewSplit.active.filter((item) => item.source === "qualifier"),
-    [reviewSplit.active]
+  const qualReviewSplit = useMemo(
+    () => splitReviewQueue(wrongQueue.filter((item) => item.source === "qualifier")),
+    [wrongQueue]
+  );
+  const arenaWeakCount = useMemo(
+    () => splitReviewQueue(wrongQueue.filter((item) => item.source === "arena")).active.length,
+    [wrongQueue]
+  );
+  const qualWeakItems = qualReviewSplit.active;
+  const qualWeakIdSet = useMemo(
+    () => new Set(qualWeakItems.map((item) => item.id)),
+    [qualWeakItems]
   );
 
   const visibleMocks = useMemo(() => {
     if (mockFilter === "weak") {
-      const needsWork = weeklyMocks.filter((m) => !attempts[m.id]?.qualified);
-      return needsWork.length > 0 ? needsWork : weeklyMocks;
+      return weeklyMocks.filter(
+        (m) =>
+          (Boolean(attempts[m.id]) && !attempts[m.id]?.qualified) ||
+          m.questions.some((q) => qualWeakIdSet.has(q.id))
+      );
     }
     return weeklyMocks;
-  }, [weeklyMocks, mockFilter, attempts]);
+  }, [weeklyMocks, mockFilter, attempts, qualWeakIdSet]);
 
   return (
     <AppShell
@@ -755,7 +766,7 @@ export function QualifierClient({
                       Weak Spots · Spaced Repetition
                     </span>
                     <span className="font-mono text-[11px] text-indigo-200 tabular-nums">
-                      {reviewSplit.active.length} Queued · {reviewSplit.day3Count} Day-3 · {reviewSplit.day7Count} Day-7 · {reviewSplit.mastered.length} Mastered
+                      {qualReviewSplit.active.length} Queued · {qualReviewSplit.day3Count} Day-3 · {qualReviewSplit.day7Count} Day-7 · {qualReviewSplit.mastered.length} Mastered
                     </span>
                   </div>
                   <h2 className="text-base font-bold text-white">
@@ -764,6 +775,15 @@ export function QualifierClient({
                   <p className="text-xs text-indigo-200/90 max-w-xl">
                     Every missed or skipped MCQ is automatically queued for Day-3 and Day-7 re-drills until mastered.
                   </p>
+                  {arenaWeakCount > 0 && (
+                    <p className="text-[11px] text-indigo-200">
+                      {arenaWeakCount} coding weak spot{arenaWeakCount === 1 ? "" : "s"} queued in{" "}
+                      <Link href="/challenges" className="font-bold underline text-white">
+                        Coding Arena
+                      </Link>
+                      .
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -791,7 +811,87 @@ export function QualifierClient({
                   if (firstMock) startMockTest(firstMock);
                 }}
               />
+            ) : mockFilter === "weak" && qualWeakItems.length === 0 && visibleMocks.length === 0 ? (
+              <section className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-8 text-center space-y-3 shadow-[var(--sh-sm)]">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-[var(--success)]">
+                  <CheckCircle2 className="h-5 w-5" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-base font-extrabold text-[var(--ink)]">
+                    No Qualifier weak spots yet
+                  </h3>
+                  <p className="mx-auto max-w-md text-xs text-[var(--ink-2)]">
+                    Attempt any mock test first — only questions you miss or skip and mocks you do not pass will appear here.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setMockFilter("all")}
+                    className="btn press !h-9 !px-4 !text-xs font-bold"
+                  >
+                    Browse All Mocks
+                  </button>
+                  {arenaWeakCount > 0 && (
+                    <Link
+                      href="/challenges"
+                      className="btn press !h-9 !px-4 !text-xs font-bold no-underline"
+                    >
+                      Review {arenaWeakCount} Coding Weak Spot{arenaWeakCount === 1 ? "" : "s"} →
+                    </Link>
+                  )}
+                </div>
+              </section>
             ) : (
+            <>
+              {mockFilter === "weak" && qualWeakItems.length > 0 && (
+                <section className="space-y-2.5" aria-label="Queued weak MCQs">
+                  <div className="flex items-center justify-between px-1">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink-2)]">
+                      Queued Weak MCQs ({qualWeakItems.length})
+                    </h3>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {qualWeakItems.map((item, idx) => {
+                      const q = allRedactedQuestions.find((qq) => qq.id === item.id);
+                      if (!q) return null;
+                      return (
+                        <article
+                          key={item.id}
+                          className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-4 flex flex-col justify-between gap-3 shadow-[var(--sh-sm)]"
+                        >
+                          <div className="space-y-1.5 min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono font-bold">
+                              <span className="rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-0.5 uppercase text-[var(--ink-2)]">
+                                {q.section}
+                              </span>
+                              <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[var(--warning)]">
+                                {item.intervalDays === 7 ? "Day-7 Review" : "Day-3 Review"}
+                              </span>
+                            </div>
+                            <p className="text-xs font-bold text-[var(--ink)] line-clamp-2">
+                              {q.prompt}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setWeakDrillIdx(idx);
+                              setWeakDrillSelected(null);
+                              setWeakDrillOpen(true);
+                            }}
+                            className="inline-flex h-8 items-center justify-center gap-1.5 self-start rounded-lg bg-[#4F46E5] px-3 text-[11px] font-bold text-white hover:bg-[#4338CA] cursor-pointer"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            Drill This MCQ
+                          </button>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+              {visibleMocks.length > 0 && (
             /* Crisp 2-Column Assessment Cards Grid */
             <section
               data-tour="qf-launcher"
@@ -1024,6 +1124,8 @@ export function QualifierClient({
                 );
               })}
             </section>
+              )}
+            </>
             )}
 
             {/* Weak-Spots Spaced Repetition Card (shown below grid on All / Aptitude / Technical) */}
@@ -1035,7 +1137,7 @@ export function QualifierClient({
                       Weak Spots · Spaced Repetition Queue
                     </span>
                     <span className="rounded-full bg-[var(--paper-2)] border border-[var(--line-soft)] px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-[var(--ink-2)] tabular-nums">
-                      {reviewSplit.active.length} Queued · {reviewSplit.day3Count} Day-3 · {reviewSplit.day7Count} Day-7 · {reviewSplit.mastered.length} Mastered
+                      {qualReviewSplit.active.length} Queued · {qualReviewSplit.day3Count} Day-3 · {qualReviewSplit.day7Count} Day-7 · {qualReviewSplit.mastered.length} Mastered
                     </span>
                   </div>
                   <p className="text-xs text-[var(--ink-2)]">

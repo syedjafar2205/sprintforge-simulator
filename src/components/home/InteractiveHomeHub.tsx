@@ -379,8 +379,8 @@ export function InteractiveHomeHub() {
             </h2>
             <p className="text-sm text-[var(--ink-2)] leading-snug line-clamp-2 sm:line-clamp-none sm:truncate">
               {upNext
-                ? `${upNext.progressLabel} completed · pick up right where you paused.`
-                : "57 free interactive lessons — complete your first topic & quiz to track progress here."}
+                ? `${upNext.progressLabel}${/^quiz\s+tried/i.test(upNext.progressLabel) ? "" : " completed"} · pick up right where you paused.`
+                : "57 free interactive lessons — try or complete your first quiz to track progress here."}
             </p>
             {upNext && (
               <div className="pt-1.5 flex items-center gap-3 max-w-sm">

@@ -161,46 +161,49 @@ export function AiAcademyView({
     setLessonPageMode("lesson");
   }, [categoryId, activeLesson.id]);
 
+  const recordCategoryQuizActivity = useCallback(
+    (ids: string[], quizScore?: { correct: number; total: number }) => {
+      const catLessons = activeCategory.modules.flatMap((m) => m.lessons);
+      if (catLessons.length === 0) return;
+      const doneInCat = catLessons.filter((l) => ids.includes(l.id)).length;
+      const progressLabel =
+        doneInCat >= 1
+          ? `${doneInCat}/${catLessons.length} lessons`
+          : quizScore
+            ? `Quiz tried · ${quizScore.correct}/${quizScore.total}`
+            : "Quiz tried";
+      recordRecentLearning({
+        id: `academy:${categoryId}`,
+        kind: "ai_academy",
+        title: `${activeCategory.shortLabel} · ${activeLesson.title}`,
+        subtitle: `Module ${activeModule.moduleNumber} · ${activeModule.title}`,
+        href: `/ai-academy?cat=${encodeURIComponent(categoryId)}`,
+        percent: clampRealPercent(doneInCat, catLessons.length),
+        progressLabel,
+        quizAttempted: true,
+      });
+    },
+    [activeCategory, activeLesson.title, activeModule.moduleNumber, activeModule.title, categoryId]
+  );
+
+  // Record Recent Learning ONLY on an explicit quiz submission (attempted or passed).
+  // Merely opening or switching AI Academy lessons never bumps Recent Learning.
   const handleMarkLessonMastered = useCallback(
     (lessonId: string) => {
-      if (masteredSet.has(lessonId) || postedDoneRef.current.has(lessonId)) {
+      if (masteredSet.has(lessonId)) {
+        recordCategoryQuizActivity(masteredTopicIds);
+        return;
+      }
+      if (postedDoneRef.current.has(lessonId)) {
         return;
       }
       postedDoneRef.current.add(lessonId);
       const nextIds = Array.from(new Set([...masteredTopicIds, lessonId]));
       onSaveMasteredTopicIds(nextIds);
-      const catLessons = activeCategory.modules.flatMap((m) => m.lessons);
-      const doneInCat = catLessons.filter((l) => nextIds.includes(l.id)).length;
-      if (doneInCat >= 1 && catLessons.length > 0) {
-        recordRecentLearning({
-          id: `academy:${categoryId}`,
-          kind: "ai_academy",
-          title: `${activeCategory.shortLabel} · ${activeLesson.title}`,
-          subtitle: `Module ${activeModule.moduleNumber} · ${activeModule.title}`,
-          href: `/ai-academy?cat=${encodeURIComponent(categoryId)}`,
-          percent: clampRealPercent(doneInCat, catLessons.length),
-          progressLabel: `${doneInCat}/${catLessons.length} lessons`,
-        });
-      }
+      recordCategoryQuizActivity(nextIds);
     },
-    [activeCategory, activeLesson.title, activeModule.moduleNumber, activeModule.title, categoryId, masteredSet, masteredTopicIds, onSaveMasteredTopicIds]
+    [masteredSet, masteredTopicIds, onSaveMasteredTopicIds, recordCategoryQuizActivity]
   );
-
-  useEffect(() => {
-    const catLessons = activeCategory.modules.flatMap((m) => m.lessons);
-    if (catLessons.length === 0) return;
-    const doneInCat = catLessons.filter((l) => masteredSet.has(l.id)).length;
-    if (doneInCat < 1) return;
-    recordRecentLearning({
-      id: `academy:${categoryId}`,
-      kind: "ai_academy",
-      title: `${activeCategory.shortLabel} · ${activeLesson.title}`,
-      subtitle: `Module ${activeModule.moduleNumber} · ${activeModule.title}`,
-      href: `/ai-academy?cat=${encodeURIComponent(categoryId)}`,
-      percent: clampRealPercent(doneInCat, catLessons.length),
-      progressLabel: `${doneInCat}/${catLessons.length} lessons`,
-    });
-  }, [activeCategory, activeLesson.title, activeModule.moduleNumber, activeModule.title, categoryId, masteredSet]);
 
   const aiProjects = useMemo(
     () =>
@@ -616,6 +619,11 @@ export function AiAcademyView({
                   lesson={activeLesson}
                   trackTitle={activeCategory.title}
                   alreadyMastered={masteredSet.has(activeLesson.id)}
+                  onAttemptQuiz={(_lessonId, correct, total) => {
+                    if (correct < 2) {
+                      recordCategoryQuizActivity(masteredTopicIds, { correct, total });
+                    }
+                  }}
                   onPassQuiz={handleMarkLessonMastered}
                   onBackToLesson={() => setLessonPageMode("lesson")}
                   nextLessonTitle={nextLessonTitle}

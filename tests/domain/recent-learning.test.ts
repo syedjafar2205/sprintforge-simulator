@@ -126,6 +126,23 @@ describe("Recent 5 Continue Learning (Netflix/Udemy shelf)", () => {
     });
     expect(withOneOfMany).toHaveLength(2);
     expect(withOneOfMany[0].id).toBe("track:big");
+
+    // Actively trying (submitting) a quiz counts even before passing (0% / 1/3 score)!
+    const withQuizAttempt = upsertRecentLearning(withOneOfMany, {
+      id: "track:sql",
+      kind: "visual_track",
+      title: "SQL · Basics",
+      subtitle: "Module 1",
+      href: "/learn?track=sql",
+      percent: 0,
+      progressLabel: "Quiz tried · 1/3",
+      quizAttempted: true,
+      updatedAt: 11_000,
+    });
+    expect(withQuizAttempt).toHaveLength(3);
+    expect(withQuizAttempt[0].id).toBe("track:sql");
+    expect(withQuizAttempt[0].quizAttempted).toBe(true);
+    expect(withQuizAttempt[0].progressLabel).toBe("Quiz tried · 1/3");
   });
 
   it("formats relative resume timestamps cleanly", () => {

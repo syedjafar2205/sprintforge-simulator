@@ -18,8 +18,10 @@ export interface RecentLearningItem {
   href: string;
   /** Strictly real integer 0..100 computed from actual completed/total work */
   percent: number;
-  /** Human-readable proof line, e.g. "12/57 lessons" or "3/14 days" */
+  /** Human-readable proof line, e.g. "12/57 lessons" or "Quiz tried · 1/3" */
   progressLabel: string;
+  /** True when recorded from an actual submitted quiz attempt (even before passing) */
+  quizAttempted?: boolean;
   updatedAt: number;
 }
 
@@ -61,11 +63,20 @@ function isSafeInternalHref(href: string): boolean {
 }
 
 /**
- * Strict completion gate: merely opening/viewing a course (0 completed topics/quizzes/tasks)
- * must NOT appear under Recent Learning on Home.
+ * Strict quiz/progress gate: merely opening, browsing, or switching courses
+ * must NOT appear under Recent Learning on Home. A course is recorded only when
+ * the student completes a lesson/quiz OR actively submits (tries) a quiz.
  */
-export function hasRealLearningProgress(item: Pick<RecentLearningItem, "percent" | "progressLabel">): boolean {
+export function hasRealLearningProgress(
+  item: Pick<RecentLearningItem, "percent" | "progressLabel" | "quizAttempted">
+): boolean {
+  if (item.quizAttempted === true) {
+    return true;
+  }
   const label = (item.progressLabel || "").trim();
+  if (/^quiz\s+tried/i.test(label)) {
+    return true;
+  }
   const fractionMatch = /^(\d+)\s*\/\s*(\d+)/.exec(label);
   if (fractionMatch) {
     return Number(fractionMatch[1]) >= 1;
@@ -103,6 +114,7 @@ function sanitizeItem(raw: unknown): RecentLearningItem | null {
     percent: pct,
     progressLabel:
       typeof r.progressLabel === "string" ? r.progressLabel.slice(0, 48) : `${pct}%`,
+    ...(r.quizAttempted === true ? { quizAttempted: true } : {}),
     updatedAt,
   };
 }

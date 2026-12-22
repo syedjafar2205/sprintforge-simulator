@@ -541,12 +541,46 @@ export function VisualStudioShell({
     "Loading Visual Learning Studio..."
   );
 
+  // Record Recent Learning ONLY on an explicit quiz submission (attempted or passed).
+  // Merely opening, reading, or switching tracks/lessons never bumps Recent Learning.
+  function recordTrackQuizActivity(
+    nextCompletedIds: string[],
+    quizScore?: { correct: number; total: number }
+  ) {
+    if (!activeLesson || !activeTrack) return;
+    const allLessons = activeTrack.modules.flatMap((m) => m.lessons);
+    const totalCount = allLessons.length;
+    if (totalCount === 0) return;
+    const doneInTrack = allLessons.filter((l) => nextCompletedIds.includes(l.id)).length;
+    const percent = clampRealPercent(doneInTrack, totalCount);
+    const progressLabel =
+      doneInTrack >= 1
+        ? `${doneInTrack}/${totalCount} lessons`
+        : quizScore
+          ? `Quiz tried · ${quizScore.correct}/${quizScore.total}`
+          : "Quiz tried";
+    recordRecentLearning({
+      id: `track:${trackId}`,
+      kind: "visual_track",
+      title: `${TRACK_SHORT_LABELS[trackId]} · ${activeLesson.title}`,
+      subtitle: activeModule
+        ? `Module ${activeModule.moduleNumber} · ${activeModule.title}`
+        : `${TRACK_SHORT_LABELS[trackId]} Visual Track`,
+      href: `/learn?track=${encodeURIComponent(trackId)}`,
+      percent,
+      progressLabel,
+      quizAttempted: true,
+    });
+  }
+
   // Explicit quiz-verified mastery persistence (opening/closing a lesson awards 0 points)
   function handleMarkLessonMastered(lessonId: string) {
-    if (
-      completedIdsRef.current.includes(lessonId) ||
-      postedInFlightRef.current.has(lessonId)
-    ) {
+    if (completedIdsRef.current.includes(lessonId)) {
+      // Student retook and passed the quiz — refresh its recency honestly.
+      recordTrackQuizActivity(completedIdsRef.current);
+      return;
+    }
+    if (postedInFlightRef.current.has(lessonId)) {
       return;
     }
 
@@ -554,6 +588,7 @@ export function VisualStudioShell({
     const next = Array.from(new Set([...completedIdsRef.current, lessonId]));
     completedIdsRef.current = next;
     setCompletedIds(next);
+    recordTrackQuizActivity(next);
 
     try {
       localStorage.setItem(`roleloop_learn_done_${userScope}`, JSON.stringify(next));
@@ -671,26 +706,6 @@ export function VisualStudioShell({
     },
     []
   );
-
-  // Track real progress for the Netflix/Udemy Continue Learning shelf (Recent 5)
-  useEffect(() => {
-    if (!activeLesson || !activeTrack) return;
-    const allLessons = activeTrack.modules.flatMap((m) => m.lessons);
-    const totalCount = allLessons.length;
-    if (totalCount === 0) return;
-    const doneInTrack = allLessons.filter((l) => completedIds.includes(l.id)).length;
-    if (doneInTrack < 1) return;
-    const percent = clampRealPercent(doneInTrack, totalCount);
-    recordRecentLearning({
-      id: `track:${trackId}`,
-      kind: "visual_track",
-      title: `${TRACK_SHORT_LABELS[trackId]} · ${activeLesson.title}`,
-      subtitle: activeModule ? `Module ${activeModule.moduleNumber} · ${activeModule.title}` : `${TRACK_SHORT_LABELS[trackId]} Visual Track`,
-      href: `/learn?track=${encodeURIComponent(trackId)}`,
-      percent,
-      progressLabel: `${doneInTrack}/${totalCount} lessons`,
-    });
-  }, [activeLesson, activeModule, activeTrack, completedIds, trackId]);
 
   const handleSelectLesson = useCallback(
     (mIdx: number, lIdx: number) => {
@@ -1401,6 +1416,11 @@ export function VisualStudioShell({
                 lesson={activeLesson}
                 trackTitle={activeMeta.name}
                 alreadyMastered={completedIds.includes(activeLesson.id)}
+                onAttemptQuiz={(_lessonId, correct, total) => {
+                  if (correct < 2) {
+                    recordTrackQuizActivity(completedIdsRef.current, { correct, total });
+                  }
+                }}
                 onPassQuiz={handleMarkLessonMastered}
                 onBackToLesson={() => setLearnPageMode("lesson")}
                 nextLessonTitle={nextLessonItem?.title}

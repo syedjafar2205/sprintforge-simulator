@@ -11,6 +11,7 @@ export interface TopicMasteryQuizProps {
   trackTitle: string;
   alreadyMastered: boolean;
   onPassQuiz: (lessonId: string) => void;
+  onAttemptQuiz?: (lessonId: string, correctCount: number, totalCount: number) => void;
   onBackToLesson?: () => void;
   nextLessonTitle?: string;
   onNextLesson?: () => void;
@@ -21,6 +22,7 @@ export function TopicMasteryQuiz({
   trackTitle,
   alreadyMastered,
   onPassQuiz,
+  onAttemptQuiz,
   onBackToLesson,
   nextLessonTitle,
   onNextLesson,
@@ -44,6 +46,7 @@ export function TopicMasteryQuiz({
 
   function handleSubmit() {
     setSubmitted(true);
+    onAttemptQuiz?.(lesson.id, correctCount, questions.length);
     if (correctCount >= 2) {
       onPassQuiz(lesson.id);
     }

@@ -187,6 +187,8 @@ function getPool(): Pool | null {
       idleTimeoutMillis: 15_000,
       connectionTimeoutMillis: 5_000,
       statement_timeout: 8_000,
+      idle_in_transaction_session_timeout: 10_000,
+      keepAlive: true,
     });
   }
   return globalForPg.__roleloopPgPool;
@@ -405,6 +407,13 @@ async function ensureTables(pool: Pool): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_sf_wf_steps_run ON sf_wf_step_logs(run_id, tenant_id, created_at ASC);
         CREATE INDEX IF NOT EXISTS idx_sf_wf_creds_tenant ON sf_wf_credentials(tenant_id, updated_at DESC);
         CREATE INDEX IF NOT EXISTS idx_sf_wf_webhooks_token ON sf_wf_webhooks(path_token, tenant_id);
+        CREATE INDEX IF NOT EXISTS idx_sf_wf_webhooks_wf ON sf_wf_webhooks(workflow_id, tenant_id);
+        CREATE INDEX IF NOT EXISTS idx_sf_wf_runs_tenant_wf ON sf_wf_runs(tenant_id, workflow_id);
+        CREATE INDEX IF NOT EXISTS idx_sf_squad_messages_channel_desc ON sf_squad_messages(channel_key, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_sf_notifications_user_desc ON sf_notifications(user_id, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_sf_standups_sprint_desc ON sf_standups(sprint_id, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_sf_interview_requests_inst_desc ON sf_interview_requests(institution_code, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_sf_interview_scores_user_desc ON sf_interview_scores(user_id, created_at DESC);
         ALTER TABLE sf_users ADD COLUMN IF NOT EXISTS github_username TEXT;
         ALTER TABLE sf_users ADD COLUMN IF NOT EXISTS institution_id TEXT;
         ALTER TABLE sf_users ADD COLUMN IF NOT EXISTS college_name TEXT;

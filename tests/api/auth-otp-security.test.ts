@@ -270,10 +270,15 @@ describe("End-to-end OTP Registration & Security Boundaries", () => {
     const forgedJson = (await forgedDailyRes.json()) as { prVerification?: unknown };
     expect(forgedJson.prVerification).toBeUndefined();
 
-    // 5. SQL sandbox caps oversized multi-statement floods & >8KB payloads
+    // 5. SQL sandbox caps oversized multi-statement floods & >8KB payloads (and fails closed for deleted student IDs)
+    const deletedStudentFlood = await postSql(
+      jsonReq("http://localhost/api/tools/sql", { sql: "SELECT 1" }, studentCookie)
+    );
+    expect(deletedStudentFlood.status).toBe(401);
+    const adminCookie = `roleloop_session=${signSessionToken({ id: "superadmin-1", type: "superadmin" })}`;
     const floodedSql = Array.from({ length: 20 }, () => "SELECT 1").join("; ");
     const floodRes = await postSql(
-      jsonReq("http://localhost/api/tools/sql", { sql: floodedSql }, studentCookie)
+      jsonReq("http://localhost/api/tools/sql", { sql: floodedSql }, adminCookie)
     );
     expect(floodRes.status).toBe(400);
 

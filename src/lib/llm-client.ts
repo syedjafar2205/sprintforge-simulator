@@ -677,6 +677,9 @@ export async function callConfiguredLlm(options: LlmCallOptions): Promise<string
   return result.text;
 }
 
+const MAX_SSE_RESPONSE_CHARS = 200_000;
+const MAX_KEY_RING_WALL_CLOCK_MS = 60_000;
+
 async function consumeSseStream(
   res: Response,
   extractDelta: (json: unknown) => { text: string; usageTokens?: number },
@@ -709,8 +712,21 @@ async function consumeSseStream(
             usageTokens = extracted.usageTokens;
           }
           if (extracted.text) {
-            fullText += extracted.text;
-            onDelta(extracted.text);
+            const remaining = MAX_SSE_RESPONSE_CHARS - fullText.length;
+            if (remaining <= 0) {
+              void reader.cancel().catch(() => {});
+              return { text: fullText, usageTokens };
+            }
+            const safeChunk =
+              extracted.text.length > remaining
+                ? extracted.text.slice(0, remaining)
+                : extracted.text;
+            fullText += safeChunk;
+            onDelta(safeChunk);
+            if (fullText.length >= MAX_SSE_RESPONSE_CHARS) {
+              void reader.cancel().catch(() => {});
+              return { text: fullText, usageTokens };
+            }
           }
         } catch {
           // Skip partial/keepalive frames
@@ -1065,10 +1081,12 @@ export async function streamConfiguredLlmDetailed(
     let lastFailedEntry = personalRing[0];
     let lastQuota: AiKeyQuotaSnapshot | undefined;
 
+    const ringDeadlineMs = Date.now() + MAX_KEY_RING_WALL_CLOCK_MS;
     for (let idx = 0; idx < personalRing.length; idx++) {
       const entry = personalRing[idx];
       const { provider, apiKey, credentialId, label } = entry;
       if (effectiveOpts.signal?.aborted) break;
+      if (idx > 0 && Date.now() >= ringDeadlineMs) break;
 
       if (idx > 0 && firstFailedProvider) {
         callbacks.onFailover?.({

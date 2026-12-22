@@ -1,5 +1,5 @@
-const CACHE_NAME = "roleloop-app-v4";
-const STATIC_CACHE_NAME = "roleloop-static-v2";
+const CACHE_NAME = "roleloop-app-v5";
+const STATIC_CACHE_NAME = "roleloop-static-v3";
 const WASM_CACHE_NAME = "roleloop-wasm-v1";
 const OFFLINE_URL = "/offline.html";
 const MAX_STATIC_CACHE_ENTRIES = 120;
@@ -101,17 +101,29 @@ self.addEventListener("fetch", (event) => {
   // STRICT SECURITY RULE: Never cache authenticated API payloads or Next.js data responses
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/_next/data/")) return;
 
+  // Never intercept or serve offline HTML fallback for app icons / favicons
+  if (
+    url.pathname.startsWith("/apple-touch-icon") ||
+    url.pathname.startsWith("/apple-icon") ||
+    url.pathname.startsWith("/favicon")
+  ) {
+    return;
+  }
+
   // Safe cache-first ONLY for content-hashed immutable static assets (cuts repeat hostel/mobile bandwidth 60-80%)
   if (
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/courses/") ||
     /\.(?:png|jpg|jpeg|svg|webp|woff2|ico|webmanifest|wasm|mjs)$/i.test(url.pathname)
   ) {
+    const expectsImage = /\.(?:png|jpg|jpeg|svg|webp|ico)$/i.test(url.pathname);
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;
         return fetch(req).then((res) => {
-          if (res && res.ok && res.type === "basic") {
+          const ct = (res.headers.get("content-type") || "").toLowerCase();
+          const validType = expectsImage ? ct.startsWith("image/") : !ct.includes("text/html");
+          if (res && res.ok && res.type === "basic" && validType) {
             const clone = res.clone();
             event.waitUntil(
               caches

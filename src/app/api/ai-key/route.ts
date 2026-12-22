@@ -34,6 +34,12 @@ export async function GET(request: Request) {
       { status: 401, headers: NO_STORE }
     );
   }
+  if (!(await checkDistributedRateLimit(`ai-key-del:${session.id}`, 20, 60_000))) {
+    return NextResponse.json(
+      { error: "Too many delete requests. Please wait a minute." },
+      { status: 429, headers: NO_STORE }
+    );
+  }
   const tenantId = resolvePersonalAiTenantId(session);
   const meta = await getPersonalAiKeyMeta(tenantId);
   return NextResponse.json(meta, { headers: NO_STORE });
@@ -45,6 +51,12 @@ async function handleUpsert(request: Request) {
     return NextResponse.json(
       { error: "Authentication required" },
       { status: 401, headers: NO_STORE }
+    );
+  }
+  if (!(await checkDistributedRateLimit(`ai-key-del:${session.id}`, 20, 60_000))) {
+    return NextResponse.json(
+      { error: "Too many delete requests. Please wait a minute." },
+      { status: 429, headers: NO_STORE }
     );
   }
 
@@ -184,6 +196,12 @@ export async function PATCH(request: Request) {
       { status: 401, headers: NO_STORE }
     );
   }
+  if (!(await checkDistributedRateLimit(`ai-key-del:${session.id}`, 20, 60_000))) {
+    return NextResponse.json(
+      { error: "Too many delete requests. Please wait a minute." },
+      { status: 429, headers: NO_STORE }
+    );
+  }
   const parsed = await parseBoundedJson<{
     credentialId?: string;
     preferredProvider?: string;
@@ -200,6 +218,12 @@ export async function PATCH(request: Request) {
 
   // Live re-test of a specific saved key by credentialId (refreshes headers/credits quota!)
   if (parsed.data.action === "test_key" && parsed.data.credentialId) {
+    if (!(await checkDistributedRateLimit(`ai-key-test:${session.id}`, 12, 60_000))) {
+      return NextResponse.json(
+        { error: "Too many key tests. Please wait a minute and try again." },
+        { status: 429, headers: NO_STORE }
+      );
+    }
     const ring = await resolvePersonalAiKeyRing(tenantId);
     const target = ring.find((k) => k.credentialId === parsed.data.credentialId);
     if (!target) {
@@ -245,6 +269,12 @@ export async function PATCH(request: Request) {
 
   // Primary switch by exact credentialId (multi-key aware)
   if (parsed.data.credentialId?.trim()) {
+    if (!(await checkDistributedRateLimit(`ai-key-patch:${session.id}`, 30, 60_000))) {
+      return NextResponse.json(
+        { error: "Too many key switches. Please wait a minute." },
+        { status: 429, headers: NO_STORE }
+      );
+    }
     const credId = parsed.data.credentialId.trim();
     const current = await getPersonalAiKeyMeta(tenantId);
     const match = (current.keys ?? []).find((k) => k.id === credId);
@@ -289,6 +319,12 @@ export async function DELETE(request: Request) {
     return NextResponse.json(
       { error: "Authentication required" },
       { status: 401, headers: NO_STORE }
+    );
+  }
+  if (!(await checkDistributedRateLimit(`ai-key-del:${session.id}`, 20, 60_000))) {
+    return NextResponse.json(
+      { error: "Too many delete requests. Please wait a minute." },
+      { status: 429, headers: NO_STORE }
     );
   }
   const url = new URL(request.url);

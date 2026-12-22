@@ -1624,7 +1624,7 @@ export function AppShell({
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="inline-flex lg:hidden items-center justify-center h-10 w-10 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+          className="inline-flex lg:hidden items-center justify-center h-11 w-11 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
           aria-label="Close navigation"
           title="Close navigation"
         >
@@ -1668,7 +1668,7 @@ export function AppShell({
                 el?.focus();
               }}
               aria-label="Clear search"
-              className="inline-flex h-7 w-7 lg:h-5 lg:w-5 shrink-0 items-center justify-center rounded-full bg-white/15 text-white/85 hover:bg-white/25 hover:text-white cursor-pointer"
+              className="inline-flex h-9 w-9 lg:h-5 lg:w-5 shrink-0 items-center justify-center rounded-full bg-white/15 text-white/85 hover:bg-white/25 hover:text-white cursor-pointer"
             >
               <X className="h-3 w-3" />
             </button>
@@ -1775,7 +1775,7 @@ export function AppShell({
         {networkState !== "online" && (
           <div
             aria-live="polite"
-            className={`max-lg:fixed max-lg:top-[calc(56px+env(safe-area-inset-top,0px))] max-lg:left-0 max-lg:right-0 max-lg:z-[45] print:hidden px-3 py-1.5 text-center text-[11.5px] font-bold lg:pt-[max(0.375rem,env(safe-area-inset-top,0px))] ${
+            className={`max-lg:fixed max-lg:bottom-[calc(68px+env(safe-area-inset-bottom,0px))] max-lg:left-3 max-lg:right-3 max-lg:rounded-xl max-lg:shadow-lg max-lg:z-[45] print:hidden px-3 py-1.5 text-center text-[11.5px] font-bold lg:pt-[max(0.375rem,env(safe-area-inset-top,0px))] ${
               networkState === "offline"
                 ? "bg-amber-500 text-[#111]"
                 : "bg-emerald-600 text-white"
@@ -2212,7 +2212,7 @@ export function AppShell({
           role="dialog"
           aria-modal="true"
           aria-label="Upgrade to RoleLoop Pro"
-          className="fixed inset-0 z-[90] flex items-start sm:items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-2.5 sm:p-5 overflow-y-auto"
+          className="fixed inset-0 z-[90] flex items-start sm:items-center justify-center bg-black/55 backdrop-blur-md p-2.5 sm:p-5 overflow-y-auto"
           onClick={(e) => {
             if (e.target === e.currentTarget) setUpgradeModalOpen(false);
           }}
@@ -2224,7 +2224,7 @@ export function AppShell({
                 type="button"
                 onClick={() => setUpgradeModalOpen(false)}
                 aria-label="Close upgrade popup"
-                className="btn press !h-7 !w-7 !p-0"
+                className="btn press !h-10 !w-10 sm:!h-8 sm:!w-8 !p-0"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -2262,7 +2262,7 @@ export function AppShell({
           role="dialog"
           aria-modal="true"
           aria-label="Contact RoleLoop Support"
-          className="fixed inset-0 z-[90] flex items-start sm:items-center justify-center bg-[var(--ink)]/45 backdrop-blur-md p-2.5 sm:p-5 overflow-y-auto"
+          className="fixed inset-0 z-[90] flex items-start sm:items-center justify-center bg-black/55 backdrop-blur-md p-2.5 sm:p-5 overflow-y-auto"
           onClick={(e) => {
             if (e.target === e.currentTarget) setHelpModalOpen(false);
           }}
@@ -2291,7 +2291,7 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => setHelpModalOpen(false)}
-                className="btn-ghost !p-2 shrink-0"
+                className="btn press !h-10 !w-10 sm:!h-8 sm:!w-8 !p-0 shrink-0"
                 aria-label="Close contact support modal"
               >
                 <X className="h-4 w-4" />
@@ -2322,7 +2322,7 @@ export function AppShell({
           role="dialog"
           aria-modal="true"
           aria-label="Session Inactivity Check"
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-[var(--ink)]/55 backdrop-blur-md p-4"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 backdrop-blur-md p-4"
         >
           <div className="w-full max-w-md rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] p-5 sm:p-6 shadow-[var(--sh-xl)] space-y-4">
             <div className="space-y-1.5">

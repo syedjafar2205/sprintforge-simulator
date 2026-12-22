@@ -8,6 +8,29 @@ import {
 } from "../../../../repositories/store";
 
 const MAX_WEBHOOK_BYTES = 262_144;
+const MAX_DELIVERY_CACHE = 2_000;
+const DELIVERY_TTL_MS = 24 * 60 * 60 * 1000;
+const seenDeliveries = new Map<string, number>();
+
+function isDuplicateGithubDelivery(deliveryId: string | null): boolean {
+  if (!deliveryId) return false;
+  const clean = deliveryId.trim().slice(0, 128);
+  if (!clean) return false;
+  const now = Date.now();
+  if (seenDeliveries.size >= MAX_DELIVERY_CACHE) {
+    for (const [k, exp] of seenDeliveries) {
+      if (now > exp) seenDeliveries.delete(k);
+    }
+    if (seenDeliveries.size >= MAX_DELIVERY_CACHE) {
+      const oldest = seenDeliveries.keys().next().value;
+      if (oldest !== undefined) seenDeliveries.delete(oldest);
+    }
+  }
+  const existing = seenDeliveries.get(clean);
+  if (existing && now <= existing) return true;
+  seenDeliveries.set(clean, now + DELIVERY_TTL_MS);
+  return false;
+}
 
 function verifySignature(
   payload: string,
@@ -29,7 +52,10 @@ function verifySignature(
 
 export async function POST(request: Request) {
   const configuredSecret = process.env.GITHUB_WEBHOOK_SECRET;
-  if (process.env.NODE_ENV === "production" && !configuredSecret) {
+  if (
+    (process.env.NODE_ENV === "production" || process.env.VERCEL_ENV === "preview") &&
+    !configuredSecret
+  ) {
     return NextResponse.json(
       { error: "Webhook verification secret is not configured" },
       { status: 503 }
@@ -59,6 +85,10 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
   }
 
+  if (isDuplicateGithubDelivery(request.headers.get("x-github-delivery"))) {
+    return NextResponse.json({ ok: true, duplicate: true });
+  }
+
   let event: {
     action?: string;
     check_run?: {
@@ -85,7 +115,11 @@ export async function POST(request: Request) {
           : "pending";
 
     for (const pr of event.check_run.pull_requests ?? []) {
-      if (pr.html_url && isSafeHttpsUrl(pr.html_url)) {
+      if (
+        pr.html_url &&
+        isSafeHttpsUrl(pr.html_url) &&
+        pr.html_url.toLowerCase().startsWith("https://github.com/")
+      ) {
         updateSubtaskCiByPrUrl(pr.html_url, ciStatus);
       }
     }

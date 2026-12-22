@@ -417,7 +417,7 @@ export function PersonalAiKeyModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[115] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-[2px] p-0 sm:p-4"
+      className="fixed inset-0 z-[125] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-[2px] p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="My Personal AI API Key"
@@ -461,7 +461,7 @@ export function PersonalAiKeyModal({
               {loadingMeta ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--ink-3)]" />
               ) : savedKeys.length > 0 ? (
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#12804a]" />
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)]" />
               ) : isPro ? (
                 <Sparkles className="h-4 w-4 shrink-0 text-[var(--accent)]" />
               ) : (
@@ -638,7 +638,7 @@ export function PersonalAiKeyModal({
                     Select Provider to Add / Replace
                   </label>
                   {autoDetected && (
-                    <span className="font-mono text-[10px] font-bold text-[#12804a]">
+                    <span className="font-mono text-[10px] font-bold text-[var(--success)]">
                       Auto-detected
                     </span>
                   )}
@@ -666,7 +666,7 @@ export function PersonalAiKeyModal({
                           {connected ? " ✓" : ""}
                         </span>
                         {opt.freeTag && (
-                          <span className="shrink-0 rounded bg-[#12804a]/15 px-1 py-0.5 font-mono text-[8.5px] font-bold text-[#12804a]">
+                          <span className="shrink-0 rounded bg-[var(--success)]/15 px-1 py-0.5 font-mono text-[8.5px] font-bold text-[var(--success)]">
                             {opt.freeTag}
                           </span>
                         )}

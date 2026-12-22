@@ -26,12 +26,17 @@ export async function GET(request: Request) {
   if (!session || (session.type !== "institute" && session.type !== "superadmin")) {
     return NextResponse.json({ error: "Institute authentication required" }, { status: 401 });
   }
+  if (!(await checkDistributedRateLimit(`recruiter-get:${session.id}`, 90, 60_000))) {
+    return NextResponse.json({ error: "Too many requests. Please wait a minute." }, { status: 429 });
+  }
   const targetInst =
     session.type === "superadmin"
       ? new URL(request.url).searchParams.get("institutionId") ?? "inst-vit"
       : session.id;
+  const all = listInterviewRequestsForInstitution(targetInst);
   return NextResponse.json({
-    requests: listInterviewRequestsForInstitution(targetInst),
+    requests: all.slice(0, 100),
+    total: all.length,
   });
 }
 
@@ -40,6 +45,9 @@ export async function PATCH(request: Request) {
   const session = readVerifiedSessionFromRequest(request);
   if (!session || (session.type !== "institute" && session.type !== "superadmin")) {
     return NextResponse.json({ error: "Institute authentication required" }, { status: 401 });
+  }
+  if (!(await checkDistributedRateLimit(`recruiter-patch:${session.id}`, 45, 60_000))) {
+    return NextResponse.json({ error: "Too many updates. Please wait a minute." }, { status: 429 });
   }
   try {
     const parsedReq = await parseBoundedJson<{
@@ -71,9 +79,9 @@ export async function PATCH(request: Request) {
     });
     await flushPendingPgWrites();
     return NextResponse.json({ ok: true, request: updated });
-  } catch (err) {
+  } catch {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Could not update status" },
+      { error: "Could not update interview request status." },
       { status: 400 }
     );
   }
@@ -145,9 +153,9 @@ export async function POST(request: Request) {
     });
 
     return NextResponse.json({ ok: true, request: result.request }, { status: 201 });
-  } catch (err) {
+  } catch {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Could not send interview request" },
+      { error: "Could not send interview request. Please verify the campus code and student username." },
       { status: 400 }
     );
   }

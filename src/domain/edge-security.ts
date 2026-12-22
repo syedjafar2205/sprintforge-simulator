@@ -1,14 +1,15 @@
 export type EdgePrincipalType = "student" | "institute" | "superadmin";
 
-export const CAMPUS_NAT_AUTH_IP_LIMIT = 1500;
-export const CAMPUS_NAT_API_IP_LIMIT = 4000;
+export const CAMPUS_NAT_AUTH_IP_LIMIT = 3000;
+export const CAMPUS_NAT_API_IP_LIMIT = 12000;
 export const PER_ACCOUNT_AUTH_LIMIT = 15;
 
+const MAX_RATE_BUCKETS = 10_000;
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 
 /**
  * Edge-safe sliding-window rate limiter (no Node crypto dependency).
- * Prunes expired buckets lazily above threshold to bound RAM cleanly.
+ * Prunes expired buckets and evicts oldest entries above hard cap to bound RAM cleanly.
  */
 export function checkRateLimit(
   key: string,
@@ -16,9 +17,18 @@ export function checkRateLimit(
   windowMs = 60_000
 ): boolean {
   const now = Date.now();
-  if (rateBuckets.size > 4000) {
+  if (rateBuckets.size >= MAX_RATE_BUCKETS) {
     for (const [k, v] of rateBuckets) {
       if (now > v.resetAt) rateBuckets.delete(k);
+    }
+    if (rateBuckets.size >= MAX_RATE_BUCKETS) {
+      const evictCount = Math.max(1, Math.floor(MAX_RATE_BUCKETS * 0.1));
+      let evicted = 0;
+      for (const k of rateBuckets.keys()) {
+        rateBuckets.delete(k);
+        evicted += 1;
+        if (evicted >= evictCount) break;
+      }
     }
   }
   const bucket = rateBuckets.get(key);

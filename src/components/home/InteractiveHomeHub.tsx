@@ -526,8 +526,8 @@ export function InteractiveHomeHub() {
                 <div className="flex items-start justify-between gap-3 min-w-0">
                   <div className="flex items-center gap-3 min-w-0">
                     {isPending ? (
-                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#EEF2FF] shrink-0">
-                        <Loader2 className="h-5 w-5 animate-spin text-[#4F46E5]" />
+                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#EEF2FF] dark:bg-[#4F46E5]/20 shrink-0">
+                        <Loader2 className="h-5 w-5 animate-spin text-[#4F46E5] dark:text-[#C7D2FE]" />
                       </span>
                     ) : (
                       <AppIconTile

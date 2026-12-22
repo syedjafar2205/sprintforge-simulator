@@ -274,11 +274,10 @@ export async function POST(request: Request) {
           personalKeyError: errInfo,
           ...metaBase,
         });
-      } catch (err) {
+      } catch {
         send({
           type: "error",
-          message:
-            err instanceof Error ? err.message.slice(0, 180) : "AI Studio encountered an error.",
+          message: "AI Studio encountered an error. Please retry in a moment.",
         });
       } finally {
         request.signal.removeEventListener("abort", onAbort);

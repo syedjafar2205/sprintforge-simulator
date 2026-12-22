@@ -1356,7 +1356,7 @@ export function AiArchitectConsole() {
           type="button"
           onClick={() => setMobileSidebarOpen(false)}
           aria-label="Close projects drawer"
-          className="gi-press inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] lg:hidden cursor-pointer"
+          className="gi-press inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] lg:hidden cursor-pointer"
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -1373,7 +1373,7 @@ export function AiArchitectConsole() {
           New Project
         </button>
 
-        <div className="flex h-9 items-center gap-2 rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] px-2.5 focus-within:border-[var(--accent)]">
+        <div className="flex h-11 lg:h-9 items-center gap-2 rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] px-2.5 focus-within:border-[var(--accent)]">
           <Search className="h-3.5 w-3.5 shrink-0 text-[var(--ink-3)]" />
           <SmartSearchInput
             value={searchQuery}
@@ -1506,7 +1506,7 @@ export function AiArchitectConsole() {
                   setRenamingId(t.id);
                   setRenameDraft(t.title);
                 }}
-                className="gi-press inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--ink-3)] opacity-70 hover:bg-[var(--paper-2)] hover:text-[var(--ink)] lg:opacity-0 lg:group-hover:opacity-100 cursor-pointer"
+                className="gi-press inline-flex h-8 w-8 lg:h-6 lg:w-6 shrink-0 items-center justify-center rounded-md text-[var(--ink-3)] opacity-70 hover:bg-[var(--paper-2)] hover:text-[var(--ink)] lg:opacity-0 lg:group-hover:opacity-100 cursor-pointer"
               >
                 <Pencil className="h-3 w-3" />
               </button>
@@ -1514,7 +1514,7 @@ export function AiArchitectConsole() {
                 type="button"
                 aria-label={`Delete ${t.title}`}
                 onClick={() => handleDeleteThread(t.id)}
-                className="gi-press inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--ink-3)] opacity-70 hover:bg-red-500/15 hover:text-red-600 lg:opacity-0 lg:group-hover:opacity-100 cursor-pointer"
+                className="gi-press inline-flex h-8 w-8 lg:h-6 lg:w-6 shrink-0 items-center justify-center rounded-md text-[var(--ink-3)] opacity-70 hover:bg-red-500/15 hover:text-red-600 lg:opacity-0 lg:group-hover:opacity-100 cursor-pointer"
               >
                 <Trash2 className="h-3 w-3" />
               </button>
@@ -1534,7 +1534,7 @@ export function AiArchitectConsole() {
                     ? "text-rose-500"
                     : primaryQuota?.status === "low"
                       ? "text-amber-500"
-                      : "text-[#12804a]"
+                      : "text-[var(--success)]"
                 }`}
               />
               <span className="truncate text-[11px] font-extrabold text-[var(--ink)]">
@@ -1711,7 +1711,7 @@ export function AiArchitectConsole() {
             onClick={() => handleNewThread()}
             title="New Project Chat"
             aria-label="New Project Chat"
-            className="gi-press inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] hover:border-[var(--line-mid)] hover:text-[var(--ink)] cursor-pointer"
+            className="gi-press inline-flex h-10 w-10 lg:h-7 lg:w-7 items-center justify-center rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] hover:border-[var(--line-mid)] hover:text-[var(--ink)] cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -1722,7 +1722,7 @@ export function AiArchitectConsole() {
               aria-label="Reasoning tier"
               value={tier}
               onChange={(e) => setTier(e.target.value as ArchitectTier)}
-              className="h-7 max-w-[215px] appearance-none rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] pl-2.5 pr-6 text-[11px] font-semibold text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none cursor-pointer sm:max-w-none"
+              className="min-h-[38px] lg:h-7 max-w-[215px] appearance-none rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] pl-2.5 pr-6 text-[11px] font-semibold text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none cursor-pointer sm:max-w-none"
             >
               {ARCHITECT_TIER_ORDER.map((tid) => (
                 <option key={tid} value={tid}>
@@ -1744,7 +1744,7 @@ export function AiArchitectConsole() {
               type="button"
               onClick={handleStopStreaming}
               aria-label="Stop Generating"
-              className="gi-press inline-flex h-8 items-center gap-1.5 rounded-xl border border-red-500/45 bg-red-500/15 px-3 text-[11px] font-bold text-red-700 dark:text-red-200 hover:bg-red-500/25 cursor-pointer"
+              className="gi-press inline-flex h-10 lg:h-8 items-center gap-1.5 rounded-xl border border-red-500/45 bg-red-500/15 px-3 text-[11px] font-bold text-red-700 dark:text-red-200 hover:bg-red-500/25 cursor-pointer"
             >
               <Square className="h-3 w-3 fill-current" />
               Stop
@@ -1754,7 +1754,7 @@ export function AiArchitectConsole() {
               type="submit"
               disabled={!promptInput.trim()}
               aria-label="Send prompt"
-              className="btn-gloss inline-flex h-8 w-8 items-center justify-center !rounded-xl !p-0 disabled:opacity-35"
+              className="btn-gloss inline-flex h-10 w-10 lg:h-8 lg:w-8 items-center justify-center !rounded-xl !p-0 disabled:opacity-35"
               data-tone="indigo"
             >
               <ArrowUp className="h-4 w-4" />
@@ -1826,7 +1826,7 @@ export function AiArchitectConsole() {
             }}
             aria-label={sidebarOpen ? "Hide projects sidebar" : "Show projects sidebar"}
             title={sidebarOpen ? "Hide projects sidebar" : "Show projects sidebar"}
-            className={`gi-press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-bold cursor-pointer ${
+            className={`gi-press inline-flex h-10 lg:h-8 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-bold cursor-pointer ${
               sidebarOpen
                 ? "border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]"
                 : "border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--accent)]/45 hover:text-[var(--accent)]"
@@ -1868,7 +1868,7 @@ export function AiArchitectConsole() {
                 : "text-[var(--ink-3)] hover:text-[var(--ink)]"
             }`}
           >
-            Blueprint
+            Full Blueprint
             {parsedBlueprint.sectionCount > 0 ? ` · ${parsedBlueprint.sectionCount}/8` : ""}
           </button>
         </div>
@@ -1899,7 +1899,7 @@ export function AiArchitectConsole() {
                 : "border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink)] hover:border-[var(--accent)]/45 hover:text-[var(--accent)]"
             }`}
           >
-            <span className="hidden sm:inline">Blueprint</span>
+            <span className="hidden sm:inline">Split Panel</span>
             {parsedBlueprint.sectionCount > 0 && (
               <span className="rounded bg-[var(--accent)]/12 px-1 py-0.5 font-mono text-[9.5px] font-extrabold text-[var(--accent)]">
                 {parsedBlueprint.sectionCount}/8
@@ -1948,7 +1948,7 @@ export function AiArchitectConsole() {
 
         {/* Mobile Slide-Over Drawer */}
         {mobileSidebarOpen && (
-          <div className="fixed inset-0 z-50 flex lg:hidden">
+          <div className="fixed inset-0 z-[115] flex lg:hidden">
             <div
               className="fixed inset-0 bg-black/50 backdrop-blur-xs"
               onClick={() => setMobileSidebarOpen(false)}
@@ -2075,7 +2075,7 @@ export function AiArchitectConsole() {
                           style={{ opacity: Math.max(0.45, 1 - idx * 0.16) }}
                           className="gi-press flex w-full flex-col items-start justify-between gap-0.5 rounded-lg px-2 py-1 text-left hover:bg-[var(--hover)] sm:flex-row sm:items-center cursor-pointer"
                         >
-                          <span className="truncate text-xs font-medium text-[var(--ink)]">
+                          <span className="min-w-0 max-w-full truncate text-xs font-medium text-[var(--ink)]">
                             {t.title}
                           </span>
                           <span className="shrink-0 font-mono text-[10px] text-[var(--ink-3)]">
@@ -2285,7 +2285,7 @@ export function AiArchitectConsole() {
                 className="gi-press inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] px-2 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--line-mid)] disabled:opacity-40 cursor-pointer"
               >
                 {copiedBlueprint ? (
-                  <Check className="h-3 w-3 text-[#12804a]" />
+                  <Check className="h-3 w-3 text-[var(--success)]" />
                 ) : (
                   <Copy className="h-3 w-3" />
                 )}

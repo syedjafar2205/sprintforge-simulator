@@ -274,9 +274,20 @@ export function isSafeHttpsUrl(url: string): boolean {
     if (parsed.username || parsed.password) {
       return false;
     }
-    const host = parsed.hostname.toLowerCase();
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
     if (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "0.0.0.0" ||
+      host === "::1" ||
       host === "169.254.169.254" ||
+      host.startsWith("169.254.") ||
+      host.startsWith("10.") ||
+      host.startsWith("192.168.") ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+      host.startsWith("fc") ||
+      host.startsWith("fd") ||
+      host.endsWith(".local") ||
       host.endsWith(".internal")
     ) {
       return false;
@@ -324,6 +335,7 @@ export {
   PER_ACCOUNT_AUTH_LIMIT,
 } from "./edge-security";
 
+const MAX_FAILED_LOGIN_BUCKETS = 10_000;
 const failedLoginBuckets = new Map<string, { failures: number; lockedUntil: number }>();
 
 export function isAccountLocked(email: string): boolean {
@@ -338,12 +350,22 @@ export function isAccountLocked(email: string): boolean {
 }
 
 export function recordFailedLogin(email: string): number {
+  const now = Date.now();
+  if (failedLoginBuckets.size >= MAX_FAILED_LOGIN_BUCKETS) {
+    for (const [k, v] of failedLoginBuckets) {
+      if (v.lockedUntil > 0 && now > v.lockedUntil) failedLoginBuckets.delete(k);
+    }
+    if (failedLoginBuckets.size >= MAX_FAILED_LOGIN_BUCKETS) {
+      const oldest = failedLoginBuckets.keys().next().value;
+      if (oldest !== undefined) failedLoginBuckets.delete(oldest);
+    }
+  }
   const key = email.trim().toLowerCase();
   const prev = failedLoginBuckets.get(key) ?? { failures: 0, lockedUntil: 0 };
   const failures = prev.failures + 1;
   failedLoginBuckets.set(key, {
     failures,
-    lockedUntil: failures >= 5 ? Date.now() + 5 * 60_000 : 0,
+    lockedUntil: failures >= 5 ? now + 5 * 60_000 : 0,
   });
   return failures;
 }

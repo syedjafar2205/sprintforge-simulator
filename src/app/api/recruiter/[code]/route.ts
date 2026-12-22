@@ -10,8 +10,9 @@ import {
 
 const RECRUITER_CACHE_TTL_MS = 45_000;
 const RECRUITER_CACHE_HEADERS = {
-  "Cache-Control": "public, max-age=30, stale-while-revalidate=60",
+  "Cache-Control": "private, no-store, max-age=0",
 };
+const MAX_CANDIDATES_PAGE = 50;
 
 export async function GET(
   request: Request,
@@ -34,33 +35,57 @@ export async function GET(
     );
   }
 
-  const cacheKey = `recruiter:${cleanCode.toUpperCase()}`;
-  const cached = getCachedValue<Record<string, unknown>>(cacheKey);
-  if (cached) {
-    return NextResponse.json(cached, { headers: RECRUITER_CACHE_HEADERS });
-  }
+  const url = new URL(request.url);
+  const rawLimit = Number(url.searchParams.get("limit") ?? MAX_CANDIDATES_PAGE);
+  const rawOffset = Number(url.searchParams.get("offset") ?? 0);
+  const limit = Number.isFinite(rawLimit)
+    ? Math.max(1, Math.min(MAX_CANDIDATES_PAGE, Math.floor(rawLimit)))
+    : MAX_CANDIDATES_PAGE;
+  const offset = Number.isFinite(rawOffset) ? Math.max(0, Math.floor(rawOffset)) : 0;
 
-  await hydrateInstitutionFromPostgres(cleanCode);
-  const shortlist = getRecruiterShortlistByCode(cleanCode);
-  if (!shortlist) {
-    return NextResponse.json(
-      { error: "Campus code not found" },
-      { status: 404, headers: NO_STORE_HEADERS }
+  const cacheKey = `recruiter:${cleanCode.toUpperCase()}`;
+  let basePayload = getCachedValue<{
+    institutionName: string;
+    institutionCode: string;
+    city: string;
+    liveRoomsSummary: unknown;
+    candidatesCount: number;
+    totalCompletedTasks: number;
+    candidates: unknown[];
+  }>(cacheKey);
+  if (!basePayload) {
+    await hydrateInstitutionFromPostgres(cleanCode);
+    const shortlist = getRecruiterShortlistByCode(cleanCode);
+    if (!shortlist) {
+      return NextResponse.json(
+        { error: "Campus code not found" },
+        { status: 404, headers: NO_STORE_HEADERS }
+      );
+    }
+    const totalCompletedTasks = shortlist.candidates.reduce(
+      (sum, c) => sum + c.completedTasksCount,
+      0
     );
+    basePayload = {
+      institutionName: shortlist.institutionName,
+      institutionCode: shortlist.institutionCode,
+      city: shortlist.city,
+      liveRoomsSummary: shortlist.liveRoomsSummary,
+      candidatesCount: shortlist.candidates.length,
+      totalCompletedTasks,
+      candidates: shortlist.candidates,
+    };
+    setCachedValue(cacheKey, basePayload, RECRUITER_CACHE_TTL_MS);
   }
-  const totalCompletedTasks = shortlist.candidates.reduce(
-    (sum, c) => sum + c.completedTasksCount,
-    0
+  const pagedCandidates = basePayload.candidates.slice(offset, offset + limit);
+  return NextResponse.json(
+    {
+      ...basePayload,
+      candidates: pagedCandidates,
+      limit,
+      offset,
+      hasMore: offset + pagedCandidates.length < basePayload.candidatesCount,
+    },
+    { headers: RECRUITER_CACHE_HEADERS }
   );
-  const payload = {
-    institutionName: shortlist.institutionName,
-    institutionCode: shortlist.institutionCode,
-    city: shortlist.city,
-    liveRoomsSummary: shortlist.liveRoomsSummary,
-    candidatesCount: shortlist.candidates.length,
-    totalCompletedTasks,
-    candidates: shortlist.candidates,
-  };
-  setCachedValue(cacheKey, payload, RECRUITER_CACHE_TTL_MS);
-  return NextResponse.json(payload, { headers: RECRUITER_CACHE_HEADERS });
 }

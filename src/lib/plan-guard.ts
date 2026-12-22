@@ -28,20 +28,29 @@ export function enforceStudentPlanAccess(
   }
   if (requiredFeature) {
     const user = listUsers().find((u) => u.id === session.id);
-    if (user) {
-      const plan = getUserPlanStatus(user);
-      if (!plan.hasProAccess) {
-        return NextResponse.json(
-          {
-            ok: false,
-            error:
-              "RoleLoop Pro (₹199/mo) is required for this feature. Free Starter includes Project 1 & Basic Browser IDE only.",
-            code: "PRO_REQUIRED",
-            redirectTo: "/pricing?upgrade=pro",
-          },
-          { status: 403 }
-        );
-      }
+    if (!user) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "Session account not found. Please log in again.",
+          code: "ACCOUNT_NOT_FOUND",
+          redirectTo: "/?login=required",
+        },
+        { status: 401 }
+      );
+    }
+    const plan = getUserPlanStatus(user);
+    if (!plan.hasProAccess) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error:
+            "RoleLoop Pro (₹199/mo) is required for this feature. Free Starter includes Project 1 & Basic Browser IDE only.",
+          code: "PRO_REQUIRED",
+          redirectTo: "/pricing?upgrade=pro",
+        },
+        { status: 403 }
+      );
     }
   }
   return null;

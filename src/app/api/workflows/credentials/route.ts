@@ -3,6 +3,7 @@ import { parseBoundedJson, sanitizeText } from "../../../../domain/security";
 import { assertSafePublicTargetUrl } from "../../../../domain/workflows/expressions";
 import type { WorkflowProviderId } from "../../../../domain/workflows/types";
 import { authorizeWorkflowTenant } from "../../../../lib/workflow-auth";
+import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import {
   deleteCredentialForTenant,
   listCredentialsForTenant,
@@ -21,6 +22,9 @@ const ALLOWED_PROVIDERS = new Set<WorkflowProviderId>([
 export async function GET(request: Request) {
   const auth = await authorizeWorkflowTenant(request);
   if (!auth.ok) return auth.response;
+  if (!(await checkDistributedRateLimit(`wf-creds-get:${auth.actorId}`, 60, 60_000))) {
+    return NextResponse.json({ error: "Rate limit exceeded." }, { status: 429 });
+  }
 
   const credentials = (await listCredentialsForTenant(auth.tenantId)).filter(
     (c) => c.provider !== "personal_ai"
@@ -31,6 +35,9 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const auth = await authorizeWorkflowTenant(request);
   if (!auth.ok) return auth.response;
+  if (!(await checkDistributedRateLimit(`wf-creds-post:${auth.actorId}`, 30, 60_000))) {
+    return NextResponse.json({ error: "Rate limit exceeded." }, { status: 429 });
+  }
 
   const parsed = await parseBoundedJson<{
     name?: string;
@@ -60,13 +67,10 @@ export async function POST(request: Request) {
     try {
       const checked = assertSafePublicTargetUrl(rawBaseUrl);
       safeBaseUrl = checked.toString();
-    } catch (err) {
+    } catch {
       return NextResponse.json(
         {
-          error:
-            err instanceof Error
-              ? err.message
-              : "Invalid or unsafe credential base URL.",
+          error: "Invalid or unsafe credential base URL.",
         },
         { status: 400 }
       );
@@ -88,6 +92,9 @@ export async function POST(request: Request) {
 export async function DELETE(request: Request) {
   const auth = await authorizeWorkflowTenant(request);
   if (!auth.ok) return auth.response;
+  if (!(await checkDistributedRateLimit(`wf-creds-del:${auth.actorId}`, 30, 60_000))) {
+    return NextResponse.json({ error: "Rate limit exceeded." }, { status: 429 });
+  }
 
   const url = new URL(request.url);
   const credentialId = url.searchParams.get("id")?.trim() ?? "";

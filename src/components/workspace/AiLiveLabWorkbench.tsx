@@ -283,11 +283,11 @@ export function AiLiveLabWorkbench({
                 <p
                   className={`text-xs font-extrabold truncate ${
                     m.tone === "good"
-                      ? "text-[#15803d]"
+                      ? "text-[var(--success)]"
                       : m.tone === "bad"
-                        ? "text-[#b91c1c]"
+                        ? "text-[var(--danger)]"
                         : m.tone === "warn"
-                          ? "text-[#b45309]"
+                          ? "text-[var(--warning)]"
                           : "text-[var(--ink)]"
                   }`}
                 >

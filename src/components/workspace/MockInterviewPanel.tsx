@@ -542,7 +542,7 @@ export function MockInterviewPanel({
             >
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-extrabold">
                 <span className="flex items-center gap-2">
-                  <CheckCircle2 className={`h-4 w-4 ${score.total >= 67 ? "text-[#12804a]" : "text-[#b45309]"}`} />
+                  <CheckCircle2 className={`h-4 w-4 ${score.total >= 67 ? "text-[var(--success)]" : "text-[var(--warning)]"}`} />
                   HR Round Readiness Score: {score.total}%
                 </span>
                 {starCheck && (
@@ -697,7 +697,7 @@ export function MockInterviewPanel({
         >
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm font-extrabold">
             <span className="flex items-center gap-2">
-              <CheckCircle2 className={`h-4 w-4 ${score.total >= 67 ? "text-[#12804a]" : "text-[#b45309]"}`} />
+              <CheckCircle2 className={`h-4 w-4 ${score.total >= 67 ? "text-[var(--success)]" : "text-[var(--warning)]"}`} />
               Interview Readiness Score: {score.total}%
             </span>
             {starCheck && (

@@ -23,6 +23,12 @@ export async function GET(request: Request) {
   if (!session) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
+  if (!(await checkDistributedRateLimit(`sprints-get:${session.id}`, 120, 60_000))) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait a minute." },
+      { status: 429 }
+    );
+  }
   const { searchParams } = new URL(request.url);
   const groupId = searchParams.get("groupId") ?? "group-alpha";
   const [groupOk] = await Promise.all([
@@ -49,9 +55,9 @@ export async function GET(request: Request) {
         college: u.college,
       })),
     });
-  } catch (err) {
+  } catch {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Not found" },
+      { error: "Squad workspace not found." },
       { status: 404 }
     );
   }
@@ -127,9 +133,9 @@ export async function POST(request: Request) {
     const result = closeActiveSprint(body.groupId);
     await flushPendingPgWrites();
     return NextResponse.json(result);
-  } catch (err) {
+  } catch {
     return NextResponse.json(
-      { error: err instanceof Error ? err.message : "Failed to update sprint" },
+      { error: "Failed to update sprint." },
       { status: 400 }
     );
   }

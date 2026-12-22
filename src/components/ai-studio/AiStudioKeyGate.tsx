@@ -226,7 +226,7 @@ export function AiStudioKeyGate({
   };
 
   return (
-    <div className="gi-studio min-h-[calc(100dvh-var(--header-height))] w-full min-w-0 max-w-full overflow-x-hidden px-3 py-5 pb-[88px] sm:px-6 sm:py-8 lg:pb-10">
+    <div className="gi-studio min-h-[calc(100dvh-var(--header-height))] w-full min-w-0 max-w-full overflow-x-hidden px-3 py-5 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-8 lg:pb-10">
       <div className="gi-top-glow" />
 
       <div className="relative z-10 mx-auto w-full max-w-5xl">
@@ -354,7 +354,7 @@ export function AiStudioKeyGate({
                     type="button"
                     onClick={() => setShowKey((s) => !s)}
                     aria-label={showKey ? "Hide API key" : "Show API key"}
-                    className="gi-press absolute right-2 inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--ink-3)] hover:bg-[var(--hover)] hover:text-[var(--ink)] cursor-pointer"
+                    className="gi-press absolute right-1.5 inline-flex h-10 w-10 sm:h-7 sm:w-7 items-center justify-center rounded-lg text-[var(--ink-3)] hover:bg-[var(--hover)] hover:text-[var(--ink)] cursor-pointer"
                   >
                     {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -462,35 +462,35 @@ export function AiStudioKeyGate({
                   rel="noreferrer noopener"
                   className="gi-press flex items-center justify-between rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] px-3 py-2 text-[var(--ink)] gi-card-hover no-underline"
                 >
-                  <span className="flex items-center gap-1.5 font-semibold">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[var(--accent)]" />
-                    Google AI Studio (Best Accuracy)
+                  <span className="flex min-w-0 items-center gap-1.5 font-semibold">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                    <span className="truncate">Google AI Studio (Best Accuracy)</span>
                   </span>
-                  <span className="font-mono text-[10px] text-[var(--ink-3)]">AIza... ↗</span>
+                  <span className="shrink-0 font-mono text-[10px] text-[var(--ink-3)]">AIza... ↗</span>
                 </a>
                 <a
                   href="https://build.nvidia.com"
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="gi-press flex items-center justify-between rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] px-3 py-2 text-[var(--ink)] gi-card-hover no-underline"
+                  className="gi-press flex items-center justify-between gap-2 rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] px-3 py-2 text-[var(--ink)] gi-card-hover no-underline"
                 >
-                  <span className="flex items-center gap-1.5 font-semibold">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#7c48f0]" />
-                    NVIDIA NIM (Free ~40 RPM Backup)
+                  <span className="flex min-w-0 items-center gap-1.5 font-semibold">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#7c48f0] dark:text-violet-300" />
+                    <span className="truncate">NVIDIA NIM (Free ~40 RPM Backup)</span>
                   </span>
-                  <span className="font-mono text-[10px] text-[var(--ink-3)]">nvapi-... ↗</span>
+                  <span className="shrink-0 font-mono text-[10px] text-[var(--ink-3)]">nvapi-... ↗</span>
                 </a>
                 <a
                   href="https://console.groq.com/keys"
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="gi-press flex items-center justify-between rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] px-3 py-2 text-[var(--ink)] gi-card-hover no-underline"
+                  className="gi-press flex items-center justify-between gap-2 rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] px-3 py-2 text-[var(--ink)] gi-card-hover no-underline"
                 >
-                  <span className="flex items-center gap-1.5 font-semibold">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#2f6bff]" />
-                    Groq Console (Fastest Free)
+                  <span className="flex min-w-0 items-center gap-1.5 font-semibold">
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#2f6bff] dark:text-sky-300" />
+                    <span className="truncate">Groq Console (Fastest Free)</span>
                   </span>
-                  <span className="font-mono text-[10px] text-[var(--ink-3)]">gsk_... ↗</span>
+                  <span className="shrink-0 font-mono text-[10px] text-[var(--ink-3)]">gsk_... ↗</span>
                 </a>
               </div>
             </div>

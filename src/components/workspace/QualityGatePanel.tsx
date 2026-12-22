@@ -323,7 +323,7 @@ export function QualityGatePanel({
         {subTab === "issues" && (
           <div className="space-y-2.5">
             {report.issues.length === 0 ? (
-              <Card variant="accent" accentColor="acid" className="p-4 flex items-center gap-3 text-[#111]">
+              <Card variant="accent" accentColor="acid" className="p-4 flex items-center gap-3 text-[var(--ink)]">
                 <CheckCircle2 className="h-5 w-5 shrink-0" />
                 <div>
                   <p className="text-sm font-extrabold">

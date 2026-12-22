@@ -3983,9 +3983,18 @@ export function getPortfolioByUsername(githubUsername: string) {
           : 0;
 
   const hashPayload = `${user.id}:${user.githubUsername}:${completedSubtasks.length}:${dailyDeliverables.length}:${memberships.length}`;
+  const proofSecret =
+    process.env.SESSION_SECRET?.trim() ||
+    process.env.DATA_ENCRYPTION_KEY?.trim() ||
+    "roleloop-proof-hmac-dev";
   const verificationHash =
     "PROOF-" +
-    crypto.createHash("sha256").update(hashPayload).digest("hex").slice(0, 12).toUpperCase();
+    crypto
+      .createHmac("sha256", proofSecret)
+      .update(hashPayload)
+      .digest("hex")
+      .slice(0, 16)
+      .toUpperCase();
 
   const interviewAverageScore =
     studentInterviews.length === 0

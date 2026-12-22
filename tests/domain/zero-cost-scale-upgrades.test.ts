@@ -129,7 +129,7 @@ describe("Zero-cost scale & reliability upgrades", () => {
     delete process.env.BREVO_API_KEY;
     delete process.env.SMTP_HOST;
 
-    const res = await getHealth();
+    const res = await getHealth(new Request("http://localhost/api/health"));
     const json = (await res.json()) as {
       ok: boolean;
       storage: string;

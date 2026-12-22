@@ -29,7 +29,7 @@ interface StoredQuotaRecord {
 
 const DEFAULT_COOLDOWN_MS = 60_000;
 const LOW_QUOTA_THRESHOLD_PCT = 20;
-const MAX_QUOTA_RECORDS = 1000;
+const MAX_QUOTA_RECORDS = 10_000;
 
 const quotaMemory = new Map<string, StoredQuotaRecord>();
 
@@ -147,6 +147,15 @@ function parseRetryAfterMs(headers: Headers | null | undefined): { ms: number; l
   const secs = Number(raw);
   if (Number.isFinite(secs) && secs > 0) {
     const clamped = Math.min(Math.max(secs * 1000, 10_000), 15 * 60_000);
+    const displaySecs = Math.round(clamped / 1000);
+    return {
+      ms: clamped,
+      label: displaySecs >= 60 ? `Resets in ${Math.ceil(displaySecs / 60)}m` : `Resets in ${displaySecs}s`,
+    };
+  }
+  const dateMs = Date.parse(raw);
+  if (Number.isFinite(dateMs) && dateMs > Date.now()) {
+    const clamped = Math.min(Math.max(dateMs - Date.now(), 10_000), 15 * 60_000);
     const displaySecs = Math.round(clamped / 1000);
     return {
       ms: clamped,

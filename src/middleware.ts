@@ -34,6 +34,7 @@ function isShareableAssetPath(pathname: string): boolean {
     pathname === "/opengraph-image" ||
     pathname.startsWith("/icon") ||
     pathname.startsWith("/apple-icon") ||
+    pathname.startsWith("/apple-touch-icon") ||
     pathname.endsWith("/opengraph-image")
   );
 }
@@ -121,6 +122,7 @@ function isPublicPage(pathname: string): boolean {
     pathname === "/opengraph-image" ||
     pathname.startsWith("/icon") ||
     pathname.startsWith("/apple-icon") ||
+    pathname.startsWith("/apple-touch-icon") ||
     pathname.startsWith("/portfolio/") ||
     pathname.startsWith("/recruiter/") ||
     pathname.startsWith("/forms/") ||
@@ -189,16 +191,18 @@ export async function middleware(request: NextRequest) {
       if (!session) {
         return applySecurityHeaders(
           NextResponse.json(
-            { error: "Authentication required. Please log in." },
+            { error: "Authentication required. Please log in.", requestId },
             { status: 401 }
           ),
-          pathname
+          pathname,
+          requestId
         );
       }
       if (pathname.startsWith("/api/admin") && session.type !== "superadmin") {
         return applySecurityHeaders(
-          NextResponse.json({ error: "Super-Admin access required" }, { status: 403 }),
-          pathname
+          NextResponse.json({ error: "Super-Admin access required", requestId }, { status: 403 }),
+          pathname,
+          requestId
         );
       }
       if (
@@ -208,8 +212,9 @@ export async function middleware(request: NextRequest) {
         session.type !== "superadmin"
       ) {
         return applySecurityHeaders(
-          NextResponse.json({ error: "Institute access required" }, { status: 403 }),
-          pathname
+          NextResponse.json({ error: "Institute access required", requestId }, { status: 403 }),
+          pathname,
+          requestId
         );
       }
     }
@@ -232,14 +237,15 @@ export async function middleware(request: NextRequest) {
       const loginUrl = new URL("/?login=required", request.url);
       const res = NextResponse.redirect(loginUrl);
       res.cookies.delete("roleloop_session");
-      return applySecurityHeaders(res, pathname);
+      return applySecurityHeaders(res, pathname, requestId);
     }
 
     // Strict role-based page boundaries
     if (pathname.startsWith("/institute") && session.type === "student") {
       return applySecurityHeaders(
         NextResponse.redirect(new URL("/workspace", request.url)),
-        pathname
+        pathname,
+        requestId
       );
     }
     if (
@@ -257,7 +263,8 @@ export async function middleware(request: NextRequest) {
     ) {
       return applySecurityHeaders(
         NextResponse.redirect(new URL("/institute", request.url)),
-        pathname
+        pathname,
+        requestId
       );
     }
 
@@ -274,13 +281,15 @@ export async function middleware(request: NextRequest) {
       if (proExpiredClaim) {
         return applySecurityHeaders(
           NextResponse.redirect(new URL("/pricing?upgrade=pro", request.url)),
-          pathname
+          pathname,
+          requestId
         );
       }
       if (session.planState === "pending" || trialExpiredClaim) {
         return applySecurityHeaders(
           NextResponse.redirect(new URL("/pricing?onboarding=1", request.url)),
-          pathname
+          pathname,
+          requestId
         );
       }
       if (
@@ -289,7 +298,8 @@ export async function middleware(request: NextRequest) {
       ) {
         return applySecurityHeaders(
           NextResponse.redirect(new URL("/pricing?upgrade=pro", request.url)),
-          pathname
+          pathname,
+          requestId
         );
       }
     }
@@ -306,6 +316,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon\\.ico|favicon-.*\\.png|manifest\\.webmanifest|sw\\.js|offline\\.html|demo-walkthrough\\.mp4|demo-poster\\.jpg|icon\\.svg|apple-icon).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|favicon-.*\\.png|apple-touch-icon.*\\.png|manifest\\.webmanifest|sw\\.js|offline\\.html|demo-walkthrough\\.mp4|demo-poster\\.jpg|icon\\.svg|apple-icon).*)",
   ],
 };

@@ -9,7 +9,6 @@ import {
   Clock,
   Loader2,
   Lock,
-  Route,
   X,
 } from "lucide-react";
 import { AppIconTile, type AppIconName } from "../roleloop/AppIconTile";
@@ -75,16 +74,16 @@ const CATEGORY_TABS: Array<{
     activeClass: "border-[#0284C7]/50 bg-[#0284C7]/10 text-[#0369A1] dark:text-[#7DD3FC] font-bold",
   },
   {
-    id: "ai_suite",
-    label: "AI Suite",
-    icon: "cat_ai_suite",
-    activeClass: "border-[#7C3AED]/50 bg-[#7C3AED]/10 text-[#6D28D9] dark:text-[#C4B5FD] font-bold",
-  },
-  {
     id: "practice",
     label: "Practice",
     icon: "cat_practice",
     activeClass: "border-[#059669]/50 bg-[#059669]/10 text-[#047857] dark:text-[#6EE7B7] font-bold",
+  },
+  {
+    id: "ai_suite",
+    label: "AI Suite",
+    icon: "cat_ai_suite",
+    activeClass: "border-[#7C3AED]/50 bg-[#7C3AED]/10 text-[#6D28D9] dark:text-[#C4B5FD] font-bold",
   },
   {
     id: "hired",
@@ -594,9 +593,7 @@ export function InteractiveHomeHub() {
         {profileChecked && !hasSavedRoadmap ? (
           <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-3.5 min-w-0">
             <div className="flex items-center gap-3 min-w-0 flex-1">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent)]/25 bg-[var(--accent)]/10 text-[var(--accent)]">
-                <Route className="h-4 w-4" />
-              </span>
+              <AppIconTile name="roadmap" size={38} />
               <div className="min-w-0 space-y-0.5">
                 <p className="text-[13.5px] sm:text-sm font-extrabold tracking-[-0.01em] text-[var(--ink)] truncate">
                   Choose your roadmap
@@ -624,9 +621,7 @@ export function InteractiveHomeHub() {
             aria-expanded={roadmapOpen}
             className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
           >
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent)]/25 bg-[var(--accent)]/10 text-[var(--accent)]">
-              <Route className="h-4 w-4" />
-            </span>
+            <AppIconTile name="roadmap" size={38} />
             <div className="min-w-0 flex-1 space-y-0.5">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-[13.5px] sm:text-sm font-extrabold tracking-[-0.01em] text-[var(--ink)] truncate">

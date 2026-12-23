@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { AppIconTile, type AppIconName } from "../roleloop/AppIconTile";
+import { RoadmapPickerModal } from "../learn/RoadmapPickerModal";
 import { getUserPlanStatus } from "../../domain/plans";
 import type { User } from "../../domain/types";
 import {
@@ -119,6 +120,9 @@ export function InteractiveHomeHub() {
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [recentItems, setRecentItems] = useState<RecentLearningItem[]>([]);
   const [roadmapOpen, setRoadmapOpen] = useState(false);
+  const [roadmapPickerOpen, setRoadmapPickerOpen] = useState(false);
+  const [hasSavedRoadmap, setHasSavedRoadmap] = useState(false);
+  const [profileChecked, setProfileChecked] = useState(false);
   const [studyProfile, setStudyProfile] = useState<StudyProfile | null>(null);
   const [masteredCount, setMasteredCount] = useState(0);
 
@@ -144,6 +148,10 @@ export function InteractiveHomeHub() {
           setMasteredCount(localMastered);
           const lp = readLocalStudyProfile(parsedUser.id);
           if (lp?.studyProgram || lp?.studyYear || lp?.roadmapTrackId) {
+            if (lp.roadmapTrackId) {
+              setHasSavedRoadmap(true);
+              setProfileChecked(true);
+            }
             setStudyProfile(
               inferStudyProfile({
                 studyProgram: lp.studyProgram,
@@ -153,10 +161,13 @@ export function InteractiveHomeHub() {
               })
             );
           } else {
+            setHasSavedRoadmap(false);
             setStudyProfile(inferStudyProfile({ graduationYear: parsedUser.graduationYear }));
           }
         } else {
+          setHasSavedRoadmap(false);
           setMasteredCount(0);
+          setProfileChecked(true);
         }
       } catch {
         setUser(null);
@@ -204,8 +215,10 @@ export function InteractiveHomeHub() {
                 graduationYear: localUserGrad,
               });
               setStudyProfile(nextProfile);
+              if (ws.roadmapTrackId) setHasSavedRoadmap(true);
               if (uid) saveLocalStudyProfile(uid, nextProfile);
             }
+            setProfileChecked(true);
             if (Array.isArray(ws?.recentLearning)) {
               const merged = mergeAndStoreServerRecentLearning(ws.recentLearning);
               setRecentItems(merged.filter(hasRealLearningProgress));
@@ -216,7 +229,7 @@ export function InteractiveHomeHub() {
           }
         )
         .catch(() => {
-          // keep local state if offline
+          setProfileChecked(true);
         });
     };
     const onVisibility = () => {
@@ -231,6 +244,8 @@ export function InteractiveHomeHub() {
       const detail = (e as CustomEvent<StudyProfile>).detail;
       if (detail?.studyProgram && detail?.studyYear && detail?.roadmapTrackId) {
         setStudyProfile(detail);
+        setHasSavedRoadmap(true);
+        setProfileChecked(true);
       }
     };
     window.addEventListener(SESSION_AUTH_EVENT, loadUser);
@@ -486,6 +501,21 @@ export function InteractiveHomeHub() {
     setRecentItems(removeRecentLearningItem(id));
   }
 
+  function handleSaveRoadmap(next: StudyProfile) {
+    setStudyProfile(next);
+    setHasSavedRoadmap(true);
+    setProfileChecked(true);
+    setRoadmapPickerOpen(false);
+    const uid = user?.id || "anon";
+    saveLocalStudyProfile(uid, next);
+    window.dispatchEvent(new CustomEvent(STUDY_PROFILE_UPDATED_EVENT, { detail: next }));
+    void fetch("/api/tools/state", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ patch: next }),
+    }).catch(() => {});
+  }
+
   return (
     <div className="mx-auto w-full max-w-[1160px] space-y-6 pb-8 min-w-0">
       <h1 className="sr-only">RoleLoop Home Shortcuts</h1>
@@ -556,11 +586,37 @@ export function InteractiveHomeHub() {
         </Link>
       </section>
 
-      {/* 1b. Roadmap Progress Strip (replaces Daily 0/3 strip — shows real selected roadmap progress + Continue) */}
+      {/* 1b. Roadmap Progress Strip (replaces Daily 0/3 strip — Set on first visit, Track & Change in place) */}
       <section
         aria-label="Active roadmap progress"
         className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-[0_1px_4px_-2px_rgba(22,24,46,0.06)] overflow-hidden min-w-0"
       >
+        {profileChecked && !hasSavedRoadmap ? (
+          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-3.5 min-w-0">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
+              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent)]/25 bg-[var(--accent)]/10 text-[var(--accent)]">
+                <Route className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-[13.5px] sm:text-sm font-extrabold tracking-[-0.01em] text-[var(--ink)] truncate">
+                  Choose your roadmap
+                </p>
+                <p className="text-[11.5px] text-[var(--ink-3)] truncate">
+                  Aligns lessons, playground &amp; projects to your year and goal.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setRoadmapPickerOpen(true)}
+              className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-bold text-white hover:opacity-92 active:scale-[0.97] transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <span>Set Roadmap</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        ) : (
+        <>
         <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-3.5 min-w-0">
           <button
             type="button"
@@ -698,17 +754,27 @@ export function InteractiveHomeHub() {
               >
                 View roadmap projects →
               </Link>
-              <Link
-                href="/profile"
-                onClick={() => handleNavigate("roadmap-change")}
-                className="font-semibold text-[var(--ink-3)] hover:text-[var(--ink)] no-underline"
+              <button
+                type="button"
+                onClick={() => setRoadmapPickerOpen(true)}
+                className="font-semibold text-[var(--ink-3)] hover:text-[var(--accent)] cursor-pointer"
               >
-                Change roadmap / year
-              </Link>
+                Change roadmap
+              </button>
             </div>
           </div>
         )}
+        </>
+        )}
       </section>
+
+      <RoadmapPickerModal
+        open={roadmapPickerOpen}
+        initialProfile={activeProfile}
+        fullHubAllowed={!isProLocked}
+        onClose={() => setRoadmapPickerOpen(false)}
+        onSave={handleSaveRoadmap}
+      />
 
       {/* 2. Completed Recent Activity rows (only shown when student completed >= 2 tracks/projects) */}
       {secondaryRecent.length > 0 && (

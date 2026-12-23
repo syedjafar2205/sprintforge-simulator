@@ -96,6 +96,16 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+    const ws = getStudentToolWorkspace(session.id);
+    const inWeakQueue = (ws.wrongAnswerQueue ?? []).some(
+      (item) => item.id === questionId && item.source === "qualifier"
+    );
+    if (!inWeakQueue) {
+      return NextResponse.json(
+        { error: "Question is not in your Weak Spots review queue." },
+        { status: 403 }
+      );
+    }
     const q = QUALIFIER_ALL_QUESTIONS.find((item) => item.id === questionId);
     if (!q) {
       return NextResponse.json({ error: "Question not found" }, { status: 404 });

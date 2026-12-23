@@ -13,6 +13,7 @@ import {
   checkAndIncrementPgRateLimit,
   deleteEncryptedAuthState,
   loadEncryptedAuthState,
+  mutateEncryptedAuthStateAtomically,
   saveEncryptedAuthState,
 } from "./pg-adapter";
 
@@ -81,18 +82,19 @@ export async function recordPersistedFailedLogin(
   if (!process.env.DATABASE_URL) return localFailures;
 
   const key = authKeyHash("lock", identifier);
-  const prev =
-    (await loadEncryptedAuthState<PersistedLockRecord>(key)) ?? {
-      failures: 0,
-      lockedUntil: 0,
-    };
-  const failures = Math.max(localFailures, prev.failures + 1);
-  const next: PersistedLockRecord = {
-    failures,
-    lockedUntil: failures >= 5 ? Date.now() + 5 * 60_000 : 0,
-  };
-  await saveEncryptedAuthState(key, next);
-  return failures;
+  const atomic = await mutateEncryptedAuthStateAtomically<PersistedLockRecord, number>(
+    key,
+    (prev) => {
+      const failures = Math.max(localFailures, (prev?.failures ?? 0) + 1);
+      const next: PersistedLockRecord = {
+        failures,
+        lockedUntil: failures >= 5 ? Date.now() + 5 * 60_000 : 0,
+      };
+      return { save: next, result: failures };
+    }
+  );
+  if (atomic.ok) return atomic.result;
+  return localFailures;
 }
 
 export async function clearPersistedFailedLogins(identifier: string): Promise<void> {
@@ -140,29 +142,25 @@ export async function verifyAndConsumePersistedOtp(
   const trimmedCode = code.trim();
   const key = authKeyHash(`otp:${purpose}`, cleanEmail);
 
-  // Check remote Postgres OTP first when DB is configured so verification works across serverless instances
+  // Atomic Postgres OTP check-and-increment/consume closes parallel brute-force races
   if (process.env.DATABASE_URL) {
-    const remote = await loadEncryptedAuthState<PersistedOtpRecord>(key);
-    if (remote) {
+    const atomic = await mutateEncryptedAuthStateAtomically<
+      PersistedOtpRecord,
+      "valid" | "invalid" | "missing"
+    >(key, (remote) => {
+      if (!remote) return { result: "missing" };
       if (
         remote.purpose !== purpose ||
         Date.now() > remote.expiresAt ||
         remote.attempts >= 5
       ) {
-        await deleteEncryptedAuthState(key);
-        return false;
+        return { delete: true, result: "invalid" };
       }
       if (!/^\d{6}$/.test(trimmedCode)) {
         const nextAttempts = remote.attempts + 1;
-        if (nextAttempts >= 5) {
-          await deleteEncryptedAuthState(key);
-        } else {
-          await saveEncryptedAuthState(key, {
-            ...remote,
-            attempts: nextAttempts,
-          } satisfies PersistedOtpRecord);
-        }
-        return false;
+        return nextAttempts >= 5
+          ? { delete: true, result: "invalid" }
+          : { save: { ...remote, attempts: nextAttempts }, result: "invalid" };
       }
       const candidateHex = crypto
         .createHash("sha256")
@@ -174,20 +172,18 @@ export async function verifyAndConsumePersistedOtp(
       );
       if (!valid) {
         const nextAttempts = remote.attempts + 1;
-        if (nextAttempts >= 5) {
-          await deleteEncryptedAuthState(key);
-        } else {
-          await saveEncryptedAuthState(key, {
-            ...remote,
-            attempts: nextAttempts,
-          } satisfies PersistedOtpRecord);
-        }
-        return false;
+        return nextAttempts >= 5
+          ? { delete: true, result: "invalid" }
+          : { save: { ...remote, attempts: nextAttempts }, result: "invalid" };
       }
-      await deleteEncryptedAuthState(key);
-      // Clear local bucket too if present
-      verifyAndConsumeScopedOtp(cleanEmail, trimmedCode, purpose);
-      return true;
+      return { delete: true, result: "valid" };
+    });
+    if (atomic.ok) {
+      if (atomic.result === "valid") {
+        verifyAndConsumeScopedOtp(cleanEmail, trimmedCode, purpose);
+        return true;
+      }
+      if (atomic.result === "invalid") return false;
     }
   }
 

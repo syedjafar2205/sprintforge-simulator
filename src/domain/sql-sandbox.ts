@@ -818,7 +818,9 @@ function applyStatement(
       const cols = splitOutsideQuotes(createIdx[2], ",", true)
         .map((c) => c.trim().split(/\s+/)[0]?.toLowerCase())
         .filter(Boolean);
-      if (!tables[tableName] || cols.length === 0) {
+      const isBlockedKey = (k: string) =>
+        k === "__proto__" || k === "constructor" || k === "prototype";
+      if (isBlockedKey(tableName) || !Object.prototype.hasOwnProperty.call(tables, tableName) || cols.length === 0) {
         return {
           ok: false,
           error: `Table "${tableName}" does not exist.`,
@@ -905,6 +907,15 @@ function applyStatement(
           rows: [],
         };
       }
+      if (table.rows.length + tuples.length > 500) {
+        return {
+          ok: false,
+          error: `Sandbox row cap reached for "${tableName}" (max 500 rows).`,
+          latency: "0.3 ms",
+          columns: [],
+          rows: [],
+        };
+      }
       for (const tupleInner of tuples) {
         const vals = splitOutsideQuotes(tupleInner, ",", true).map(parseLiteral);
         if (cols.length !== vals.length) {
@@ -916,9 +927,11 @@ function applyStatement(
             rows: [],
           };
         }
-        const row: SqlRow = {};
+        const row: SqlRow = Object.create(null);
         cols.forEach((c, idx) => {
-          row[c] = vals[idx];
+          if (c !== "__proto__" && c !== "constructor" && c !== "prototype") {
+            row[c] = vals[idx];
+          }
         });
         table.rows.push(row);
       }

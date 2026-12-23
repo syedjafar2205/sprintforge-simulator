@@ -430,12 +430,33 @@ export function VisualStudioShell({
           if (Array.isArray(toolState?.workspace?.recentLearning)) {
             mergeAndStoreServerRecentLearning(toolState!.workspace!.recentLearning!, uid);
           }
-          if (Array.isArray(toolState?.workspace?.lessonBookmarks)) {
-            setLessonBookmarks(toolState!.workspace!.lessonBookmarks!);
+          let localBookmarks: string[] = [];
+          let localNotes: Record<string, string> = {};
+          try {
+            const rawBm = localStorage.getItem(`roleloop_learn_bookmarks_${uid}`);
+            if (rawBm) {
+              const p = JSON.parse(rawBm) as unknown;
+              if (Array.isArray(p)) localBookmarks = p.filter((x): x is string => typeof x === "string");
+            }
+            const rawNotes = localStorage.getItem(`roleloop_learn_notes_${uid}`);
+            if (rawNotes) {
+              const p = JSON.parse(rawNotes) as unknown;
+              if (p && typeof p === "object") localNotes = p as Record<string, string>;
+            }
+          } catch {
+            // ignore storage errors
           }
-          if (toolState?.workspace?.lessonNotes && typeof toolState.workspace.lessonNotes === "object") {
-            setLessonNotes(toolState.workspace.lessonNotes);
-          }
+          const cloudBookmarks = Array.isArray(toolState?.workspace?.lessonBookmarks)
+            ? toolState!.workspace!.lessonBookmarks!
+            : [];
+          const cloudNotes =
+            toolState?.workspace?.lessonNotes && typeof toolState.workspace.lessonNotes === "object"
+              ? toolState.workspace.lessonNotes
+              : {};
+          const mergedBookmarks = Array.from(new Set([...localBookmarks, ...cloudBookmarks]));
+          const mergedNotes = { ...localNotes, ...cloudNotes };
+          setLessonBookmarks(mergedBookmarks);
+          setLessonNotes(mergedNotes);
 
           let localIds: string[] = [];
           try {
@@ -1391,6 +1412,11 @@ export function VisualStudioShell({
                               ? lessonBookmarks.filter((id) => id !== activeLesson.id)
                               : [...lessonBookmarks, activeLesson.id].slice(-200);
                             setLessonBookmarks(next);
+                            try {
+                              localStorage.setItem(`roleloop_learn_bookmarks_${userScope}`, JSON.stringify(next));
+                            } catch {
+                              // ignore storage errors
+                            }
                             void fetch("/api/tools/state", {
                               method: "POST",
                               headers: { "Content-Type": "application/json" },
@@ -1436,6 +1462,11 @@ export function VisualStudioShell({
                           else delete nextNotes[activeLesson.id];
                           setLessonNotes(nextNotes);
                           setNoteOpen(false);
+                          try {
+                            localStorage.setItem(`roleloop_learn_notes_${userScope}`, JSON.stringify(nextNotes));
+                          } catch {
+                            // ignore storage errors
+                          }
                           void fetch("/api/tools/state", {
                             method: "POST",
                             headers: { "Content-Type": "application/json" },

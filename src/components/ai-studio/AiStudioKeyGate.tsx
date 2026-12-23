@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   ArrowRight,
@@ -146,6 +146,15 @@ export function AiStudioKeyGate({
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [sampleOpen, setSampleOpen] = useState(false);
+
+  useEffect(() => {
+    if (!sampleOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSampleOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sampleOpen]);
   const [verifying, setVerifying] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(initialError ?? null);
 

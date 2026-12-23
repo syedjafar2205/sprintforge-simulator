@@ -495,15 +495,22 @@ export async function listWorkflowRunsForTenant(
       `SELECT data FROM sf_wf_runs WHERE workflow_id = $1 AND tenant_id = $2 ORDER BY started_at DESC LIMIT 20`,
       [workflowId, tenantId]
     );
-    const out: Array<{ run: WorkflowRunRecord; steps: WorkflowStepLogRecord[] }> = [];
-    for (const row of runsRes.rows) {
-      const stepsRes = await pool.query<{ data: WorkflowStepLogRecord }>(
-        `SELECT data FROM sf_wf_step_logs WHERE run_id = $1 AND tenant_id = $2 ORDER BY created_at ASC`,
-        [row.data.id, tenantId]
-      );
-      out.push({ run: row.data, steps: stepsRes.rows.map((sr) => sr.data) });
+    if (runsRes.rows.length === 0) return [];
+    const runIds = runsRes.rows.map((r) => r.data.id);
+    const stepsRes = await pool.query<{ run_id: string; data: WorkflowStepLogRecord }>(
+      `SELECT run_id, data FROM sf_wf_step_logs WHERE run_id = ANY($1::text[]) AND tenant_id = $2 ORDER BY created_at ASC`,
+      [runIds, tenantId]
+    );
+    const stepsByRun = new Map<string, WorkflowStepLogRecord[]>();
+    for (const sr of stepsRes.rows) {
+      const list = stepsByRun.get(sr.run_id) ?? [];
+      list.push(sr.data);
+      stepsByRun.set(sr.run_id, list);
     }
-    return out;
+    return runsRes.rows.map((row) => ({
+      run: row.data,
+      steps: stepsByRun.get(row.data.id) ?? [],
+    }));
   }
 
   const s = loadLocalStore();

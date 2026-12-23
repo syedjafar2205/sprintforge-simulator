@@ -76,11 +76,21 @@ async function handleIncomingWebhook(
   const isHostedFormCall =
     verifiedUiPurpose === "hosted-form" && hasEnabledFormTrigger;
   const isPublicChatWidgetCall =
-    (verifiedUiPurpose === "public-chat" || verifiedUiPurpose === "embed-widget") &&
+    verifiedUiPurpose === "public-chat" &&
     (hasEnabledWebhookTrigger || hasEnabledFormTrigger);
 
   if (hmacSecret) {
     if (sigHeader) {
+      const tsHeader = request.headers.get("x-roleloop-timestamp")?.trim();
+      if (tsHeader) {
+        const tsMs = Number(tsHeader);
+        if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60_000) {
+          return NextResponse.json(
+            { error: "Expired webhook timestamp header." },
+            { status: 401, headers: CORS_HEADERS }
+          );
+        }
+      }
       const expected = crypto
         .createHmac("sha256", hmacSecret)
         .update(rawText)

@@ -170,16 +170,19 @@ export function getDefaultPgPoolMax(
   return env.NODE_ENV === "production" ? 3 : 5;
 }
 
+let lastRateLimitCleanupMs = 0;
+
 function getPool(): Pool | null {
   const url = process.env.DATABASE_URL;
   if (!url) return null;
   if (!globalForPg.__roleloopPgPool) {
     const caCert = process.env.PGSSL_CA_CERT?.replace(/\\n/g, "\n");
+    const allowInsecureSsl = process.env.PGSSL_REJECT_UNAUTHORIZED === "false";
     const ssl = caCert
       ? { ca: caCert, rejectUnauthorized: true }
-      : url.includes("localhost")
+      : url.includes("localhost") || url.includes("127.0.0.1")
         ? undefined
-        : { rejectUnauthorized: false };
+        : { rejectUnauthorized: !allowInsecureSsl };
     globalForPg.__roleloopPgPool = new Pool({
       connectionString: url,
       ssl,
@@ -213,8 +216,20 @@ async function ensureTables(pool: Pool): Promise<void> {
         // Table or schema not initialized yet; run full DDL migration below
       }
 
-      await pool.query(
-        `CREATE TABLE IF NOT EXISTS sf_institutions (
+      const lockClient = await pool.connect();
+      let lockHeld = false;
+      try {
+        // Advisory lock avoids concurrent serverless cold starts racing on DDL
+        const lockRes = await lockClient.query<{ locked: boolean }>(
+          `SELECT pg_try_advisory_lock(842910374) AS locked`
+        );
+        lockHeld = Boolean(lockRes.rows[0]?.locked);
+        if (!lockHeld) {
+          await new Promise((r) => setTimeout(r, 1500));
+          return;
+        }
+        await pool.query(
+          `CREATE TABLE IF NOT EXISTS sf_institutions (
           id TEXT PRIMARY KEY,
           data JSONB NOT NULL,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -458,6 +473,12 @@ async function ensureTables(pool: Pool): Promise<void> {
          ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
         [JSON.stringify(encryptAtRest(SCHEMA_MIGRATION_VERSION))]
       );
+      } finally {
+        if (lockHeld) {
+          await lockClient.query(`SELECT pg_advisory_unlock(842910374)`).catch(() => {});
+        }
+        lockClient.release();
+      }
     })().catch((err) => {
       globalForPg.__roleloopPgInit = undefined;
       throw err;
@@ -638,6 +659,47 @@ export async function saveEncryptedAuthState(key: string, payload: unknown): Pro
     );
   } catch {
     // Non-fatal
+  }
+}
+
+/**
+ * Serializes read-modify-write updates on one sf_auth_state key across serverless instances
+ * using a transaction-scoped advisory lock + FOR UPDATE row lock (closes OTP/lockout races).
+ */
+export async function mutateEncryptedAuthStateAtomically<T, R>(
+  key: string,
+  fn: (current: T | null) => { save?: T; delete?: boolean; result: R }
+): Promise<{ ok: true; result: R } | { ok: false }> {
+  const pool = getPool();
+  if (!pool) return { ok: false };
+  await ensureTables(pool);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [key]);
+    const rowRes = await client.query<{ data: unknown }>(
+      `SELECT data FROM sf_auth_state WHERE key = $1 FOR UPDATE`,
+      [key]
+    );
+    const current = rowRes.rows.length > 0 ? decryptAtRest<T>(rowRes.rows[0].data) : null;
+    const outcome = fn(current);
+    if (outcome.delete) {
+      await client.query(`DELETE FROM sf_auth_state WHERE key = $1`, [key]);
+    } else if (outcome.save !== undefined) {
+      await client.query(
+        `INSERT INTO sf_auth_state (key, data, updated_at)
+         VALUES ($1, $2::jsonb, NOW())
+         ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+        [key, JSON.stringify(encryptAtRest(outcome.save))]
+      );
+    }
+    await client.query("COMMIT");
+    return { ok: true, result: outcome.result };
+  } catch {
+    await client.query("ROLLBACK").catch(() => {});
+    return { ok: false };
+  } finally {
+    client.release();
   }
 }
 
@@ -2501,6 +2563,11 @@ export async function checkAndIncrementPgRateLimit(
       [bucketKey, windowSecs]
     );
     const count = Number(res.rows[0]?.count ?? 1);
+    const now = Date.now();
+    if (now - lastRateLimitCleanupMs > 60 * 60 * 1000) {
+      lastRateLimitCleanupMs = now;
+      void pool.query(`DELETE FROM sf_rate_limits WHERE reset_at < NOW()`).catch(() => {});
+    }
     return count <= maxRequests;
   } catch {
     return null;

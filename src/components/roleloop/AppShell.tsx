@@ -1307,13 +1307,9 @@ export function AppShell({
       } catch {
         // ignore storage errors
       }
+      // Session renewal is owned by SessionGuard to avoid duplicate /api/auth heartbeat storms
       if (now - lastServerRefreshRef.current >= IDLE_HEARTBEAT_INTERVAL_MS) {
         lastServerRefreshRef.current = now;
-        void fetch("/api/auth", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "refresh_session" }),
-        }).catch(() => {});
       }
     };
 
@@ -1354,16 +1350,6 @@ export function AppShell({
         })
       ) {
         setIdleWarningOpen(true);
-      } else if (
-        lastActivityMs > lastServerRefreshRef.current &&
-        now - lastServerRefreshRef.current >= IDLE_HEARTBEAT_INTERVAL_MS
-      ) {
-        lastServerRefreshRef.current = now;
-        void fetch("/api/auth", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "refresh_session" }),
-        }).catch(() => {});
       }
     }, 10_000);
 

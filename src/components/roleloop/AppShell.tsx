@@ -226,10 +226,10 @@ function SidebarNavLinks({
       return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
   const practiceOrder = [
-    "Coding Arena",
     "My Projects",
     "My Team",
     "My Work",
+    "Coding Arena",
     "Work Tools",
   ];
   const practiceLinks = navItems

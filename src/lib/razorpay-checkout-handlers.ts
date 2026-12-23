@@ -30,6 +30,7 @@ import {
   flushPendingPgWrites,
   hydrateUserByIdFromPostgres,
   listUsers,
+  syncCommittedProSubscription,
 } from "../repositories/store";
 import { checkDistributedRateLimit } from "../repositories/auth-state";
 import {
@@ -294,6 +295,7 @@ export async function handleVerifyPaymentRequest(
   const requestId = getOrCreateRequestId(request);
   const durationDays = resolveProDurationDaysFromAmountPaise(recordedAmount);
   let alreadyProcessedForSameUser = false;
+  let committedAtomicUser: User | null = null;
   if (usingRemotePg) {
     const nowMs = Date.now();
     const prevEndMs = student.proExpiresAt ? Date.parse(student.proExpiresAt) : NaN;
@@ -348,12 +350,21 @@ export async function handleVerifyPaymentRequest(
     }
     if (atomic.status === "already_processed") {
       alreadyProcessedForSameUser = true;
+    } else {
+      committedAtomicUser = candidateUser;
     }
   }
 
   let upgraded: User;
   if (alreadyProcessedForSameUser) {
     upgraded = student;
+  } else if (committedAtomicUser) {
+    upgraded = syncCommittedProSubscription({
+      user: committedAtomicUser,
+      paymentId,
+      durationDays,
+    });
+    await flushPendingPgWrites();
   } else {
     try {
       upgraded = activateStudentProSubscription({

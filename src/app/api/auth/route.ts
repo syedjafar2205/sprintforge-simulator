@@ -36,7 +36,9 @@ import {
   ensurePostgresSeededOnce,
   flagPasswordResetRequest,
   flushPendingPgWrites,
+  hydrateInstituteApplicationsFromPostgres,
   hydrateInstitutionOnlyFromPostgres,
+  hydrateInstitutionsListFromPostgres,
   hydrateStoreFromPostgres,
   hydrateStudentWorkspaceFromPostgres,
   hydrateUserByEmailFromPostgres,
@@ -382,7 +384,7 @@ export async function POST(request: Request) {
       if (accType === "student") {
         await hydrateUserByEmailFromPostgres(cleanEmail);
       } else {
-        await hydrateStoreFromPostgres();
+        await hydrateInstitutionsListFromPostgres();
       }
 
       if (isEmailDeliveryConfigured()) {
@@ -466,7 +468,7 @@ export async function POST(request: Request) {
       if (accType === "student") {
         await hydrateUserByEmailFromPostgres(cleanResetEmail);
       } else {
-        await hydrateStoreFromPostgres();
+        await hydrateInstitutionsListFromPostgres();
       }
       const resetOtpPurpose =
         accType === "institute"
@@ -878,7 +880,7 @@ export async function POST(request: Request) {
           { status: 429 }
         );
       }
-      await hydrateStoreFromPostgres();
+      await hydrateInstituteApplicationsFromPostgres();
       if (!body.institutionName || !body.adminEmail) {
         return NextResponse.json(
           { error: "College name and official admin email are required" },
@@ -936,10 +938,7 @@ export async function POST(request: Request) {
         badRes.cookies.delete("roleloop_session");
         return badRes;
       }
-      const instFound = await hydrateInstitutionOnlyFromPostgres(body.institutionCode);
-      if (!instFound) {
-        await hydrateStoreFromPostgres();
-      }
+      await hydrateInstitutionOnlyFromPostgres(body.institutionCode);
       const lockKey = `inst:${body.institutionCode.trim().toUpperCase()}:${body.adminEmail.trim().toLowerCase()}`;
       if (await isPersistedAccountLocked(lockKey)) {
         const lockRes = NextResponse.json(

@@ -9,6 +9,7 @@ import {
   hydrateUserByEmailFromPostgres,
   hydrateUserByIdFromPostgres,
   listUsers,
+  syncCommittedProSubscription,
 } from "../../../../repositories/store";
 
 interface RazorpayWebhookPayload {
@@ -178,16 +179,23 @@ export async function POST(request: Request) {
           { status: 409 }
         );
       }
+      // Atomic Postgres transaction already persisted candidateUser; sync memory & notify without a duplicate user write.
+      syncCommittedProSubscription({
+        user: candidateUser,
+        paymentId,
+        durationDays,
+      });
+      await flushPendingPgWrites();
+    } else {
+      activateStudentProSubscription({
+        userId,
+        email,
+        razorpayOrderId: orderId || "webhook-order",
+        razorpayPaymentId: paymentId,
+        durationDays,
+      });
+      await flushPendingPgWrites();
     }
-
-    activateStudentProSubscription({
-      userId,
-      email,
-      razorpayOrderId: orderId || "webhook-order",
-      razorpayPaymentId: paymentId,
-      durationDays,
-    });
-    await flushPendingPgWrites();
     logStructuredEvent({
       level: "info",
       event: "webhook.razorpay_activated",

@@ -14,6 +14,7 @@ import {
   loadScopedInstitutionFromPostgres,
   loadScopedInstitutionOnlyFromPostgres,
   loadScopedInstitutionsListFromPostgres,
+  loadScopedInstituteApplicationsFromPostgres,
   loadScopedNotificationsFromPostgres,
   loadScopedPortfolioByUsernameFromPostgres,
   loadScopedStandupsFromPostgres,
@@ -27,6 +28,7 @@ import {
   saveStateToPostgres,
   saveStudentProgressRow,
   truncateAllTablesForFreshReset,
+  upsertInstituteApplicationsToPostgres,
   upsertNormalizedArtifact,
   upsertNormalizedGroup,
   upsertNormalizedInstitution,
@@ -591,6 +593,24 @@ export async function hydrateInstitutionOnlyFromPostgres(
   const state = getState();
   state.institutions = mergeById(state.institutions, [inst]);
   return inst;
+}
+
+export async function hydrateInstitutionsListFromPostgres(): Promise<boolean> {
+  if (IS_TEST || !process.env.DATABASE_URL) return false;
+  const list = await loadScopedInstitutionsListFromPostgres();
+  if (!list) return false;
+  const state = getState();
+  state.institutions = mergeById(state.institutions, list);
+  return true;
+}
+
+export async function hydrateInstituteApplicationsFromPostgres(): Promise<boolean> {
+  if (IS_TEST || !process.env.DATABASE_URL) return false;
+  const list = await loadScopedInstituteApplicationsFromPostgres();
+  if (!list) return false;
+  const state = getState();
+  state.instituteApplications = list as unknown as InstituteApplication[];
+  return true;
 }
 
 export async function hydrateNotificationsFromPostgres(userId: string): Promise<boolean> {
@@ -4428,6 +4448,40 @@ export function activateStudentFreeTrial(
   return user;
 }
 
+export function syncCommittedProSubscription(input: {
+  user: User;
+  paymentId: string;
+  durationDays: number;
+}): User {
+  const state = getState();
+  const idx = state.users.findIndex((u) => u.id === input.user.id);
+  if (idx >= 0) {
+    state.users[idx] = input.user;
+  } else {
+    state.users.push(input.user);
+  }
+  const cleanPaymentId = sanitizeText(input.paymentId, 80);
+  if (cleanPaymentId) {
+    const processed = state.processedPaymentIds ?? [];
+    if (!processed.includes(cleanPaymentId)) {
+      state.processedPaymentIds = [...processed.slice(-400), cleanPaymentId];
+    }
+  }
+  const safeDurationDays =
+    input.durationDays === 365 ? 365 : input.durationDays === 90 ? 90 : PRO_MONTHLY_DURATION_DAYS;
+  pushNotification(
+    input.user.id,
+    safeDurationDays >= 365
+      ? "RoleLoop 1-Year Pro Pass Activated ✓"
+      : safeDurationDays >= 90
+        ? "RoleLoop 3-Month Placement Sprint Activated ✓"
+        : "RoleLoop Pro Activated (₹199/mo) ✓",
+    "All 125 Projects & AI Live Labs, 14 Roles, 582 Visual Lessons across 18 Tracks (+ 142 Additional AI Academy Lessons), 360 Coding Arena Qs, Company Tools Lab & 40 Coding Exams are now unlocked!"
+  );
+  persistStateIfLocal(state);
+  return input.user;
+}
+
 export function activateStudentProSubscription(input: {
   userId?: string;
   email?: string;
@@ -4663,7 +4717,14 @@ export function submitInstituteApplication(input: {
     createdAt: new Date().toISOString(),
   };
   state.instituteApplications.unshift(app);
-  persistState(state);
+  if (process.env.DATABASE_URL && !IS_TEST) {
+    trackPgWrite(
+      upsertInstituteApplicationsToPostgres(
+        state.instituteApplications as unknown as Array<Record<string, unknown>>
+      )
+    );
+  }
+  persistStateIfLocal(state);
 
   const safe = { ...app };
   delete (safe as Partial<InstituteApplication>).adminPasswordHash;

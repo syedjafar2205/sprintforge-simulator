@@ -14,6 +14,7 @@ import {
   getQualifierWeekInfo,
 } from "../../src/domain/qualifier-weekly";
 import { evaluateQualifierAnswers } from "../../src/domain/qualifier-types";
+import { activateStudentProSubscription, getStudentToolWorkspace, listUsers } from "../../src/repositories/store";
 
 function jsonReq(url: string, body: unknown, cookie?: string) {
   return new Request(url, {
@@ -223,5 +224,112 @@ describe("Qualifier Test — 10 Indian MNC Mock Tests (300 MCQs: 15 Aptitude + 1
     expect(w2Q1.id).not.toBe(w1Q1.id);
     expect(w2Q1.prompt).not.toBe(w1Q1.prompt);
     expect(w3Q1.prompt).not.toBe(w2Q1.prompt);
+  });
+
+  it("re-grades forged qualifierAttempts server-side and keeps solutionViewed monotonic on /api/tools/state", async () => {
+    const email = `qual_forge_${Date.now()}@testmail.in`;
+    const otpRes = await postAuth(jsonReq("http://localhost/api/auth", { action: "send_register_otp", email }));
+    const otpData = (await otpRes.json()) as { devPreviewCode?: string };
+    const regRes = await postAuth(
+      jsonReq("http://localhost/api/auth", {
+        action: "register_student",
+        name: "Qualifier Forge Check",
+        email,
+        college: "NIT Trichy",
+        password: "Password@123",
+        otp: otpData.devPreviewCode,
+        isIndividualLearner: true,
+        skillLevel: "basics",
+        careerTrack: "fullstack_backend",
+      })
+    );
+    expect(regRes.status).toBe(201);
+    const student = listUsers().find((u) => u.email.toLowerCase() === email)!;
+    activateStudentProSubscription({
+      userId: student.id,
+      email: student.email,
+      razorpayOrderId: "order_forge_test",
+      razorpayPaymentId: `pay_forge_${Date.now()}`,
+      durationDays: 30,
+    });
+    // Refresh session cookie after Pro activation so plan claim is "pro"
+    const loginRes = await postAuth(
+      jsonReq("http://localhost/api/auth", {
+        action: "login_student",
+        email,
+        password: "Password@123",
+      })
+    );
+    const cookie = loginRes.headers.get("set-cookie")?.split(";")[0] ?? "";
+
+    const weekMock = getQualifierMocksForWeek(getQualifierWeekInfo().currentWeek)[0]!;
+    const forgedRes = await postToolsState(
+      jsonReq(
+        "http://localhost/api/tools/state",
+        {
+          action: "save_state",
+          patch: {
+            qualifierAttempts: {
+              [weekMock.id]: {
+                mockId: weekMock.id,
+                mockNumber: weekMock.mockNumber,
+                score: 30,
+                total: 30,
+                aptitudeScore: 15,
+                codingScore: 15,
+                qualified: true,
+                answers: {},
+                timeSpentSec: 120,
+                completedAt: new Date().toISOString(),
+              },
+            },
+            interviewBankAttempts: {
+              "py-01": {
+                questionId: "py-01",
+                attemptsRun: 1,
+                hintsUnlocked: 2,
+                solutionViewed: true,
+                solvedIndependently: false,
+                updatedAt: new Date().toISOString(),
+              },
+            },
+          },
+        },
+        cookie
+      )
+    );
+    expect(forgedRes.status).toBe(200);
+    const ws1 = getStudentToolWorkspace(student.id);
+    expect(ws1.qualifierAttempts?.[weekMock.id]?.score).toBe(0);
+    expect(ws1.qualifierAttempts?.[weekMock.id]?.qualified).toBe(false);
+    expect(ws1.interviewBankAttempts?.["py-01"]?.solutionViewed).toBe(true);
+
+    // Attempt to clear solutionViewed and claim solvedIndependently: true
+    await postToolsState(
+      jsonReq(
+        "http://localhost/api/tools/state",
+        {
+          action: "save_state",
+          patch: {
+            interviewBankAttempts: {
+              "py-01": {
+                questionId: "py-01",
+                attemptsRun: 0,
+                hintsUnlocked: 0,
+                solutionViewed: false,
+                solvedIndependently: true,
+                updatedAt: new Date().toISOString(),
+              },
+            },
+          },
+        },
+        cookie
+      )
+    );
+    const ws2 = getStudentToolWorkspace(student.id);
+    expect(ws2.interviewBankAttempts?.["py-01"]?.solutionViewed).toBe(true);
+    expect(ws2.interviewBankAttempts?.["py-01"]?.solvedIndependently).toBe(false);
+    expect(ws2.interviewBankAttempts?.["py-01"]?.hintsUnlocked).toBe(2);
+    expect(ws2.interviewBankAttempts?.["py-01"]?.attemptsRun).toBe(1);
   });
 });

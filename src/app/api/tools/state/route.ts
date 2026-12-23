@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { evaluateQualifierAnswers } from "../../../../domain/qualifier-types";
+import { getQualifierMocksForWeek, getQualifierWeekInfo } from "../../../../domain/qualifier-weekly";
 import {
   parseBoundedJson,
   readVerifiedSessionFromRequest,
@@ -435,32 +437,47 @@ export async function POST(request: Request) {
         .filter((r): r is NonNullable<StudentToolWorkspace["oaResults"]>[number] =>
           Boolean(r && typeof r === "object" && typeof (r as { challengeId?: unknown }).challengeId === "string")
         )
-        .map((r) => ({
-          challengeId: sanitizeText(r.challengeId, 60),
-          lang:
-            r.lang === "js"
-              ? ("js" as const)
-              : r.lang === "sql"
-                ? ("sql" as const)
-                : ("python" as const),
-          passed: Math.max(0, Math.min(20, Math.round(Number(r.passed ?? 0)))),
-          total: Math.max(1, Math.min(20, Math.round(Number(r.total ?? 1)))),
-          passedAt: sanitizeText(String(r.passedAt ?? ""), 40),
-        }));
+        .map((r) => {
+          const total = Math.max(1, Math.min(20, Math.round(Number(r.total ?? 1))));
+          const passed = Math.max(0, Math.min(total, Math.round(Number(r.passed ?? 0))));
+          return {
+            challengeId: sanitizeText(r.challengeId, 60),
+            lang:
+              r.lang === "js"
+                ? ("js" as const)
+                : r.lang === "sql"
+                  ? ("sql" as const)
+                  : ("python" as const),
+            passed,
+            total,
+            passedAt: sanitizeText(String(r.passedAt ?? ""), 40),
+          };
+        });
     }
 
     if (patch.interviewBankAttempts && typeof patch.interviewBankAttempts === "object") {
+      const existingAttempts = getStudentToolWorkspace(session.id).interviewBankAttempts ?? {};
       const cleanMap: NonNullable<StudentToolWorkspace["interviewBankAttempts"]> = Object.create(null);
       for (const [k, raw] of Object.entries(patch.interviewBankAttempts).slice(0, 360)) {
         const cleanKey = sanitizeText(k, 40);
         if (!isSafeObjectKey(cleanKey) || !raw || typeof raw !== "object") continue;
         const r = raw as unknown as Record<string, unknown>;
+        const prev = existingAttempts[cleanKey];
+        const attemptsRun = Math.max(
+          prev?.attemptsRun ?? 0,
+          Math.max(0, Math.min(500, Math.round(Number(r.attemptsRun ?? 0))))
+        );
+        const hintsUnlocked = Math.max(
+          prev?.hintsUnlocked ?? 0,
+          Math.max(0, Math.min(2, Math.round(Number(r.hintsUnlocked ?? 0))))
+        );
+        const solutionViewed = Boolean(prev?.solutionViewed) || Boolean(r.solutionViewed);
         cleanMap[cleanKey] = {
           questionId: sanitizeText(String(r.questionId ?? cleanKey), 40),
-          attemptsRun: Math.max(0, Math.min(500, Math.round(Number(r.attemptsRun ?? 0)))),
-          hintsUnlocked: Math.max(0, Math.min(2, Math.round(Number(r.hintsUnlocked ?? 0)))),
-          solutionViewed: Boolean(r.solutionViewed),
-          solvedIndependently: Boolean(r.solvedIndependently) && !Boolean(r.solutionViewed),
+          attemptsRun,
+          hintsUnlocked,
+          solutionViewed,
+          solvedIndependently: Boolean(r.solvedIndependently) && !solutionViewed && attemptsRun > 0,
           lastCode:
             typeof r.lastCode === "string" ? r.lastCode.slice(0, 8000) : undefined,
           updatedAt: sanitizeText(String(r.updatedAt ?? new Date().toISOString()), 40),
@@ -470,12 +487,15 @@ export async function POST(request: Request) {
     }
 
     if (patch.qualifierAttempts && typeof patch.qualifierAttempts === "object") {
+      const weekInfo = getQualifierWeekInfo();
+      const weeklyMocks = getQualifierMocksForWeek(weekInfo.currentWeek);
+      const mockById = new Map(weeklyMocks.map((m) => [m.id, m]));
+      const existingQual = getStudentToolWorkspace(session.id).qualifierAttempts ?? {};
       const cleanQualifierMap: NonNullable<StudentToolWorkspace["qualifierAttempts"]> = Object.create(null);
       for (const [k, raw] of Object.entries(patch.qualifierAttempts).slice(0, 120)) {
         const cleanKey = sanitizeText(k, 40);
         if (!isSafeObjectKey(cleanKey) || !raw || typeof raw !== "object") continue;
         const r = raw as unknown as Record<string, unknown>;
-        const mockNum = Math.max(1, Math.min(10, Math.round(Number(r.mockNumber ?? 1))));
         const proErr = enforceStudentPlanAccess(session, "pro_tools");
         if (proErr) return proErr;
         const cleanAnswers: Record<string, number> = Object.create(null);
@@ -488,19 +508,27 @@ export async function POST(request: Request) {
             }
           }
         }
-        const score = Math.max(0, Math.min(30, Math.round(Number(r.score ?? 0))));
-        cleanQualifierMap[cleanKey] = {
-          mockId: sanitizeText(String(r.mockId ?? cleanKey), 40),
-          mockNumber: mockNum,
-          score,
-          total: 30,
-          aptitudeScore: Math.max(0, Math.min(15, Math.round(Number(r.aptitudeScore ?? 0)))),
-          codingScore: Math.max(0, Math.min(15, Math.round(Number(r.codingScore ?? 0)))),
-          qualified: score >= 20,
-          answers: { ...cleanAnswers },
-          timeSpentSec: Math.max(0, Math.min(3600, Math.round(Number(r.timeSpentSec ?? 0)))),
-          completedAt: sanitizeText(String(r.completedAt ?? new Date().toISOString()), 40),
-        };
+        const mockId = sanitizeText(String(r.mockId ?? cleanKey), 40);
+        const mockSpec = mockById.get(mockId) ?? mockById.get(cleanKey);
+        if (mockSpec) {
+          // Always re-grade strictly server-side so clients cannot forge Qualifier scores.
+          const graded = evaluateQualifierAnswers(mockSpec, cleanAnswers);
+          cleanQualifierMap[cleanKey] = {
+            mockId: mockSpec.id,
+            mockNumber: mockSpec.mockNumber,
+            score: graded.score,
+            total: graded.total,
+            aptitudeScore: graded.aptitudeScore,
+            codingScore: graded.codingScore,
+            qualified: graded.qualified,
+            answers: { ...cleanAnswers },
+            timeSpentSec: Math.max(0, Math.min(3600, Math.round(Number(r.timeSpentSec ?? 0)))),
+            completedAt: sanitizeText(String(r.completedAt ?? new Date().toISOString()), 40),
+          };
+        } else if (existingQual[cleanKey]) {
+          // Preserve prior server-graded attempt from an earlier week without accepting forged scores.
+          cleanQualifierMap[cleanKey] = existingQual[cleanKey];
+        }
       }
       sanitizedPatch.qualifierAttempts = { ...cleanQualifierMap };
     }

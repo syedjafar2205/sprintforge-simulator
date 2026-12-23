@@ -2323,6 +2323,42 @@ export async function loadScopedInstitutionsListFromPostgres(): Promise<Institut
   }
 }
 
+export async function loadScopedInstituteApplicationsFromPostgres(): Promise<
+  Array<Record<string, unknown>> | null
+> {
+  const pool = getPool();
+  if (!pool) return null;
+  try {
+    await ensureTables(pool);
+    const res = await pool.query<{ data: unknown }>(
+      `SELECT data FROM sf_collections WHERE key = 'instituteApplications' LIMIT 1`
+    );
+    if (res.rows.length === 0) return [];
+    const list = decryptAtRest<unknown>(res.rows[0].data);
+    return Array.isArray(list) ? (list as Array<Record<string, unknown>>) : [];
+  } catch {
+    return null;
+  }
+}
+
+export async function upsertInstituteApplicationsToPostgres(
+  apps: Array<Record<string, unknown>>
+): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(
+      `INSERT INTO sf_collections (key, data, updated_at)
+       VALUES ('instituteApplications', $1::jsonb, NOW())
+       ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
+      [JSON.stringify(encryptAtRest(apps))]
+    );
+  } catch {
+    // Non-fatal fallback; caller retains updated state
+  }
+}
+
 export async function loadScopedUserByGithubFromPostgres(
   githubUsername: string
 ): Promise<User | null> {

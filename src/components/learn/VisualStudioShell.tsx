@@ -46,9 +46,14 @@ import {
 import type { User } from "../../domain/types";
 import {
   getRoadmapTrack,
+  inferStudyProfile,
   readLocalStudyProfile,
-  type RoadmapTrackId,
+  ROADMAP_TRACKS,
+  saveLocalStudyProfile,
+  STUDY_PROFILE_UPDATED_EVENT,
+  type StudyProfile,
 } from "../../domain/year-roadmaps";
+import { RoadmapPickerModal } from "./RoadmapPickerModal";
 import { getUserPlanStatus } from "../../domain/plans";
 import type {
   AlgoLang,
@@ -235,6 +240,11 @@ export function VisualStudioShell({
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");
   const [preferredTrackOrder, setPreferredTrackOrder] = useState<string[]>([]);
+  const [savedRoadmapProfile, setSavedRoadmapProfile] = useState<StudyProfile | null>(null);
+  const [roadmapPickerOpen, setRoadmapPickerOpen] = useState(false);
+  const [showAllTracks, setShowAllTracks] = useState(false);
+  const [roadmapPromptDismissed, setRoadmapPromptDismissed] = useState(false);
+  const [profileCheckDone, setProfileCheckDone] = useState(false);
   useEffect(() => {
     setNoteOpen(false);
   }, [trackId, moduleIdx, lessonIdx]);
@@ -460,12 +470,29 @@ export function VisualStudioShell({
               ? toolState.workspace.lessonNotes
               : {};
           const localProf = readLocalStudyProfile(uid);
-          const rmId =
-            (toolState?.workspace as { roadmapTrackId?: string } | undefined)?.roadmapTrackId ??
-            localProf?.roadmapTrackId;
-          if (rmId) {
-            setPreferredTrackOrder(getRoadmapTrack(rmId as RoadmapTrackId).trackOrder);
+          const wsProf = toolState?.workspace as
+            | { studyProgram?: string; studyYear?: number; roadmapTrackId?: string }
+            | undefined;
+          const hasExplicitRoadmap = Boolean(wsProf?.roadmapTrackId || localProf?.roadmapTrackId);
+          if (hasExplicitRoadmap) {
+            const prof = inferStudyProfile({
+              studyProgram: wsProf?.studyProgram ?? localProf?.studyProgram,
+              studyYear: wsProf?.studyYear ?? localProf?.studyYear,
+              roadmapTrackId: wsProf?.roadmapTrackId ?? localProf?.roadmapTrackId,
+              graduationYear: dailyData?.user?.graduationYear,
+            });
+            setSavedRoadmapProfile(prof);
+            setPreferredTrackOrder(getRoadmapTrack(prof.roadmapTrackId).trackOrder);
+            saveLocalStudyProfile(uid, prof);
           }
+          try {
+            if (localStorage.getItem(`roleloop_roadmap_skip_${uid}`) === "1") {
+              setRoadmapPromptDismissed(true);
+            }
+          } catch {
+            // ignore
+          }
+          setProfileCheckDone(true);
           const mergedBookmarks = Array.from(new Set([...localBookmarks, ...cloudBookmarks]));
           const mergedNotes = { ...localNotes, ...cloudNotes };
           setLessonBookmarks(mergedBookmarks);
@@ -500,7 +527,10 @@ export function VisualStudioShell({
         }
       )
       .catch(() => {
-        if (active) setLearnReady(true);
+        if (active) {
+          setLearnReady(true);
+          setProfileCheckDone(true);
+        }
       });
 
     return () => {
@@ -1081,6 +1111,11 @@ export function VisualStudioShell({
             >
               {[...VISUAL_TRACK_CATALOG]
                 .filter((m) => m.id !== "ml" && m.id !== "llm")
+                .filter((m) =>
+                  !showAllTracks && savedRoadmapProfile && preferredTrackOrder.length > 0
+                    ? preferredTrackOrder.includes(m.id) || m.id === trackId
+                    : true
+                )
                 .sort((a, b) => {
                   if (preferredTrackOrder.length === 0) return 0;
                   const ia = preferredTrackOrder.indexOf(a.id);
@@ -1136,6 +1171,28 @@ export function VisualStudioShell({
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0 pl-1 border-l border-[var(--line-soft)]">
+              {savedRoadmapProfile && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllTracks((v) => !v)}
+                  className="hidden md:inline-flex items-center min-h-[32px] px-2 rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] text-[11px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] whitespace-nowrap cursor-pointer"
+                >
+                  {showAllTracks ? "My path" : "+ All"}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setRoadmapPickerOpen(true)}
+                title="Change learning roadmap or year"
+                className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-0 sm:!h-8 px-2.5 rounded-lg border border-[var(--line-mid)] bg-[var(--paper)] text-[11px] font-bold text-[var(--ink)] hover:border-[var(--accent)]/50 hover:text-[var(--accent)] whitespace-nowrap cursor-pointer"
+              >
+                <span className="max-w-[92px] truncate sm:max-w-none">
+                  {savedRoadmapProfile
+                    ? getRoadmapTrack(savedRoadmapProfile.roadmapTrackId).label
+                    : "Path"}
+                </span>
+                <ChevronDown className="h-3 w-3 shrink-0 opacity-70" />
+              </button>
               <Button
                 type="button"
                 size="sm"
@@ -1152,6 +1209,90 @@ export function VisualStudioShell({
             </div>
           </div>
         </div>
+
+        {/* Calm first-time Roadmap Picker strip (non-blocking — keeps tracks & deep links safe) */}
+        {profileCheckDone && !savedRoadmapProfile && !roadmapPromptDismissed && !initialTrackParam && (
+          <div className="rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/5 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="text-xs font-extrabold text-[var(--ink)]">
+                First time here? Pick your roadmap:
+              </span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {ROADMAP_TRACKS.slice(0, 4).map((rt) => (
+                  <button
+                    key={rt.id}
+                    type="button"
+                    onClick={() => {
+                      const next = inferStudyProfile({ roadmapTrackId: rt.id });
+                      setSavedRoadmapProfile(next);
+                      setPreferredTrackOrder(rt.trackOrder);
+                      setShowAllTracks(false);
+                      saveLocalStudyProfile(userScope, next);
+                      void fetch("/api/tools/state", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ patch: next }),
+                      }).catch(() => {});
+                      if (rt.trackOrder[0] && (fullHubAllowed || rt.trackOrder[0] === "sql")) {
+                        handleSelectTrack(rt.trackOrder[0]);
+                      }
+                    }}
+                    className="rounded-full border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                  >
+                    {rt.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setRoadmapPickerOpen(true)}
+                  className="text-[11px] font-bold text-[var(--accent)] hover:underline px-1 cursor-pointer"
+                >
+                  More options…
+                </button>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label="Dismiss roadmap suggestion"
+              onClick={() => {
+                setRoadmapPromptDismissed(true);
+                try {
+                  localStorage.setItem(`roleloop_roadmap_skip_${userScope}`, "1");
+                } catch {
+                  // ignore
+                }
+              }}
+              className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-[var(--ink-3)] hover:bg-[var(--surface)] hover:text-[var(--ink)] cursor-pointer"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
+        <RoadmapPickerModal
+          open={roadmapPickerOpen}
+          initialProfile={savedRoadmapProfile ?? inferStudyProfile({})}
+          fullHubAllowed={fullHubAllowed}
+          onClose={() => setRoadmapPickerOpen(false)}
+          onSave={(next) => {
+            const rt = getRoadmapTrack(next.roadmapTrackId);
+            setSavedRoadmapProfile(next);
+            setPreferredTrackOrder(rt.trackOrder);
+            setShowAllTracks(false);
+            setRoadmapPickerOpen(false);
+            saveLocalStudyProfile(userScope, next);
+            window.dispatchEvent(new CustomEvent(STUDY_PROFILE_UPDATED_EVENT, { detail: next }));
+            void fetch("/api/tools/state", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ patch: next }),
+            }).catch(() => {});
+            const firstTrack = rt.trackOrder[0];
+            if (firstTrack && (fullHubAllowed || firstTrack === "sql")) {
+              handleSelectTrack(firstTrack);
+            }
+          }}
+        />
 
         {/* Slim Collapsible Today's 45-Min Study Plan + Target Role Pack (Zero Clutter) */}
         <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)]">

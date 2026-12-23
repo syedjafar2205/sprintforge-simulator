@@ -32,6 +32,14 @@ import { SESSION_AUTH_EVENT } from "./SessionGuard";
 import { useDialogFocusTrap } from "./useDialogFocusTrap";
 import { ThemeToggle, Label, Mark } from "./ui";
 import {
+  formatStudyYearLabel,
+  getRoadmapTrack,
+  inferStudyProfile,
+  readLocalStudyProfile,
+  STUDY_PROFILE_UPDATED_EVENT,
+  type StudyProfile,
+} from "../../domain/year-roadmaps";
+import {
   AI_KEY_UPDATED_EVENT,
   OPEN_AI_KEY_MODAL_EVENT,
   type PersonalAiKeyMetaClient,
@@ -766,7 +774,44 @@ export function AppShell({
   const [signingOut, setSigningOut] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [headerStudyProfile, setHeaderStudyProfile] = useState<StudyProfile | null>(null);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const sync = () => {
+      try {
+        const rawU = localStorage.getItem("roleloop_user");
+        const u = rawU ? (JSON.parse(rawU) as User) : null;
+        if (!u?.id) return;
+        const lp = readLocalStudyProfile(u.id);
+        setHeaderStudyProfile(
+          inferStudyProfile({
+            studyProgram: lp?.studyProgram,
+            studyYear: lp?.studyYear,
+            roadmapTrackId: lp?.roadmapTrackId,
+            graduationYear: u.graduationYear,
+          })
+        );
+      } catch {
+        // ignore
+      }
+    };
+    const onUpdate = (e: Event) => {
+      const detail = (e as CustomEvent<StudyProfile>).detail;
+      if (detail?.studyProgram && detail?.studyYear && detail?.roadmapTrackId) {
+        setHeaderStudyProfile(detail);
+      } else {
+        sync();
+      }
+    };
+    sync();
+    window.addEventListener(STUDY_PROFILE_UPDATED_EVENT, onUpdate);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(STUDY_PROFILE_UPDATED_EVENT, onUpdate);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
   useEffect(() => {
@@ -1834,7 +1879,22 @@ export function AppShell({
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 relative">
+          {headerStudyProfile && effectiveUser?.userType === "student" && (
+            <Link
+              href="/profile"
+              title="Update your year and goal roadmap"
+              className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1 text-[11.5px] font-bold text-[var(--ink-2)] hover:border-[var(--accent)]/45 hover:text-[var(--accent)] no-underline whitespace-nowrap shrink-0 transition-colors"
+            >
+              <GraduationCap className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+              <span className="text-[var(--ink)] font-extrabold">
+                {formatStudyYearLabel(headerStudyProfile.studyProgram, headerStudyProfile.studyYear)}
+              </span>
+              <span className="text-[var(--ink-3)]">·</span>
+              <span>{getRoadmapTrack(headerStudyProfile.roadmapTrackId).label}</span>
+            </Link>
+          )}
+
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 lg:flex-1 relative">
             {headerRight}
             <button
               type="button"

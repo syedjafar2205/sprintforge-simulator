@@ -143,8 +143,8 @@ describe("Batch A Zero-Cost Student Cockpit (Daily Plan, Audio, Notes, Flashcard
     expect(explainSrc).toContain("pickBestClearVoice");
     expect(explainSrc).toContain("spokenMistake");
     expect(explainSrc).toContain("Personal Cheat Note");
-    expect(learnShellSrc).toContain("Open Daily Plan");
-    expect(learnShellSrc).toContain("TARGET_ROLE_PACKS");
+    expect(learnShellSrc).toContain("RoadmapPickerModal");
+    expect(learnShellSrc).toContain("STUDY_PROFILE_UPDATED_EVENT");
     expect(arenaSrc).toContain("Mistake Notebook");
     expect(arenaSrc).toContain("translateExecutionError");
     expect(ideSrc).toContain("translateExecutionError");

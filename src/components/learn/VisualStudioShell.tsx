@@ -1183,15 +1183,17 @@ export function VisualStudioShell({
               <button
                 type="button"
                 onClick={() => setRoadmapPickerOpen(true)}
-                title="Change learning roadmap or year"
-                className="inline-flex items-center gap-1 min-h-[40px] sm:min-h-0 sm:!h-8 px-2.5 rounded-lg border border-[var(--line-mid)] bg-[var(--paper)] text-[11px] font-bold text-[var(--ink)] hover:border-[var(--accent)]/50 hover:text-[var(--accent)] whitespace-nowrap cursor-pointer"
+                title="Change your learning roadmap or year"
+                aria-label="Change learning roadmap"
+                className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:!h-8 px-3 rounded-lg border border-[var(--accent)]/45 bg-[var(--accent)]/12 text-[11px] font-extrabold text-[var(--accent)] hover:bg-[var(--accent)]/18 hover:border-[var(--accent)] shadow-[0_1px_6px_-2px_rgba(79,70,229,0.35)] whitespace-nowrap cursor-pointer transition-colors"
               >
-                <span className="max-w-[92px] truncate sm:max-w-none">
+                <Sparkles className="h-3.5 w-3.5 shrink-0" />
+                <span className="max-w-[110px] truncate sm:max-w-none">
                   {savedRoadmapProfile
                     ? getRoadmapTrack(savedRoadmapProfile.roadmapTrackId).label
-                    : "Path"}
+                    : "Choose Roadmap"}
                 </span>
-                <ChevronDown className="h-3 w-3 shrink-0 opacity-70" />
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-80" />
               </button>
               <Button
                 type="button"
@@ -1293,172 +1295,6 @@ export function VisualStudioShell({
             }
           }}
         />
-
-        {/* Slim Collapsible Today's 45-Min Study Plan + Target Role Pack (Zero Clutter) */}
-        <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2 min-w-0">
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#4F46E5]/12 text-[#4F46E5] dark:text-[#A5B4FC] px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider shrink-0">
-                Today&apos;s {dailyPlan.totalMinutes}m Plan
-              </span>
-              <span className="text-xs font-extrabold text-[var(--ink)] truncate">
-                {dailyDoneCount}/{dailyPlan.tasks.length} Done
-              </span>
-              <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums shrink-0">
-                Week {weeklyMilestones.completedCount}/{weeklyMilestones.totalCount}
-              </span>
-              <Link
-                href={skillFocus.practiceHref}
-                className="hidden md:inline-flex items-center gap-1 rounded-full border border-[#4F46E5]/30 bg-[#4F46E5]/8 px-2 py-0.5 text-[10.5px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] no-underline hover:bg-[#4F46E5]/15 shrink-0"
-              >
-                Next Skill: {skillFocus.label} →
-              </Link>
-              <span className="hidden sm:inline text-[11px] font-semibold text-[var(--ink-2)] truncate">
-                · Target: {dailyPlan.pack.shortLabel} ({dailyPlan.pack.dailyFocusLabel})
-              </span>
-              {dueReviewCount > 0 && (
-                <Link
-                  href="/challenges?tab=notebook"
-                  className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10.5px] font-extrabold text-amber-800 dark:text-amber-300 no-underline hover:bg-amber-500/20"
-                >
-                  {dueReviewCount} Due Flashcard{dueReviewCount === 1 ? "" : "s"} →
-                </Link>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setDailyPlanExpanded((v) => !v)}
-              aria-expanded={dailyPlanExpanded}
-              className="inline-flex items-center gap-1 min-h-[38px] rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[#4F46E5]/40 px-2.5 py-1 text-[11px] font-extrabold text-[var(--ink)] cursor-pointer shrink-0 transition-colors"
-            >
-              <span>{dailyPlanExpanded ? "Hide Plan" : "Open Daily Plan"}</span>
-              <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform ${dailyPlanExpanded ? "rotate-180" : ""}`}
-              />
-            </button>
-          </div>
-
-          {dailyPlanExpanded && (
-            <div className="mt-2.5 pt-2.5 border-t border-[var(--line-soft)] space-y-2.5">
-              {/* Honest Auto-Checked Weekly Milestones */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                {weeklyMilestones.items.map((m) => (
-                  <Link
-                    key={m.id}
-                    href={m.href}
-                    className={`rounded-lg border px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px] font-bold no-underline transition-colors ${
-                      m.done
-                        ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
-                        : "border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink)] hover:border-[#4F46E5]/40"
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1.5 min-w-0">
-                      <CheckCircle2
-                        className={`h-3.5 w-3.5 shrink-0 ${
-                          m.done ? "text-emerald-600" : "text-[var(--ink-4)]"
-                        }`}
-                      />
-                      <span className="truncate">{m.label}</span>
-                    </span>
-                    <span className="font-mono text-[10px] shrink-0 tabular-nums">
-                      {m.current}/{m.target}
-                    </span>
-                  </Link>
-                ))}
-              </div>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-extrabold text-[var(--ink-2)] uppercase tracking-wider font-mono">
-                  Pick Target Role Pack
-                </span>
-                <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5 w-full sm:w-auto">
-                  {TARGET_ROLE_PACKS.map((p) => (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        setRolePackId(p.id);
-                        try {
-                          localStorage.setItem(`roleloop_role_pack_${userScope}`, p.id);
-                        } catch {
-                          // ignore
-                        }
-                      }}
-                      className={`shrink-0 whitespace-nowrap min-h-[38px] rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
-                        rolePackId === p.id
-                          ? "border-[#4F46E5] bg-[#4F46E5] text-white"
-                          : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:text-[var(--ink)]"
-                      }`}
-                    >
-                      {p.shortLabel}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-                {dailyPlan.tasks.map((task) => {
-                  const checked = Boolean(dailyDoneMap[task.id]);
-                  return (
-                    <div
-                      key={task.id}
-                      className={`rounded-xl border p-2.5 flex flex-col justify-between gap-2 transition-colors ${
-                        checked
-                          ? "border-emerald-500/40 bg-emerald-500/[0.06]"
-                          : "border-[var(--line-soft)] bg-[var(--paper-2)]/70"
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = { ...dailyDoneMap, [task.id]: !checked };
-                          setDailyDoneMap(next);
-                          try {
-                            localStorage.setItem(
-                              `roleloop_daily_plan_${userScope}_${todayPlanDateKey}`,
-                              JSON.stringify(next)
-                            );
-                          } catch {
-                            // ignore
-                          }
-                        }}
-                        className="text-left flex items-start gap-2 cursor-pointer"
-                      >
-                        <span
-                          className={`mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded border shrink-0 ${
-                            checked
-                              ? "border-emerald-600 bg-emerald-600 text-white"
-                              : "border-[var(--ink-3)] bg-[var(--surface)]"
-                          }`}
-                        >
-                          {checked && <Check className="h-3 w-3" />}
-                        </span>
-                        <span className="min-w-0">
-                          <span
-                            className={`block text-xs font-extrabold leading-snug ${
-                              checked ? "line-through text-[var(--ink-3)]" : "text-[var(--ink)]"
-                            }`}
-                          >
-                            {task.label}
-                          </span>
-                          <span className="block text-[10.5px] text-[var(--ink-2)] mt-0.5">
-                            {task.minutes}m · {task.detail}
-                          </span>
-                        </span>
-                      </button>
-                      <Link
-                        href={task.href}
-                        className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] hover:underline no-underline self-start pl-6"
-                      >
-                        <span>{task.ctaLabel}</span>
-                        <ArrowRight className="h-3 w-3" />
-                      </Link>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
 
         {/* Tier 3: Elevated High-Contrast Visual Learning Canvas */}
         {!fullHubAllowed && trackId !== "sql" ? (

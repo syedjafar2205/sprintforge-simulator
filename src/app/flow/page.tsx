@@ -326,7 +326,7 @@ export default function SprintDeliveryFlowPage() {
                       <button
                         type="button"
                         onClick={() => setSeatFilter("all")}
-                        className={`rounded-md px-2 py-1 cursor-pointer transition-colors ${
+                        className={`min-h-[36px] sm:min-h-0 rounded-md px-2.5 sm:px-2 py-1 cursor-pointer transition-colors ${
                           seatFilter === "all"
                             ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                             : "text-[var(--ink-3)] hover:text-[var(--ink)]"
@@ -337,7 +337,7 @@ export default function SprintDeliveryFlowPage() {
                       <button
                         type="button"
                         onClick={() => setSeatFilter("roadmap")}
-                        className={`rounded-md px-2 py-1 cursor-pointer transition-colors ${
+                        className={`min-h-[36px] sm:min-h-0 rounded-md px-2.5 sm:px-2 py-1 cursor-pointer transition-colors ${
                           seatFilter === "roadmap"
                             ? "bg-[var(--accent)] text-white shadow-xs"
                             : "text-[var(--ink-3)] hover:text-[var(--ink)]"
@@ -495,7 +495,7 @@ export default function SprintDeliveryFlowPage() {
                       variant="primary"
                       disabled={savingRole}
                       onClick={() => void handleCommitRoleToWorkspace(activeStep.roleId)}
-                      className="min-h-[34px] sm:!h-7 !px-3 text-xs font-bold"
+                      className="min-h-[40px] sm:!h-7 !px-3 text-xs font-bold"
                     >
                       Switch anyway
                     </Button>

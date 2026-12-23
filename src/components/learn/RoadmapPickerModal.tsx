@@ -61,7 +61,7 @@ export function RoadmapPickerModal({
       }}
       className="fixed inset-0 z-[125] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-0 sm:p-4"
     >
-      <div className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] shadow-2xl">
+      <div className="w-full max-w-2xl max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] shadow-2xl pb-[env(safe-area-inset-bottom,0px)] sm:pb-0">
         <div className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-[var(--line-soft)] bg-[var(--surface)] px-4 sm:px-5 py-3.5">
           <div className="space-y-0.5 min-w-0">
             <p className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
@@ -213,7 +213,7 @@ export function RoadmapPickerModal({
                   roadmapTrackId: trackId,
                 })
               }
-              className="btn btn-primary press !h-10 !px-5 !rounded-xl text-xs font-extrabold cursor-pointer"
+              className="btn btn-primary press min-h-[44px] sm:!h-10 !px-5 !rounded-xl text-xs font-extrabold cursor-pointer"
             >
               <span>Start My Roadmap</span>
               <ArrowRight className="h-3.5 w-3.5" />

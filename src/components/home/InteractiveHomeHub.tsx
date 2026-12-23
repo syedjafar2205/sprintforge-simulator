@@ -823,7 +823,7 @@ export function InteractiveHomeHub() {
                   onClick={() => handleRemoveRecent(item.id)}
                   aria-label={`Remove ${item.title} from recent activity`}
                   title="Dismiss"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink-3)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] cursor-pointer shrink-0 transition-colors"
+                  className="inline-flex h-10 w-10 sm:h-8 sm:w-8 items-center justify-center rounded-lg text-[var(--ink-3)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] cursor-pointer shrink-0 transition-colors"
                 >
                   <X className="h-3.5 w-3.5" />
                 </button>

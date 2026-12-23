@@ -28,7 +28,6 @@ import {
 } from "../../../repositories/store";
 
 export async function GET(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (session?.type !== "superadmin") {
     return NextResponse.json(
@@ -36,6 +35,7 @@ export async function GET(request: Request) {
       { status: 401, headers: { "Cache-Control": "no-store" } }
     );
   }
+  await hydrateStoreFromPostgres();
   const db = await checkPostgresHealth();
   const emailProviders = getEmailDeliveryProviders();
   const warnings: string[] = [];
@@ -69,7 +69,6 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (session?.type !== "superadmin") {
     return NextResponse.json(
@@ -77,6 +76,7 @@ export async function POST(request: Request) {
       { status: 401, headers: { "Cache-Control": "no-store" } }
     );
   }
+  await hydrateStoreFromPostgres();
   if (!(await checkDistributedRateLimit(`admin:${session.id}`, 60, 60_000))) {
     return NextResponse.json(
       { error: "Too many admin actions. Please wait a minute." },

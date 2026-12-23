@@ -215,8 +215,8 @@ function SidebarNavLinks({
 
   const learnOrder = [
     "Visual Learning Hub",
-    "AI & Agentic AI",
     "Coding Playground",
+    "AI & Agentic AI",
   ];
   const learnLinks = navItems
     .filter((item) => learnHrefs.has(item.href) || learnOrder.includes(item.label))
@@ -290,16 +290,16 @@ function SidebarNavLinks({
       links: learnLinks,
     },
     {
-      label: "AI Suite",
-      Icon: Sparkles,
-      tone: "#a78bfa",
-      links: createLinks,
-    },
-    {
       label: "Practice",
       Icon: Puzzle,
       tone: "#34d399",
       links: practiceLinks,
+    },
+    {
+      label: "AI Suite",
+      Icon: Sparkles,
+      tone: "#a78bfa",
+      links: createLinks,
     },
     {
       label: "Get Hired",
@@ -2195,16 +2195,16 @@ export function AppShell({
                 active: pathname.startsWith("/learn") || pathname.startsWith("/ai-academy"),
               },
               {
-                href: "/workspace",
-                label: "Work",
-                icon: Code2,
-                active: pathname.startsWith("/workspace") || pathname.startsWith("/tools") || pathname.startsWith("/flow"),
-              },
-              {
                 href: "/playground",
                 label: "Code",
                 icon: Terminal,
                 active: pathname.startsWith("/playground") || pathname.startsWith("/challenges"),
+              },
+              {
+                href: "/workspace",
+                label: "Work",
+                icon: Code2,
+                active: pathname.startsWith("/workspace") || pathname.startsWith("/tools") || pathname.startsWith("/flow"),
               },
               {
                 href: "/qualifier",

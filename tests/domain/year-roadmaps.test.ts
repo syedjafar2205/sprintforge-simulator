@@ -5,6 +5,7 @@ import {
   doesProjectMatchRoadmap,
   formatStudyYearLabel,
   getActiveDailyFocus,
+  getRecommendedRolesForProject,
   getRoadmapTrack,
   inferStudyProfile,
   ROADMAP_TRACKS,
@@ -78,5 +79,19 @@ describe("Year-wise & Career Goal Roadmaps integrity", () => {
     expect(doesProjectMatchRoadmap(pyAiProj, "web_frontend")).toBe(false);
     expect(getRoadmapTrack("data_eng").playgroundLang).toBe("sql");
     expect(getRoadmapTrack("web_frontend").playgroundLang).toBe("js");
+  });
+
+  it("maps valid recommended team roles for each roadmap and boosts AI/security projects", () => {
+    for (const track of ROADMAP_TRACKS) {
+      expect(track.recommendedRoles).toContain(track.primaryRole);
+      expect(track.recommendedStage).toBeGreaterThanOrEqual(1);
+      expect(track.recommendedStage).toBeLessThanOrEqual(5);
+    }
+    const aiRec = getRecommendedRolesForProject("python_ai", "Campus RAG Bot AI");
+    expect(aiRec.roles).toContain("backend");
+    expect(aiRec.roles).toContain("designer");
+    const cloudRec = getRecommendedRolesForProject("cloud_devops", "Payment Auth Zero Trust");
+    expect(cloudRec.primaryRole).toBe("devops");
+    expect(cloudRec.roles).toContain("security");
   });
 });

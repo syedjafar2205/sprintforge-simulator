@@ -17,6 +17,14 @@ import {
   type SquadFlowArtifactItem,
 } from "../../domain/sprint-flow";
 import { ROLE_CAREER_GUIDES } from "../../domain/role-guides";
+import {
+  getRecommendedRolesForProject,
+  getRoadmapTrack,
+  readLocalStudyProfile,
+  STUDY_PROFILE_UPDATED_EVENT,
+  type RoadmapTrackId,
+  type StudyProfile,
+} from "../../domain/year-roadmaps";
 import type { RoleDefinition, RoleId, StudentProgress, User } from "../../domain/types";
 
 interface DailyWorkspaceFlowPayload {
@@ -39,6 +47,9 @@ export default function SprintDeliveryFlowPage() {
   const [lifecyclePhaseIdx, setLifecyclePhaseIdx] = useState<number>(0);
   const [savingRole, setSavingRole] = useState(false);
   const [previewProductId, setPreviewProductId] = useState<string | null>(null);
+  const [savedRoadmapId, setSavedRoadmapId] = useState<RoadmapTrackId | null>(null);
+  const [seatFilter, setSeatFilter] = useState<"all" | "roadmap">("all");
+  const [confirmOffPathRole, setConfirmOffPathRole] = useState<RoleId | null>(null);
   const didSyncInitialStageRef = useRef(false);
 
   useScreenReady(Boolean(data || loadError), "Loading Team Workflow...");
@@ -122,6 +133,23 @@ export default function SprintDeliveryFlowPage() {
   );
 
   useEffect(() => {
+    const syncRoadmap = (detail?: StudyProfile) => {
+      const uid = data?.user?.id || "anon";
+      const src = detail ?? readLocalStudyProfile(uid);
+      if (src?.roadmapTrackId) {
+        setSavedRoadmapId(src.roadmapTrackId);
+      }
+    };
+    syncRoadmap();
+    const onUpdate = (e: Event) => {
+      const detail = (e as CustomEvent<StudyProfile>).detail;
+      if (detail?.roadmapTrackId) syncRoadmap(detail);
+    };
+    window.addEventListener(STUDY_PROFILE_UPDATED_EVENT, onUpdate);
+    return () => window.removeEventListener(STUDY_PROFILE_UPDATED_EVENT, onUpdate);
+  }, [data?.user?.id]);
+
+  useEffect(() => {
     if (!didSyncInitialStageRef.current && studentStep) {
       didSyncInitialStageRef.current = true;
       setStageFilter(studentStep.stageNumber);
@@ -151,6 +179,21 @@ export default function SprintDeliveryFlowPage() {
   }
 
   const guide = ROLE_CAREER_GUIDES[activeStep.roleId];
+  const roadmapSpec = savedRoadmapId ? getRoadmapTrack(savedRoadmapId) : null;
+  const roadmapRec = savedRoadmapId
+    ? getRecommendedRolesForProject(
+        savedRoadmapId,
+        `${activeProductGuide.name} ${activeProductGuide.domain}`
+      )
+    : null;
+  const recommendedRoleSet = new Set<RoleId>(roadmapRec?.roles ?? []);
+  const isActiveSeatOffPath = Boolean(roadmapRec && !recommendedRoleSet.has(activeStep.roleId));
+  const recommendedRoleLabels = roadmapRec
+    ? steps
+        .filter((s) => recommendedRoleSet.has(s.roleId))
+        .slice(0, 3)
+        .map((s) => s.roleDef.name.replace(/ Engineer| Developer/g, ""))
+    : [];
 
   async function handleCommitRoleToWorkspace(roleId: RoleId) {
     setSavingRole(true);
@@ -262,18 +305,52 @@ export default function SprintDeliveryFlowPage() {
               data-tour="flow-content"
               className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] space-y-3"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0 space-y-0.5">
                   <h2 className="headline text-sm sm:text-base text-[var(--ink)]">
                     Visual SDLC Architecture Blueprint · 14-Role Team Squad
                   </h2>
                   <p className="text-[11.5px] text-[var(--ink-2)]">
-                    Click any seat in the 5 sprint stages below to inspect what they build and who they hand off to.
+                    {roadmapSpec && recommendedRoleLabels.length > 0
+                      ? `For your ${roadmapSpec.label} roadmap on ${activeProductGuide.name} — Best fit: ${recommendedRoleLabels.join(", ")}. Click any seat to inspect.`
+                      : "Click any seat in the 5 sprint stages below to inspect what they build and who they hand off to."}
                   </p>
                 </div>
-                <span className="font-mono text-[10.5px] font-bold text-[var(--accent)]">
-                  Your Seat: {studentStep.roleDef.name} (#{studentStep.stepNumber}/14)
-                </span>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {roadmapRec && (
+                    <div
+                      role="group"
+                      aria-label="Filter team seats"
+                      className="inline-flex rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[10.5px] font-bold"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSeatFilter("all")}
+                        className={`rounded-md px-2 py-1 cursor-pointer transition-colors ${
+                          seatFilter === "all"
+                            ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                            : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        All 14
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSeatFilter("roadmap")}
+                        className={`rounded-md px-2 py-1 cursor-pointer transition-colors ${
+                          seatFilter === "roadmap"
+                            ? "bg-[var(--accent)] text-white shadow-xs"
+                            : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                        }`}
+                      >
+                        My Roadmap ({recommendedRoleSet.size})
+                      </button>
+                    </div>
+                  )}
+                  <span className="font-mono text-[10.5px] font-bold text-[var(--accent)] whitespace-nowrap">
+                    Your Seat: {studentStep.roleDef.name} (#{studentStep.stepNumber}/14)
+                  </span>
+                </div>
               </div>
 
               <div className="flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-2.5 pb-2 sm:grid sm:grid-cols-2 lg:grid-cols-5 sm:overflow-visible">
@@ -301,6 +378,15 @@ export default function SprintDeliveryFlowPage() {
                         {stageSteps.map((st) => {
                           const isSelectedSeat = activeStep.roleId === st.roleId;
                           const isStudentSeat = studentStep.roleId === st.roleId;
+                          const isFit = roadmapRec ? recommendedRoleSet.has(st.roleId) : false;
+                          const isOffPath = Boolean(roadmapRec && !isFit);
+                          const dimClass = isSelectedSeat
+                            ? ""
+                            : isOffPath
+                              ? seatFilter === "roadmap"
+                                ? "opacity-35 hover:opacity-90"
+                                : "opacity-65 hover:opacity-100"
+                              : "";
                           return (
                             <button
                               key={st.roleId}
@@ -308,11 +394,14 @@ export default function SprintDeliveryFlowPage() {
                               onClick={() => {
                                 setSelectedRoleId(st.roleId);
                                 setStageFilter(st.stageNumber);
+                                setConfirmOffPathRole(null);
                               }}
-                              className={`w-full text-left rounded-lg border px-2.5 py-2 transition-colors cursor-pointer ${
+                              className={`w-full text-left rounded-lg border px-2.5 py-2 transition-[border-color,background-color,opacity] duration-150 cursor-pointer ${dimClass} ${
                                 isSelectedSeat
                                   ? "border-[var(--accent)] bg-[var(--accent)] text-white shadow-xs"
-                                  : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]/60"
+                                  : isFit
+                                    ? "border-[var(--accent)]/50 bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]"
+                                    : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]/50"
                               }`}
                             >
                               <div className="flex items-center justify-between gap-1">
@@ -320,7 +409,7 @@ export default function SprintDeliveryFlowPage() {
                                   <RoleLoopIsoIcon name={getRoleIsoIconName(st.roleId)} size={18} />
                                   #{st.stepNumber}
                                 </span>
-                                {isStudentSeat && (
+                                {isStudentSeat ? (
                                   <span
                                     className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-black ${
                                       isSelectedSeat
@@ -330,7 +419,27 @@ export default function SprintDeliveryFlowPage() {
                                   >
                                     YOU
                                   </span>
-                                )}
+                                ) : isFit ? (
+                                  <span
+                                    className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-black ${
+                                      isSelectedSeat
+                                        ? "bg-white/20 text-white"
+                                        : "bg-[var(--accent)]/12 text-[var(--accent)]"
+                                    }`}
+                                  >
+                                    FIT
+                                  </span>
+                                ) : isOffPath ? (
+                                  <span
+                                    className={`rounded px-1.5 py-0.5 font-mono text-[9px] font-bold ${
+                                      isSelectedSeat
+                                        ? "bg-white/15 text-white/90"
+                                        : "bg-[var(--paper-2)] text-[var(--ink-3)]"
+                                    }`}
+                                  >
+                                    Off-path
+                                  </span>
+                                ) : null}
                               </div>
                               <p className="text-xs font-extrabold leading-tight mt-0.5 truncate">
                                 {st.roleDef.name}
@@ -359,14 +468,53 @@ export default function SprintDeliveryFlowPage() {
                 <Button
                   type="button"
                   size="sm"
-                  variant="primary"
+                  variant={isActiveSeatOffPath ? "default" : "primary"}
                   disabled={savingRole}
-                  onClick={() => void handleCommitRoleToWorkspace(activeStep.roleId)}
+                  onClick={() => {
+                    if (isActiveSeatOffPath && confirmOffPathRole !== activeStep.roleId) {
+                      setConfirmOffPathRole(activeStep.roleId);
+                      return;
+                    }
+                    void handleCommitRoleToWorkspace(activeStep.roleId);
+                  }}
                   className="w-full sm:w-auto min-h-[40px] sm:!h-8 !px-3 text-xs font-extrabold"
                 >
                   Work as {activeStep.roleDef.name} &rarr;
                 </Button>
               </div>
+              {isActiveSeatOffPath && confirmOffPathRole === activeStep.roleId && roadmapSpec && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent)]/35 bg-[var(--accent)]/8 px-3.5 py-2.5 text-xs">
+                  <p className="text-[var(--ink)] font-semibold">
+                    <strong>{activeStep.roleDef.name}</strong> is outside your{" "}
+                    <span className="font-bold text-[var(--accent)]">{roadmapSpec.label}</span> roadmap. Switch anyway?
+                  </p>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      disabled={savingRole}
+                      onClick={() => void handleCommitRoleToWorkspace(activeStep.roleId)}
+                      className="min-h-[34px] sm:!h-7 !px-3 text-xs font-bold"
+                    >
+                      Switch anyway
+                    </Button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmOffPathRole(null)}
+                      className="px-2 py-1 text-xs font-bold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
+                    >
+                      Keep roadmap
+                    </button>
+                    <Link
+                      href="/profile"
+                      className="px-1 text-xs font-semibold text-[var(--accent)] hover:underline no-underline"
+                    >
+                      Change roadmap
+                    </Link>
+                  </div>
+                </div>
+              )}
               <p className="text-xs sm:text-sm font-bold text-[var(--ink)] leading-relaxed">
                 {activeStep.producesArtifact}
               </p>

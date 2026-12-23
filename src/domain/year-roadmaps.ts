@@ -1,4 +1,4 @@
-import type { PreferredProjectLanguage } from "./types";
+import type { PreferredProjectLanguage, RoleId } from "./types";
 import type { VisualTrackId } from "./visual-syllabus/types";
 
 export type StudyProgram = "btech" | "degree";
@@ -43,6 +43,9 @@ export interface RoadmapTrackSpec {
   playgroundLang: "java" | "python" | "js" | "sql";
   projectLanguages: PreferredProjectLanguage[];
   projectKeywords: string[];
+  primaryRole: RoleId;
+  recommendedRoles: RoleId[];
+  recommendedStage: 1 | 2 | 3 | 4 | 5;
   trackOrder: VisualTrackId[];
   dailyByYear: Record<
     1 | 2 | 3 | 4,
@@ -77,6 +80,9 @@ export const ROADMAP_TRACKS: RoadmapTrackSpec[] = [
     playgroundLang: "java",
     projectLanguages: ["java", "sql", "javascript"],
     projectKeywords: ["java", "spring", "sql", "postgres", "api", "ledger", "rest", "auth", "react"],
+    primaryRole: "backend",
+    recommendedRoles: ["backend", "frontend", "data_eng"],
+    recommendedStage: 3,
     trackOrder: ["java", "sql", "web", "js_react", "backend", "sysdesign", "git", "cloud"],
     dailyByYear: {
       1: {
@@ -121,6 +127,9 @@ export const ROADMAP_TRACKS: RoadmapTrackSpec[] = [
     playgroundLang: "python",
     projectLanguages: ["python", "sql"],
     projectKeywords: ["python", "ai", "llm", "rag", "agent", "ml", "fastapi", "data", "vector", "prompt"],
+    primaryRole: "backend",
+    recommendedRoles: ["backend", "data_eng", "designer"],
+    recommendedStage: 3,
     trackOrder: ["python", "sql", "data_eng", "ml", "llm", "backend", "cloud", "git"],
     dailyByYear: {
       1: {
@@ -165,6 +174,9 @@ export const ROADMAP_TRACKS: RoadmapTrackSpec[] = [
     playgroundLang: "js",
     projectLanguages: ["javascript"],
     projectKeywords: ["react", "next", "ui", "frontend", "css", "html", "javascript", "typescript", "web", "dashboard"],
+    primaryRole: "frontend",
+    recommendedRoles: ["frontend", "ui_ux", "auto_qa"],
+    recommendedStage: 3,
     trackOrder: ["web", "js_react", "git", "backend", "sysdesign", "qa_security", "sql"],
     dailyByYear: {
       1: {
@@ -209,6 +221,9 @@ export const ROADMAP_TRACKS: RoadmapTrackSpec[] = [
     playgroundLang: "sql",
     projectLanguages: ["sql", "python"],
     projectKeywords: ["sql", "data", "analytics", "etl", "pipeline", "warehouse", "spark", "postgres", "ledger", "report"],
+    primaryRole: "data_eng",
+    recommendedRoles: ["data_eng", "ba", "backend"],
+    recommendedStage: 2,
     trackOrder: ["sql", "python", "data_eng", "cloud", "ml", "core_cs", "git"],
     dailyByYear: {
       1: {
@@ -253,6 +268,9 @@ export const ROADMAP_TRACKS: RoadmapTrackSpec[] = [
     playgroundLang: "python",
     projectLanguages: ["cloud_devops", "python"],
     projectKeywords: ["cloud", "docker", "k8s", "kubernetes", "devops", "ci/cd", "terraform", "deploy", "sre", "monitor", "security", "aws"],
+    primaryRole: "devops",
+    recommendedRoles: ["devops", "prod_ops", "security"],
+    recommendedStage: 5,
     trackOrder: ["core_cs", "git", "cloud", "devops", "cybersec", "backend", "sysdesign"],
     dailyByYear: {
       1: {
@@ -297,6 +315,9 @@ export const ROADMAP_TRACKS: RoadmapTrackSpec[] = [
     playgroundLang: "java",
     projectLanguages: ["java", "sql", "python"],
     projectKeywords: ["sql", "java", "crud", "ledger", "inventory", "booking", "auth", "banking", "student", "api"],
+    primaryRole: "backend",
+    recommendedRoles: ["backend", "manual_qa", "data_eng"],
+    recommendedStage: 3,
     trackOrder: ["core_cs", "sql", "java", "python", "git", "backend", "web"],
     dailyByYear: {
       1: {
@@ -368,6 +389,37 @@ export function doesProjectMatchRoadmap(
     .join(" ")
     .toLowerCase();
   return spec.projectKeywords.some((kw) => haystack.includes(kw));
+}
+
+export function getRecommendedRolesForProject(
+  roadmapTrackId?: string | null,
+  projectContext?: string | null
+): {
+  primaryRole: RoleId;
+  roles: RoleId[];
+  stage: 1 | 2 | 3 | 4 | 5;
+} {
+  const spec = getRoadmapTrack(roadmapTrackId);
+  const roles: RoleId[] = [...spec.recommendedRoles];
+  const ctx = (projectContext ?? "").toLowerCase();
+  const addRole = (r: RoleId) => {
+    if (!roles.includes(r) && roles.length < 4) roles.push(r);
+  };
+  if (/\b(ai|llm|rag|agent|vector|ml)\b/.test(ctx)) {
+    addRole("designer");
+    addRole("data_eng");
+  }
+  if (/\b(security|fraud|auth|zero[\s-]?trust|ledger|payment)\b/.test(ctx)) {
+    addRole("security");
+  }
+  if (/\b(sre|scale|cloud|deploy|k8s|monitor|incident)\b/.test(ctx)) {
+    addRole("prod_ops");
+  }
+  return {
+    primaryRole: spec.primaryRole,
+    roles,
+    stage: spec.recommendedStage,
+  };
 }
 
 export function getMaxYearForProgram(program: StudyProgram): StudyYear {

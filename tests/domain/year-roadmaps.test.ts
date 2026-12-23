@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { VISUAL_TRACK_CATALOG } from "../../src/domain/visual-syllabus/catalog";
 import {
   buildYearPhases,
+  doesProjectMatchRoadmap,
   formatStudyYearLabel,
   getActiveDailyFocus,
+  getRoadmapTrack,
   inferStudyProfile,
   ROADMAP_TRACKS,
 } from "../../src/domain/year-roadmaps";
@@ -63,5 +65,18 @@ describe("Year-wise & Career Goal Roadmaps integrity", () => {
 
     const inferredFromGrad = inferStudyProfile({ programType: "btech", graduationYear: 2027 }, 2026);
     expect(inferredFromGrad.studyYear).toBe(3);
+  });
+
+  it("matches projects accurately to each roadmap track", () => {
+    const javaProj = { name: "Ledger API", domain: "FinTech", languages: ["java" as const], techStack: ["Spring Boot", "PostgreSQL"] };
+    const pyAiProj = { name: "Campus RAG Bot", domain: "AI", languages: ["python" as const], techStack: ["FastAPI", "LLM"] };
+    const cloudProj = { name: "K8s Auto-Scaler", domain: "Cloud", languages: ["cloud_devops" as const], techStack: ["Docker", "Terraform"] };
+
+    expect(doesProjectMatchRoadmap(javaProj, "fullstack_java")).toBe(true);
+    expect(doesProjectMatchRoadmap(pyAiProj, "python_ai")).toBe(true);
+    expect(doesProjectMatchRoadmap(cloudProj, "cloud_devops")).toBe(true);
+    expect(doesProjectMatchRoadmap(pyAiProj, "web_frontend")).toBe(false);
+    expect(getRoadmapTrack("data_eng").playgroundLang).toBe("sql");
+    expect(getRoadmapTrack("web_frontend").playgroundLang).toBe("js");
   });
 });

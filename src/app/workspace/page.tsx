@@ -3,9 +3,14 @@
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import {
   buildYearPhases,
+  doesProjectMatchRoadmap,
   formatStudyYearLabel,
+  getRoadmapTrack,
   inferStudyProfile,
   readLocalStudyProfile,
+  STUDY_PROFILE_UPDATED_EVENT,
+  type RoadmapTrackId,
+  type StudyProfile,
 } from "../../domain/year-roadmaps";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -290,10 +295,42 @@ function StrictRoleDailyWorkspaceContent() {
   const [busy, setBusy] = useState(false);
   const [viewTab, setViewTab] = useState<"daily" | "roadmap">(initialTab);
   const [tierFilter, setTierFilter] = useState<
-    "all" | "AI Live" | "AI & 2026" | "Easy" | "Intermediate" | "Advanced" | "Production"
+    "all" | "roadmap" | "AI Live" | "AI & 2026" | "Easy" | "Intermediate" | "Advanced" | "Production"
   >("all");
+  const [savedRoadmapId, setSavedRoadmapId] = useState<RoadmapTrackId | null>(null);
+  const [savedStudyLabel, setSavedStudyLabel] = useState<string | null>(null);
+  const [savedProjectHint, setSavedProjectHint] = useState<string | null>(null);
   const [projectSearch, setProjectSearch] = useState("");
   const [languageFilter, setLanguageFilter] = useState<ProjectLanguageId>("all");
+
+  const didAutoSelectRoadmapRef = useRef(false);
+
+  useEffect(() => {
+    const syncRoadmap = (detail?: StudyProfile) => {
+      const uid = data?.user?.id || "anon";
+      const src = detail ?? readLocalStudyProfile(uid);
+      if (!src?.roadmapTrackId && !src?.studyYear && !src?.studyProgram) return;
+      const prof = inferStudyProfile(src);
+      const phase = buildYearPhases(prof).find((p) => p.year === prof.studyYear);
+      setSavedRoadmapId(prof.roadmapTrackId);
+      setSavedStudyLabel(formatStudyYearLabel(prof.studyProgram, prof.studyYear));
+      setSavedProjectHint(phase?.projectHint ?? null);
+      if (!detail && src.roadmapTrackId && !didAutoSelectRoadmapRef.current) {
+        didAutoSelectRoadmapRef.current = true;
+        setTierFilter((prev) => (prev === "all" ? "roadmap" : prev));
+      } else if (detail) {
+        didAutoSelectRoadmapRef.current = true;
+        setTierFilter("roadmap");
+      }
+    };
+    syncRoadmap();
+    const onUpdate = (e: Event) => {
+      const detail = (e as CustomEvent<StudyProfile>).detail;
+      if (detail?.roadmapTrackId) syncRoadmap(detail);
+    };
+    window.addEventListener(STUDY_PROFILE_UPDATED_EVENT, onUpdate);
+    return () => window.removeEventListener(STUDY_PROFILE_UPDATED_EVENT, onUpdate);
+  }, [data?.user?.id]);
   const [activeLanguage, setActiveLanguage] = useState<PreferredProjectLanguage>(() => {
     if (typeof window === "undefined") return "python";
     try {
@@ -583,11 +620,13 @@ function StrictRoleDailyWorkspaceContent() {
   const projectQuery = projectSearch.trim().toLowerCase();
   const effectiveLangFilter: ProjectLanguageId = languageFilter;
   const filteredRoadmap = roadmap.filter((r) => {
-    if (tierFilter === "AI Live") {
+    if (tierFilter === "roadmap" && savedRoadmapId) {
+      if (!doesProjectMatchRoadmap(r, savedRoadmapId)) return false;
+    } else if (tierFilter === "AI Live") {
       if (r.difficulty !== "AI Live" && !isAiLiveLabProject(r.projectNumber)) return false;
     } else if (tierFilter === "AI & 2026") {
       if (!isAi2026Project(r)) return false;
-    } else if (tierFilter !== "all" && r.difficulty !== tierFilter) {
+    } else if (tierFilter !== "all" && tierFilter !== "roadmap" && r.difficulty !== tierFilter) {
       return false;
     }
     if (effectiveLangFilter !== "all") {
@@ -611,7 +650,7 @@ function StrictRoleDailyWorkspaceContent() {
     );
   });
   const visibleRoadmapProjects =
-    projectQuery || showAllProjects || effectiveLangFilter !== "all"
+    projectQuery || showAllProjects || effectiveLangFilter !== "all" || tierFilter === "roadmap"
       ? filteredRoadmap
       : filteredRoadmap.slice(0, 12);
   const primarySubItem = selectedTask?.subItems[0] ?? null;
@@ -1280,13 +1319,9 @@ function StrictRoleDailyWorkspaceContent() {
                   </div>
                   <p className="text-xs text-[var(--ink-2)]">
                     1. Pick Project &amp; Language → 2. Choose Role in <Link href="/flow" className="font-bold text-[var(--accent)] underline">My Team</Link> → 3. Build in <button type="button" onClick={() => setViewTab("daily")} className="font-bold text-[var(--accent)] underline cursor-pointer">My Work</button>
-                    {(() => {
-                      const lp = readLocalStudyProfile(user?.id || "anon");
-                      if (!lp?.studyYear && !lp?.studyProgram) return ".";
-                      const prof = inferStudyProfile(lp);
-                      const phase = buildYearPhases(prof).find((p) => p.year === prof.studyYear);
-                      return phase ? ` · Suggested (${formatStudyYearLabel(prof.studyProgram, prof.studyYear)}): ${phase.projectHint}.` : ".";
-                    })()}
+                    {savedStudyLabel && savedProjectHint
+                      ? ` · ${savedStudyLabel}: ${savedProjectHint}.`
+                      : "."}
                   </p>
                 </div>
 
@@ -1351,14 +1386,23 @@ function StrictRoleDailyWorkspaceContent() {
                 >
                   {(
                     [
-                      { id: "all", label: "All Projects (125)", count: roadmap.length },
-                      { id: "Easy", label: "Starter · Easy", count: roadmap.filter((r) => r.difficulty === "Easy").length },
-                      { id: "Intermediate", label: "Intermediate", count: roadmap.filter((r) => r.difficulty === "Intermediate").length },
-                      { id: "Advanced", label: "Scale & Security", count: roadmap.filter((r) => r.difficulty === "Advanced").length },
-                      { id: "Production", label: "Production SRE", count: roadmap.filter((r) => r.difficulty === "Production").length },
-                      { id: "AI & 2026", label: "AI & 2026", count: roadmap.filter((r) => isAi2026Project(r)).length },
-                      { id: "AI Live", label: "AI Live Labs (25)", count: roadmap.filter((r) => r.projectNumber > 100).length },
-                    ] as const
+                      ...(savedRoadmapId
+                        ? [
+                            {
+                              id: "roadmap" as const,
+                              label: `My Roadmap · ${getRoadmapTrack(savedRoadmapId).label}`,
+                              count: roadmap.filter((r) => doesProjectMatchRoadmap(r, savedRoadmapId)).length,
+                            },
+                          ]
+                        : []),
+                      { id: "all" as const, label: "All Projects (125)", count: roadmap.length },
+                      { id: "Easy" as const, label: "Starter · Easy", count: roadmap.filter((r) => r.difficulty === "Easy").length },
+                      { id: "Intermediate" as const, label: "Intermediate", count: roadmap.filter((r) => r.difficulty === "Intermediate").length },
+                      { id: "Advanced" as const, label: "Scale & Security", count: roadmap.filter((r) => r.difficulty === "Advanced").length },
+                      { id: "Production" as const, label: "Production SRE", count: roadmap.filter((r) => r.difficulty === "Production").length },
+                      { id: "AI & 2026" as const, label: "AI & 2026", count: roadmap.filter((r) => isAi2026Project(r)).length },
+                      { id: "AI Live" as const, label: "AI Live Labs (25)", count: roadmap.filter((r) => r.projectNumber > 100).length },
+                    ]
                   ).map((cat) => {
                     const active = tierFilter === cat.id;
                     return (

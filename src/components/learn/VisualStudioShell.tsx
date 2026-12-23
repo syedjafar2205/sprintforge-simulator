@@ -1157,7 +1157,11 @@ export function VisualStudioShell({
                         <Icon className="h-3 w-3 shrink-0" />
                       </span>
                     )}
-                    <span>{TRACK_SHORT_LABELS[meta.id]}</span>
+                    <span>
+                      {savedRoadmapProfile && !showAllTracks && isOnPath
+                        ? `${preferredTrackOrder.indexOf(meta.id) + 1}. ${TRACK_SHORT_LABELS[meta.id]}`
+                        : TRACK_SHORT_LABELS[meta.id]}
+                    </span>
                     {isOnPath && !isActive && (
                       <span
                         title="On your roadmap"

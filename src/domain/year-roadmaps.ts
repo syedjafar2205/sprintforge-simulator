@@ -1,3 +1,4 @@
+import type { PreferredProjectLanguage } from "./types";
 import type { VisualTrackId } from "./visual-syllabus/types";
 
 export type StudyProgram = "btech" | "degree";
@@ -39,6 +40,9 @@ export interface RoadmapTrackSpec {
   label: string;
   tagline: string;
   arenaLang: "java" | "python" | "sql";
+  playgroundLang: "java" | "python" | "js" | "sql";
+  projectLanguages: PreferredProjectLanguage[];
+  projectKeywords: string[];
   trackOrder: VisualTrackId[];
   dailyByYear: Record<
     1 | 2 | 3 | 4,
@@ -70,6 +74,9 @@ export const ROADMAP_TRACKS: RoadmapTrackSpec[] = [
     label: "Full Stack Java",
     tagline: "Java, SQL, Web/React, Backend & System Design",
     arenaLang: "java",
+    playgroundLang: "java",
+    projectLanguages: ["java", "sql", "javascript"],
+    projectKeywords: ["java", "spring", "sql", "postgres", "api", "ledger", "rest", "auth", "react"],
     trackOrder: ["java", "sql", "web", "js_react", "backend", "sysdesign", "git", "cloud"],
     dailyByYear: {
       1: {
@@ -111,6 +118,9 @@ export const ROADMAP_TRACKS: RoadmapTrackSpec[] = [
     label: "Python + AI / ML",
     tagline: "Python, SQL, Data Eng, ML, LLMs & AI Studio",
     arenaLang: "python",
+    playgroundLang: "python",
+    projectLanguages: ["python", "sql"],
+    projectKeywords: ["python", "ai", "llm", "rag", "agent", "ml", "fastapi", "data", "vector", "prompt"],
     trackOrder: ["python", "sql", "data_eng", "ml", "llm", "backend", "cloud", "git"],
     dailyByYear: {
       1: {
@@ -152,6 +162,9 @@ export const ROADMAP_TRACKS: RoadmapTrackSpec[] = [
     label: "Web Frontend",
     tagline: "HTML/CSS, JS/TypeScript, React, Git & APIs",
     arenaLang: "python",
+    playgroundLang: "js",
+    projectLanguages: ["javascript"],
+    projectKeywords: ["react", "next", "ui", "frontend", "css", "html", "javascript", "typescript", "web", "dashboard"],
     trackOrder: ["web", "js_react", "git", "backend", "sysdesign", "qa_security", "sql"],
     dailyByYear: {
       1: {
@@ -193,6 +206,9 @@ export const ROADMAP_TRACKS: RoadmapTrackSpec[] = [
     label: "Data Analyst / Engineer",
     tagline: "SQL, Python, Data Pipelines, Cloud & ML",
     arenaLang: "sql",
+    playgroundLang: "sql",
+    projectLanguages: ["sql", "python"],
+    projectKeywords: ["sql", "data", "analytics", "etl", "pipeline", "warehouse", "spark", "postgres", "ledger", "report"],
     trackOrder: ["sql", "python", "data_eng", "cloud", "ml", "core_cs", "git"],
     dailyByYear: {
       1: {
@@ -234,6 +250,9 @@ export const ROADMAP_TRACKS: RoadmapTrackSpec[] = [
     label: "Cloud & DevOps",
     tagline: "Core CS, Git, Cloud, DevOps, IaC & Security",
     arenaLang: "python",
+    playgroundLang: "python",
+    projectLanguages: ["cloud_devops", "python"],
+    projectKeywords: ["cloud", "docker", "k8s", "kubernetes", "devops", "ci/cd", "terraform", "deploy", "sre", "monitor", "security", "aws"],
     trackOrder: ["core_cs", "git", "cloud", "devops", "cybersec", "backend", "sysdesign"],
     dailyByYear: {
       1: {
@@ -275,6 +294,9 @@ export const ROADMAP_TRACKS: RoadmapTrackSpec[] = [
     label: "Service OA Fast Track",
     tagline: "TCS, Infosys & Wipro — Core CS, SQL, Java & Aptitude",
     arenaLang: "java",
+    playgroundLang: "java",
+    projectLanguages: ["java", "sql", "python"],
+    projectKeywords: ["sql", "java", "crud", "ledger", "inventory", "booking", "auth", "banking", "student", "api"],
     trackOrder: ["core_cs", "sql", "java", "python", "git", "backend", "web"],
     dailyByYear: {
       1: {
@@ -315,6 +337,37 @@ export const ROADMAP_TRACKS: RoadmapTrackSpec[] = [
 
 export function getRoadmapTrack(id?: string | null): RoadmapTrackSpec {
   return ROADMAP_TRACKS.find((t) => t.id === id) ?? ROADMAP_TRACKS[0];
+}
+
+export function doesProjectMatchRoadmap(
+  project: {
+    name?: string;
+    domain?: string;
+    featureScope?: string;
+    coreLearning?: string;
+    techStack?: string[];
+    languages?: PreferredProjectLanguage[];
+  },
+  roadmapTrackId?: string | null
+): boolean {
+  const spec = getRoadmapTrack(roadmapTrackId);
+  if (
+    Array.isArray(project.languages) &&
+    project.languages.some((l) => spec.projectLanguages.includes(l))
+  ) {
+    return true;
+  }
+  const haystack = [
+    project.name,
+    project.domain,
+    project.featureScope,
+    project.coreLearning,
+    ...(project.techStack ?? []),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  return spec.projectKeywords.some((kw) => haystack.includes(kw));
 }
 
 export function getMaxYearForProgram(program: StudyProgram): StudyYear {

@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { getRoadmapTrack, readLocalStudyProfile } from "../../domain/year-roadmaps";
 import { AiSourceBadge, type ClientAiSource } from "../../components/roleloop/AiSourceBadge";
 import {
   BookmarkPlus,
@@ -426,6 +427,16 @@ export default function ZeroInstallPlaygroundPage() {
             window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
           } catch {
             // ignore storage errors
+          }
+        }
+        // Default playground language to the student's active roadmap when no explicit URL ?lang= override is present
+        if (typeof window !== "undefined") {
+          const urlParams = new URLSearchParams(window.location.search);
+          if (!urlParams.get("lang") && !urlParams.get("code")) {
+            const lp = readLocalStudyProfile(uid);
+            if (lp?.roadmapTrackId) {
+              setLang(getRoadmapTrack(lp.roadmapTrackId).playgroundLang);
+            }
           }
         }
 

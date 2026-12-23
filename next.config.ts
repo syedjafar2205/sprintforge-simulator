@@ -4,15 +4,6 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
   productionBrowserSourceMaps: false,
-  webpack(config) {
-    config.resolve.alias = {
-      ...(config.resolve.alias ?? {}),
-      "wobli$": path.resolve(__dirname, "node_modules/wobli/dist/index.js"),
-      "wobli/react$": path.resolve(__dirname, "node_modules/wobli/dist/Sticker.js"),
-      "wobli/icons": path.resolve(__dirname, "node_modules/wobli/dist/icons"),
-    };
-    return config;
-  },
   async headers() {
     return [
       {

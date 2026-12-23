@@ -14,6 +14,7 @@ import {
   Database,
   Download,
   FileCode2,
+  FolderArchive,
   GitBranch,
   KeyRound,
   Layers,
@@ -942,6 +943,39 @@ export function AiArchitectConsole() {
     a.remove();
     URL.revokeObjectURL(url);
   }, [parsedBlueprint.rawMarkdown, activeThread?.title]);
+
+  const handleDownloadStarterZip = useCallback(async () => {
+    if (parsedBlueprint.codeFiles.length === 0) return;
+    const { default: JSZip } = await import("jszip");
+    const zip = new JSZip();
+    const usedNames = new Set<string>();
+    for (let i = 0; i < parsedBlueprint.codeFiles.length; i++) {
+      const f = parsedBlueprint.codeFiles[i];
+      let rel = (f.filename || `file-${i + 1}.txt`)
+        .replace(/\\/g, "/")
+        .replace(/^\/+/, "")
+        .split("/")
+        .filter((seg) => seg && seg !== "." && seg !== "..")
+        .join("/");
+      if (!rel) rel = `file-${i + 1}.txt`;
+      if (usedNames.has(rel)) rel = `file-${i + 1}-${rel.split("/").pop()}`;
+      usedNames.add(rel);
+      zip.file(rel, f.code);
+    }
+    const blob = await zip.generateAsync({ type: "blob" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const safeTitle = (activeThread?.title || "roleloop-starter")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    a.href = url;
+    a.download = `${safeTitle || "roleloop-starter"}-starter.zip`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, [parsedBlueprint.codeFiles, activeThread?.title]);
 
   const handleCopyArtifactFile = useCallback((file: ArchitectCodeArtifact) => {
     void navigator.clipboard?.writeText(file.code).then(() => {
@@ -2314,6 +2348,18 @@ export function AiArchitectConsole() {
                 <Download className="h-3 w-3" />
                 <span className="hidden sm:inline">Download .md</span>
               </button>
+              {parsedBlueprint.codeFiles.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void handleDownloadStarterZip()}
+                  title={`Download ${parsedBlueprint.codeFiles.length} starter files as .zip`}
+                  aria-label="Download starter project zip"
+                  className="gi-press inline-flex h-7 items-center gap-1 rounded-lg border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2.5 text-[10.5px] font-bold text-[var(--accent)] hover:bg-[var(--accent)]/15 cursor-pointer"
+                >
+                  <FolderArchive className="h-3 w-3" />
+                  <span className="hidden sm:inline">.zip</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => setArtifactExpanded((e) => !e)}

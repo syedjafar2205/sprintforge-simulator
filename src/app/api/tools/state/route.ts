@@ -363,6 +363,26 @@ export async function POST(request: Request) {
         )
       ).slice(0, 100);
     }
+    if (Array.isArray(patch.lessonBookmarks)) {
+      sanitizedPatch.lessonBookmarks = Array.from(
+        new Set(
+          patch.lessonBookmarks
+            .filter((id): id is string => typeof id === "string")
+            .map((id) => sanitizeText(id, 80))
+            .filter(Boolean)
+        )
+      ).slice(0, 200);
+    }
+    if (patch.lessonNotes && typeof patch.lessonNotes === "object") {
+      const cleanNotes: Record<string, string> = Object.create(null);
+      for (const [k, raw] of Object.entries(patch.lessonNotes).slice(0, 150)) {
+        const cleanKey = sanitizeText(k, 80);
+        if (!isSafeObjectKey(cleanKey) || typeof raw !== "string") continue;
+        const val = sanitizeText(raw, 500);
+        if (val) cleanNotes[cleanKey] = val;
+      }
+      sanitizedPatch.lessonNotes = { ...cleanNotes };
+    }
     if (Array.isArray(patch.playgroundSnippets)) {
       sanitizedPatch.playgroundSnippets = patch.playgroundSnippets
         .slice(0, 25)

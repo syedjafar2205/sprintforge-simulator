@@ -13,6 +13,7 @@ import {
   Lock,
   ShieldCheck,
   Sparkles,
+  X,
 } from "lucide-react";
 import {
   AI_KEY_UPDATED_EVENT,
@@ -144,6 +145,7 @@ export function AiStudioKeyGate({
   const [autoDetected, setAutoDetected] = useState(false);
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
+  const [sampleOpen, setSampleOpen] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(initialError ?? null);
 
@@ -394,6 +396,14 @@ export function AiStudioKeyGate({
                   </>
                 )}
               </button>
+
+              <button
+                type="button"
+                onClick={() => setSampleOpen(true)}
+                className="w-full py-1 text-center text-[11.5px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+              >
+                Preview 1 sample output (no API key needed) →
+              </button>
             </form>
 
             {/* Security Guarantee */}
@@ -497,6 +507,85 @@ export function AiStudioKeyGate({
           </aside>
         </div>
       </div>
+
+      {sampleOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sample AI Studio Blueprint"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSampleOpen(false);
+          }}
+          className="fixed inset-0 z-[125] flex items-center justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-5"
+        >
+          <div className="w-full max-w-2xl max-h-[85dvh] overflow-y-auto rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] shadow-2xl">
+            <div className="sticky top-0 flex items-center justify-between gap-3 border-b border-[var(--line-soft)] bg-[var(--surface)] px-4 py-3">
+              <div className="min-w-0">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
+                  Read-Only Sample Output · ₹0 Static Preview
+                </p>
+                <h2 className="truncate text-sm font-extrabold">
+                  Campus Hostel Food Delivery · Architecture Snapshot
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSampleOpen(false)}
+                aria-label="Close sample preview"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="space-y-3 p-4 text-xs leading-relaxed">
+              <p className="text-[var(--ink-2)]">
+                <strong className="text-[var(--ink)]">Assumptions:</strong> 2,000 hostel students on mobile, integer paise for prices, single-region PostgreSQL 16 + Next.js App Router.
+              </p>
+              <div className="overflow-x-auto rounded-xl border border-[var(--line-soft)]">
+                <table className="w-full text-left text-[11px]">
+                  <thead className="bg-[var(--paper-2)] text-[var(--ink-2)]">
+                    <tr>
+                      <th className="px-3 py-1.5 font-bold">Layer</th>
+                      <th className="px-3 py-1.5 font-bold">Choice</th>
+                      <th className="px-3 py-1.5 font-bold">Tradeoff</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--line-soft)]">
+                    <tr>
+                      <td className="px-3 py-1.5 font-semibold">DB</td>
+                      <td className="px-3 py-1.5">PostgreSQL 16</td>
+                      <td className="px-3 py-1.5 text-[var(--ink-2)]">ACID inventory locks; needs PgBouncer past ~50 lambdas</td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-1.5 font-semibold">Payments</td>
+                      <td className="px-3 py-1.5">Razorpay HMAC Webhook</td>
+                      <td className="px-3 py-1.5 text-[var(--ink-2)]">Never trust client callback alone; verify idempotency key</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <pre className="overflow-x-auto rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-3 font-mono text-[11px] text-[var(--ink)]">
+{`-- schema.sql
+CREATE TABLE orders (
+  id UUID PRIMARY KEY,
+  student_id UUID NOT NULL,
+  total_paise INTEGER NOT NULL CHECK (total_paise > 0),
+  idempotency_key TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_orders_student_created ON orders (student_id, created_at DESC);`}
+              </pre>
+              <div className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-3 space-y-1 text-[11px] text-[var(--ink-2)]">
+                <p className="font-bold text-[var(--ink)]">Edge Cases Covered in Full Blueprint</p>
+                <p>• Double-click order button → blocked by `UNIQUE(idempotency_key)` (`409` safe replay)</p>
+                <p>• Zero/negative quantity or price → rejected by Zod + SQL `CHECK (total_paise &gt; 0)`</p>
+                <p>• Full unlocked AI Studio also generates complete folder trees, API contracts, Day 1–5 plan &amp; downloadable starter `.zip`.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  CheckCircle2,
+  ChevronDown,
   Clock,
   Loader2,
   Lock,
@@ -103,6 +105,8 @@ export function InteractiveHomeHub() {
   const [category, setCategory] = useState<HubCategory>("all");
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [recentItems, setRecentItems] = useState<RecentLearningItem[]>([]);
+  const [planOpen, setPlanOpen] = useState(false);
+  const [todayCounts, setTodayCounts] = useState({ learn: false, code: false, quiz: false });
 
   useEffect(() => {
     const loadUser = () => {
@@ -123,12 +127,47 @@ export function InteractiveHomeHub() {
       }
       void fetch("/api/tools/state", { cache: "no-store" })
         .then((res) => (res.ok ? res.json() : null))
-        .then((data: { workspace?: { recentLearning?: unknown[] } } | null) => {
-          if (Array.isArray(data?.workspace?.recentLearning)) {
-            const merged = mergeAndStoreServerRecentLearning(data.workspace.recentLearning);
-            setRecentItems(merged.filter(hasRealLearningProgress));
+        .then(
+          (
+            data: {
+              workspace?: {
+                recentLearning?: unknown[];
+                interviewBankAttempts?: Record<string, { updatedAt?: string }>;
+                qualifierAttempts?: Record<string, { completedAt?: string }>;
+                oaResults?: Array<{ passedAt?: string }>;
+              };
+            } | null
+          ) => {
+            const ws = data?.workspace;
+            if (Array.isArray(ws?.recentLearning)) {
+              const merged = mergeAndStoreServerRecentLearning(ws.recentLearning);
+              setRecentItems(merged.filter(hasRealLearningProgress));
+            }
+            const todayKey = new Date().toISOString().slice(0, 10);
+            const isToday = (val?: string | number) => {
+              if (!val) return false;
+              const d = typeof val === "number" ? new Date(val) : new Date(val);
+              return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === todayKey;
+            };
+            const learnDone = Array.isArray(ws?.recentLearning)
+              ? ws.recentLearning.some((r) => {
+                  const item = r as { kind?: string; updatedAt?: number; quizAttempted?: boolean };
+                  return (
+                    (item.kind === "visual_track" || item.kind === "ai_academy") &&
+                    item.quizAttempted &&
+                    isToday(item.updatedAt)
+                  );
+                })
+              : false;
+            const codeDone =
+              Object.values(ws?.interviewBankAttempts ?? {}).some((a) => isToday(a?.updatedAt)) ||
+              (ws?.oaResults ?? []).some((r) => isToday(r?.passedAt));
+            const quizDone = Object.values(ws?.qualifierAttempts ?? {}).some((a) =>
+              isToday(a?.completedAt)
+            );
+            setTodayCounts({ learn: learnDone, code: codeDone, quiz: quizDone });
           }
-        })
+        )
         .catch(() => {
           // keep local state if offline
         });
@@ -410,6 +449,83 @@ export function InteractiveHomeHub() {
           <ArrowRight className="h-4 w-4" />
         </Link>
       </section>
+
+      {/* 1b. Slim Collapsible Daily Plan Strip (0 extra clutter until clicked) */}
+      {(() => {
+        const steps = [
+          {
+            id: "learn",
+            label: "1 visual lesson + quiz",
+            href: upNext ? upNext.href : "/learn?track=sql",
+            done: todayCounts.learn,
+          },
+          {
+            id: "code",
+            label: "1 coding problem",
+            href: "/challenges",
+            done: todayCounts.code,
+          },
+          {
+            id: "quiz",
+            label: "1 mock / weak-spot check",
+            href: "/qualifier",
+            done: todayCounts.quiz,
+          },
+        ];
+        const doneCount = steps.filter((s) => s.done).length;
+        const nextStep = steps.find((s) => !s.done) ?? steps[0];
+        return (
+          <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-[0_1px_4px_-2px_rgba(22,24,46,0.06)]">
+            <button
+              type="button"
+              onClick={() => setPlanOpen((o) => !o)}
+              aria-expanded={planOpen}
+              className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-xs font-bold text-[var(--ink)] hover:bg-[var(--paper-2)]/60 rounded-xl transition-colors cursor-pointer"
+            >
+              <span className="flex min-w-0 items-center gap-2.5">
+                <span className="shrink-0 rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10.5px] font-bold text-[var(--accent)] tabular-nums">
+                  Today {doneCount}/3
+                </span>
+                <span className="truncate text-[var(--ink-2)] font-semibold">
+                  {doneCount === 3
+                    ? "Daily goal complete — great momentum."
+                    : `Next: ${nextStep.label}`}
+                </span>
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 shrink-0 text-[var(--ink-3)] transition-transform duration-150 ${
+                  planOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            {planOpen && (
+              <div className="border-t border-[var(--line-soft)] divide-y divide-[var(--line-soft)]">
+                {steps.map((s) => (
+                  <Link
+                    key={s.id}
+                    href={s.href}
+                    className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-2)]/70 no-underline transition-colors"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <CheckCircle2
+                        className={`h-4 w-4 shrink-0 ${
+                          s.done ? "text-[var(--success)]" : "text-[var(--ink-3)]/50"
+                        }`}
+                      />
+                      <span className={s.done ? "line-through text-[var(--ink-3)]" : ""}>
+                        {s.label}
+                      </span>
+                    </span>
+                    <span className="shrink-0 font-mono text-[10.5px] font-bold text-[var(--accent)]">
+                      {s.done ? "Done" : "Open →"}
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* 2. Completed Recent Activity rows (only shown when student completed >= 2 tracks/projects) */}
       {secondaryRecent.length > 0 && (

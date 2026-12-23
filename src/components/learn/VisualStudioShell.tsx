@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Atom,
   Award,
+  Bookmark,
   Brain,
   Check,
   CheckCircle2,
@@ -224,6 +225,13 @@ export function VisualStudioShell({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [loadingAllTracks, setLoadingAllTracks] = useState(false);
+  const [lessonBookmarks, setLessonBookmarks] = useState<string[]>([]);
+  const [lessonNotes, setLessonNotes] = useState<Record<string, string>>({});
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [noteDraft, setNoteDraft] = useState("");
+  useEffect(() => {
+    setNoteOpen(false);
+  }, [trackId, moduleIdx, lessonIdx]);
 
   const [sandboxOpen, setSandboxOpen] = useState(false);
   const [sandboxLang, setSandboxLang] = useState<SandboxLang>("sql");
@@ -394,6 +402,8 @@ export function VisualStudioShell({
               bugFixSolvedIds?: string[];
               oaResults?: unknown[];
               recentLearning?: unknown[];
+              lessonBookmarks?: string[];
+              lessonNotes?: Record<string, string>;
             };
           } | null,
         ]) => {
@@ -419,6 +429,12 @@ export function VisualStudioShell({
           }
           if (Array.isArray(toolState?.workspace?.recentLearning)) {
             mergeAndStoreServerRecentLearning(toolState!.workspace!.recentLearning!, uid);
+          }
+          if (Array.isArray(toolState?.workspace?.lessonBookmarks)) {
+            setLessonBookmarks(toolState!.workspace!.lessonBookmarks!);
+          }
+          if (toolState?.workspace?.lessonNotes && typeof toolState.workspace.lessonNotes === "object") {
+            setLessonNotes(toolState.workspace.lessonNotes);
           }
 
           let localIds: string[] = [];
@@ -1334,6 +1350,105 @@ export function VisualStudioShell({
               </div>
 
               <div className="flex items-center gap-1.5 shrink-0">
+                <div className="relative">
+                  <button
+                    type="button"
+                    aria-label="Bookmark and note"
+                    aria-expanded={noteOpen}
+                    title={
+                      lessonBookmarks.includes(activeLesson.id) || lessonNotes[activeLesson.id]
+                        ? "Saved lesson / note"
+                        : "Bookmark or add a note"
+                    }
+                    onClick={() => {
+                      if (!noteOpen) setNoteDraft(lessonNotes[activeLesson.id] ?? "");
+                      setNoteOpen((o) => !o);
+                    }}
+                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                      lessonBookmarks.includes(activeLesson.id) || lessonNotes[activeLesson.id]
+                        ? "border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]"
+                        : "border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink-3)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    <Bookmark
+                      className={`h-3.5 w-3.5 ${
+                        lessonBookmarks.includes(activeLesson.id) ? "fill-current" : ""
+                      }`}
+                    />
+                  </button>
+                  {noteOpen && (
+                    <div
+                      role="dialog"
+                      aria-label="Lesson bookmark and note"
+                      className="absolute right-0 top-10 z-40 w-64 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-3 shadow-xl space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const exists = lessonBookmarks.includes(activeLesson.id);
+                            const next = exists
+                              ? lessonBookmarks.filter((id) => id !== activeLesson.id)
+                              : [...lessonBookmarks, activeLesson.id].slice(-200);
+                            setLessonBookmarks(next);
+                            void fetch("/api/tools/state", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ patch: { lessonBookmarks: next } }),
+                            }).catch(() => {});
+                          }}
+                          className={`inline-flex items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-bold cursor-pointer ${
+                            lessonBookmarks.includes(activeLesson.id)
+                              ? "border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]"
+                              : "border-[var(--line-soft)] bg-[var(--paper-2)] text-[var(--ink-2)]"
+                          }`}
+                        >
+                          <Bookmark
+                            className={`h-3 w-3 ${
+                              lessonBookmarks.includes(activeLesson.id) ? "fill-current" : ""
+                            }`}
+                          />
+                          {lessonBookmarks.includes(activeLesson.id) ? "Bookmarked" : "Bookmark"}
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Close note popover"
+                          onClick={() => setNoteOpen(false)}
+                          className="inline-flex h-6 w-6 items-center justify-center rounded text-[var(--ink-3)] hover:text-[var(--ink)] cursor-pointer"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <textarea
+                        value={noteDraft}
+                        onChange={(e) => setNoteDraft(e.target.value)}
+                        rows={2}
+                        maxLength={500}
+                        placeholder="Quick note for revision..."
+                        className="w-full rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] px-2.5 py-1.5 text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:border-[var(--accent)] focus:outline-none resize-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const trimmed = noteDraft.trim();
+                          const nextNotes = { ...lessonNotes };
+                          if (trimmed) nextNotes[activeLesson.id] = trimmed;
+                          else delete nextNotes[activeLesson.id];
+                          setLessonNotes(nextNotes);
+                          setNoteOpen(false);
+                          void fetch("/api/tools/state", {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ patch: { lessonNotes: nextNotes } }),
+                          }).catch(() => {});
+                        }}
+                        className="btn btn-primary press !h-7 w-full !text-[11px] font-bold"
+                      >
+                        Save Note
+                      </button>
+                    </div>
+                  )}
+                </div>
                 <div className="inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-bold">
                   <button
                     type="button"

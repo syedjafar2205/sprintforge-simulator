@@ -519,6 +519,8 @@ export interface StudentToolWorkspace {
   dismissedTours?: string[];
   gitMergeSolvedIds?: string[];
   missedReviewTopicIds?: string[];
+  lessonBookmarks?: string[];
+  lessonNotes?: Record<string, string>;
   playgroundSnippets?: SavedPlaygroundSnippet[];
   oaResults?: OaChallengeResult[];
   interviewBankAttempts?: Record<string, InterviewBankAttempt>;

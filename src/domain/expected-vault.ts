@@ -1135,7 +1135,7 @@ export function buildExpectedResultExample(
 }
 
 /**
- * Server-only vault of pre-saved Expected Results for every Project (1..100),
+ * Server-only vault of pre-saved Expected Results for every Project (1..125),
  * Sprint (1..5), Role (1..14), Working Day (1..10), and Task (1..4).
  */
 export function getHiddenExpectedSpec(

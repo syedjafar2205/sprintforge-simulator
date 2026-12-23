@@ -1,4 +1,5 @@
 import { assertSafePublicTargetUrlWithDns, safeJsonParse } from "./expressions";
+import { pinnedPublicHttpRequest } from "./pinned-http";
 
 export interface McpToolDescriptor {
   name: string;
@@ -15,7 +16,8 @@ export async function listMcpServerTools(
   authHeader?: string
 ): Promise<McpToolDescriptor[]> {
   const safeUrl = await assertSafePublicTargetUrlWithDns(rawUrl);
-  const res = await fetch(safeUrl.toString(), {
+  const res = await pinnedPublicHttpRequest({
+    url: safeUrl.toString(),
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -27,11 +29,10 @@ export async function listMcpServerTools(
       method: "tools/list",
       params: {},
     }),
-    redirect: "manual",
-    signal: AbortSignal.timeout(5000),
+    timeoutMs: 5000,
   });
 
-  const text = await res.text();
+  const text = res.text;
   if (!res.ok) {
     throw new Error(`MCP tools/list HTTP ${res.status}: ${text.slice(0, 160)}`);
   }
@@ -57,7 +58,8 @@ export async function callMcpServerTool(params: {
   authHeader?: string;
 }): Promise<unknown> {
   const safeUrl = await assertSafePublicTargetUrlWithDns(params.serverUrl);
-  const res = await fetch(safeUrl.toString(), {
+  const res = await pinnedPublicHttpRequest({
+    url: safeUrl.toString(),
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -72,11 +74,10 @@ export async function callMcpServerTool(params: {
         arguments: params.args ?? {},
       },
     }),
-    redirect: "manual",
-    signal: AbortSignal.timeout(8000),
+    timeoutMs: 8000,
   });
 
-  const text = await res.text();
+  const text = res.text;
   if (!res.ok) {
     throw new Error(`MCP tools/call HTTP ${res.status}: ${text.slice(0, 200)}`);
   }

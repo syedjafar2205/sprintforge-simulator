@@ -511,7 +511,7 @@ export function RoleLoopGuideAgent({
             width: `${placement.width}px`,
             height: `min(${placement.height}px, calc(100dvh - ${placement.top}px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 12px))`,
           }}
-          className="fixed z-[55] print:hidden select-none flex flex-col rounded-2xl border-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-xl)] overflow-hidden transition-[left,top,width,height] duration-150 focus:outline-none"
+          className="fixed z-[55] print:hidden flex flex-col rounded-2xl border-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-xl)] overflow-hidden transition-[left,top,width,height] duration-150 focus:outline-none"
         >
           {/* Clean Non-Overlapping AI Popup Header */}
           <div className="flex items-center justify-between gap-2 border-b border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2.5">
@@ -559,7 +559,7 @@ export function RoleLoopGuideAgent({
                 title={keyMeta.configured ? "Update Personal AI Key" : "Add Free Personal AI Key"}
                 className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
                   keyMeta.configured
-                    ? "border-[#12804a]/45 bg-[#12804a]/10 text-[#12804a]"
+                    ? "border-[var(--success)]/45 bg-[var(--success)]/10 text-[var(--success)]"
                     : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
                 }`}
               >

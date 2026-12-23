@@ -259,6 +259,10 @@ export async function middleware(request: NextRequest) {
         pathname.startsWith("/playground") ||
         pathname.startsWith("/challenges") ||
         pathname.startsWith("/ai-academy") ||
+        pathname.startsWith("/ai-studio") ||
+        pathname.startsWith("/workflows") ||
+        pathname.startsWith("/agent-guide") ||
+        pathname.startsWith("/interviews") ||
         pathname.startsWith("/qualifier")) &&
       session.type === "institute"
     ) {

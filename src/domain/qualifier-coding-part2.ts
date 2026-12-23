@@ -811,7 +811,7 @@ export const QUALIFIER_CODING_PART2: QualifierQuestion[] = [
   cq(
     "q-code-m9-13",
     9,
-    "C Preprocessor vs Const",
+    "C Array sizeof",
     "All-MNC Placement",
     "Medium",
     "What prints when this C array declaration & `sizeof` runs (assuming 4-byte `int`)?",
@@ -1048,11 +1048,11 @@ export const QUALIFIER_CODING_PART2: QualifierQuestion[] = [
     "JavaScript Event Loop",
     "All-MNC Placement",
     "Hard",
-    "In what order does this JavaScript snippet log to the console?",
-    ["A, B, C", "A, C, B", "B, C, A", "C, B, A"],
-    1,
-    "Synchronous `A` logs first. Then the Promise microtask (`C`) drains BEFORE any macrotask timer (`B` from `setTimeout(..., 0)`), outputting A, C, B.",
-    `console.log("A");\nsetTimeout(() => console.log("B"), 0);\nPromise.resolve().then(() => console.log("C"));`
+    "What order does this async/await JavaScript snippet log to the console?",
+    ["1, 4, 2, 3", "1, 2, 3, 4", "1, 2, 4, 3", "2, 1, 4, 3"],
+    2,
+    "Synchronous code before the first `await` executes immediately (`1`, then `2`), pausing `run()` until the microtask resolves. Synchronous `4` runs next, and the resumed continuation logs `3` (`1, 2, 4, 3`).",
+    `async function run() {\n  console.log("2");\n  await Promise.resolve();\n  console.log("3");\n}\nconsole.log("1");\nrun();\nconsole.log("4");`
   ),
   cq(
     "q-code-m10-15",

@@ -63,8 +63,11 @@ async function queryExternalLlm(
   history?: Array<{ question?: string; title?: string }>,
   access?: {
     isPro: boolean;
+    tenantId?: string;
     personalKey: { provider: PersonalAiProvider; apiKey: string } | null;
-  }
+    personalKeyRing?: Array<{ id?: string; provider: PersonalAiProvider; apiKey: string; label?: string }>;
+  },
+  requestSignal?: AbortSignal
 ): Promise<{ reply: HelpReply | null; llmResult: LlmCallResult }> {
 
   const userPrompt = [
@@ -94,6 +97,9 @@ async function queryExternalLlm(
     tier: "fast",
     preferGroq: true,
     userOverride: access?.personalKey ?? undefined,
+    userKeyRing: access?.personalKeyRing,
+    tenantId: access?.tenantId,
+    signal: requestSignal,
     allowSharedCloudPool: Boolean(access?.isPro),
   });
 
@@ -220,7 +226,8 @@ export async function POST(request: Request) {
       pathname,
       ctx,
       parsed.data.history,
-      aiAccess
+      aiAccess,
+      request.signal
     );
     if (llmReply) {
       return NextResponse.json(

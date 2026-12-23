@@ -2161,13 +2161,13 @@ function StrictRoleDailyWorkspaceContent() {
                 )}
 
                 {evalResult && evalResult.passed && (
-                  <Card variant="accent" accentColor="acid" className="p-3.5 text-xs sm:text-sm font-extrabold text-[#111]">
+                  <Card variant="accent" accentColor="acid" className="p-3.5 text-xs sm:text-sm font-extrabold text-[var(--ink)]">
                     Expected Result Matched — Day completed!
                   </Card>
                 )}
 
                 {selectedTask.status === "completed" ? (
-                  <Card variant="accent" accentColor="acid" className="p-4 space-y-2.5 text-[#111]">
+                  <Card variant="accent" accentColor="acid" className="p-4 space-y-2.5 text-[var(--ink)]">
                     <div className="flex items-center gap-2">
                       <CheckCircle2 className="h-4 w-4 shrink-0" />
                       <span className="text-xs sm:text-sm font-extrabold">
@@ -2188,7 +2188,7 @@ function StrictRoleDailyWorkspaceContent() {
                               <p className="text-[11px] font-extrabold uppercase tracking-wide">
                                 Your Submitted Work:
                               </p>
-                              <pre className="mt-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-white p-2.5 text-[11px] font-mono whitespace-pre-wrap text-[#111]">
+                              <pre className="mt-1 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 text-[11px] font-mono whitespace-pre-wrap text-[var(--ink)]">
                                 {savedNotes}
                               </pre>
                             </div>

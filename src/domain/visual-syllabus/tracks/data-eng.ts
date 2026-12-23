@@ -1573,9 +1573,9 @@ FROM silver.payments GROUP BY 1, 2;`,
                 "End-to-end freshness improved from 3 hours to 45 seconds",
               ],
               notice: "Avoid full-table rescans on every run—read only new snapshots incrementally.",
-              code: `spark.readStream.table("bronze.payment_webhooks") \
-  .dropDuplicates(["tx_id"]) \
-  .writeStream.option("checkpointLocation", "/chk/silver") \
+              code: `spark.readStream.table("bronze.payment_webhooks") \\
+  .dropDuplicates(["tx_id"]) \\
+  .writeStream.option("checkpointLocation", "/chk/silver") \\
   .toTable("silver.payments")`,
               activeLines: [1, 2, 3],
               packet: "Incremental Hop",
@@ -1968,7 +1968,7 @@ alerts = stream.key_by(lambda tx: tx.card_id).process(FraudDetector())`,
                 "RocksDB size stabilized at 18 GB instead of growing unbounded",
               ],
               notice: "Choose `OnCreateAndWrite` TTL refresh so active users stay cached while dormant keys expire.",
-              code: `ttl = StateTtlConfig.new_builder(Time.days(7)) \
+              code: `ttl = StateTtlConfig.new_builder(Time.days(7)) \\
     .set_update_type(StateTtlConfig.UpdateType.OnCreateAndWrite).build()
 desc = ValueStateDescriptor("spend", Types.FLOAT())
 desc.enable_time_to_live(ttl)`,
@@ -2860,7 +2860,7 @@ CALL catalog.fast_forward('lake.orders', 'main', 'audit_branch');`,
               ],
               notice: "Always attach `_quarantine_reason` and `_ingested_at` so engineers can replay fixed rows easily.",
               code: `valid_df = df.filter("order_id IS NOT NULL AND amount > 0")
-quarantine_df = df.filter("order_id IS NULL OR amount <= 0") \
+quarantine_df = df.filter("order_id IS NULL OR amount <= 0") \\
     .withColumn("_reason", F.lit("invalid_amount_or_pk"))`,
               activeLines: [1, 2, 3],
               packet: "Quarantine Split",

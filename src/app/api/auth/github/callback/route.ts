@@ -65,6 +65,7 @@ export async function GET(request: Request) {
         code,
         redirect_uri: `${url.origin}/api/auth/github/callback`,
       }),
+      signal: AbortSignal.timeout(8_000),
     });
     if (!tokenRes.ok) {
       return buildOAuthErrorRedirect(request, "github", "token_exchange_failed");
@@ -82,6 +83,7 @@ export async function GET(request: Request) {
 
     const userRes = await fetch("https://api.github.com/user", {
       headers: ghHeaders,
+      signal: AbortSignal.timeout(8_000),
     });
     if (!userRes.ok) {
       return buildOAuthErrorRedirect(request, "github", "userinfo_failed");
@@ -95,6 +97,7 @@ export async function GET(request: Request) {
     let emailVerified = false;
     const emailsRes = await fetch("https://api.github.com/user/emails", {
       headers: ghHeaders,
+      signal: AbortSignal.timeout(8_000),
     });
     if (emailsRes.ok) {
       const emails = (await emailsRes.json()) as GithubEmailEntry[];

@@ -110,20 +110,14 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Safe cache-first ONLY for content-hashed immutable static assets (cuts repeat hostel/mobile bandwidth 60-80%)
-  if (
-    url.pathname.startsWith("/_next/static/") ||
-    url.pathname.startsWith("/courses/") ||
-    /\.(?:png|jpg|jpeg|svg|webp|woff2|ico|webmanifest|wasm|mjs)$/i.test(url.pathname)
-  ) {
-    const expectsImage = /\.(?:png|jpg|jpeg|svg|webp|ico)$/i.test(url.pathname);
+  // Strict cache-first ONLY for content-hashed immutable Next.js bundles & WASM runtimes
+  if (url.pathname.startsWith("/_next/static/") || /\.(?:wasm|woff2)$/i.test(url.pathname)) {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;
         return fetch(req).then((res) => {
           const ct = (res.headers.get("content-type") || "").toLowerCase();
-          const validType = expectsImage ? ct.startsWith("image/") : !ct.includes("text/html");
-          if (res && res.ok && res.type === "basic" && validType) {
+          if (res && res.ok && res.type === "basic" && !ct.includes("text/html")) {
             const clone = res.clone();
             event.waitUntil(
               caches
@@ -135,6 +129,37 @@ self.addEventListener("fetch", (event) => {
           }
           return res;
         });
+      })
+    );
+    return;
+  }
+
+  // Stale-while-revalidate for unhashed manifests, course assets & images so updates arrive immediately
+  if (
+    url.pathname.startsWith("/courses/") ||
+    /\.(?:png|jpg|jpeg|svg|webp|ico|webmanifest|mjs)$/i.test(url.pathname)
+  ) {
+    const expectsImage = /\.(?:png|jpg|jpeg|svg|webp|ico)$/i.test(url.pathname);
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        const net = fetch(req)
+          .then((res) => {
+            const ct = (res.headers.get("content-type") || "").toLowerCase();
+            const validType = expectsImage ? ct.startsWith("image/") : !ct.includes("text/html");
+            if (res && res.ok && res.type === "basic" && validType) {
+              const clone = res.clone();
+              event.waitUntil(
+                caches
+                  .open(STATIC_CACHE_NAME)
+                  .then((cache) => cache.put(req, clone))
+                  .then(() => trimCache(STATIC_CACHE_NAME, MAX_STATIC_CACHE_ENTRIES))
+                  .catch(() => {})
+              );
+            }
+            return res;
+          })
+          .catch(() => cached);
+        return cached || net;
       })
     );
     return;

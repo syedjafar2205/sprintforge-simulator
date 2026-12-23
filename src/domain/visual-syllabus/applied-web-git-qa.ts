@@ -68,7 +68,7 @@ function makeLesson(
       explanation: s.explanation,
       ...(s.notice ? { notice: s.notice } : {}),
       code: s.code,
-      activeLines: [1, 2],
+      activeLines: s.code.includes("\n") ? [1, 2] : [1],
       activePacketLabel: s.packet,
       telemetry: s.telemetry,
       stages: s.stages,

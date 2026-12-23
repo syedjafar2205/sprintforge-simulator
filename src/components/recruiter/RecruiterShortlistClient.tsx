@@ -10,6 +10,7 @@ import { Button, Card, Input, Label, Mark, ThemeToggle } from "../roleloop/ui";
 import { analyzeJdMatch } from "../../domain/jd-matcher";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { RoleId } from "../../domain/types";
+import { startVisibilityAwarePoll } from "@/lib/visibility-polling";
 import type { RecruiterShortlistCandidate } from "../../repositories/store";
 
 function csvCell(val: string | number): string {
@@ -67,12 +68,10 @@ export function RecruiterShortlistClient({
         // non-fatal poll failure
       }
     };
-    const id = window.setInterval(() => {
-      void refreshLive();
-    }, 6000);
+    const stopPoll = startVisibilityAwarePoll(refreshLive, 20_000);
     return () => {
       active = false;
-      window.clearInterval(id);
+      stopPoll();
     };
   }, [stageMode, institutionCode]);
 

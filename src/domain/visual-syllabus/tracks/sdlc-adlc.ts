@@ -1164,7 +1164,7 @@ console.log("Delete account:", pickAutonomy(false, 0)); // L2_Approve`,
                 "Every extra autonomous loop adds latency, token cost, and failure modes—earn complexity only when fixed workflows fall short.",
               zones: [
                 { id: "z-wf", label: "Fixed Workflow", fromIdx: 0, toIdx: 1, tone: "emerald" },
-                { id: "z-ag", label: "Dynamic Agent", fromIdx: 2, toIdx: 3, tone: "indigo" },
+                { id: "z-ag", label: "Dynamic Agent", fromIdx: 2, toIdx: 2, tone: "indigo" },
               ],
               code: `// Simple fixed workflow (predictable, cheap):
 const tag = await classifyEmail(text);

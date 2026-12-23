@@ -71,8 +71,20 @@ export async function POST(request: Request) {
     const body = parsedReq.data;
     const ws = getStudentDailyWorkspace(session.id);
 
-    let finalScore = Math.max(0, Math.min(100, Math.round(Number(body.score ?? 0))));
-    let finalFeedback = (body.feedback ?? []).slice(0, 6).map((f) => sanitizeText(String(f), 300));
+    const qaList = Array.isArray(body.qaPairs) ? body.qaPairs.slice(0, 4) : [];
+    const nonEmptyAnswers = qaList.filter((q) => typeof q?.answer === "string" && q.answer.trim().length >= 8);
+    const avgWords =
+      nonEmptyAnswers.length > 0
+        ? nonEmptyAnswers.reduce((sum, q) => sum + q.answer.trim().split(/\s+/).length, 0) / nonEmptyAnswers.length
+        : 0;
+    let finalScore =
+      nonEmptyAnswers.length === 0
+        ? 0
+        : Math.max(20, Math.min(82, Math.round((nonEmptyAnswers.length / Math.max(1, qaList.length)) * 50 + Math.min(32, avgWords * 1.1))));
+    let finalFeedback =
+      nonEmptyAnswers.length === 0
+        ? ["Answer the interview questions with concrete technical trade-offs before submitting."]
+        : nonEmptyAnswers.map((_, idx) => `Answer ${idx + 1} recorded; add latency, failure-mode, or complexity trade-offs to reach Tier-1 bar.`);
     let evalMode: "llm" | "builtin" = "builtin";
     let followUpQuestion = `In ${sanitizeText(body.projectName ?? ws.projectTrack.name, 80)}, what single failure mode or edge case would break your design first under 10x traffic?`;
     let followUpHint = "Discuss boundary validation, idempotency, database locks, or fallback latency.";
@@ -118,6 +130,9 @@ Respond ONLY with valid JSON:
         tier: "deep",
         preferGroq: true,
         userOverride: aiAccess.personalKey ?? undefined,
+        userKeyRing: aiAccess.personalKeyRing,
+        tenantId: aiAccess.tenantId,
+        signal: request.signal,
         allowSharedCloudPool: aiAccess.isPro,
       });
       aiSource = llmResult.aiSource;

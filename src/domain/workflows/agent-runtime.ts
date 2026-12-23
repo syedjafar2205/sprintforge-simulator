@@ -12,6 +12,7 @@ import {
   saveAgentMemoryTurns,
 } from "../../repositories/workflow-store";
 import { assertSafePublicTargetUrlWithDns, safeJsonParse } from "./expressions";
+import { pinnedPublicHttpRequest } from "./pinned-http";
 import {
   formatKnowledgeContextBlock,
   retrieveKnowledgeChunks,
@@ -102,18 +103,17 @@ async function buildAgentTools(
       }),
       execute: async (input) => {
         const safeUrl = await assertSafePublicTargetUrlWithDns(input.url);
-        const res = await fetch(safeUrl.toString(), {
+        const res = await pinnedPublicHttpRequest({
+          url: safeUrl.toString(),
           method: input.method ?? "GET",
           headers: { "Content-Type": "application/json" },
           body: input.method === "POST" && input.bodyJson ? input.bodyJson : undefined,
-          redirect: "manual",
-          signal: AbortSignal.timeout(8000),
+          timeoutMs: 8000,
         });
-        const text = await res.text();
         return {
           status: res.status,
           ok: res.ok,
-          body: text.slice(0, 4000),
+          body: res.text.slice(0, 4000),
         };
       },
     });

@@ -1750,15 +1750,17 @@ export function AppShell({
             {effectiveUser?.name || "Student"}
           </span>
         </span>
-        <span
-          className={`shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider shadow-xs ${
-            isProLocked
-              ? "bg-white/15 text-indigo-100 ring-1 ring-white/25"
-              : "bg-gradient-to-r from-[#10B981] to-[#059669] text-white ring-1 ring-[#6EE7B7]/60"
-          }`}
-        >
-          {isProLocked ? "Starter" : "Pro"}
-        </span>
+        {effectiveUser && (
+          <span
+            className={`shrink-0 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider shadow-xs ${
+              isProLocked
+                ? "bg-white/15 text-indigo-100 ring-1 ring-white/25"
+                : "bg-gradient-to-r from-[#10B981] to-[#059669] text-white ring-1 ring-[#6EE7B7]/60"
+            }`}
+          >
+            {isProLocked ? "Starter" : "Pro"}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -2264,7 +2266,7 @@ export function AppShell({
           role="dialog"
           aria-modal="true"
           aria-label="Upgrade to RoleLoop Pro"
-          className="fixed inset-0 z-[90] flex items-start sm:items-center justify-center bg-black/55 backdrop-blur-md p-2.5 sm:p-5 overflow-y-auto"
+          className="fixed inset-0 z-[90] flex items-start sm:items-center justify-center bg-black/55 backdrop-blur-md p-2.5 sm:p-5 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] overflow-y-auto"
           onClick={(e) => {
             if (e.target === e.currentTarget) setUpgradeModalOpen(false);
           }}
@@ -2314,14 +2316,14 @@ export function AppShell({
           role="dialog"
           aria-modal="true"
           aria-label="Contact RoleLoop Support"
-          className="fixed inset-0 z-[90] flex items-start sm:items-center justify-center bg-black/55 backdrop-blur-md p-2.5 sm:p-5 overflow-y-auto"
+          className="fixed inset-0 z-[90] flex items-start sm:items-center justify-center bg-black/55 backdrop-blur-md p-2.5 sm:p-5 pt-[max(0.75rem,env(safe-area-inset-top,0px))] pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] overflow-y-auto"
           onClick={(e) => {
             if (e.target === e.currentTarget) setHelpModalOpen(false);
           }}
         >
           <div className="rl-sheet-enter relative w-full max-w-2xl rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--paper)] shadow-2xl overflow-hidden my-auto overscroll-contain">
             <div className="flex items-start justify-between gap-4 border-b border-[var(--line-soft)] bg-[var(--paper-2)] px-4 sm:px-6 py-4">
-              <div className="space-y-1">
+              <div className="space-y-1 min-w-0">
                 <span className="inline-flex items-center gap-2 font-mono text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                   <span className="h-2 w-2 rounded-full bg-emerald-600" />
                   Support Desk
@@ -2374,7 +2376,7 @@ export function AppShell({
           role="dialog"
           aria-modal="true"
           aria-label="Session Inactivity Check"
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 backdrop-blur-md p-4"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 backdrop-blur-md p-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))]"
         >
           <div className="w-full max-w-md rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] p-5 sm:p-6 shadow-[var(--sh-xl)] space-y-4">
             <div className="space-y-1.5">

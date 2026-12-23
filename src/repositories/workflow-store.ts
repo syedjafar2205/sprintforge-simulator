@@ -1038,20 +1038,15 @@ export async function claimCronExecutionSlot(
   const now = new Date().toISOString();
   const pool = await getWorkflowPgPool();
   if (pool) {
-    const existing = await pool.query<{ last_slot: string }>(
-      `SELECT last_slot FROM sf_wf_cron_state WHERE workflow_id = $1 AND tenant_id = $2 LIMIT 1`,
-      [workflowId, tenantId]
-    );
-    if (existing.rows[0]?.last_slot === slotKey) {
-      return false;
-    }
-    await pool.query(
+    const res = await pool.query<{ workflow_id: string }>(
       `INSERT INTO sf_wf_cron_state (workflow_id, tenant_id, last_slot, next_run_at, updated_at)
        VALUES ($1, $2, $3, $4, $5)
-       ON CONFLICT (workflow_id) DO UPDATE SET last_slot = EXCLUDED.last_slot, next_run_at = EXCLUDED.next_run_at, updated_at = EXCLUDED.updated_at`,
+       ON CONFLICT (workflow_id) DO UPDATE SET last_slot = EXCLUDED.last_slot, next_run_at = EXCLUDED.next_run_at, updated_at = EXCLUDED.updated_at
+       WHERE sf_wf_cron_state.last_slot <> EXCLUDED.last_slot
+       RETURNING workflow_id`,
       [workflowId, tenantId, slotKey, nextRunAt, now]
     );
-    return true;
+    return (res.rowCount ?? 0) > 0;
   }
 
   const s = loadLocalStore();

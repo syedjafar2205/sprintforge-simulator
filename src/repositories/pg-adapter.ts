@@ -54,11 +54,23 @@ const globalForPg = globalThis as unknown as {
   __roleloopPgWriteQueue?: Promise<void>;
 };
 
+const MAX_PG_HASH_CACHE_ENTRIES = 50_000;
+
 function getHashCache(): Map<string, string> {
   if (!globalForPg.__roleloopPgHashes) {
     globalForPg.__roleloopPgHashes = new Map<string, string>();
   }
-  return globalForPg.__roleloopPgHashes;
+  const cache = globalForPg.__roleloopPgHashes;
+  if (cache.size > MAX_PG_HASH_CACHE_ENTRIES) {
+    const evictCount = cache.size - MAX_PG_HASH_CACHE_ENTRIES + 5_000;
+    let removed = 0;
+    for (const key of cache.keys()) {
+      cache.delete(key);
+      removed += 1;
+      if (removed >= evictCount) break;
+    }
+  }
+  return cache;
 }
 
 export function hashPersistedPayload(value: unknown): string {
@@ -225,8 +237,25 @@ async function ensureTables(pool: Pool): Promise<void> {
         );
         lockHeld = Boolean(lockRes.rows[0]?.locked);
         if (!lockHeld) {
-          await new Promise((r) => setTimeout(r, 1500));
-          return;
+          for (let attempt = 0; attempt < 10; attempt += 1) {
+            await new Promise((r) => setTimeout(r, 400));
+            try {
+              const check = await pool.query<{ data: unknown }>(
+                `SELECT data FROM sf_collections WHERE key = 'schemaMigrationVersion' LIMIT 1`
+              );
+              if (
+                check.rows.length > 0 &&
+                decryptAtRest<string>(check.rows[0].data) === SCHEMA_MIGRATION_VERSION
+              ) {
+                return;
+              }
+            } catch {
+              // Leader still creating tables
+            }
+          }
+          // Clear cached promise so the next request retries cleanly instead of assuming DDL finished
+          globalForPg.__roleloopPgInit = undefined;
+          throw new Error("Database initialization timed out waiting for migration lock.");
         }
         await pool.query(
           `CREATE TABLE IF NOT EXISTS sf_institutions (

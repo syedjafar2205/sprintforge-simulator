@@ -459,10 +459,10 @@ function CompanyToolsContent() {
               <Lock className="h-5 w-5 text-[var(--ink)]" />
               <Mark color="yellow">Pro Plan Required</Mark>
             </div>
-            <h1 className="headline text-2xl sm:text-3xl text-[#181816]">
+            <h1 className="headline text-2xl sm:text-3xl text-[var(--ink)]">
               Interactive Company Tools Lab Unlocks With RoleLoop Pro
             </h1>
-            <p className="text-sm font-medium text-[#2b2a27] leading-relaxed">
+            <p className="text-sm font-medium text-[var(--ink-2)] leading-relaxed">
               Your 5-day Free Starter trial includes Project 1 Workspace and the Basic Browser IDE.
               Upgrade to RoleLoop Pro (₹199/mo) for full interactive access to Sprint Board,
               PR Gate, UI Spec, Copy Studio, SQL Lab, API Sandbox, and Bug Monitor.
@@ -471,7 +471,7 @@ function CompanyToolsContent() {
               <Link href="/pricing?upgrade=pro" className="btn btn-primary press text-xs font-extrabold no-underline">
                 Upgrade to RoleLoop Pro (₹199/mo) &rarr;
               </Link>
-              <Link href="/workspace" className="btn press text-xs font-bold bg-white text-[#181816] no-underline">
+              <Link href="/workspace" className="btn press text-xs font-bold no-underline">
                 Back to My Role Workspace
               </Link>
             </div>

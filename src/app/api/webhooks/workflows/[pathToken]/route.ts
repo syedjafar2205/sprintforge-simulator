@@ -76,24 +76,22 @@ async function handleIncomingWebhook(
   const isHostedFormCall =
     verifiedUiPurpose === "hosted-form" && hasEnabledFormTrigger;
   const isPublicChatWidgetCall =
-    verifiedUiPurpose === "public-chat" &&
+    (verifiedUiPurpose === "public-chat" || verifiedUiPurpose === "embed-widget") &&
     (hasEnabledWebhookTrigger || hasEnabledFormTrigger);
 
   if (hmacSecret) {
     if (sigHeader) {
       const tsHeader = request.headers.get("x-roleloop-timestamp")?.trim();
-      if (tsHeader) {
-        const tsMs = Number(tsHeader);
-        if (!Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60_000) {
-          return NextResponse.json(
-            { error: "Expired webhook timestamp header." },
-            { status: 401, headers: CORS_HEADERS }
-          );
-        }
+      const tsMs = Number(tsHeader);
+      if (!tsHeader || !Number.isFinite(tsMs) || Math.abs(Date.now() - tsMs) > 5 * 60_000) {
+        return NextResponse.json(
+          { error: "Missing or expired X-RoleLoop-Timestamp header." },
+          { status: 401, headers: CORS_HEADERS }
+        );
       }
       const expected = crypto
         .createHmac("sha256", hmacSecret)
-        .update(rawText)
+        .update(`${tsHeader}.${rawText}`)
         .digest("hex");
       const provided = sigHeader.replace(/^sha256=/i, "");
       const a = Buffer.from(expected, "utf8");
@@ -102,6 +100,17 @@ async function handleIncomingWebhook(
         return NextResponse.json(
           { error: "Invalid webhook HMAC signature." },
           { status: 401, headers: CORS_HEADERS }
+        );
+      }
+      const replayAllowed = await checkDistributedRateLimit(
+        `wf-wh-replay:${pathToken}:${provided.slice(0, 32)}`,
+        1,
+        5 * 60_000
+      );
+      if (!replayAllowed) {
+        return NextResponse.json(
+          { error: "Duplicate webhook delivery rejected." },
+          { status: 409, headers: CORS_HEADERS }
         );
       }
     } else if (!isHostedFormCall && !isPublicChatWidgetCall) {

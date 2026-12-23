@@ -58,23 +58,6 @@ function base64UrlToBytes(b64url: string): Uint8Array | null {
   }
 }
 
-function bytesToBase64Url(bytes: Uint8Array): string {
-  let bin = "";
-  for (let i = 0; i < bytes.length; i++) {
-    bin += String.fromCharCode(bytes[i]);
-  }
-  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function constantTimeEquals(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
-}
-
 async function deriveEdgeAesKey(secret: string): Promise<CryptoKey> {
   const enc = new TextEncoder();
   const digest = await crypto.subtle.digest(
@@ -163,9 +146,14 @@ export function isValidSameOriginRequest(request: Request): boolean {
   }
   const reqUrl = new URL(request.url);
   const allowedHosts = new Set<string>([reqUrl.host.toLowerCase()]);
-  const fwdHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  if (process.env.NEXT_PUBLIC_SITE_URL) {
+    try {
+      allowedHosts.add(new URL(process.env.NEXT_PUBLIC_SITE_URL).host.toLowerCase());
+    } catch {
+      // Ignore malformed env URL
+    }
+  }
   const hostHdr = request.headers.get("host")?.split(",")[0]?.trim();
-  if (fwdHost) allowedHosts.add(fwdHost.toLowerCase());
   if (hostHdr) allowedHosts.add(hostHdr.toLowerCase());
 
   const origin = request.headers.get("origin");

@@ -184,7 +184,12 @@ describe("RoleLoop design system tokens", () => {
       path.join(rootDir, "src/components/roleloop/SessionGuard.tsx"),
       "utf8"
     );
-    expect(sessionGuardRaw).toContain('pathname === "/reset-password"');
+    expect(sessionGuardRaw).toContain("isPublicUnauthenticatedPath");
+    const sessionIdleRaw = fs.readFileSync(
+      path.join(rootDir, "src/domain/session-idle.ts"),
+      "utf8"
+    );
+    expect(sessionIdleRaw).toContain('"/reset-password"');
   });
 
   it("enlarges navigation/sidebar chrome, adds launch animations, and strips external brand names", () => {

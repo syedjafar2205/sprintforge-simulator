@@ -369,15 +369,17 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     );
     expect(badSigRes.status).toBe(401);
 
+    const validTs = String(Date.now());
     const validSig = crypto
       .createHmac("sha256", whJson.plainHmacSecret)
-      .update(payload)
+      .update(`${validTs}.${payload}`)
       .digest("hex");
     const okHookRes = await postPublicWebhook(
       new Request(`http://localhost/api/webhooks/workflows/${whJson.webhook.pathToken}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "x-roleloop-timestamp": validTs,
           "x-roleloop-signature": `sha256=${validSig}`,
         },
         body: payload,
@@ -385,6 +387,20 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
       { params: Promise.resolve({ pathToken: whJson.webhook.pathToken }) }
     );
     expect(okHookRes.status).toBe(200);
+    // Replaying the exact same signed delivery must be rejected (409)
+    const replayHookRes = await postPublicWebhook(
+      new Request(`http://localhost/api/webhooks/workflows/${whJson.webhook.pathToken}`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-roleloop-timestamp": validTs,
+          "x-roleloop-signature": `sha256=${validSig}`,
+        },
+        body: payload,
+      }),
+      { params: Promise.resolve({ pathToken: whJson.webhook.pathToken }) }
+    );
+    expect(replayHookRes.status).toBe(409);
 
     // Manual Test Run & check Run History
     const runRes = await postWorkflowRun(
@@ -1505,15 +1521,17 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
 
     // Live webhook capture stores payload on webhook metadata when signed with valid HMAC
     const livePayload = JSON.stringify({ message: "Urgent live capture test" });
+    const liveTs = String(Date.now());
     const liveSig = crypto
       .createHmac("sha256", whJson.plainHmacSecret)
-      .update(livePayload)
+      .update(`${liveTs}.${livePayload}`)
       .digest("hex");
     const liveHookRes = await postPublicWebhook(
       new Request(`http://localhost/api/webhooks/workflows/${pathToken}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          "x-roleloop-timestamp": liveTs,
           "x-roleloop-signature": `sha256=${liveSig}`,
         },
         body: livePayload,

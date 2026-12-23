@@ -1029,15 +1029,15 @@ export function AppliedTechCanvasEngine({
               {/* Active Execution Banner */}
               {cur.activePacketLabel && (
                 <div className="flex justify-center">
-                  <div className="rounded-[var(--r-sm)] border border-[#4F46E5]/35 bg-[#EEF2FF] text-[#1B1B4B] px-3 py-1 font-mono text-[11px] sm:text-xs font-extrabold shadow-2xs text-center break-words max-w-full">
-                    <span className="inline-block h-2 w-2 rounded-full bg-[#4F46E5] mr-2 align-middle" />
+                  <div className="rounded-[var(--r-sm)] border border-[var(--accent)]/35 bg-[var(--accent)]/10 text-[var(--ink)] px-3 py-1 font-mono text-[11px] sm:text-xs font-extrabold shadow-2xs text-center break-words max-w-full">
+                    <span className="inline-block h-2 w-2 rounded-full bg-[var(--accent)] mr-2 align-middle" />
                     {cur.activePacketLabel}
                   </div>
                 </div>
               )}
 
               {/* Stage Viewport Frame with Top-Right Frosted KPI Strip + CC Pill + Camera Controls */}
-              <div className="relative rounded-2xl border border-[#1B1B4B]/15 bg-[#F8FAFC] shadow-inner overflow-hidden">
+              <div className="relative rounded-2xl border border-[var(--line-mid)] bg-[var(--paper-2)] shadow-inner overflow-hidden">
                 {/* Top-Right Frosted KPI Cards (responsive stack on 360px mobile, overlay on sm+) */}
                 {topRightKpis.length > 0 && (
                   <div className="sm:absolute sm:top-2.5 sm:right-2.5 z-10 flex flex-wrap items-center justify-end gap-1.5 px-2.5 pt-2 sm:p-0 pointer-events-none">
@@ -1057,11 +1057,11 @@ export function AppliedTechCanvasEngine({
                       return (
                         <div
                           key={`${card.label}-${idx}`}
-                          className="pointer-events-auto rounded-lg border border-[#1B1B4B]/15 bg-white/88 backdrop-blur-md px-2 py-1 shadow-xs min-w-[78px] max-w-[140px]"
+                          className="pointer-events-auto rounded-lg border border-[var(--line-mid)] bg-[var(--surface)]/92 backdrop-blur-md px-2 py-1 shadow-xs min-w-[78px] max-w-[140px]"
                         >
                           <div className="flex items-center gap-1">
                             <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${dotColor}`} />
-                            <span className="truncate font-mono text-[8.5px] font-bold uppercase tracking-wider text-slate-500">
+                            <span className="truncate font-mono text-[8.5px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
                               {card.label}
                             </span>
                           </div>
@@ -1721,11 +1721,11 @@ export function AppliedTechCanvasEngine({
                 )}
 
                 {/* Camera Hint Bar + Zoom Toolbar */}
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1B1B4B]/10 bg-white/85 px-3 py-1.5 text-[10px] font-mono text-slate-500">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line-soft)] bg-[var(--surface)]/90 px-3 py-1.5 text-[10px] font-mono text-[var(--ink-3)]">
                   <span className="truncate">
                     drag to rotate · shift-drag to pan · double-click to reset
                   </span>
-                  <div className="inline-flex items-center gap-1 font-bold text-[#1B1B4B] shrink-0">
+                  <div className="inline-flex items-center gap-1 font-bold text-[var(--ink)] shrink-0">
                     <button
                       type="button"
                       onClick={() =>
@@ -1735,7 +1735,7 @@ export function AppliedTechCanvasEngine({
                         }))
                       }
                       aria-label="Zoom out diagram"
-                      className="rounded border border-slate-200 bg-white px-1.5 py-0.5 hover:border-[#4F46E5] hover:text-[#4F46E5] cursor-pointer"
+                      className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-1 hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer min-h-[30px] min-w-[30px]"
                     >
                       −
                     </button>
@@ -1749,7 +1749,7 @@ export function AppliedTechCanvasEngine({
                         }))
                       }
                       aria-label="Zoom in diagram"
-                      className="rounded border border-slate-200 bg-white px-1.5 py-0.5 hover:border-[#4F46E5] hover:text-[#4F46E5] cursor-pointer"
+                      className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-1 hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer min-h-[30px] min-w-[30px]"
                     >
                       +
                     </button>
@@ -1757,7 +1757,7 @@ export function AppliedTechCanvasEngine({
                       <button
                         type="button"
                         onClick={() => setCamera(DEFAULT_CAMERA)}
-                        className="ml-0.5 rounded border border-[#4F46E5]/30 bg-[#EEF2FF] px-1.5 py-0.5 text-[#4F46E5] hover:bg-[#4F46E5] hover:text-white cursor-pointer transition-colors"
+                        className="ml-0.5 rounded border border-[var(--accent)]/35 bg-[var(--accent)]/10 px-2 py-1 text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white cursor-pointer transition-colors min-h-[30px]"
                       >
                         Reset view
                       </button>

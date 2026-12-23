@@ -34,9 +34,9 @@ export async function GET(request: Request) {
       { status: 401, headers: NO_STORE }
     );
   }
-  if (!(await checkDistributedRateLimit(`ai-key-del:${session.id}`, 20, 60_000))) {
+  if (!(await checkDistributedRateLimit(`ai-key-get:${session.id}`, 60, 60_000))) {
     return NextResponse.json(
-      { error: "Too many delete requests. Please wait a minute." },
+      { error: "Too many requests. Please wait a minute." },
       { status: 429, headers: NO_STORE }
     );
   }
@@ -51,12 +51,6 @@ async function handleUpsert(request: Request) {
     return NextResponse.json(
       { error: "Authentication required" },
       { status: 401, headers: NO_STORE }
-    );
-  }
-  if (!(await checkDistributedRateLimit(`ai-key-del:${session.id}`, 20, 60_000))) {
-    return NextResponse.json(
-      { error: "Too many delete requests. Please wait a minute." },
-      { status: 429, headers: NO_STORE }
     );
   }
 

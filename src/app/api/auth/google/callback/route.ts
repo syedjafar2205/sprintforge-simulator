@@ -58,6 +58,7 @@ export async function GET(request: Request) {
         redirect_uri: `${url.origin}/api/auth/google/callback`,
         grant_type: "authorization_code",
       }),
+      signal: AbortSignal.timeout(8_000),
     });
     if (!tokenRes.ok) {
       return buildOAuthErrorRedirect(request, "google", "token_exchange_failed");
@@ -69,6 +70,7 @@ export async function GET(request: Request) {
 
     const userRes = await fetch("https://openidconnect.googleapis.com/v1/userinfo", {
       headers: { Authorization: `Bearer ${tokenData.access_token}` },
+      signal: AbortSignal.timeout(8_000),
     });
     if (!userRes.ok) {
       return buildOAuthErrorRedirect(request, "google", "userinfo_failed");

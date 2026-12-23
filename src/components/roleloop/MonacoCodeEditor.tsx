@@ -64,9 +64,21 @@ export function MonacoCodeEditor({
   const [monacoReady, setMonacoReady] = useState(false);
   const [monacoFailed, setMonacoFailed] = useState(false);
   const [viewportCompactHeight, setViewportCompactHeight] = useState(false);
-  const [isNarrowViewport, setIsNarrowViewport] = useState(
-    () => typeof window !== "undefined" && window.innerWidth < 640
-  );
+  const [isNarrowViewport, setIsNarrowViewport] = useState(false);
+
+  useEffect(() => {
+    const syncNarrow = () => {
+      const narrow = window.innerWidth < 640;
+      setIsNarrowViewport(narrow);
+      editorRef.current?.updateOptions({
+        fontSize: narrow ? 16 : 13,
+        lineHeight: narrow ? 24 : 20,
+      });
+    };
+    syncNarrow();
+    window.addEventListener("resize", syncNarrow, { passive: true });
+    return () => window.removeEventListener("resize", syncNarrow);
+  }, []);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const monacoRef = useRef<any>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

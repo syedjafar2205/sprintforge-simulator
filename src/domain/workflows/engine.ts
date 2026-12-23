@@ -13,6 +13,7 @@ import {
   saveWorkflowRunAndLogs,
 } from "../../repositories/workflow-store";
 import { runWorkflowAgent, type AttachedMcpEndpoint } from "./agent-runtime";
+import { pinnedPublicHttpRequest } from "./pinned-http";
 import { executeSandboxedTransformCode } from "./code-sandbox";
 import {
   formatKnowledgeContextBlock,
@@ -24,7 +25,6 @@ import {
   assertSafePublicTargetUrl,
   assertSafePublicTargetUrlWithDns,
   evaluateConditionExpr,
-  isPrivateOrReservedIp,
   resolveExpressionOperand,
   resolveTemplateString,
   resolveTemplateValue,
@@ -115,106 +115,6 @@ function canAnyNodeReachTarget(
     }
   }
   return false;
-}
-
-async function pinnedPublicHttpRequest(params: {
-  url: string;
-  method: string;
-  headers: Record<string, string>;
-  body?: string;
-  timeoutMs?: number;
-}): Promise<{ ok: boolean; status: number; text: string }> {
-  const parsed = new URL(params.url);
-  const isHttps = parsed.protocol === "https:";
-  const httpModName = isHttps ? "node:https" : "node:http";
-  const dnsModName = "node:dns";
-  const transport = (await import(/* webpackIgnore: true */ httpModName)) as typeof import("node:https");
-  const dns = (await import(/* webpackIgnore: true */ dnsModName)) as typeof import("node:dns");
-
-  const reqHeaders: Record<string, string> = { ...params.headers };
-  if (
-    params.body !== undefined &&
-    !Object.keys(reqHeaders).some((k) => k.toLowerCase() === "content-length")
-  ) {
-    reqHeaders["Content-Length"] = String(Buffer.byteLength(params.body, "utf8"));
-  }
-
-  const pinnedLookup = (
-    hostname: string,
-    options: Parameters<typeof dns.lookup>[1],
-    callback: (
-      err: NodeJS.ErrnoException | null,
-      address: string | Array<{ address: string; family: number }>,
-      family?: number
-    ) => void
-  ) => {
-    const opts = typeof options === "object" && options !== null ? options : {};
-    const wantAll = Boolean((opts as { all?: boolean }).all);
-    dns.lookup(hostname, { ...opts, all: true }, (err, records) => {
-      if (err) {
-        callback(err, wantAll ? [] : "", 4);
-        return;
-      }
-      const list = Array.isArray(records) ? records : [];
-      if (list.length === 0) {
-        callback(
-          new Error(`Blocked target host "${hostname}": DNS resolution returned no addresses.`),
-          wantAll ? [] : "",
-          4
-        );
-        return;
-      }
-      for (const rec of list) {
-        if (isPrivateOrReservedIp(rec.address)) {
-          callback(
-            new Error(
-              `Blocked target host "${hostname}" resolving to private/internal IP: ${rec.address}`
-            ),
-            wantAll ? [] : "",
-            4
-          );
-          return;
-        }
-      }
-      if (wantAll) {
-        callback(null, list);
-      } else {
-        callback(null, list[0].address, list[0].family);
-      }
-    });
-  };
-
-  return new Promise((resolve, reject) => {
-    const req = transport.request(
-      parsed,
-      {
-        method: params.method,
-        headers: reqHeaders,
-        lookup: pinnedLookup as unknown as typeof dns.lookup,
-        signal: AbortSignal.timeout(params.timeoutMs ?? 8000),
-      },
-      (res) => {
-        const chunks: Buffer[] = [];
-        res.on("data", (chunk: Buffer | string) => {
-          chunks.push(typeof chunk === "string" ? Buffer.from(chunk) : chunk);
-        });
-        res.on("end", () => {
-          const status = res.statusCode ?? 0;
-          resolve({
-            ok: status >= 200 && status < 300,
-            status,
-            text: Buffer.concat(chunks).toString("utf8"),
-          });
-        });
-        res.on("error", reject);
-      }
-    );
-    req.on("error", reject);
-    if (params.body !== undefined) {
-      req.write(params.body);
-    }
-    req.end();
-  });
 }
 
 function findTriggerNode(nodes: WorkflowGraphNode[]): WorkflowGraphNode | null {

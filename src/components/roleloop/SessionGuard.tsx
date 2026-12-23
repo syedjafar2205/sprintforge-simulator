@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
+  IDLE_HEARTBEAT_INTERVAL_MS,
   IDLE_TIMEOUT_MS,
+  isPublicUnauthenticatedPath,
   shouldTriggerIdleLogout,
 } from "../../domain/session-idle";
 import { clearAllClientSessionData } from "@/lib/client-logout-cleanup";
@@ -12,25 +14,8 @@ export { IDLE_TIMEOUT_MS, shouldTriggerIdleLogout };
 export const SESSION_AUTH_EVENT = "roleloop:auth-changed";
 export const SESSION_INVALIDATED_EVENT = "roleloop:session-invalidated";
 
-const HEARTBEAT_INTERVAL_MS = 30 * 1000;
+const HEARTBEAT_INTERVAL_MS = IDLE_HEARTBEAT_INTERVAL_MS;
 const LAST_ACTIVE_KEY = "roleloop_last_active";
-
-function isPublicUnauthenticatedPath(pathname: string): boolean {
-  return (
-    pathname === "/" ||
-    pathname === "/about" ||
-    pathname === "/security" ||
-    pathname === "/help" ||
-    pathname === "/press" ||
-    pathname === "/contact" ||
-    pathname === "/pricing" ||
-    pathname === "/reset-password" ||
-    pathname === "/privacy" ||
-    pathname === "/terms" ||
-    pathname.startsWith("/portfolio/") ||
-    pathname.startsWith("/recruiter/")
-  );
-}
 
 function readStoredActiveTs(): number {
   if (typeof window === "undefined") return 0;
@@ -241,7 +226,7 @@ export function SessionGuard() {
         serverAuthenticatedRef.current = authed;
         if (!authed) {
           localStorage.removeItem(LAST_ACTIVE_KEY);
-          if (isPublicUnauthenticatedPath(pathname)) {
+          if (isPublicUnauthenticatedPath(window.location.pathname)) {
             localStorage.removeItem("roleloop_user");
             localStorage.removeItem("roleloop_institute");
           }
@@ -299,7 +284,7 @@ export function SessionGuard() {
       clearInterval(idleCheckTimer);
       clearInterval(refreshTimer);
     };
-  }, [pathname, authVersion]);
+  }, [authVersion]);
 
   return null;
 }

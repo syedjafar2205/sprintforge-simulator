@@ -83,7 +83,7 @@ export function ContactFormClient() {
       {error && (
         <div
           role="alert"
-          className="rounded-[var(--r)] border-2 border-[#b91c1c] bg-[#fef2f2] p-3 text-xs font-bold text-[#991b1b]"
+          className="rounded-[var(--r)] border border-[var(--danger)]/50 bg-rose-500/10 p-3 text-xs font-bold text-[var(--danger)]"
         >
           {error}
         </div>

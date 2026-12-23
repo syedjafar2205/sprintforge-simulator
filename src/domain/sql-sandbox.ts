@@ -1134,11 +1134,29 @@ function applyStatement(
             const rKey = resolveColValue(scoped, joinRightExpr);
             const keysMatch = cellsEqual(lKey, rKey);
             if (keysMatch && (!joinExtraAnd || evalWhere(scoped, joinExtraAnd))) {
+              if (combinedRows.length >= 5000) {
+                return {
+                  ok: false,
+                  error: "JOIN result exceeded 5,000 intermediate rows limit in browser sandbox.",
+                  latency: "0.5 ms",
+                  columns: [],
+                  rows: [],
+                };
+              }
               matchedAny = true;
               combinedRows.push(scoped);
             }
           }
           if (joinType === "LEFT" && !matchedAny) {
+            if (combinedRows.length >= 5000) {
+              return {
+                ok: false,
+                error: "JOIN result exceeded 5,000 intermediate rows limit in browser sandbox.",
+                latency: "0.5 ms",
+                columns: [],
+                rows: [],
+              };
+            }
             const nullRight: SqlRow = { ...scopedLeft };
             for (const k of rightTable.columns) {
               nullRight[`${rightName}.${k}`] = null;

@@ -6263,7 +6263,7 @@ spec:
               ],
               notice: "Always run `helm diff upgrade` (or `helm template`) in PR CI so reviewers see the exact rendered K8s YAML diff!",
               code: `# Safe atomic Helm deploy (auto-rolls back if Pods fail readiness!):
-helm upgrade --install orders-api ./charts/app \
+helm upgrade --install orders-api ./charts/app \\
   -f values-prod.yaml --set image.tag=sha-9f3a2c1 --atomic --wait`,
               activeLines: [2, 3],
               packet: "Atomic Helm Deploy",

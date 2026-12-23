@@ -135,7 +135,7 @@ function hasAny(text: string, keywords: string[]): boolean {
 
 /**
  * Hidden server-side expected criteria per role, parameterized across all
- * projects and sprints 1..100. Never serialized to clients.
+ * projects and sprints 1..125. Never serialized to clients.
  */
 const HIDDEN_ROLE_RULES: Record<RoleId, HiddenExpectedRule[]> = {
   ba: [

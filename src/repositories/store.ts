@@ -377,6 +377,7 @@ function createSeedState(): StoreState {
 const globalForStore = globalThis as unknown as {
   __sprintSimStore?: StoreState;
   __roleloopPgHydrationPromise?: Promise<void>;
+  __roleloopPgHydrated?: boolean;
   __roleloopPendingWrites?: Set<Promise<void>>;
   __roleloopPgWriteRecorderForTests?: ((table: string, id: string) => void) | null;
   __roleloopIntegrityCache?: Map<
@@ -464,7 +465,7 @@ export async function flushPendingPgWrites(): Promise<void> {
 
 function persistState(state: StoreState): void {
   if (IS_TEST) return;
-  if (process.env.DATABASE_URL && pgHydrated) {
+  if (process.env.DATABASE_URL && globalForStore.__roleloopPgHydrated) {
     trackPgWrite(saveStateToPostgres(state));
   }
   if (!shouldWriteLocalDbFile(process.env.DATABASE_URL)) {
@@ -490,10 +491,8 @@ function persistStateIfLocal(state: StoreState): void {
   persistState(state);
 }
 
-let pgHydrated = false;
-
 export async function hydrateStoreFromPostgres(): Promise<void> {
-  if (IS_TEST || pgHydrated || !process.env.DATABASE_URL) return;
+  if (IS_TEST || globalForStore.__roleloopPgHydrated || !process.env.DATABASE_URL) return;
   if (globalForStore.__roleloopPgHydrationPromise) {
     await globalForStore.__roleloopPgHydrationPromise;
     return;
@@ -509,11 +508,11 @@ export async function hydrateStoreFromPostgres(): Promise<void> {
         globalForStore.__sprintSimStore = pruneLegacySeedUsers(res.state);
       }
       invalidateInstitutionIntegrityCache();
-      pgHydrated = true;
+      globalForStore.__roleloopPgHydrated = true;
     } else if (res.status === "empty") {
       const seed = getState();
       await saveStateToPostgres(seed);
-      pgHydrated = true;
+      globalForStore.__roleloopPgHydrated = true;
     }
     // Note: if res.status === "error", leave pgHydrated=false so we NEVER overwrite Postgres with seed on transient failures
   })().finally(() => {
@@ -724,11 +723,11 @@ export async function hydrateSquadChannelFromPostgres(channelKey: string): Promi
 }
 
 export async function ensurePostgresSeededOnce(): Promise<boolean> {
-  if (IS_TEST || !process.env.DATABASE_URL || pgHydrated) return false;
+  if (IS_TEST || !process.env.DATABASE_URL || globalForStore.__roleloopPgHydrated) return false;
   const seeded = await hasAnySeededPostgresState();
   if (seeded) return false;
   await hydrateStoreFromPostgres();
-  return pgHydrated;
+  return Boolean(globalForStore.__roleloopPgHydrated);
 }
 
 export async function hydratePortfolioByUsernameFromPostgres(
@@ -846,7 +845,7 @@ export async function resetAllCustomersToFreshDay1(): Promise<{
 
   if (process.env.DATABASE_URL && !IS_TEST) {
     await truncateAllTablesForFreshReset();
-    pgHydrated = true;
+    globalForStore.__roleloopPgHydrated = true;
     await saveStateToPostgres(fresh);
   }
   persistState(fresh);

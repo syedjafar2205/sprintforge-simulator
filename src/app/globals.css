@@ -165,6 +165,11 @@ button,
   .monaco-editor .inputarea {
     font-size: 16px;
   }
+  .rl-code-pre,
+  .rl-code-textarea {
+    font-size: 16px !important;
+    line-height: 24px !important;
+  }
 }
 
 /* Sleek dark horizontal/vertical scrollbars for mobile & desktop code windows */
@@ -1150,7 +1155,7 @@ html[data-theme=dark] .q-chip[data-hover] { --chip-a: 42%; }
 .pipe-state-active .anim-shield-glint { animation: pipeGlintSweep 1s ease-in-out infinite; }
 @keyframes pipeGlintSweep { 0% { transform: translateX(-14px); opacity: 0; } 50% { opacity: 0.9; } 100% { transform: translateX(14px); opacity: 0; } }
 
-.pipe-state-active .anim-bucket-drop { animation: pipeDropIn 0.8s ease-in infinite; }
+.pipe-state-active .anim-bucket-drop { animation: pipeDropIn 0.8s cubic-bezier(0.23, 1, 0.32, 1) infinite; }
 .pipe-state-active .anim-bucket-fill { animation: pipeFillRise 0.8s ease-in-out infinite alternate; transform-origin: 24px 36px; }
 @keyframes pipeDropIn { 0% { transform: translateY(-6px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(10px); opacity: 0; } }
 @keyframes pipeFillRise { from { transform: scaleY(0.75); } to { transform: scaleY(1.1); } }

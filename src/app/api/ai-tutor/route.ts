@@ -243,6 +243,9 @@ export async function POST(request: Request) {
     preferGroq: true,
     cacheKey,
     userOverride: aiAccess.personalKey ?? undefined,
+    userKeyRing: aiAccess.personalKeyRing,
+    tenantId: aiAccess.tenantId,
+    signal: request.signal,
     allowSharedCloudPool: aiAccess.isPro,
   });
 

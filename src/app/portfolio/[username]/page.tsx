@@ -48,12 +48,14 @@ export default async function PortfolioPage({
   const verifiedSession = rawSessionCookie
     ? verifySessionToken(rawSessionCookie)
     : null;
+  const portfolio = getPortfolioByUsername(username);
   const isVerifiedInstituteOrAdmin =
-    verifiedSession?.type === "institute" ||
-    verifiedSession?.type === "superadmin";
+    verifiedSession?.type === "superadmin" ||
+    (verifiedSession?.type === "institute" &&
+      Boolean(portfolio?.user.institutionId) &&
+      verifiedSession.id === portfolio?.user.institutionId);
   const isInstituteView =
     resolvedSearch.view === "institute" && isVerifiedInstituteOrAdmin;
-  const portfolio = getPortfolioByUsername(username);
   const projectSpec = portfolio
     ? getDetailedProjectSpec(portfolio.currentProjectNumber)
     : null;

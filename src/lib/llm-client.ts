@@ -254,7 +254,7 @@ async function tryGemini(
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(timeoutMs),
+          signal: buildAbortSignal(timeoutMs, opts.signal),
           body: JSON.stringify({
             contents: [
               {
@@ -355,7 +355,7 @@ async function tryOpenAiCompatible(
         Authorization: `Bearer ${provider.apiKey}`,
         ...(provider.extraHeaders ?? {}),
       },
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: buildAbortSignal(timeoutMs, opts.signal),
       body: JSON.stringify(body),
     });
     if (res.status === 429) {

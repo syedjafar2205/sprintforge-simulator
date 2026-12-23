@@ -443,12 +443,12 @@ export function PricingPlansSection({
             </div>
 
             {isTrialExpired ? (
-              <div className="rounded-[var(--r)] border-2 border-[#b91c1c] bg-[#fef2f2] p-3 text-center space-y-1">
-                <p className="text-xs font-extrabold text-[#991b1b] flex items-center justify-center gap-1.5">
+              <div className="rounded-[var(--r)] border border-rose-500/40 bg-rose-500/10 p-3 text-center space-y-1">
+                <p className="text-xs font-extrabold text-rose-700 dark:text-rose-300 flex items-center justify-center gap-1.5">
                   <Lock className="h-3.5 w-3.5" />
                   Free Trial Ended — Only Paid Available
                 </p>
-                <p className="text-[11px] font-medium text-[#7f1d1d]">
+                <p className="text-[11px] font-medium text-rose-800/90 dark:text-rose-200/90">
                   Your 5-day free trial has expired. Purchase RoleLoop Pro right next door to continue.
                 </p>
               </div>
@@ -464,12 +464,12 @@ export function PricingPlansSection({
                 Continue Project 1 Trial ({effectiveStatus?.trialDaysLeft}d left) &rarr;
               </Button>
             ) : isIpExceeded ? (
-              <div className="rounded-[var(--r)] border-2 border-[#b91c1c] bg-[#fef2f2] p-3 text-center space-y-2.5">
-                <p className="text-xs font-extrabold text-[#991b1b] flex items-center justify-center gap-1.5">
+              <div className="rounded-[var(--r)] border border-rose-500/40 bg-rose-500/10 p-3 text-center space-y-2.5">
+                <p className="text-xs font-extrabold text-rose-700 dark:text-rose-300 flex items-center justify-center gap-1.5">
                   <Lock className="h-3.5 w-3.5" />
                   Shared Wi-Fi Limit Reached on This IP
                 </p>
-                <p className="text-[11px] font-medium text-[#7f1d1d]">
+                <p className="text-[11px] font-medium text-rose-800/90 dark:text-rose-200/90">
                   Joining from a college lab or auditorium? Enter your Campus Event / Demo Code to start Day 1 Free, or unlock RoleLoop Pro (₹199/mo).
                 </p>
                 <div className="flex flex-col sm:flex-row gap-2">
@@ -479,7 +479,7 @@ export function PricingPlansSection({
                     onChange={(e) => setCampusEventCode(e.target.value.toUpperCase())}
                     placeholder="Campus Event Code (e.g. VIT-2026)"
                     aria-label="Campus Event Code"
-                    className="flex-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-white px-2.5 py-2 text-xs font-mono font-bold uppercase text-[#111] placeholder:text-[#777]"
+                    className="flex-1 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--field)] px-2.5 py-2 text-xs font-mono font-bold uppercase text-[var(--ink)] placeholder:text-[var(--ink-3)]"
                   />
                   <Button
                     type="button"

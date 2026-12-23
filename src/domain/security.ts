@@ -267,10 +267,10 @@ export function sanitizeText(input: string, maxLength = 4000): string {
 export function isSafeHttpsUrl(url: string): boolean {
   try {
     const parsed = new URL(url.trim());
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    if (parsed.protocol !== "https:") {
       return false;
     }
-    // Reject embedded credentials (user:pass@host) and cloud metadata SSRF targets
+    // Reject embedded credentials (user:pass@host) and cloud metadata / private IP SSRF targets
     if (parsed.username || parsed.password) {
       return false;
     }
@@ -280,13 +280,19 @@ export function isSafeHttpsUrl(url: string): boolean {
       host === "127.0.0.1" ||
       host === "0.0.0.0" ||
       host === "::1" ||
+      host === "::" ||
       host === "169.254.169.254" ||
       host.startsWith("169.254.") ||
       host.startsWith("10.") ||
       host.startsWith("192.168.") ||
+      host.startsWith("127.") ||
+      host.startsWith("0.") ||
       /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+      /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(host) ||
+      /^::ffff:(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[0-1])\.|0\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(host) ||
       host.startsWith("fc") ||
       host.startsWith("fd") ||
+      /^fe[89ab]/.test(host) ||
       host.endsWith(".local") ||
       host.endsWith(".internal")
     ) {

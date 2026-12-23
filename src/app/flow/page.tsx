@@ -744,12 +744,12 @@ export default function SprintDeliveryFlowPage() {
                   <h3 className="headline text-base text-[var(--ink)]">{curPhase.sdlcTitle}</h3>
                   <p className="text-xs text-[var(--ink-2)] leading-relaxed">{curPhase.sdlcDetail}</p>
                   <div className="pt-1 flex items-center gap-1.5 text-[11px] font-mono font-bold text-[var(--ink)]">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-[#12804a] shrink-0" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[var(--success)] shrink-0" />
                     <span>Artifact: {curPhase.sdlcArtifact}</span>
                   </div>
                 </div>
 
-                <div className="rounded-[var(--r)] border-2 border-[var(--accent)] bg-[var(--accent-soft)] p-4 space-y-2">
+                <div className="rounded-[var(--r)] border-2 border-[var(--accent)] bg-[var(--accent)]/10 p-4 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--accent)]">
                       Agentic ADLC · Probabilistic + Governed

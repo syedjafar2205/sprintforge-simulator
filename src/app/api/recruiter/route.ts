@@ -21,7 +21,6 @@ import {
 import type { InterviewRequest } from "../../../domain/types";
 
 export async function GET(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session || (session.type !== "institute" && session.type !== "superadmin")) {
     return NextResponse.json({ error: "Institute authentication required" }, { status: 401 });
@@ -29,6 +28,7 @@ export async function GET(request: Request) {
   if (!(await checkDistributedRateLimit(`recruiter-get:${session.id}`, 90, 60_000))) {
     return NextResponse.json({ error: "Too many requests. Please wait a minute." }, { status: 429 });
   }
+  await hydrateStoreFromPostgres();
   const targetInst =
     session.type === "superadmin"
       ? new URL(request.url).searchParams.get("institutionId") ?? "inst-vit"
@@ -41,7 +41,6 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  await hydrateStoreFromPostgres();
   const session = readVerifiedSessionFromRequest(request);
   if (!session || (session.type !== "institute" && session.type !== "superadmin")) {
     return NextResponse.json({ error: "Institute authentication required" }, { status: 401 });
@@ -49,6 +48,7 @@ export async function PATCH(request: Request) {
   if (!(await checkDistributedRateLimit(`recruiter-patch:${session.id}`, 45, 60_000))) {
     return NextResponse.json({ error: "Too many updates. Please wait a minute." }, { status: 429 });
   }
+  await hydrateStoreFromPostgres();
   try {
     const parsedReq = await parseBoundedJson<{
       requestId?: string;
@@ -88,7 +88,6 @@ export async function PATCH(request: Request) {
 }
 
 export async function POST(request: Request) {
-  await hydrateStoreFromPostgres();
   const ip = extractClientIpAddress(request) ?? "recruiter";
   if (!(await checkDistributedRateLimit(`recruiter:${ip}`, 20, 60_000))) {
     return NextResponse.json(
@@ -96,6 +95,7 @@ export async function POST(request: Request) {
       { status: 429, headers: { "Cache-Control": "no-store" } }
     );
   }
+  await hydrateStoreFromPostgres();
 
   try {
     const parsedReq = await parseBoundedJson<{
@@ -129,13 +129,28 @@ export async function POST(request: Request) {
       );
     }
 
+    const cleanCode = sanitizeText(body.institutionCode, 32);
+    const cleanUsername = sanitizeText(body.studentUsername, 60);
+    if (
+      !(await checkDistributedRateLimit(
+        `recruiter-target:${cleanCode.toLowerCase()}:${cleanUsername.toLowerCase()}`,
+        3,
+        60 * 60_000
+      ))
+    ) {
+      return NextResponse.json(
+        { error: "Too many interview requests for this student recently. Please try again later." },
+        { status: 429, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
     const result = createInterviewRequest({
-      institutionCode: sanitizeText(body.institutionCode, 32),
-      studentUsername: sanitizeText(body.studentUsername, 60),
+      institutionCode: cleanCode,
+      studentUsername: cleanUsername,
       recruiterName,
       recruiterEmail,
       companyName,
-      message: message || `Interested in interviewing @${sanitizeText(body.studentUsername, 60)} for an engineering role.`,
+      message: message || `Interested in interviewing @${cleanUsername} for an engineering role.`,
     });
     await flushPendingPgWrites();
 

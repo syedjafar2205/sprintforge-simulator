@@ -2036,16 +2036,16 @@ export function CodingArena({
               <Card
                 className={`p-3.5 sm:p-4 space-y-3 border-2 ${
                   resultState.passed
-                    ? "border-[#12804a] bg-[#12804a]/5"
-                    : "border-[#d4291b] bg-[#d4291b]/5"
+                    ? "border-[var(--success)] bg-[var(--success)]/10"
+                    : "border-[var(--danger)] bg-[var(--danger)]/10"
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1.5 text-xs sm:text-sm font-extrabold">
                     {resultState.passed ? (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[#12804a]" />
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--success)]" />
                     ) : (
-                      <XCircle className="h-4 w-4 shrink-0 text-[#d4291b]" />
+                      <XCircle className="h-4 w-4 shrink-0 text-[var(--danger)]" />
                     )}
                     <span>{resultState.summary}</span>
                   </div>

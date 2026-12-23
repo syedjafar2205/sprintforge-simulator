@@ -91,7 +91,7 @@ export default function PublicMockTestsPage() {
                   <summary className="font-extrabold text-[var(--ink)] cursor-pointer">
                     Reveal Answer &amp; Explanation
                   </summary>
-                  <p className="mt-2 font-bold text-[#15803d]">
+                  <p className="mt-2 font-bold text-[var(--success)]">
                     Correct Option: {String.fromCharCode(65 + q.answerIndex)} ({q.options[q.answerIndex]})
                   </p>
                   <p className="mt-1 text-[var(--ink-2)] leading-relaxed">{q.explanation}</p>

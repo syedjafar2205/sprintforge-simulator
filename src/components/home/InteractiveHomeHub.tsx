@@ -4,17 +4,21 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
-  CheckCircle2,
+  Check,
   ChevronDown,
   Clock,
   Loader2,
   Lock,
+  Route,
   X,
 } from "lucide-react";
 import { AppIconTile, type AppIconName } from "../roleloop/AppIconTile";
 import { getUserPlanStatus } from "../../domain/plans";
 import type { User } from "../../domain/types";
-import { TOTAL_VISUAL_LESSONS } from "../../domain/visual-syllabus/catalog";
+import {
+  TOTAL_VISUAL_LESSONS,
+  VISUAL_TRACK_CATALOG,
+} from "../../domain/visual-syllabus/catalog";
 import {
   formatRelativeResumeTime,
   hasRealLearningProgress,
@@ -27,9 +31,7 @@ import {
 import { useScreenTransition } from "../roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../roleloop/SessionGuard";
 import {
-  buildYearPhases,
   formatStudyYearLabel,
-  getActiveDailyFocus,
   getRoadmapTrack,
   inferStudyProfile,
   readLocalStudyProfile,
@@ -116,10 +118,9 @@ export function InteractiveHomeHub() {
   const [category, setCategory] = useState<HubCategory>("all");
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [recentItems, setRecentItems] = useState<RecentLearningItem[]>([]);
-  const [planOpen, setPlanOpen] = useState(false);
   const [roadmapOpen, setRoadmapOpen] = useState(false);
   const [studyProfile, setStudyProfile] = useState<StudyProfile | null>(null);
-  const [todayCounts, setTodayCounts] = useState({ learn: false, code: false, quiz: false });
+  const [masteredCount, setMasteredCount] = useState(0);
 
   useEffect(() => {
     const loadUser = () => {
@@ -128,6 +129,19 @@ export function InteractiveHomeHub() {
         const parsedUser = raw ? (JSON.parse(raw) as User) : null;
         setUser(parsedUser);
         if (parsedUser?.id) {
+          let localMastered = 0;
+          try {
+            const rawDone = window.localStorage.getItem(`roleloop_learn_done_${parsedUser.id}`);
+            if (rawDone) {
+              const parsedDone = JSON.parse(rawDone) as unknown;
+              if (Array.isArray(parsedDone)) {
+                localMastered = parsedDone.filter((x) => typeof x === "string").length;
+              }
+            }
+          } catch {
+            // ignore storage errors
+          }
+          setMasteredCount(localMastered);
           const lp = readLocalStudyProfile(parsedUser.id);
           if (lp?.studyProgram || lp?.studyYear || lp?.roadmapTrackId) {
             setStudyProfile(
@@ -141,9 +155,12 @@ export function InteractiveHomeHub() {
           } else {
             setStudyProfile(inferStudyProfile({ graduationYear: parsedUser.graduationYear }));
           }
+        } else {
+          setMasteredCount(0);
         }
       } catch {
         setUser(null);
+        setMasteredCount(0);
       }
       setRecentItems(readRecentLearning().filter(hasRealLearningProgress));
     };
@@ -161,9 +178,7 @@ export function InteractiveHomeHub() {
             data: {
               workspace?: {
                 recentLearning?: unknown[];
-                interviewBankAttempts?: Record<string, { updatedAt?: string }>;
-                qualifierAttempts?: Record<string, { completedAt?: string }>;
-                oaResults?: Array<{ passedAt?: string }>;
+                masteredTopicIds?: string[];
                 studyProgram?: string;
                 studyYear?: number;
                 roadmapTrackId?: string;
@@ -195,29 +210,9 @@ export function InteractiveHomeHub() {
               const merged = mergeAndStoreServerRecentLearning(ws.recentLearning);
               setRecentItems(merged.filter(hasRealLearningProgress));
             }
-            const todayKey = new Date().toISOString().slice(0, 10);
-            const isToday = (val?: string | number) => {
-              if (!val) return false;
-              const d = typeof val === "number" ? new Date(val) : new Date(val);
-              return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === todayKey;
-            };
-            const learnDone = Array.isArray(ws?.recentLearning)
-              ? ws.recentLearning.some((r) => {
-                  const item = r as { kind?: string; updatedAt?: number; quizAttempted?: boolean };
-                  return (
-                    (item.kind === "visual_track" || item.kind === "ai_academy") &&
-                    item.quizAttempted &&
-                    isToday(item.updatedAt)
-                  );
-                })
-              : false;
-            const codeDone =
-              Object.values(ws?.interviewBankAttempts ?? {}).some((a) => isToday(a?.updatedAt)) ||
-              (ws?.oaResults ?? []).some((r) => isToday(r?.passedAt));
-            const quizDone = Object.values(ws?.qualifierAttempts ?? {}).some((a) =>
-              isToday(a?.completedAt)
-            );
-            setTodayCounts({ learn: learnDone, code: codeDone, quiz: quizDone });
+            if (Array.isArray(ws?.masteredTopicIds)) {
+              setMasteredCount(ws.masteredTopicIds.length);
+            }
           }
         )
         .catch(() => {
@@ -432,6 +427,55 @@ export function InteractiveHomeHub() {
   const secondaryRecent = recentItems.slice(1, 3);
   const firstName = (user?.name || "").trim().split(/\s+/)[0] || "";
 
+  const activeProfile = useMemo(
+    () => studyProfile ?? inferStudyProfile({ graduationYear: user?.graduationYear }),
+    [studyProfile, user?.graduationYear]
+  );
+  const roadmapSpec = useMemo(
+    () => getRoadmapTrack(activeProfile.roadmapTrackId),
+    [activeProfile.roadmapTrackId]
+  );
+  const roadmapProgress = useMemo(() => {
+    const byId = new Map(VISUAL_TRACK_CATALOG.map((m) => [m.id, m]));
+    const recentByTrack = new Map<string, RecentLearningItem>();
+    for (const item of recentItems) {
+      if (item.id.startsWith("track:")) {
+        recentByTrack.set(item.id.slice("track:".length), item);
+      }
+    }
+    const tracks = roadmapSpec.trackOrder
+      .map((tid, idx) => {
+        const meta = byId.get(tid);
+        if (!meta) return null;
+        const recent = recentByTrack.get(tid);
+        const fraction = recent ? /^(\d+)\s*\/\s*(\d+)/.exec(recent.progressLabel.trim()) : null;
+        const done = fraction ? Math.min(meta.lessonCount, Math.max(0, Number(fraction[1]))) : 0;
+        const total = meta.lessonCount;
+        const percent = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
+        return {
+          id: tid,
+          step: idx + 1,
+          shortLabel: meta.pillLabel.replace(/\s*\(\d+\)\s*$/, ""),
+          done,
+          total,
+          percent,
+          completed: total > 0 && done >= total,
+          href: `/learn?track=${encodeURIComponent(tid)}`,
+        };
+      })
+      .filter((t): t is NonNullable<typeof t> => t !== null);
+
+    const doneLessons = tracks.reduce((sum, t) => sum + t.done, 0);
+    const totalLessons = tracks.reduce((sum, t) => sum + t.total, 0);
+    const doneTracks = tracks.filter((t) => t.completed).length;
+    const percent =
+      totalLessons > 0 ? Math.min(100, Math.round((doneLessons / totalLessons) * 100)) : 0;
+    const nextTrack = tracks.find((t) => !t.completed) ?? tracks[0] ?? null;
+
+    return { tracks, doneLessons, totalLessons, doneTracks, percent, nextTrack };
+  }, [roadmapSpec.trackOrder, recentItems]);
+  const firstRoadmapTrack = roadmapProgress.tracks[0] ?? null;
+
   function handleNavigate(id: string) {
     setPendingId(id);
     triggerScreenLoad();
@@ -474,12 +518,14 @@ export function InteractiveHomeHub() {
               )}
             </div>
             <h2 className="text-lg sm:text-[22px] font-extrabold tracking-[-0.02em] text-[var(--ink)] truncate">
-              {upNext ? upNext.title : "Start Visual SQL Track"}
+              {upNext
+                ? upNext.title
+                : `Start ${firstRoadmapTrack?.shortLabel ?? "Visual SQL"} Track`}
             </h2>
             <p className="text-sm text-[var(--ink-2)] leading-snug line-clamp-2 sm:line-clamp-none sm:truncate">
               {upNext
                 ? `${upNext.progressLabel}${/^quiz\s+tried/i.test(upNext.progressLabel) ? "" : " completed"} · pick up right where you paused.`
-                : "57 free interactive lessons — try or complete your first quiz to track progress here."}
+                : `${firstRoadmapTrack?.total ?? 57} free interactive lessons on your ${roadmapSpec.label} roadmap — try your first quiz to track progress.`}
             </p>
             {upNext && (
               <div className="pt-1.5 flex items-center gap-3 max-w-sm">
@@ -498,7 +544,7 @@ export function InteractiveHomeHub() {
         </div>
 
         <Link
-          href={upNext ? upNext.href : "/learn?track=sql"}
+          href={upNext ? upNext.href : (firstRoadmapTrack?.href ?? "/learn?track=sql")}
           onClick={() => handleNavigate("up-next")}
           className="btn btn-primary press shrink-0 !h-11 !px-5 !rounded-xl text-sm font-bold no-underline self-start sm:self-center shadow-[0_6px_16px_-6px_rgba(79,70,229,0.55)] active:scale-[0.97] transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
         >
@@ -510,150 +556,159 @@ export function InteractiveHomeHub() {
         </Link>
       </section>
 
-      {/* 1b. Slim Collapsible Daily Plan Strip + Year Roadmap (0 extra clutter until clicked) */}
-      {(() => {
-        const activeProfile = studyProfile ?? inferStudyProfile({ graduationYear: user?.graduationYear });
-        const focus = getActiveDailyFocus(activeProfile);
-        const trackSpec = getRoadmapTrack(activeProfile.roadmapTrackId);
-        const phases = buildYearPhases(activeProfile);
-        const steps = [
-          {
-            id: "learn",
-            label: focus.learn,
-            href: focus.learnHref,
-            done: todayCounts.learn,
-          },
-          {
-            id: "code",
-            label: focus.code,
-            href: focus.codeHref,
-            done: todayCounts.code,
-          },
-          {
-            id: "quiz",
-            label: focus.check,
-            href: focus.checkHref,
-            done: todayCounts.quiz,
-          },
-        ];
-        const doneCount = steps.filter((s) => s.done).length;
-        const nextStep = steps.find((s) => !s.done) ?? steps[0];
-        return (
-          <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-[0_1px_4px_-2px_rgba(22,24,46,0.06)]">
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
-              <button
-                type="button"
-                onClick={() => setPlanOpen((o) => !o)}
-                aria-expanded={planOpen}
-                className="flex min-w-0 flex-1 items-center gap-2.5 text-left text-xs font-bold text-[var(--ink)] cursor-pointer"
-              >
-                <span className="shrink-0 rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10.5px] font-bold text-[var(--accent)] tabular-nums">
-                  Today {doneCount}/3
+      {/* 1b. Roadmap Progress Strip (replaces Daily 0/3 strip — shows real selected roadmap progress + Continue) */}
+      <section
+        aria-label="Active roadmap progress"
+        className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-[0_1px_4px_-2px_rgba(22,24,46,0.06)] overflow-hidden min-w-0"
+      >
+        <div className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-3.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => setRoadmapOpen((r) => !r)}
+            aria-expanded={roadmapOpen}
+            className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+          >
+            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[var(--accent)]/25 bg-[var(--accent)]/10 text-[var(--accent)]">
+              <Route className="h-4 w-4" />
+            </span>
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-[13.5px] sm:text-sm font-extrabold tracking-[-0.01em] text-[var(--ink)] truncate">
+                  {roadmapSpec.label}
                 </span>
-                <span className="truncate text-[var(--ink-2)] font-semibold">
-                  {doneCount === 3
-                    ? "Daily goal complete — great momentum."
-                    : `Next: ${nextStep.label}`}
+                <span className="hidden min-[520px]:inline-flex shrink-0 items-center rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--ink-2)] whitespace-nowrap">
+                  {formatStudyYearLabel(activeProfile.studyProgram, activeProfile.studyYear)}
                 </span>
                 <ChevronDown
-                  className={`h-4 w-4 shrink-0 text-[var(--ink-3)] transition-transform duration-150 ${
-                    planOpen ? "rotate-180" : ""
+                  className={`h-4 w-4 shrink-0 text-[var(--ink-3)] transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                    roadmapOpen ? "rotate-180" : ""
                   }`}
                 />
-              </button>
-              <Link
-                href="/profile"
-                className="shrink-0 rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ink-2)] hover:border-[var(--accent)]/45 hover:text-[var(--accent)] no-underline transition-colors"
-              >
-                {formatStudyYearLabel(activeProfile.studyProgram, activeProfile.studyYear)} · {trackSpec.label}
-              </Link>
+              </div>
+              <p className="text-[11.5px] text-[var(--ink-3)] truncate tabular-nums">
+                <span className="font-mono font-bold text-[var(--ink-2)]">
+                  {roadmapProgress.doneTracks}/{roadmapProgress.tracks.length} tracks
+                  <span className="md:hidden"> · {roadmapProgress.percent}%</span>
+                </span>
+                {roadmapProgress.nextTrack
+                  ? ` · Next: ${roadmapProgress.nextTrack.step}. ${roadmapProgress.nextTrack.shortLabel}`
+                  : ""}
+                {roadmapProgress.doneLessons === 0 && masteredCount > 0
+                  ? ` · ${masteredCount} mastered`
+                  : ""}
+              </p>
             </div>
-            {planOpen && (
-              <div className="border-t border-[var(--line-soft)] divide-y divide-[var(--line-soft)]">
-                {steps.map((s) => (
+          </button>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <div
+              className="hidden md:flex items-center gap-2 w-32"
+              role="progressbar"
+              aria-valuenow={roadmapProgress.percent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`${roadmapSpec.label} progress`}
+            >
+              <div className="h-2 flex-1 rounded-full bg-[var(--paper-2)] overflow-hidden">
+                <div
+                  className="h-full w-full origin-left rounded-full bg-[var(--accent)] transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
+                  style={{ transform: `scaleX(${roadmapProgress.percent / 100})` }}
+                />
+              </div>
+              <span className="font-mono text-[11px] font-extrabold text-[var(--ink-2)] tabular-nums w-8 text-right">
+                {roadmapProgress.percent}%
+              </span>
+            </div>
+
+            <Link
+              href={roadmapProgress.nextTrack?.href ?? "/learn"}
+              onClick={() => handleNavigate("roadmap-continue")}
+              className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-3 sm:px-3.5 text-xs font-bold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white active:scale-[0.97] transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] no-underline whitespace-nowrap shrink-0"
+            >
+              {pendingId === "roadmap-continue" ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : null}
+              <span>Continue</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+        </div>
+
+        {/* Full-width compact bar on phones & small tablets */}
+        <div className="md:hidden px-4 pb-3 -mt-0.5">
+          <div
+            className="h-1.5 w-full rounded-full bg-[var(--paper-2)] overflow-hidden"
+            role="progressbar"
+            aria-valuenow={roadmapProgress.percent}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={`${roadmapSpec.label} progress`}
+          >
+            <div
+              className="h-full w-full origin-left rounded-full bg-[var(--accent)] transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)]"
+              style={{ transform: `scaleX(${roadmapProgress.percent / 100})` }}
+            />
+          </div>
+        </div>
+
+        {roadmapOpen && (
+          <div className="border-t border-[var(--line-soft)] bg-[var(--paper-2)]/35 px-4 py-3.5 sm:px-5 space-y-3">
+            <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-2">
+              {roadmapProgress.tracks.map((tr) => {
+                const isNext = roadmapProgress.nextTrack?.id === tr.id && !tr.completed;
+                return (
                   <Link
-                    key={s.id}
-                    href={s.href}
-                    className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-2)]/70 no-underline transition-colors"
+                    key={tr.id}
+                    href={tr.href}
+                    onClick={() => handleNavigate(`roadmap-track-${tr.id}`)}
+                    className={`flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 min-h-[44px] text-xs no-underline active:scale-[0.98] transition-[border-color,background-color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] min-w-0 ${
+                      tr.completed
+                        ? "border-[var(--success)]/35 bg-[var(--success)]/8 text-[var(--ink)]"
+                        : isNext
+                          ? "border-[var(--accent)]/45 bg-[var(--surface)] text-[var(--ink)]"
+                          : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--accent)]/40 hover:text-[var(--ink)]"
+                    }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
-                      <CheckCircle2
-                        className={`h-4 w-4 shrink-0 ${
-                          s.done ? "text-[var(--success)]" : "text-[var(--ink-3)]/50"
+                      <span
+                        className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10px] font-bold ${
+                          tr.completed
+                            ? "bg-[var(--success)] text-white"
+                            : isNext
+                              ? "bg-[var(--accent)]/15 text-[var(--accent)]"
+                              : "bg-[var(--paper-2)] text-[var(--ink-3)]"
                         }`}
-                      />
-                      <span className={s.done ? "line-through text-[var(--ink-3)]" : ""}>
-                        {s.label}
+                      >
+                        {tr.completed ? <Check className="h-3 w-3" /> : tr.step}
                       </span>
+                      <span className="font-bold truncate">{tr.shortLabel}</span>
                     </span>
-                    <span className="shrink-0 font-mono text-[10.5px] font-bold text-[var(--accent)]">
-                      {s.done ? "Done" : "Open →"}
+                    <span className="font-mono text-[10.5px] font-bold tabular-nums text-[var(--ink-3)] shrink-0">
+                      {tr.done}/{tr.total}
                     </span>
                   </Link>
-                ))}
-                <div className="px-4 py-2 bg-[var(--paper-2)]/40">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setRoadmapOpen((r) => !r)}
-                      aria-expanded={roadmapOpen}
-                      className="text-[11px] font-bold text-[var(--accent)] hover:underline cursor-pointer"
-                    >
-                      {roadmapOpen ? "Hide year roadmap" : `View ${trackSpec.label} roadmap →`}
-                    </button>
-                    <Link
-                      href="/profile"
-                      className="text-[11px] font-semibold text-[var(--ink-3)] hover:text-[var(--ink)] no-underline"
-                    >
-                      Change year / goal
-                    </Link>
-                  </div>
-                  {roadmapOpen && (
-                    <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      {phases.map((ph) => {
-                        const isCurrent = ph.year === activeProfile.studyYear;
-                        return (
-                          <div
-                            key={ph.year}
-                            className={`rounded-xl border p-3 text-xs space-y-1.5 ${
-                              isCurrent
-                                ? "border-[var(--accent)]/45 bg-[var(--surface)]"
-                                : "border-[var(--line-soft)] bg-[var(--paper)] opacity-75"
-                            }`}
-                          >
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-extrabold text-[var(--ink)]">{ph.title}</span>
-                              {isCurrent && (
-                                <span className="rounded-full bg-[var(--accent)]/12 px-2 py-0.5 font-mono text-[9.5px] font-bold text-[var(--accent)]">
-                                  Now
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-[11px] text-[var(--ink-3)]">{ph.subtitle}</p>
-                            {isCurrent && (
-                              <div className="flex flex-wrap gap-1.5 pt-1">
-                                {ph.steps.map((st) => (
-                                  <Link
-                                    key={st.id}
-                                    href={st.href}
-                                    className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-1 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--accent)]/50 no-underline"
-                                  >
-                                    {st.label} →
-                                  </Link>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-[11.5px]">
+              <Link
+                href="/workspace?tab=roadmap"
+                onClick={() => handleNavigate("roadmap-projects")}
+                className="font-bold text-[var(--accent)] hover:underline no-underline"
+              >
+                View roadmap projects →
+              </Link>
+              <Link
+                href="/profile"
+                onClick={() => handleNavigate("roadmap-change")}
+                className="font-semibold text-[var(--ink-3)] hover:text-[var(--ink)] no-underline"
+              >
+                Change roadmap / year
+              </Link>
+            </div>
           </div>
-        );
-      })()}
+        )}
+      </section>
 
       {/* 2. Completed Recent Activity rows (only shown when student completed >= 2 tracks/projects) */}
       {secondaryRecent.length > 0 && (

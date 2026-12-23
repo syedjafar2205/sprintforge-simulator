@@ -520,44 +520,31 @@ export function InteractiveHomeHub() {
     <div className="mx-auto w-full max-w-[1160px] space-y-6 pb-8 min-w-0">
       <h1 className="sr-only">RoleLoop Home Shortcuts</h1>
 
-      {/* 1. Elevated Hero Card ("Continue Where You Left Off" or "Start Your First Lesson") */}
-      <section
-        aria-label="Continue where you left off"
-        className="relative overflow-hidden rounded-2xl border border-[#4F46E5]/20 dark:border-[#6366F1]/30 bg-gradient-to-br from-[#EEF2FF] via-[var(--surface)] to-[#F5F3FF] dark:from-[#1B1D3B] dark:via-[#15172F] dark:to-[#201A3B] p-5 sm:p-6 shadow-[0_8px_28px_-14px_rgba(79,70,229,0.28)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 min-w-0"
-      >
-        <div className="flex items-center gap-4 min-w-0 flex-1">
-          <div className="hidden min-[440px]:flex shrink-0 items-center justify-center rounded-2xl bg-[var(--surface)]/80 border border-[var(--line-soft)] p-1.5 shadow-sm">
-            <AppIconTile
-              name={upNext ? resolveRecentIcon(upNext.kind) : "visual_hub"}
-              size={52}
-            />
-          </div>
-          <div className="space-y-1.5 min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center rounded-full bg-[#4F46E5]/12 dark:bg-[#818CF8]/20 border border-[#4F46E5]/20 px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#4338CA] dark:text-[#C7D2FE]">
-                {upNext
-                  ? "Continue learning"
-                  : firstName
-                    ? `Welcome, ${firstName}`
-                    : "Start here"}
-              </span>
-              {upNext && (
+      {/* 1. Unified Hero + Roadmap Progress Card (zero duplicate Start/Continue cards) */}
+      {upNext ? (
+        <section
+          aria-label="Continue where you left off"
+          className="relative overflow-hidden rounded-2xl border border-[#4F46E5]/20 dark:border-[#6366F1]/30 bg-gradient-to-br from-[#EEF2FF] via-[var(--surface)] to-[#F5F3FF] dark:from-[#1B1D3B] dark:via-[#15172F] dark:to-[#201A3B] p-5 sm:p-6 shadow-[0_8px_28px_-14px_rgba(79,70,229,0.28)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 min-w-0"
+        >
+          <div className="flex items-center gap-4 min-w-0 flex-1">
+            <div className="hidden min-[440px]:flex shrink-0 items-center justify-center rounded-2xl bg-[var(--surface)]/80 border border-[var(--line-soft)] p-1.5 shadow-sm">
+              <AppIconTile name={resolveRecentIcon(upNext.kind)} size={52} />
+            </div>
+            <div className="space-y-1.5 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center rounded-full bg-[#4F46E5]/12 dark:bg-[#818CF8]/20 border border-[#4F46E5]/20 px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#4338CA] dark:text-[#C7D2FE]">
+                  Continue learning
+                </span>
                 <span className="font-mono text-[11px] font-semibold text-[var(--ink-3)] tabular-nums">
                   {formatRelativeResumeTime(upNext.updatedAt)}
                 </span>
-              )}
-            </div>
-            <h2 className="text-lg sm:text-[22px] font-extrabold tracking-[-0.02em] text-[var(--ink)] truncate">
-              {upNext
-                ? upNext.title
-                : `Start ${firstRoadmapTrack?.shortLabel ?? "Visual SQL"} Track`}
-            </h2>
-            <p className="text-sm text-[var(--ink-2)] leading-snug line-clamp-2 sm:line-clamp-none sm:truncate">
-              {upNext
-                ? `${upNext.progressLabel}${/^quiz\s+tried/i.test(upNext.progressLabel) ? "" : " completed"} · pick up right where you paused.`
-                : `${firstRoadmapTrack?.total ?? 57} free interactive lessons on your ${roadmapSpec.label} roadmap — try your first quiz to track progress.`}
-            </p>
-            {upNext && (
+              </div>
+              <h2 className="text-lg sm:text-[22px] font-extrabold tracking-[-0.02em] text-[var(--ink)] truncate">
+                {upNext.title}
+              </h2>
+              <p className="text-sm text-[var(--ink-2)] leading-snug line-clamp-2 sm:line-clamp-none sm:truncate">
+                {`${upNext.progressLabel}${/^quiz\s+tried/i.test(upNext.progressLabel) ? "" : " completed"} · pick up right where you paused.`}
+              </p>
               <div className="pt-1.5 flex items-center gap-3 max-w-sm">
                 <div className="h-2 flex-1 rounded-full bg-[#4F46E5]/12 dark:bg-white/10 overflow-hidden">
                   <div
@@ -569,64 +556,90 @@ export function InteractiveHomeHub() {
                   {upNext.percent}%
                 </span>
               </div>
-            )}
+            </div>
           </div>
-        </div>
 
-        <Link
-          href={upNext ? upNext.href : (firstRoadmapTrack?.href ?? "/learn?track=sql")}
-          onClick={() => handleNavigate("up-next")}
-          className="btn btn-primary press shrink-0 !h-11 !px-5 !rounded-xl text-sm font-bold no-underline self-start sm:self-center shadow-[0_6px_16px_-6px_rgba(79,70,229,0.55)] active:scale-[0.97] transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
-        >
-          {pendingId === "up-next" ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : null}
-          <span>{upNext ? "Continue" : "Start learning"}</span>
-          <ArrowRight className="h-4 w-4" />
-        </Link>
-      </section>
+          <Link
+            href={upNext.href}
+            onClick={() => handleNavigate("up-next")}
+            className="btn btn-primary press shrink-0 !h-11 !px-5 !rounded-xl text-sm font-bold no-underline self-start sm:self-center shadow-[0_6px_16px_-6px_rgba(79,70,229,0.55)] active:scale-[0.97] transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]"
+          >
+            {pendingId === "up-next" ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : null}
+            <span>Continue</span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </section>
+      ) : null}
 
-      {/* 1b. Roadmap Progress Strip (replaces Daily 0/3 strip — Set on first visit, Track & Change in place) */}
+      {/* 1b. Active Roadmap Card (Unified hero when starting fresh; slim strip when returning) */}
       <section
         aria-label="Active roadmap progress"
-        className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-[0_1px_4px_-2px_rgba(22,24,46,0.06)] overflow-hidden min-w-0"
+        className={`rounded-2xl overflow-hidden min-w-0 ${
+          !upNext
+            ? "border border-[#4F46E5]/20 dark:border-[#6366F1]/30 bg-gradient-to-br from-[#EEF2FF] via-[var(--surface)] to-[#F5F3FF] dark:from-[#1B1D3B] dark:via-[#15172F] dark:to-[#201A3B] shadow-[0_8px_28px_-14px_rgba(79,70,229,0.28)]"
+            : "border border-[var(--line-mid)] bg-[var(--surface)] shadow-[0_1px_4px_-2px_rgba(22,24,46,0.06)]"
+        }`}
       >
         {profileChecked && !hasSavedRoadmap ? (
-          <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-4 py-3 sm:px-5 sm:py-3.5 min-w-0">
-            <div className="flex items-center gap-3 min-w-0 flex-1">
-              <AppIconTile name="roadmap" size={38} />
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-[13.5px] sm:text-sm font-extrabold tracking-[-0.01em] text-[var(--ink)] truncate">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 sm:p-6 min-w-0">
+            <div className="flex items-center gap-3.5 min-w-0 flex-1">
+              <AppIconTile name="roadmap" size={48} />
+              <div className="min-w-0 space-y-1">
+                <span className="inline-flex items-center rounded-full bg-[#4F46E5]/12 dark:bg-[#818CF8]/20 border border-[#4F46E5]/20 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#4338CA] dark:text-[#C7D2FE]">
+                  {firstName ? `Welcome, ${firstName}` : "Start here"}
+                </span>
+                <h2 className="text-lg sm:text-xl font-extrabold tracking-[-0.02em] text-[var(--ink)] truncate">
                   Choose your roadmap
-                </p>
-                <p className="text-[11.5px] text-[var(--ink-3)] truncate">
-                  Aligns lessons, playground &amp; projects to your year and goal.
+                </h2>
+                <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-snug">
+                  Aligns lessons, playground, projects &amp; team roles to your year and goal.
                 </p>
               </div>
             </div>
             <button
               type="button"
               onClick={() => setRoadmapPickerOpen(true)}
-              className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-bold text-white hover:opacity-92 active:scale-[0.97] transition-[opacity,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] cursor-pointer whitespace-nowrap shrink-0"
+              className="btn btn-primary press inline-flex min-h-[44px] sm:!h-11 items-center justify-center gap-1.5 rounded-xl px-5 text-sm font-bold cursor-pointer whitespace-nowrap shrink-0 self-start sm:self-center shadow-[0_6px_16px_-6px_rgba(79,70,229,0.55)]"
             >
               <span>Set Roadmap</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              <ArrowRight className="h-4 w-4" />
             </button>
           </div>
         ) : (
         <>
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 sm:gap-3 px-3.5 py-3 sm:px-5 sm:py-3.5 min-w-0">
-          <div className="flex items-center justify-between gap-2 min-w-0 flex-1">
+        <div
+          className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 min-w-0 ${
+            !upNext ? "p-5 sm:p-6" : "px-3.5 py-3 sm:px-5 sm:py-3.5"
+          }`}
+        >
+          <div className="flex items-start sm:items-center justify-between gap-2.5 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setRoadmapOpen((r) => !r)}
               aria-expanded={roadmapOpen}
-              className="flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              className="flex min-w-0 flex-1 items-center gap-3 sm:gap-3.5 text-left cursor-pointer rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             >
-              <AppIconTile name="roadmap" size={38} />
+              {!upNext ? (
+                <div className="hidden min-[440px]:flex shrink-0 items-center justify-center rounded-2xl bg-[var(--surface)]/80 border border-[var(--line-soft)] p-1.5 shadow-sm">
+                  <AppIconTile name="roadmap" size={48} />
+                </div>
+              ) : (
+                <AppIconTile name="roadmap" size={38} />
+              )}
               <div className="min-w-0 flex-1 space-y-0.5">
+                {!upNext && (
+                  <span className="inline-flex items-center rounded-full bg-[#4F46E5]/12 dark:bg-[#818CF8]/20 border border-[#4F46E5]/20 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#4338CA] dark:text-[#C7D2FE] mb-0.5">
+                    {firstName ? `Welcome, ${firstName}` : "Your roadmap"}
+                  </span>
+                )}
                 <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-[13.5px] sm:text-sm font-extrabold tracking-[-0.01em] text-[var(--ink)] truncate">
+                  <span
+                    className={`font-extrabold tracking-[-0.02em] text-[var(--ink)] truncate ${
+                      !upNext ? "text-lg sm:text-[21px]" : "text-[13.5px] sm:text-sm"
+                    }`}
+                  >
                     {roadmapSpec.label}
                   </span>
                   <span className="hidden min-[520px]:inline-flex shrink-0 items-center rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--ink-2)] whitespace-nowrap">
@@ -638,13 +651,17 @@ export function InteractiveHomeHub() {
                     }`}
                   />
                 </div>
-                <p className="text-[11.5px] text-[var(--ink-3)] truncate tabular-nums">
-                  <span className="font-mono font-bold text-[var(--ink-2)]">
+                <p
+                  className={`text-[var(--ink-2)] truncate tabular-nums ${
+                    !upNext ? "text-xs sm:text-[13px]" : "text-[11.5px] text-[var(--ink-3)]"
+                  }`}
+                >
+                  <span className="font-mono font-bold text-[var(--ink)]">
                     {roadmapProgress.doneTracks}/{roadmapProgress.tracks.length} tracks
                     <span className="md:hidden"> · {roadmapProgress.percent}%</span>
                   </span>
                   {roadmapProgress.nextTrack
-                    ? ` · Next: ${roadmapProgress.nextTrack.step}. ${roadmapProgress.nextTrack.shortLabel}`
+                    ? ` · Next: ${roadmapProgress.nextTrack.step}. ${roadmapProgress.nextTrack.shortLabel} (${roadmapProgress.nextTrack.total} lessons)`
                     : ""}
                   {roadmapProgress.doneLessons === 0 && masteredCount > 0
                     ? ` · ${masteredCount} mastered`
@@ -658,7 +675,7 @@ export function InteractiveHomeHub() {
               onClick={() => setRoadmapPickerOpen(true)}
               aria-label="Change roadmap"
               title="Change roadmap"
-              className="sm:hidden inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--accent)]/45 hover:text-[var(--accent)] active:scale-[0.97] transition-[border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] cursor-pointer"
+              className="sm:hidden inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--accent)]/45 hover:text-[var(--accent)] active:scale-[0.97] transition-[border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] cursor-pointer"
             >
               <Pencil className="h-4 w-4" />
             </button>
@@ -691,28 +708,32 @@ export function InteractiveHomeHub() {
             <button
               type="button"
               onClick={() => setRoadmapPickerOpen(true)}
-              className="hidden sm:inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-xs font-bold text-[var(--ink-2)] hover:border-[var(--accent)]/45 hover:text-[var(--accent)] active:scale-[0.97] transition-[border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] cursor-pointer whitespace-nowrap shrink-0"
+              className={`hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 text-xs font-bold text-[var(--ink-2)] hover:border-[var(--accent)]/45 hover:text-[var(--accent)] active:scale-[0.97] transition-[border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] cursor-pointer whitespace-nowrap shrink-0 ${
+                !upNext ? "min-h-[42px]" : "min-h-[36px]"
+              }`}
             >
               <Pencil className="h-3 w-3 shrink-0" />
               <span>Change</span>
             </button>
 
-            <Link
-              href={roadmapProgress.nextTrack?.href ?? "/learn"}
-              onClick={() => handleNavigate("roadmap-continue")}
-              className="inline-flex min-h-[44px] sm:min-h-[36px] items-center gap-1.5 rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-4 sm:px-3.5 text-xs font-bold text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white active:scale-[0.97] transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] no-underline whitespace-nowrap shrink-0"
-            >
-              {pendingId === "roadmap-continue" ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : null}
-              <span>Continue</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            {!upNext && (
+              <Link
+                href={roadmapProgress.nextTrack?.href ?? "/learn"}
+                onClick={() => handleNavigate("roadmap-continue")}
+                className="btn btn-primary press inline-flex min-h-[44px] sm:!h-[42px] items-center gap-1.5 rounded-xl px-4 sm:px-5 text-xs sm:text-sm font-bold no-underline whitespace-nowrap shrink-0 shadow-[0_6px_16px_-6px_rgba(79,70,229,0.55)]"
+              >
+                {pendingId === "roadmap-continue" ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : null}
+                <span>Start {firstRoadmapTrack?.shortLabel ?? "learning"}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            )}
           </div>
         </div>
 
         {/* Full-width compact bar on phones & small tablets */}
-        <div className="md:hidden px-3.5 sm:px-5 pb-3 -mt-0.5">
+        <div className={`md:hidden ${!upNext ? "px-5 pb-4 -mt-1" : "px-3.5 sm:px-5 pb-3 -mt-0.5"}`}>
           <div
             className="h-1.5 w-full rounded-full bg-[var(--paper-2)] overflow-hidden"
             role="progressbar"

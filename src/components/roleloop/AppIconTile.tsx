@@ -1,24 +1,4 @@
 import React from "react";
-import {
-  AlertTriangle,
-  Award,
-  BadgeCheck,
-  Bell,
-  Bot,
-  CheckCircle2,
-  Flame,
-  GraduationCap,
-  Hand,
-  MessageSquareText,
-  Palette,
-  Rocket,
-  SearchX,
-  Table2,
-  TrendingUp,
-  Trophy,
-  UserCheck,
-  Workflow,
-} from "lucide-react";
 
 export type AppIconName =
   // Navigation & Core Product
@@ -69,136 +49,384 @@ export type AppIconName =
   | "bell_ring"
   | "ai_chat";
 
-/**
- * Clean 24×24 outline SVG paths sourced from RuneIcons (stroke="currentColor").
- * Zero runtime fetches, zero duplicate defs/filter IDs, crisp at 18px–52px.
- */
-const RUNE_PATHS: Record<string, string[]> = {
-  house: [
-    "M15 21V13C15 12.7348 14.8946 12.4804 14.7071 12.2929C14.5196 12.1054 14.2652 12 14 12H10C9.73478 12 9.48043 12.1054 9.29289 12.2929C9.10536 12.4804 9 12.7348 9 13V21M3 9.99999C2.99993 9.70906 3.06333 9.42161 3.18579 9.15771C3.30824 8.8938 3.4868 8.65979 3.709 8.47199L10.709 2.47199C11.07 2.1669 11.5274 1.99951 12 1.99951C12.4726 1.99951 12.93 2.1669 13.291 2.47199L20.291 8.47199C20.5132 8.65979 20.6918 8.8938 20.8142 9.15771C20.9367 9.42161 21.0001 9.70906 21 9.99999V19C21 19.5304 20.7893 20.0391 20.4142 20.4142C20.0391 20.7893 19.5304 21 19 21H5C4.46957 21 3.96086 20.7893 3.58579 20.4142C3.21071 20.0391 3 19.5304 3 19V9.99999Z",
-  ],
-  map: [
-    "M9 3.23608C8.68967 3.23608 8.3836 3.3083 8.106 3.44702L3.553 5.72402C3.38692 5.80701 3.24722 5.93459 3.14956 6.09249C3.05189 6.25039 3.0001 6.43235 3 6.61802V19.381C2.99958 19.5517 3.04284 19.7196 3.12565 19.8688C3.20846 20.018 3.32808 20.1435 3.47312 20.2334C3.61816 20.3233 3.78379 20.3746 3.95426 20.3824C4.12473 20.3902 4.29436 20.3543 4.447 20.278L8.106 18.448C8.3836 18.3093 8.68967 18.2371 9 18.2371C9.31033 18.2371 9.6164 18.3093 9.894 18.448L14.106 20.554C14.3836 20.6927 14.6897 20.7649 15 20.7649C15.3103 20.7649 15.6164 20.6927 15.894 20.554L20.447 18.277C20.6131 18.194 20.7528 18.0664 20.8505 17.9085C20.9481 17.7506 20.9999 17.5687 21 17.383V4.61902C21.0003 4.44846 20.9569 4.28067 20.874 4.1316C20.7911 3.98253 20.6715 3.85714 20.5265 3.76735C20.3814 3.67755 20.2159 3.62634 20.0455 3.61858C19.8751 3.61083 19.7056 3.64678 19.553 3.72302L15.894 5.55302C15.6164 5.69173 15.3103 5.76395 15 5.76395C14.6897 5.76395 14.3836 5.69173 14.106 5.55302L9.894 3.44702C9.6164 3.3083 9.31033 3.23608 9 3.23608ZM15 5.76395L15 20.7639M9 3.23608L9 18.2361",
-  ],
-  layers: [
-    "M20 14.2849L21.5 15.1299C21.6539 15.2171 21.7819 15.3436 21.871 15.4965C21.96 15.6493 22.0069 15.823 22.0069 15.9999C22.0069 16.1768 21.96 16.3505 21.871 16.5034C21.7819 16.6562 21.6539 16.7827 21.5 16.8699L13 21.7399C12.696 21.9154 12.3511 22.0079 12 22.0079C11.6489 22.0079 11.304 21.9154 11 21.7399L2.49999 16.8699C2.34609 16.7827 2.21808 16.6562 2.12902 16.5034C2.03997 16.3505 1.99304 16.1768 1.99304 15.9999C1.99304 15.823 2.03997 15.6493 2.12902 15.4965C2.21808 15.3436 2.34609 15.2171 2.49999 15.1299L3.99999 14.2849M13 13.7399C12.696 13.9154 12.3511 14.0078 12 14.0078C11.6489 14.0078 11.304 13.9154 11 13.7399L2.49999 8.86989C2.34609 8.78267 2.21808 8.65619 2.12902 8.50335C2.03997 8.35051 1.99304 8.17679 1.99304 7.99989C1.99304 7.823 2.03997 7.64927 2.12902 7.49643C2.21808 7.34359 2.34609 7.21711 2.49999 7.12989L11 2.25989C11.304 2.08436 11.6489 1.99194 12 1.99194C12.3511 1.99194 12.696 2.08436 13 2.25989L21.5 7.12989C21.6539 7.21711 21.7819 7.34359 21.871 7.49643C21.96 7.64927 22.0069 7.823 22.0069 7.99989C22.0069 8.17679 21.96 8.35051 21.871 8.50335C21.7819 8.65619 21.6539 8.78267 21.5 8.86989L13 13.7399Z",
-  ],
-  terminal: ["M12 19H20M4 17L10 11L4 5"],
-  sparkles: [
-    "M20 2V6M22 4H18M11.017 2.81395C11.0598 2.58456 11.1815 2.37737 11.3611 2.22827C11.5406 2.07917 11.7666 1.99756 12 1.99756C12.2333 1.99756 12.4593 2.07917 12.6389 2.22827C12.8184 2.37737 12.9401 2.58456 12.983 2.81395L14.034 8.37195C14.1086 8.7671 14.3006 9.13057 14.585 9.41492C14.8693 9.69928 15.2328 9.89131 15.628 9.96595L21.186 11.017C21.4153 11.0598 21.6225 11.1815 21.7716 11.3611C21.9207 11.5406 22.0023 11.7666 22.0023 12C22.0023 12.2333 21.9207 12.4593 21.7716 12.6389C21.6225 12.8184 21.4153 12.9401 21.186 12.983L15.628 14.034C15.2328 14.1086 14.8693 14.3006 14.585 14.585C14.3006 14.8693 14.1086 15.2328 14.034 15.628L12.983 21.186C12.9401 21.4153 12.8184 21.6225 12.6389 21.7716C12.4593 21.9207 12.2333 22.0023 12 22.0023C11.7666 22.0023 11.5406 21.9207 11.3611 21.7716C11.1815 21.6225 11.0598 21.4153 11.017 21.186L9.96595 15.628C9.89131 15.2328 9.69928 14.8693 9.41492 14.585C9.13057 14.3006 8.7671 14.1086 8.37195 14.034L2.81395 12.983C2.58456 12.9401 2.37737 12.8184 2.22827 12.6389C2.07917 12.4593 1.99756 12.2333 1.99756 12C1.99756 11.7666 2.07917 11.5406 2.22827 11.3611C2.37737 11.1815 2.58456 11.0598 2.81395 11.017L8.37195 9.96595C8.7671 9.89131 9.13057 9.69928 9.41492 9.41492C9.69928 9.13057 9.89131 8.7671 9.96595 8.37195L11.017 2.81395ZM6 20C6 21.1046 5.10457 22 4 22C2.89543 22 2 21.1046 2 20C2 18.8954 2.89543 18 4 18C5.10457 18 6 18.8954 6 20Z",
-  ],
-  code_xml: ["M18 16L22 12L18 8M6 8L2 12L6 16M14.5 4L9.5 20"],
-  folder_open: [
-    "M6 14L7.5 11.1C7.66307 10.7761 7.91112 10.5027 8.21761 10.3089C8.5241 10.1152 8.8775 10.0084 9.24 9.99997H20M20 9.99997C20.3055 9.99944 20.6071 10.0689 20.8816 10.2031C21.1561 10.3372 21.3963 10.5325 21.5836 10.7738C21.7709 11.0152 21.9004 11.2963 21.9622 11.5955C22.024 11.8947 22.0164 12.2041 21.94 12.5L20.4 18.5C20.2886 18.9315 20.0362 19.3135 19.6829 19.5853C19.3296 19.857 18.8957 20.003 18.45 20H4C3.46957 20 2.96086 19.7893 2.58579 19.4142C2.21071 19.0391 2 18.5304 2 18V4.99997C2 4.46954 2.21071 3.96083 2.58579 3.58576C2.96086 3.21069 3.46957 2.99997 4 2.99997H7.9C8.23449 2.99669 8.56445 3.07736 8.8597 3.23459C9.15495 3.39183 9.40604 3.6206 9.59 3.89997L10.4 5.09997C10.5821 5.3765 10.83 5.60349 11.1215 5.76058C11.413 5.91766 11.7389 5.99992 12.07 5.99997H18C18.5304 5.99997 19.0391 6.21069 19.4142 6.58576C19.7893 6.96083 20 7.46954 20 7.99997V9.99997Z",
-  ],
-  users: [
-    "M16 21V19C16 17.9391 15.5786 16.9217 14.8284 16.1716C14.0783 15.4214 13.0609 15 12 15H6C4.93913 15 3.92172 15.4214 3.17157 16.1716C2.42143 16.9217 2 17.9391 2 19V21M16 3.12793C16.8578 3.3503 17.6174 3.85119 18.1597 4.55199C18.702 5.25279 18.9962 6.11382 18.9962 6.99993C18.9962 7.88604 18.702 8.74707 18.1597 9.44787C17.6174 10.1487 16.8578 10.6496 16 10.8719M22 20.9999V18.9999C21.9993 18.1136 21.7044 17.2527 21.1614 16.5522C20.6184 15.8517 19.8581 15.3515 19 15.1299M13 7C13 9.20914 11.2091 11 9 11C6.79086 11 5 9.20914 5 7C5 4.79086 6.79086 3 9 3C11.2091 3 13 4.79086 13 7Z",
-  ],
-  settings2: [
-    "M14 17H5M14 17C14 18.6569 15.3431 20 17 20C18.6569 20 20 18.6569 20 17C20 15.3431 18.6569 14 17 14C15.3431 14 14 15.3431 14 17ZM19 7H10M10 7C10 8.65685 8.65685 10 7 10C5.34315 10 4 8.65685 4 7C4 5.34315 5.34315 4 7 4C8.65685 4 10 5.34315 10 7Z",
-  ],
-  puzzle: [
-    "M4 6H8V5C8 3.34315 9.34315 2 11 2C12.6569 2 14 3.34315 14 5V6H18V10H19C20.6569 10 22 11.3431 22 13C22 14.6569 20.6569 16 19 16H18V20H13.5V19C13.5 17.6193 12.3807 16.5 11 16.5C9.61929 16.5 8.5 17.6193 8.5 19V20H4V16H5.5C6.88071 16 8 14.8807 8 13.5C8 12.1193 6.88071 11 5.5 11H4V6Z",
-  ],
-  star: [
-    "M11.525 2.29502C11.5688 2.20648 11.6365 2.13195 11.7205 2.07984C11.8044 2.02773 11.9012 2.00012 12 2.00012C12.0988 2.00012 12.1956 2.02773 12.2795 2.07984C12.3635 2.13195 12.4312 2.20648 12.475 2.29502L14.785 6.97402C14.9372 7.28198 15.1618 7.54842 15.4396 7.75047C15.7174 7.95251 16.0401 8.08413 16.38 8.13402L21.546 8.89002C21.6439 8.9042 21.7358 8.94549 21.8115 9.00921C21.8871 9.07294 21.9434 9.15656 21.974 9.25062C22.0046 9.34468 22.0083 9.44542 21.9846 9.54145C21.9609 9.63748 21.9108 9.72497 21.84 9.79402L18.104 13.432C17.8576 13.6721 17.6733 13.9685 17.5668 14.2956C17.4604 14.6228 17.4351 14.9709 17.493 15.31L18.375 20.45C18.3923 20.5479 18.3817 20.6486 18.3445 20.7407C18.3073 20.8328 18.2449 20.9126 18.1645 20.971C18.0842 21.0294 17.989 21.064 17.8899 21.0709C17.7908 21.0778 17.6917 21.0567 17.604 21.01L12.986 18.582C12.6817 18.4222 12.3432 18.3388 11.9995 18.3388C11.6558 18.3388 11.3173 18.4222 11.013 18.582L6.396 21.01C6.30833 21.0564 6.2094 21.0773 6.11045 21.0703C6.0115 21.0632 5.91652 21.0286 5.83629 20.9702C5.75607 20.9119 5.69383 20.8322 5.65666 20.7402C5.61948 20.6483 5.60886 20.5477 5.626 20.45L6.507 15.311C6.5652 14.9717 6.53998 14.6234 6.43354 14.2961C6.32709 13.9687 6.14261 13.6722 5.896 13.432L2.16 9.79502C2.08859 9.72605 2.03799 9.63841 2.01396 9.54209C1.98993 9.44577 1.99344 9.34463 2.02408 9.25021C2.05472 9.15578 2.11127 9.07186 2.18728 9.008C2.26329 8.94414 2.3557 8.90291 2.454 8.88902L7.619 8.13402C7.95926 8.08451 8.28239 7.95307 8.56058 7.751C8.83878 7.54893 9.0637 7.28229 9.216 6.97402L11.525 2.29502Z",
-  ],
-  grid: [
-    "M9 3H4C3.44772 3 3 3.44772 3 4V9C3 9.55228 3.44772 10 4 10H9C9.55228 10 10 9.55228 10 9V4C10 3.44772 9.55228 3 9 3Z",
-    "M20 3H15C14.4477 3 14 3.44772 14 4V9C14 9.55228 14.4477 10 15 10H20C20.5523 10 21 9.55228 21 9V4C21 3.44772 20.5523 3 20 3Z",
-    "M20 14H15C14.4477 14 14 14.4477 14 15V20C14 20.5523 14.4477 21 15 21H20C20.5523 21 21 20.5523 21 20V15C21 14.4477 20.5523 14 20 14Z",
-    "M9 14H4C3.44772 14 3 14.4477 3 15V20C3 20.5523 3.44772 21 4 21H9C9.55228 21 10 20.5523 10 20V15C10 14.4477 9.55228 14 9 14Z",
-  ],
-  kanban: ["M5 3V17M12 3V11M19 3V21"],
-  git_branch: [
-    "M15 6C12.6131 6 10.3239 6.94821 8.63604 8.63604C6.94821 10.3239 6 12.6131 6 15M15 6C15 7.65685 16.3431 9 18 9C19.6569 9 21 7.65685 21 6C21 4.34315 19.6569 3 18 3C16.3431 3 15 4.34315 15 6ZM6 15V3M6 15C4.34315 15 3 16.3431 3 18C3 19.6569 4.34315 21 6 21C7.65685 21 9 19.6569 9 18C9 16.3431 7.65685 15 6 15Z",
-  ],
-  clipboard_list: [
-    "M16 4H18C18.5304 4 19.0391 4.21071 19.4142 4.58579C19.7893 4.96086 20 5.46957 20 6V20C20 20.5304 19.7893 21.0391 19.4142 21.4142C19.0391 21.7893 18.5304 22 18 22H6C5.46957 22 4.96086 21.7893 4.58579 21.4142C4.21071 21.0391 4 20.5304 4 20V6C4 5.46957 4.21071 4.96086 4.58579 4.58579C4.96086 4.21071 5.46957 4 6 4H8M12 11H16M12 16H16M8 11H8.01M8 16H8.01M9 2H15C15.5523 2 16 2.44772 16 3V5C16 5.55228 15.5523 6 15 6H9C8.44772 6 8 5.55228 8 5V3C8 2.44772 8.44772 2 9 2Z",
-  ],
-  mic: [
-    "M12 19V22M5 10V12C5 13.8565 5.7375 15.637 7.05025 16.9497C8.36301 18.2625 10.1435 19 12 19C13.8565 19 15.637 18.2625 16.9497 16.9497C18.2625 15.637 19 13.8565 19 12V10M12 2C13.6569 2 15 3.34315 15 5V12C15 13.6569 13.6569 15 12 15C10.3431 15 9 13.6569 9 12V5C9 3.34315 10.3431 2 12 2Z",
-  ],
-  activity: [
-    "M22 12H19.52C19.083 11.9991 18.6577 12.1413 18.3091 12.405C17.9606 12.6686 17.708 13.0392 17.59 13.46L15.24 21.82C15.2249 21.8719 15.1933 21.9175 15.15 21.95C15.1067 21.9825 15.0541 22 15 22C14.9459 22 14.8933 21.9825 14.85 21.95C14.8067 21.9175 14.7751 21.8719 14.76 21.82L9.24 2.18C9.22485 2.12807 9.19327 2.08246 9.15 2.05C9.10673 2.01754 9.05409 2 9 2C8.94591 2 8.89327 2.01754 8.85 2.05C8.80673 2.08246 8.77515 2.12807 8.76 2.18L6.41 10.54C6.29246 10.9592 6.04138 11.3285 5.69486 11.592C5.34835 11.8555 4.92532 11.9988 4.49 12H2",
-  ],
-  server: [
-    "M6 6H6.01M6 18H6.01M4 2H20C21.1046 2 22 2.89543 22 4V8C22 9.10457 21.1046 10 20 10H4C2.89543 10 2 9.10457 2 8V4C2 2.89543 2.89543 2 4 2ZM4 14H20C21.1046 14 22 14.8954 22 16V20C22 21.1046 21.1046 22 20 22H4C2.89543 22 2 21.1046 2 20V16C2 14.8954 2.89543 14 4 14Z",
-  ],
-  file_text: [
-    "M14 2H6C5.46957 2 4.96086 2.21072 4.58579 2.58579C4.21071 2.96086 4 3.46957 4 4V20C4 20.5304 4.21071 21.0391 4.58579 21.4142C4.96086 21.7893 5.46957 22 6 22H18C18.5304 22 19.0391 21.7893 19.4142 21.4142C19.7893 21.0391 20 20.5304 20 20V8M14 2C14.3166 1.99949 14.6301 2.06161 14.9225 2.18277C15.215 2.30394 15.4806 2.48176 15.704 2.706L19.292 6.294C19.5168 6.51751 19.6952 6.78335 19.8167 7.07616C19.9382 7.36898 20.0005 7.68297 20 8M14 2V7C14 7.26522 14.1054 7.51957 14.2929 7.70711C14.4804 7.89464 14.7348 8 15 8L20 8M10 9H8M16 13H8M16 17H8",
-  ],
-  shield_check: [
-    "M9 12L11 14L15 10M20 13C20 18 16.5 20.5 12.34 21.95C12.1222 22.0238 11.8855 22.0202 11.67 21.94C7.5 20.5 4 18 4 13V5.99996C4 5.73474 4.10536 5.48039 4.29289 5.29285C4.48043 5.10532 4.73478 4.99996 5 4.99996C7 4.99996 9.5 3.79996 11.24 2.27996C11.4519 2.09896 11.7214 1.99951 12 1.99951C12.2786 1.99951 12.5481 2.09896 12.76 2.27996C14.51 3.80996 17 4.99996 19 4.99996C19.2652 4.99996 19.5196 5.10532 19.7071 5.29285C19.8946 5.48039 20 5.73474 20 5.99996V13Z",
-  ],
-  inbox: [
-    "M22 12H16L14 15H10L8 12H2M2 12L5.45 5.11C5.61558 4.77679 5.87083 4.49637 6.18704 4.30028C6.50326 4.10419 6.86792 4.0002 7.24 4H16.76C17.1321 4.0002 17.4967 4.10419 17.813 4.30028C18.1292 4.49637 18.3844 4.77679 18.55 5.11L22 12V18C22 18.5304 21.7893 19.0391 21.4142 19.4142C21.0391 19.7893 20.5304 20 20 20H4C3.46957 20 2.96086 19.7893 2.58579 19.4142C2.21071 19.0391 2 18.5304 2 18V12Z",
-  ],
-};
-
 interface IconTileSpec {
-  rune?: keyof typeof RUNE_PATHS;
-  icon?: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  glyph: () => React.ReactNode;
   gradient: string;
   glow?: string;
   fg?: string;
 }
 
 /**
- * Unified RoleLoop squircle icon system: RuneIcons 24×24 vector glyphs on rich
- * two-stop brand gradients with subtle top specular bevel (crisp in Light & Dark).
+ * Bold solid-filled, two-tone 24×24 vector glyphs matching the chunky visual weight
+ * of LanguageIconBar (Java, Python, SQL, Cloud, Data Eng). Zero SVG defs/masks/IDs,
+ * zero runtime fetches, crystal-clear from 18px tabs up to 52px hero tiles.
  */
+const GLYPHS = {
+  house: () => (
+    <>
+      <path d="M12 2.4L3 9.7c-.5.4-.8 1-.8 1.6V19c0 1.4 1.1 2.5 2.5 2.5h4.3v-5.2c0-.9.7-1.6 1.6-1.6h2.8c.9 0 1.6.7 1.6 1.6v5.2h4.3c1.4 0 2.5-1.1 2.5-2.5v-7.7c0-.6-.3-1.2-.8-1.6L12 2.4z" fill="currentColor" />
+      <rect x="9.8" y="15.2" width="4.4" height="6.3" rx="1.2" fill="currentColor" opacity="0.38" />
+    </>
+  ),
+  map: () => (
+    <>
+      <path d="M3 6.2c0-.6.3-1.1.9-1.4L8.5 3v16.2l-4.1 1.7C3.7 21.2 3 20.7 3 19.9V6.2z" fill="currentColor" opacity="0.62" />
+      <path d="M8.5 3l7 2.4V21l-7-1.8V3z" fill="currentColor" />
+      <path d="M15.5 5.4l4.1-1.9c.7-.3 1.4.2 1.4 1v13.8c0 .6-.3 1.1-.9 1.4L15.5 21V5.4z" fill="currentColor" opacity="0.52" />
+      <circle cx="12" cy="10.2" r="2.1" fill="currentColor" opacity="0.28" />
+    </>
+  ),
+  layers: () => (
+    <>
+      <path d="M12 13.7L3.1 18.2c-.5.2-.5.9 0 1.1l8 3.9c.6.3 1.2.3 1.8 0l8-3.9c.5-.2.5-.9 0-1.1L12 13.7z" fill="currentColor" opacity="0.4" />
+      <path d="M12 9.4L3.1 13.7c-.5.2-.5.9 0 1.1l8 3.9c.6.3 1.2.3 1.8 0l8-3.9c.5-.2.5-.9 0-1.1L12 9.4z" fill="currentColor" opacity="0.7" />
+      <path d="M12.9 2.3c-.6-.3-1.2-.3-1.8 0l-8 4c-.6.3-.6 1.1 0 1.4l8 4c.6.3 1.2.3 1.8 0l8-4c.6-.3.6-1.1 0-1.4l-8-4z" fill="currentColor" />
+    </>
+  ),
+  bot: () => (
+    <>
+      <rect x="11" y="2.2" width="2" height="3.2" rx="1" fill="currentColor" />
+      <circle cx="12" cy="2.6" r="1.4" fill="currentColor" />
+      <rect x="1.8" y="10.8" width="2.4" height="5" rx="1.2" fill="currentColor" opacity="0.65" />
+      <rect x="19.8" y="10.8" width="2.4" height="5" rx="1.2" fill="currentColor" opacity="0.65" />
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M8.2 5.4h7.6c2.6 0 4.7 2.1 4.7 4.7v5.7c0 2.6-2.1 4.7-4.7 4.7H8.2c-2.6 0-4.7-2.1-4.7-4.7v-5.7c0-2.6 2.1-4.7 4.7-4.7zM9 14.1a1.75 1.75 0 100-3.5 1.75 1.75 0 000 3.5zm6 0a1.75 1.75 0 100-3.5 1.75 1.75 0 000 3.5zm-5.2 3.3h4.4a1 1 0 100-2H9.8a1 1 0 100 2z"
+        fill="currentColor"
+      />
+    </>
+  ),
+  terminal: () => (
+    <>
+      <rect x="2.2" y="3.5" width="19.6" height="17" rx="4" fill="currentColor" opacity="0.34" />
+      <path d="M6.3 8.8l3.6 3.2-3.6 3.2" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="12" y="14.2" width="5.8" height="2.4" rx="1.2" fill="currentColor" />
+    </>
+  ),
+  sparkles: () => (
+    <>
+      <path d="M10.8 2.8c.3-.8 1.4-.8 1.7 0l1.6 4.4c.3.7.8 1.2 1.5 1.5l4.4 1.6c.8.3.8 1.4 0 1.7l-4.4 1.6c-.7.3-1.2.8-1.5 1.5l-1.6 4.4c-.3.8-1.4.8-1.7 0l-1.6-4.4c-.3-.7-.8-1.2-1.5-1.5l-4.4-1.6c-.8-.3-.8-1.4 0-1.7l4.4-1.6c.7-.3 1.2-.8 1.5-1.5l1.6-4.4z" fill="currentColor" />
+      <path d="M19.5 2.3l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z" fill="currentColor" opacity="0.72" />
+      <circle cx="5.2" cy="18.8" r="1.7" fill="currentColor" opacity="0.6" />
+    </>
+  ),
+  workflows: () => (
+    <>
+      <path d="M7.5 6.8h4.2c1.4 0 2.5 1.1 2.5 2.5v5.4c0 1.4 1.1 2.5 2.5 2.5h1.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" opacity="0.58" />
+      <path d="M7.5 17.2h4.2" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" opacity="0.58" />
+      <rect x="2.2" y="3.5" width="6.5" height="6.5" rx="2" fill="currentColor" />
+      <rect x="2.2" y="14" width="6.5" height="6.5" rx="2" fill="currentColor" opacity="0.82" />
+      <rect x="15.3" y="14" width="6.5" height="6.5" rx="2" fill="currentColor" />
+    </>
+  ),
+  grad_cap: () => (
+    <>
+      <path d="M6.2 11.9v4.1c0 1.7 2.6 3.1 5.8 3.1s5.8-1.4 5.8-3.1v-4.1l-5.8 2.9-5.8-2.9z" fill="currentColor" opacity="0.65" />
+      <path d="M12.6 4.2c-.4-.2-.8-.2-1.2 0L2.5 8.5c-.7.3-.7 1.3 0 1.6l8.9 4.3c.4.2.8.2 1.2 0l8.9-4.3c.7-.3.7-1.3 0-1.6l-8.9-4.3z" fill="currentColor" />
+      <rect x="19.6" y="10.2" width="2" height="5.8" rx="1" fill="currentColor" opacity="0.85" />
+      <circle cx="20.6" cy="16.8" r="1.35" fill="currentColor" />
+    </>
+  ),
+  code_xml: () => (
+    <>
+      <rect x="2.2" y="3.6" width="19.6" height="16.8" rx="4" fill="currentColor" opacity="0.28" />
+      <path d="M8.6 8.4L4.7 12l3.9 3.6M15.4 8.4l3.9 3.6-3.9 3.6" stroke="currentColor" strokeWidth="2.45" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M13.2 7.2l-2.4 9.6" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" opacity="0.8" />
+    </>
+  ),
+  trophy: () => (
+    <>
+      <path d="M6.5 6H4.6c-1 0-1.7.8-1.6 1.8.3 2.7 1.9 4.6 4.5 4.8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.72" />
+      <path d="M17.5 6h1.9c1 0 1.7.8 1.6 1.8-.3 2.7-1.9 4.6-4.5 4.8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" opacity="0.72" />
+      <path d="M6.2 4.2c0-.7.6-1.2 1.2-1.2h9.2c.7 0 1.2.5 1.2 1.2v4.6c0 3.2-2.6 5.8-5.8 5.8s-5.8-2.6-5.8-5.8V4.2z" fill="currentColor" />
+      <rect x="10.4" y="13.8" width="3.2" height="4.2" rx="1" fill="currentColor" opacity="0.82" />
+      <rect x="7.4" y="17.8" width="9.2" height="3" rx="1.5" fill="currentColor" />
+    </>
+  ),
+  folder_open: () => (
+    <>
+      <path d="M3 6.2c0-1.4 1.1-2.5 2.5-2.5h3.8c.8 0 1.5.4 2 1l.9 1.2c.3.4.8.6 1.3.6h5c1.4 0 2.5 1.1 2.5 2.5v2.2H3V6.2z" fill="currentColor" opacity="0.58" />
+      <path d="M2.4 11.4c0-1 .8-1.8 1.8-1.8h15.6c1.2 0 2 1.1 1.7 2.2l-1.6 6.4c-.3 1.2-1.4 2.1-2.7 2.1H5.3c-1.4 0-2.6-1.1-2.8-2.5l-.1-6.4z" fill="currentColor" />
+    </>
+  ),
+  users: () => (
+    <>
+      <circle cx="16.4" cy="8.2" r="3" fill="currentColor" opacity="0.58" />
+      <path d="M15.2 19.8h5.3c.9 0 1.5-.8 1.3-1.6-.6-2.3-2.5-3.9-4.8-3.9-1 0-2 .3-2.8.8.8 1.1 1.2 2.4 1.2 3.8 0 .3-.1.6-.2.9z" fill="currentColor" opacity="0.58" />
+      <circle cx="9.2" cy="7.6" r="3.8" fill="currentColor" />
+      <path d="M2.5 18.8c0-3.2 3-5.6 6.7-5.6s6.7 2.4 6.7 5.6c0 1-.8 1.7-1.7 1.7H4.2c-1 0-1.7-.7-1.7-1.7z" fill="currentColor" />
+    </>
+  ),
+  sliders: () => (
+    <>
+      <rect x="2.8" y="6.3" width="18.4" height="3" rx="1.5" fill="currentColor" opacity="0.45" />
+      <circle cx="8.2" cy="7.8" r="3.4" fill="currentColor" />
+      <rect x="2.8" y="14.7" width="18.4" height="3" rx="1.5" fill="currentColor" opacity="0.45" />
+      <circle cx="15.8" cy="16.2" r="3.4" fill="currentColor" />
+    </>
+  ),
+  clipboard: () => (
+    <>
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M7.2 4.5h9.6c1.5 0 2.7 1.2 2.7 2.7v11.6c0 1.5-1.2 2.7-2.7 2.7H7.2c-1.5 0-2.7-1.2-2.7-2.7V7.2c0-1.5 1.2-2.7 2.7-2.7zm1.5 7a1.1 1.1 0 100 2.2h6.6a1.1 1.1 0 100-2.2H8.7zm0 4.2a1.1 1.1 0 100 2.2h4.4a1.1 1.1 0 100-2.2H8.7z"
+        fill="currentColor"
+      />
+      <rect x="8.6" y="2.2" width="6.8" height="4" rx="1.4" fill="currentColor" opacity="0.72" />
+    </>
+  ),
+  mic: () => (
+    <>
+      <rect x="8.4" y="2.2" width="7.2" height="12.2" rx="3.6" fill="currentColor" />
+      <path d="M5.4 11.4a6.6 6.6 0 0013.2 0" stroke="currentColor" strokeWidth="2.25" strokeLinecap="round" opacity="0.78" />
+      <rect x="10.9" y="17.8" width="2.2" height="3.2" rx="1" fill="currentColor" opacity="0.82" />
+      <rect x="7.8" y="19.6" width="8.4" height="2.2" rx="1.1" fill="currentColor" />
+    </>
+  ),
+  award: () => (
+    <>
+      <path d="M7.8 13.6L6.1 21l4.9-2.2L12 19.3l1-.5 4.9 2.2-1.7-7.4" fill="currentColor" opacity="0.58" />
+      <circle cx="12" cy="9.4" r="6.4" fill="currentColor" />
+      <circle cx="12" cy="9.4" r="2.7" fill="currentColor" opacity="0.32" />
+    </>
+  ),
+  grid: () => (
+    <>
+      <rect x="3" y="3" width="8" height="8" rx="2.4" fill="currentColor" />
+      <rect x="13" y="3" width="8" height="8" rx="2.4" fill="currentColor" opacity="0.65" />
+      <rect x="3" y="13" width="8" height="8" rx="2.4" fill="currentColor" opacity="0.65" />
+      <rect x="13" y="13" width="8" height="8" rx="2.4" fill="currentColor" />
+    </>
+  ),
+  puzzle: () => (
+    <path
+      d="M5 6.4c0-.8.6-1.4 1.4-1.4h2.8a2.6 2.6 0 015.2 0h2.8c.8 0 1.4.6 1.4 1.4v2.8a2.6 2.6 0 010 5.2v2.8c0 .8-.6 1.4-1.4 1.4h-3a1.9 1.9 0 00-3.6 0H6.4c-.8 0-1.4-.6-1.4-1.4v-3a1.9 1.9 0 000-3.6V6.4z"
+      fill="currentColor"
+    />
+  ),
+  star: () => (
+    <>
+      <path d="M12 2.4l2.7 5.5c.2.4.6.7 1 .8l6 .9c.9.1 1.3 1.2.6 1.9l-4.4 4.2c-.3.3-.5.8-.4 1.2l1 6c.2.9-.8 1.6-1.6 1.2L12.5 21a1.1 1.1 0 00-1 0l-5.4 2.9c-.8.4-1.8-.3-1.6-1.2l1-6c.1-.4-.1-.9-.4-1.2L.7 11.5c-.7-.7-.3-1.8.6-1.9l6-.9c.4-.1.8-.4 1-.8L11 2.4c.4-.8 1.6-.8 2 0z" fill="currentColor" />
+    </>
+  ),
+  kanban: () => (
+    <>
+      <rect x="2.8" y="3.2" width="5.2" height="14.2" rx="2" fill="currentColor" />
+      <rect x="9.4" y="3.2" width="5.2" height="9.4" rx="2" fill="currentColor" opacity="0.62" />
+      <rect x="16" y="3.2" width="5.2" height="17.6" rx="2" fill="currentColor" opacity="0.88" />
+    </>
+  ),
+  git_branch: () => (
+    <>
+      <path d="M7.2 6.8v10.4M7.2 14.5c0-3.2 2.8-5.2 6.5-5.2 1.8 0 3.1-.9 3.1-2.5" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" opacity="0.62" />
+      <circle cx="7.2" cy="5.8" r="2.9" fill="currentColor" />
+      <circle cx="7.2" cy="18.2" r="2.9" fill="currentColor" />
+      <circle cx="16.8" cy="5.8" r="2.9" fill="currentColor" />
+    </>
+  ),
+  palette: () => (
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12 2.8C6.6 2.8 2.4 6.9 2.4 12s4.2 9.2 9.4 9.2c1.4 0 2.5-1 2.5-2.3 0-.6-.2-1.1-.6-1.5-.4-.4-.6-.9-.6-1.4 0-1.1.9-2 2-2h2.2c2.5 0 4.3-1.9 4.3-4.2C21.6 6 17.3 2.8 12 2.8zM7.4 12.2a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm2.6-4a1.5 1.5 0 110-3 1.5 1.5 0 010 3zm5 0a1.5 1.5 0 110-3 1.5 1.5 0 010 3z"
+      fill="currentColor"
+    />
+  ),
+  file_text: () => (
+    <>
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M6.4 2.6h7.5l5.4 5.4v11.1c0 1.3-1.1 2.3-2.4 2.3H6.4C5.1 21.4 4 20.4 4 19.1V4.9c0-1.3 1.1-2.3 2.4-2.3zM8 12.4a1 1 0 100 2h8a1 1 0 100-2H8zm0 4a1 1 0 100 2h5.2a1 1 0 100-2H8z"
+        fill="currentColor"
+      />
+      <path d="M13.9 2.6v3.7c0 1 .8 1.7 1.7 1.7h3.7l-5.4-5.4z" fill="currentColor" opacity="0.52" />
+    </>
+  ),
+  table: () => (
+    <>
+      <rect x="2.5" y="3.2" width="19" height="5" rx="1.8" fill="currentColor" />
+      <rect x="2.5" y="9.8" width="8.7" height="4.8" rx="1.4" fill="currentColor" opacity="0.62" />
+      <rect x="12.8" y="9.8" width="8.7" height="4.8" rx="1.4" fill="currentColor" opacity="0.82" />
+      <rect x="2.5" y="16" width="8.7" height="4.8" rx="1.4" fill="currentColor" opacity="0.82" />
+      <rect x="12.8" y="16" width="8.7" height="4.8" rx="1.4" fill="currentColor" opacity="0.54" />
+    </>
+  ),
+  server: () => (
+    <>
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M4.8 3h14.4C20.7 3 22 4.3 22 5.8v3.4c0 1.5-1.3 2.8-2.8 2.8H4.8C3.3 12 2 10.7 2 9.2V5.8C2 4.3 3.3 3 4.8 3zm2.3 5.8a1.3 1.3 0 100-2.6 1.3 1.3 0 000 2.6z"
+        fill="currentColor"
+      />
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M4.8 13.2h14.4c1.5 0 2.8 1.3 2.8 2.8v2.6c0 1.5-1.3 2.8-2.8 2.8H4.8c-1.5 0-2.8-1.3-2.8-2.8V16c0-1.5 1.3-2.8 2.8-2.8zm2.3 5.4a1.3 1.3 0 100-2.6 1.3 1.3 0 000 2.6z"
+        fill="currentColor"
+        opacity="0.7"
+      />
+    </>
+  ),
+  activity: () => (
+    <>
+      <rect x="2.2" y="3.5" width="19.6" height="17" rx="4" fill="currentColor" opacity="0.32" />
+      <path d="M4.8 12.2h3.1l2.2-5.4 3.5 10.4 2.3-5h3.3" stroke="currentColor" strokeWidth="2.45" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
+  rocket: () => (
+    <>
+      <path d="M6.4 13.5l-2.6 2.8c-.4.4-.1 1.1.5 1.1h2.4l.7-3.9zM10.5 17.6l-2.8 2.6c-.4.4.3 1.1.8.8l2.8-2.6-.8-.8z" fill="currentColor" opacity="0.62" />
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d="M19.8 3.2c-4.7-.3-9.3 1.7-12 5.4L5.6 11.9l6.5 6.5 3.3-2.2c3.7-2.7 5.7-7.3 5.4-12 0-.5-.5-1-1-1zm-4.5 7.4a1.9 1.9 0 110-3.8 1.9 1.9 0 010 3.8z"
+        fill="currentColor"
+      />
+      <path d="M5.2 15.8c-1.4.4-2.4 1.6-2.8 3.8 2.2-.4 3.4-1.4 3.8-2.8l-1-1z" fill="currentColor" opacity="0.88" />
+    </>
+  ),
+  shield_check: () => (
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12.6 2.3a1.3 1.3 0 00-1.2 0L4.8 5.2c-.8.4-1.3 1.2-1.3 2v4.6c0 5.1 3.4 8.6 8 10.2.3.1.7.1 1 0 4.6-1.6 8-5.1 8-10.2V7.2c0-.8-.5-1.6-1.3-2l-6.6-2.9zm3.6 7.4a1.2 1.2 0 10-1.7-1.7L11 11.5l-1.5-1.5a1.2 1.2 0 00-1.7 1.7l2.3 2.3c.5.5 1.2.5 1.7 0l4.4-4.3z"
+      fill="currentColor"
+    />
+  ),
+  inbox: () => (
+    <>
+      <path d="M5.5 4.2h13c1 0 1.8.6 2.2 1.5l1.6 4.8H16l-1.8 2.8H9.8L8 10.5H1.7l1.6-4.8c.4-.9 1.2-1.5 2.2-1.5z" fill="currentColor" opacity="0.58" />
+      <path d="M1.7 10.5H8l1.8 2.8h4.4l1.8-2.8h6.3v7.3c0 1.5-1.2 2.7-2.7 2.7H4.4c-1.5 0-2.7-1.2-2.7-2.7v-7.3z" fill="currentColor" />
+    </>
+  ),
+  search: () => (
+    <>
+      <circle cx="10.5" cy="10.5" r="7" fill="currentColor" opacity="0.5" />
+      <circle cx="10.5" cy="10.5" r="4.4" fill="currentColor" />
+      <path d="M15.8 15.8l4.7 4.7" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" />
+    </>
+  ),
+  alert: () => (
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M10.2 3.8c.8-1.4 2.8-1.4 3.6 0l7.5 13.1c.8 1.4-.2 3.1-1.8 3.1H4.5c-1.6 0-2.6-1.7-1.8-3.1l7.5-13.1zM12 8.4c-.7 0-1.2.5-1.2 1.2v3.8a1.2 1.2 0 102.4 0V9.6c0-.7-.5-1.2-1.2-1.2zm0 9a1.4 1.4 0 100-2.8 1.4 1.4 0 000 2.8z"
+      fill="currentColor"
+    />
+  ),
+  check_circle: () => (
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12 2.4a9.6 9.6 0 100 19.2 9.6 9.6 0 000-19.2zm4.8 7.5a1.2 1.2 0 10-1.7-1.7L10.8 12.5l-1.9-1.9a1.2 1.2 0 00-1.7 1.7l2.7 2.7c.5.5 1.2.5 1.7 0l5.2-5.1z"
+      fill="currentColor"
+    />
+  ),
+  hand: () => (
+    <path
+      d="M18 11.4v3.4c0 3.7-2.9 6.6-6.6 6.6s-6.3-2.2-7.4-5.4L2.8 12c-.3-.8.2-1.6 1-1.7.7-.1 1.4.3 1.7 1l.9 2.2V5.3a1.3 1.3 0 112.6 0v4.8V3.6a1.3 1.3 0 112.6 0v6.5V4.4a1.3 1.3 0 112.6 0v6V6.8a1.3 1.3 0 112.6 0v4.6z"
+      fill="currentColor"
+    />
+  ),
+  flame: () => (
+    <>
+      <path d="M12.4 2.2c.6 3.5-1.1 5.6-2.8 7.4-.9-1.4-1.3-2.9-1.1-4.3-2.8 2.2-4.7 5.5-4.7 9 0 4.2 3.5 7.5 8 7.5s8-3.3 8-7.5c0-5-3.3-9.3-7.4-12.1z" fill="currentColor" />
+      <path d="M12 12.2c1.8 1.5 3.1 3.3 3.1 5.2 0 1.9-1.4 3.4-3.1 3.4s-3.1-1.5-3.1-3.4c0-1.9 1.3-3.7 3.1-5.2z" fill="currentColor" opacity="0.4" />
+    </>
+  ),
+  user_check: () => (
+    <>
+      <circle cx="9.6" cy="7.8" r="4" fill="currentColor" />
+      <path d="M2.6 19.2c0-3.2 3.1-5.7 7-5.7 1.6 0 3.1.4 4.3 1.1a4.7 4.7 0 00-.7 2.5c0 1.1.4 2.1 1 2.9H4.2c-.9 0-1.6-.3-1.6-.8z" fill="currentColor" />
+      <path d="M16.2 15.8l1.6 1.6 3.4-3.4" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" opacity="0.92" />
+    </>
+  ),
+  badge_check: () => (
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M12 2.2l2.3 1.8 2.9-.3 1.1 2.7 2.7 1.1-.3 2.9L22.5 12l-1.8 2.3.3 2.9-2.7 1.1-1.1 2.7-2.9-.3L12 22.5l-2.3-1.8-2.9.3-1.1-2.7-2.7-1.1.3-2.9L1.5 12l1.8-2.3-.3-2.9 2.7-1.1 1.1-2.7 2.9.3L12 2.2zm4.2 7.8a1.15 1.15 0 10-1.6-1.6l-3.6 3.6-1.6-1.6a1.15 1.15 0 10-1.6 1.6l2.4 2.4c.4.4 1.2.4 1.6 0l4.4-4.4z"
+      fill="currentColor"
+    />
+  ),
+  trending: () => (
+    <>
+      <rect x="2.8" y="13.8" width="4.8" height="7" rx="1.6" fill="currentColor" opacity="0.5" />
+      <rect x="9.6" y="9.4" width="4.8" height="11.4" rx="1.6" fill="currentColor" opacity="0.76" />
+      <rect x="16.4" y="3.8" width="4.8" height="17" rx="1.6" fill="currentColor" />
+    </>
+  ),
+  bell: () => (
+    <>
+      <path d="M12 2.2c.9 0 1.6.6 1.7 1.4 3.1.8 5.3 3.6 5.3 6.9v4l1.5 1.9c.4.5 0 1.3-.7 1.3H4.2c-.7 0-1.1-.8-.7-1.3L5 14.5v-4c0-3.3 2.2-6.1 5.3-6.9.1-.8.8-1.4 1.7-1.4z" fill="currentColor" />
+      <path d="M9.6 19.2a2.4 2.4 0 004.8 0H9.6z" fill="currentColor" opacity="0.72" />
+    </>
+  ),
+  chat: () => (
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M5.4 3.4h13.2c1.7 0 3 1.3 3 3v8.4c0 1.7-1.3 3-3 3h-6.4l-4.6 3.1c-.7.5-1.6 0-1.6-.9v-2.2H5.4c-1.7 0-3-1.3-3-3V6.4c0-1.7 1.3-3 3-3zm3 8.4a1.3 1.3 0 100-2.6 1.3 1.3 0 000 2.6zm3.6 0a1.3 1.3 0 100-2.6 1.3 1.3 0 000 2.6zm3.6 0a1.3 1.3 0 100-2.6 1.3 1.3 0 000 2.6z"
+      fill="currentColor"
+    />
+  ),
+};
+
 const APP_ICON_SPECS: Record<AppIconName, IconTileSpec> = {
   // Core Navigation
-  home: { rune: "house", gradient: "linear-gradient(155deg, #6366F1 0%, #4338CA 100%)", glow: "rgba(79,70,229,0.28)" },
-  dashboard: { rune: "house", gradient: "linear-gradient(155deg, #6366F1 0%, #4338CA 100%)", glow: "rgba(79,70,229,0.28)" },
-  roadmap: { rune: "map", gradient: "linear-gradient(155deg, #6366F1 0%, #4F46E5 100%)", glow: "rgba(79,70,229,0.28)" },
-  visual_hub: { rune: "layers", gradient: "linear-gradient(155deg, #0EA5E9 0%, #0369A1 100%)", glow: "rgba(2,132,199,0.28)" },
-  ai_academy: { icon: Bot, gradient: "linear-gradient(155deg, #8B5CF6 0%, #6D28D9 100%)", glow: "rgba(124,58,237,0.28)" },
-  playground: { rune: "terminal", gradient: "linear-gradient(155deg, #14B8A6 0%, #0F766E 100%)", glow: "rgba(15,118,110,0.28)" },
-  ai_studio: { rune: "sparkles", gradient: "linear-gradient(155deg, #7C3AED 0%, #5B21B6 100%)", glow: "rgba(109,40,217,0.3)" },
-  workflows: { icon: Workflow, gradient: "linear-gradient(155deg, #A855F7 0%, #7E22CE 100%)", glow: "rgba(147,51,234,0.28)" },
-  agent_guide: { icon: GraduationCap, gradient: "linear-gradient(155deg, #3B82F6 0%, #1D4ED8 100%)", glow: "rgba(37,99,235,0.28)" },
-  my_work: { rune: "code_xml", gradient: "linear-gradient(155deg, #10B981 0%, #047857 100%)", glow: "rgba(5,150,105,0.28)" },
-  coding_arena: { icon: Trophy, gradient: "linear-gradient(155deg, #F59E0B 0%, #B45309 100%)", glow: "rgba(217,119,6,0.28)" },
-  projects: { rune: "folder_open", gradient: "linear-gradient(155deg, #F97316 0%, #C2410C 100%)", glow: "rgba(234,88,12,0.28)" },
-  team: { rune: "users", gradient: "linear-gradient(155deg, #38BDF8 0%, #0284C7 100%)", glow: "rgba(14,165,233,0.28)" },
-  work_tools: { rune: "settings2", gradient: "linear-gradient(155deg, #334155 0%, #0F172A 100%)", glow: "rgba(30,41,59,0.28)" },
-  qualifier: { rune: "clipboard_list", gradient: "linear-gradient(155deg, #14B8A6 0%, #0F766E 100%)", glow: "rgba(13,148,136,0.28)" },
-  interviews: { rune: "mic", gradient: "linear-gradient(155deg, #F43F5E 0%, #BE123C 100%)", glow: "rgba(225,29,72,0.28)" },
-  portfolio: { icon: Award, gradient: "linear-gradient(155deg, #6366F1 0%, #3730A3 100%)", glow: "rgba(67,56,202,0.28)" },
+  home: { glyph: GLYPHS.house, gradient: "linear-gradient(155deg, #6366F1 0%, #4338CA 100%)", glow: "rgba(79,70,229,0.3)" },
+  dashboard: { glyph: GLYPHS.house, gradient: "linear-gradient(155deg, #6366F1 0%, #4338CA 100%)", glow: "rgba(79,70,229,0.3)" },
+  roadmap: { glyph: GLYPHS.map, gradient: "linear-gradient(155deg, #6366F1 0%, #4F46E5 100%)", glow: "rgba(79,70,229,0.3)" },
+  visual_hub: { glyph: GLYPHS.layers, gradient: "linear-gradient(155deg, #0EA5E9 0%, #0369A1 100%)", glow: "rgba(2,132,199,0.3)" },
+  ai_academy: { glyph: GLYPHS.bot, gradient: "linear-gradient(155deg, #8B5CF6 0%, #6D28D9 100%)", glow: "rgba(124,58,237,0.3)" },
+  playground: { glyph: GLYPHS.terminal, gradient: "linear-gradient(155deg, #14B8A6 0%, #0F766E 100%)", glow: "rgba(15,118,110,0.3)" },
+  ai_studio: { glyph: GLYPHS.sparkles, gradient: "linear-gradient(155deg, #7C3AED 0%, #5B21B6 100%)", glow: "rgba(109,40,217,0.32)" },
+  workflows: { glyph: GLYPHS.workflows, gradient: "linear-gradient(155deg, #A855F7 0%, #7E22CE 100%)", glow: "rgba(147,51,234,0.3)" },
+  agent_guide: { glyph: GLYPHS.grad_cap, gradient: "linear-gradient(155deg, #3B82F6 0%, #1D4ED8 100%)", glow: "rgba(37,99,235,0.3)" },
+  my_work: { glyph: GLYPHS.code_xml, gradient: "linear-gradient(155deg, #10B981 0%, #047857 100%)", glow: "rgba(5,150,105,0.3)" },
+  coding_arena: { glyph: GLYPHS.trophy, gradient: "linear-gradient(155deg, #F59E0B 0%, #B45309 100%)", glow: "rgba(217,119,6,0.3)" },
+  projects: { glyph: GLYPHS.folder_open, gradient: "linear-gradient(155deg, #F97316 0%, #C2410C 100%)", glow: "rgba(234,88,12,0.3)" },
+  team: { glyph: GLYPHS.users, gradient: "linear-gradient(155deg, #38BDF8 0%, #0284C7 100%)", glow: "rgba(14,165,233,0.3)" },
+  work_tools: { glyph: GLYPHS.sliders, gradient: "linear-gradient(155deg, #334155 0%, #0F172A 100%)", glow: "rgba(30,41,59,0.3)" },
+  qualifier: { glyph: GLYPHS.clipboard, gradient: "linear-gradient(155deg, #14B8A6 0%, #0F766E 100%)", glow: "rgba(13,148,136,0.3)" },
+  interviews: { glyph: GLYPHS.mic, gradient: "linear-gradient(155deg, #F43F5E 0%, #BE123C 100%)", glow: "rgba(225,29,72,0.3)" },
+  portfolio: { glyph: GLYPHS.award, gradient: "linear-gradient(155deg, #6366F1 0%, #3730A3 100%)", glow: "rgba(67,56,202,0.3)" },
 
   // Home Category Tabs
-  cat_all: { rune: "grid", gradient: "linear-gradient(155deg, #334155 0%, #0F172A 100%)" },
-  cat_learn: { rune: "layers", gradient: "linear-gradient(155deg, #0EA5E9 0%, #0369A1 100%)" },
-  cat_ai_suite: { rune: "sparkles", gradient: "linear-gradient(155deg, #8B5CF6 0%, #6D28D9 100%)" },
-  cat_practice: { rune: "puzzle", gradient: "linear-gradient(155deg, #10B981 0%, #047857 100%)" },
-  cat_hired: { rune: "star", gradient: "linear-gradient(155deg, #F59E0B 0%, #B45309 100%)" },
+  cat_all: { glyph: GLYPHS.grid, gradient: "linear-gradient(155deg, #334155 0%, #0F172A 100%)" },
+  cat_learn: { glyph: GLYPHS.layers, gradient: "linear-gradient(155deg, #0EA5E9 0%, #0369A1 100%)" },
+  cat_ai_suite: { glyph: GLYPHS.sparkles, gradient: "linear-gradient(155deg, #8B5CF6 0%, #6D28D9 100%)" },
+  cat_practice: { glyph: GLYPHS.puzzle, gradient: "linear-gradient(155deg, #10B981 0%, #047857 100%)" },
+  cat_hired: { glyph: GLYPHS.star, gradient: "linear-gradient(155deg, #F59E0B 0%, #B45309 100%)" },
 
   // 7 Work Tools
-  sprint_board: { rune: "kanban", gradient: "linear-gradient(155deg, #3B82F6 0%, #1D4ED8 100%)", glow: "rgba(37,99,235,0.26)" },
-  pr_gate: { rune: "git_branch", gradient: "linear-gradient(155deg, #EF4444 0%, #B91C1C 100%)", glow: "rgba(220,38,38,0.26)" },
-  ui_spec: { icon: Palette, gradient: "linear-gradient(155deg, #A855F7 0%, #7E22CE 100%)", glow: "rgba(147,51,234,0.26)" },
-  copy_studio: { rune: "file_text", gradient: "linear-gradient(155deg, #0EA5E9 0%, #0369A1 100%)", glow: "rgba(2,132,199,0.26)" },
-  db_studio: { icon: Table2, gradient: "linear-gradient(155deg, #14B8A6 0%, #0F766E 100%)", glow: "rgba(15,118,110,0.26)" },
-  api_sandbox: { rune: "server", gradient: "linear-gradient(155deg, #F97316 0%, #C2410C 100%)", glow: "rgba(234,88,12,0.26)" },
-  bug_monitor: { rune: "activity", gradient: "linear-gradient(155deg, #F43F5E 0%, #BE123C 100%)", glow: "rgba(225,29,72,0.26)" },
+  sprint_board: { glyph: GLYPHS.kanban, gradient: "linear-gradient(155deg, #3B82F6 0%, #1D4ED8 100%)", glow: "rgba(37,99,235,0.28)" },
+  pr_gate: { glyph: GLYPHS.git_branch, gradient: "linear-gradient(155deg, #EF4444 0%, #B91C1C 100%)", glow: "rgba(220,38,38,0.28)" },
+  ui_spec: { glyph: GLYPHS.palette, gradient: "linear-gradient(155deg, #A855F7 0%, #7E22CE 100%)", glow: "rgba(147,51,234,0.28)" },
+  copy_studio: { glyph: GLYPHS.file_text, gradient: "linear-gradient(155deg, #0EA5E9 0%, #0369A1 100%)", glow: "rgba(2,132,199,0.28)" },
+  db_studio: { glyph: GLYPHS.table, gradient: "linear-gradient(155deg, #14B8A6 0%, #0F766E 100%)", glow: "rgba(15,118,110,0.28)" },
+  api_sandbox: { glyph: GLYPHS.server, gradient: "linear-gradient(155deg, #F97316 0%, #C2410C 100%)", glow: "rgba(234,88,12,0.28)" },
+  bug_monitor: { glyph: GLYPHS.activity, gradient: "linear-gradient(155deg, #F43F5E 0%, #BE123C 100%)", glow: "rgba(225,29,72,0.28)" },
 
   // Status & Empty States
-  deploy: { icon: Rocket, gradient: "linear-gradient(155deg, #6366F1 0%, #4338CA 100%)" },
-  security: { rune: "shield_check", gradient: "linear-gradient(155deg, #10B981 0%, #047857 100%)" },
-  empty_inbox: { rune: "inbox", gradient: "linear-gradient(155deg, #6366F1 0%, #4338CA 100%)" },
-  no_results: { icon: SearchX, gradient: "linear-gradient(155deg, #64748B 0%, #334155 100%)" },
-  error_404: { icon: AlertTriangle, gradient: "linear-gradient(155deg, #F97316 0%, #C2410C 100%)" },
-  email_verified: { icon: CheckCircle2, gradient: "linear-gradient(155deg, #10B981 0%, #047857 100%)" },
-  welcome_wave: { icon: Hand, gradient: "linear-gradient(155deg, #FDE047 0%, #EAB308 100%)", fg: "text-[#16182E]" },
-  learning_streak: { icon: Flame, gradient: "linear-gradient(155deg, #F97316 0%, #C2410C 100%)" },
-  quiz_answer: { icon: CheckCircle2, gradient: "linear-gradient(155deg, #0EA5E9 0%, #0369A1 100%)" },
-  candidate_match: { icon: UserCheck, gradient: "linear-gradient(155deg, #14B8A6 0%, #0F766E 100%)" },
-  badge_unlocked: { icon: BadgeCheck, gradient: "linear-gradient(155deg, #F59E0B 0%, #B45309 100%)" },
-  step_progress: { icon: TrendingUp, gradient: "linear-gradient(155deg, #3B82F6 0%, #1D4ED8 100%)" },
-  bell_ring: { icon: Bell, gradient: "linear-gradient(155deg, #8B5CF6 0%, #6D28D9 100%)" },
-  ai_chat: { icon: MessageSquareText, gradient: "linear-gradient(155deg, #7C3AED 0%, #5B21B6 100%)" },
+  deploy: { glyph: GLYPHS.rocket, gradient: "linear-gradient(155deg, #6366F1 0%, #4338CA 100%)" },
+  security: { glyph: GLYPHS.shield_check, gradient: "linear-gradient(155deg, #10B981 0%, #047857 100%)" },
+  empty_inbox: { glyph: GLYPHS.inbox, gradient: "linear-gradient(155deg, #6366F1 0%, #4338CA 100%)" },
+  no_results: { glyph: GLYPHS.search, gradient: "linear-gradient(155deg, #64748B 0%, #334155 100%)" },
+  error_404: { glyph: GLYPHS.alert, gradient: "linear-gradient(155deg, #F97316 0%, #C2410C 100%)" },
+  email_verified: { glyph: GLYPHS.check_circle, gradient: "linear-gradient(155deg, #10B981 0%, #047857 100%)" },
+  welcome_wave: { glyph: GLYPHS.hand, gradient: "linear-gradient(155deg, #FDE047 0%, #EAB308 100%)", fg: "text-[#16182E]" },
+  learning_streak: { glyph: GLYPHS.flame, gradient: "linear-gradient(155deg, #F97316 0%, #C2410C 100%)" },
+  quiz_answer: { glyph: GLYPHS.check_circle, gradient: "linear-gradient(155deg, #0EA5E9 0%, #0369A1 100%)" },
+  candidate_match: { glyph: GLYPHS.user_check, gradient: "linear-gradient(155deg, #14B8A6 0%, #0F766E 100%)" },
+  badge_unlocked: { glyph: GLYPHS.badge_check, gradient: "linear-gradient(155deg, #F59E0B 0%, #B45309 100%)" },
+  step_progress: { glyph: GLYPHS.trending, gradient: "linear-gradient(155deg, #3B82F6 0%, #1D4ED8 100%)" },
+  bell_ring: { glyph: GLYPHS.bell, gradient: "linear-gradient(155deg, #8B5CF6 0%, #6D28D9 100%)" },
+  ai_chat: { glyph: GLYPHS.chat, gradient: "linear-gradient(155deg, #7C3AED 0%, #5B21B6 100%)" },
 };
 
 export interface AppIconTileProps {
@@ -211,8 +439,8 @@ export interface AppIconTileProps {
 }
 
 /**
- * Unified RoleLoop app-icon badge: RuneIcons 24×24 vector glyphs centered inside
- * a glossy gradient squircle with crisp top specular bevel across Light & Dark UI.
+ * Unified RoleLoop app-icon badge: bold solid-filled, two-tone 24×24 SVG glyphs
+ * inside glossy two-stop gradient squircles (matches LanguageIconBar weight).
  */
 export function AppIconTile({
   name,
@@ -222,11 +450,8 @@ export function AppIconTile({
   className = "",
 }: AppIconTileProps) {
   const spec = APP_ICON_SPECS[name] ?? APP_ICON_SPECS.visual_hub;
-  const Icon = spec.icon;
-  const runePaths = spec.rune ? RUNE_PATHS[spec.rune] : undefined;
   const radius = Math.max(5, Math.round(size * 0.27));
-  const glyphSize = Math.max(11, Math.round(size * 0.55));
-  const strokeWidth = size >= 40 ? 1.9 : size >= 28 ? 2 : 2.15;
+  const glyphSize = Math.max(12, Math.round(size * 0.6));
   const shadow =
     size >= 34 && spec.glow
       ? `inset 0 1px 0 rgba(255,255,255,0.34), inset 0 -1.5px 0 rgba(0,0,0,0.16), 0 6px 14px -5px ${spec.glow}`
@@ -246,32 +471,14 @@ export function AppIconTile({
       }}
       className={`inline-flex shrink-0 items-center justify-center select-none ${spec.fg ?? "text-white"} ${className}`}
     >
-      <span
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
         style={{ width: glyphSize, height: glyphSize }}
-        className="inline-flex items-center justify-center"
+        aria-hidden="true"
       >
-        {runePaths ? (
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            className="h-full w-full"
-            aria-hidden="true"
-          >
-            {runePaths.map((d, idx) => (
-              <path
-                key={idx}
-                d={d}
-                stroke="currentColor"
-                strokeWidth={strokeWidth}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            ))}
-          </svg>
-        ) : Icon ? (
-          <Icon className="h-full w-full" strokeWidth={strokeWidth} />
-        ) : null}
-      </span>
+        {spec.glyph()}
+      </svg>
     </span>
   );
 }

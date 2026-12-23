@@ -1,6 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  buildYearPhases,
+  formatStudyYearLabel,
+  inferStudyProfile,
+  readLocalStudyProfile,
+} from "../../domain/year-roadmaps";
 import Link from "next/link";
 import { AiSourceBadge, type ClientAiSource } from "../roleloop/AiSourceBadge";
 import {
@@ -103,6 +109,15 @@ export function QualifierClient({
   const [weakDrillChecking, setWeakDrillChecking] = useState(false);
 
   const weekInfo = useMemo(() => getQualifierWeekInfo(clockTickMs), [clockTickMs]);
+  const [studyYearHint, setStudyYearHint] = useState<string | null>(null);
+  useEffect(() => {
+    const lp = readLocalStudyProfile(user?.id || "anon");
+    if (!lp?.studyYear && !lp?.studyProgram) return;
+    const prof = inferStudyProfile(lp);
+    const phase = buildYearPhases(prof).find((p) => p.year === prof.studyYear);
+    if (phase) setStudyYearHint(`${formatStudyYearLabel(prof.studyProgram, prof.studyYear)}: ${phase.qualifierHint}`);
+  }, [user?.id]);
+
   const weeklyMocks = useMemo(
     () => mocksByWeek[selectedWeek] ?? initialMocks,
     [mocksByWeek, selectedWeek, initialMocks]
@@ -611,6 +626,7 @@ export function QualifierClient({
                     </div>
                     <p className="text-xs text-[var(--ink-2)] mt-0.5 line-clamp-2 sm:truncate">
                       Timed placement assessments · Aptitude, reasoning &amp; technical CS patterns
+                      {studyYearHint ? ` · ${studyYearHint}` : null}
                     </p>
                   </div>
                 </div>

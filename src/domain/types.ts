@@ -521,6 +521,9 @@ export interface StudentToolWorkspace {
   missedReviewTopicIds?: string[];
   lessonBookmarks?: string[];
   lessonNotes?: Record<string, string>;
+  studyProgram?: "btech" | "degree";
+  studyYear?: 1 | 2 | 3 | 4;
+  roadmapTrackId?: string;
   playgroundSnippets?: SavedPlaygroundSnippet[];
   oaResults?: OaChallengeResult[];
   interviewBankAttempts?: Record<string, InterviewBankAttempt>;

@@ -1,6 +1,12 @@
 "use client";
 
 import React, { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import {
+  buildYearPhases,
+  formatStudyYearLabel,
+  inferStudyProfile,
+  readLocalStudyProfile,
+} from "../../domain/year-roadmaps";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -1273,7 +1279,14 @@ function StrictRoleDailyWorkspaceContent() {
                     </span>
                   </div>
                   <p className="text-xs text-[var(--ink-2)]">
-                    1. Pick Project &amp; Language → 2. Choose Role in <Link href="/flow" className="font-bold text-[var(--accent)] underline">My Team</Link> → 3. Build in <button type="button" onClick={() => setViewTab("daily")} className="font-bold text-[var(--accent)] underline cursor-pointer">My Work</button>.
+                    1. Pick Project &amp; Language → 2. Choose Role in <Link href="/flow" className="font-bold text-[var(--accent)] underline">My Team</Link> → 3. Build in <button type="button" onClick={() => setViewTab("daily")} className="font-bold text-[var(--accent)] underline cursor-pointer">My Work</button>
+                    {(() => {
+                      const lp = readLocalStudyProfile(user?.id || "anon");
+                      if (!lp?.studyYear && !lp?.studyProgram) return ".";
+                      const prof = inferStudyProfile(lp);
+                      const phase = buildYearPhases(prof).find((p) => p.year === prof.studyYear);
+                      return phase ? ` · Suggested (${formatStudyYearLabel(prof.studyProgram, prof.studyYear)}): ${phase.projectHint}.` : ".";
+                    })()}
                   </p>
                 </div>
 

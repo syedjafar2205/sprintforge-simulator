@@ -250,6 +250,7 @@ export async function middleware(request: NextRequest) {
     }
     if (
       (pathname.startsWith("/home") ||
+        pathname.startsWith("/profile") ||
         pathname.startsWith("/workspace") ||
         pathname.startsWith("/onboarding") ||
         pathname.startsWith("/flow") ||

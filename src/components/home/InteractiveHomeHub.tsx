@@ -26,6 +26,17 @@ import {
 } from "../../lib/recent-learning";
 import { useScreenTransition } from "../roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../roleloop/SessionGuard";
+import {
+  buildYearPhases,
+  formatStudyYearLabel,
+  getActiveDailyFocus,
+  getRoadmapTrack,
+  inferStudyProfile,
+  readLocalStudyProfile,
+  saveLocalStudyProfile,
+  STUDY_PROFILE_UPDATED_EVENT,
+  type StudyProfile,
+} from "../../domain/year-roadmaps";
 
 type HubCategory = "all" | "learn" | "ai_suite" | "practice" | "hired";
 
@@ -106,13 +117,31 @@ export function InteractiveHomeHub() {
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [recentItems, setRecentItems] = useState<RecentLearningItem[]>([]);
   const [planOpen, setPlanOpen] = useState(false);
+  const [roadmapOpen, setRoadmapOpen] = useState(false);
+  const [studyProfile, setStudyProfile] = useState<StudyProfile | null>(null);
   const [todayCounts, setTodayCounts] = useState({ learn: false, code: false, quiz: false });
 
   useEffect(() => {
     const loadUser = () => {
       try {
         const raw = window.localStorage.getItem("roleloop_user");
-        setUser(raw ? (JSON.parse(raw) as User) : null);
+        const parsedUser = raw ? (JSON.parse(raw) as User) : null;
+        setUser(parsedUser);
+        if (parsedUser?.id) {
+          const lp = readLocalStudyProfile(parsedUser.id);
+          if (lp?.studyProgram || lp?.studyYear || lp?.roadmapTrackId) {
+            setStudyProfile(
+              inferStudyProfile({
+                studyProgram: lp.studyProgram,
+                studyYear: lp.studyYear,
+                roadmapTrackId: lp.roadmapTrackId,
+                graduationYear: parsedUser.graduationYear,
+              })
+            );
+          } else {
+            setStudyProfile(inferStudyProfile({ graduationYear: parsedUser.graduationYear }));
+          }
+        }
       } catch {
         setUser(null);
       }
@@ -135,10 +164,33 @@ export function InteractiveHomeHub() {
                 interviewBankAttempts?: Record<string, { updatedAt?: string }>;
                 qualifierAttempts?: Record<string, { completedAt?: string }>;
                 oaResults?: Array<{ passedAt?: string }>;
+                studyProgram?: string;
+                studyYear?: number;
+                roadmapTrackId?: string;
               };
             } | null
           ) => {
             const ws = data?.workspace;
+            if (ws?.studyProgram || ws?.studyYear || ws?.roadmapTrackId) {
+              let localUserGrad: number | undefined;
+              let uid = "";
+              try {
+                const rawU = window.localStorage.getItem("roleloop_user");
+                const u = rawU ? (JSON.parse(rawU) as User) : null;
+                localUserGrad = u?.graduationYear;
+                uid = u?.id ?? "";
+              } catch {
+                // ignore
+              }
+              const nextProfile = inferStudyProfile({
+                studyProgram: ws.studyProgram,
+                studyYear: ws.studyYear,
+                roadmapTrackId: ws.roadmapTrackId,
+                graduationYear: localUserGrad,
+              });
+              setStudyProfile(nextProfile);
+              if (uid) saveLocalStudyProfile(uid, nextProfile);
+            }
             if (Array.isArray(ws?.recentLearning)) {
               const merged = mergeAndStoreServerRecentLearning(ws.recentLearning);
               setRecentItems(merged.filter(hasRealLearningProgress));
@@ -180,13 +232,21 @@ export function InteractiveHomeHub() {
     };
     loadUser();
     syncFromServer();
+    const onProfileUpdate = (e: Event) => {
+      const detail = (e as CustomEvent<StudyProfile>).detail;
+      if (detail?.studyProgram && detail?.studyYear && detail?.roadmapTrackId) {
+        setStudyProfile(detail);
+      }
+    };
     window.addEventListener(SESSION_AUTH_EVENT, loadUser);
     window.addEventListener(RECENT_LEARNING_UPDATED_EVENT, loadRecent);
+    window.addEventListener(STUDY_PROFILE_UPDATED_EVENT, onProfileUpdate);
     window.addEventListener("storage", loadUser);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener(SESSION_AUTH_EVENT, loadUser);
       window.removeEventListener(RECENT_LEARNING_UPDATED_EVENT, loadRecent);
+      window.removeEventListener(STUDY_PROFILE_UPDATED_EVENT, onProfileUpdate);
       window.removeEventListener("storage", loadUser);
       document.removeEventListener("visibilitychange", onVisibility);
     };
@@ -450,25 +510,29 @@ export function InteractiveHomeHub() {
         </Link>
       </section>
 
-      {/* 1b. Slim Collapsible Daily Plan Strip (0 extra clutter until clicked) */}
+      {/* 1b. Slim Collapsible Daily Plan Strip + Year Roadmap (0 extra clutter until clicked) */}
       {(() => {
+        const activeProfile = studyProfile ?? inferStudyProfile({ graduationYear: user?.graduationYear });
+        const focus = getActiveDailyFocus(activeProfile);
+        const trackSpec = getRoadmapTrack(activeProfile.roadmapTrackId);
+        const phases = buildYearPhases(activeProfile);
         const steps = [
           {
             id: "learn",
-            label: "1 visual lesson + quiz",
-            href: upNext ? upNext.href : "/learn?track=sql",
+            label: focus.learn,
+            href: focus.learnHref,
             done: todayCounts.learn,
           },
           {
             id: "code",
-            label: "1 coding problem",
-            href: "/challenges",
+            label: focus.code,
+            href: focus.codeHref,
             done: todayCounts.code,
           },
           {
             id: "quiz",
-            label: "1 mock / weak-spot check",
-            href: "/qualifier",
+            label: focus.check,
+            href: focus.checkHref,
             done: todayCounts.quiz,
           },
         ];
@@ -476,13 +540,13 @@ export function InteractiveHomeHub() {
         const nextStep = steps.find((s) => !s.done) ?? steps[0];
         return (
           <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-[0_1px_4px_-2px_rgba(22,24,46,0.06)]">
-            <button
-              type="button"
-              onClick={() => setPlanOpen((o) => !o)}
-              aria-expanded={planOpen}
-              className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-xs font-bold text-[var(--ink)] hover:bg-[var(--paper-2)]/60 rounded-xl transition-colors cursor-pointer"
-            >
-              <span className="flex min-w-0 items-center gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+              <button
+                type="button"
+                onClick={() => setPlanOpen((o) => !o)}
+                aria-expanded={planOpen}
+                className="flex min-w-0 flex-1 items-center gap-2.5 text-left text-xs font-bold text-[var(--ink)] cursor-pointer"
+              >
                 <span className="shrink-0 rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10.5px] font-bold text-[var(--accent)] tabular-nums">
                   Today {doneCount}/3
                 </span>
@@ -491,13 +555,19 @@ export function InteractiveHomeHub() {
                     ? "Daily goal complete — great momentum."
                     : `Next: ${nextStep.label}`}
                 </span>
-              </span>
-              <ChevronDown
-                className={`h-4 w-4 shrink-0 text-[var(--ink-3)] transition-transform duration-150 ${
-                  planOpen ? "rotate-180" : ""
-                }`}
-              />
-            </button>
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-[var(--ink-3)] transition-transform duration-150 ${
+                    planOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+              <Link
+                href="/profile"
+                className="shrink-0 rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ink-2)] hover:border-[var(--accent)]/45 hover:text-[var(--accent)] no-underline transition-colors"
+              >
+                {formatStudyYearLabel(activeProfile.studyProgram, activeProfile.studyYear)} · {trackSpec.label}
+              </Link>
+            </div>
             {planOpen && (
               <div className="border-t border-[var(--line-soft)] divide-y divide-[var(--line-soft)]">
                 {steps.map((s) => (
@@ -521,6 +591,64 @@ export function InteractiveHomeHub() {
                     </span>
                   </Link>
                 ))}
+                <div className="px-4 py-2 bg-[var(--paper-2)]/40">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setRoadmapOpen((r) => !r)}
+                      aria-expanded={roadmapOpen}
+                      className="text-[11px] font-bold text-[var(--accent)] hover:underline cursor-pointer"
+                    >
+                      {roadmapOpen ? "Hide year roadmap" : `View ${trackSpec.label} roadmap →`}
+                    </button>
+                    <Link
+                      href="/profile"
+                      className="text-[11px] font-semibold text-[var(--ink-3)] hover:text-[var(--ink)] no-underline"
+                    >
+                      Change year / goal
+                    </Link>
+                  </div>
+                  {roadmapOpen && (
+                    <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {phases.map((ph) => {
+                        const isCurrent = ph.year === activeProfile.studyYear;
+                        return (
+                          <div
+                            key={ph.year}
+                            className={`rounded-xl border p-3 text-xs space-y-1.5 ${
+                              isCurrent
+                                ? "border-[var(--accent)]/45 bg-[var(--surface)]"
+                                : "border-[var(--line-soft)] bg-[var(--paper)] opacity-75"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-extrabold text-[var(--ink)]">{ph.title}</span>
+                              {isCurrent && (
+                                <span className="rounded-full bg-[var(--accent)]/12 px-2 py-0.5 font-mono text-[9.5px] font-bold text-[var(--accent)]">
+                                  Now
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-[var(--ink-3)]">{ph.subtitle}</p>
+                            {isCurrent && (
+                              <div className="flex flex-wrap gap-1.5 pt-1">
+                                {ph.steps.map((st) => (
+                                  <Link
+                                    key={st.id}
+                                    href={st.href}
+                                    className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-1 text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--accent)]/50 no-underline"
+                                  >
+                                    {st.label} →
+                                  </Link>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </div>

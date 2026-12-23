@@ -383,6 +383,31 @@ export async function POST(request: Request) {
       }
       sanitizedPatch.lessonNotes = { ...cleanNotes };
     }
+    if (patch.studyProgram === "btech" || patch.studyProgram === "degree") {
+      sanitizedPatch.studyProgram = patch.studyProgram;
+    }
+    if (
+      patch.studyYear === 1 ||
+      patch.studyYear === 2 ||
+      patch.studyYear === 3 ||
+      patch.studyYear === 4
+    ) {
+      sanitizedPatch.studyYear = patch.studyYear;
+    }
+    if (typeof patch.roadmapTrackId === "string") {
+      const allowedTracks = new Set([
+        "fullstack_java",
+        "python_ai",
+        "web_frontend",
+        "data_eng",
+        "cloud_devops",
+        "service_oa",
+      ]);
+      const cleanTrack = patch.roadmapTrackId.trim().toLowerCase();
+      if (allowedTracks.has(cleanTrack)) {
+        sanitizedPatch.roadmapTrackId = cleanTrack;
+      }
+    }
     if (Array.isArray(patch.playgroundSnippets)) {
       sanitizedPatch.playgroundSnippets = patch.playgroundSnippets
         .slice(0, 25)

@@ -1959,6 +1959,16 @@ export function AppShell({
                     </span>
                   </div>
 
+                  <Link
+                    href="/profile"
+                    role="menuitem"
+                    onClick={() => setAccountMenuOpen(false)}
+                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--hover)] no-underline transition-colors"
+                  >
+                    <GraduationCap className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                    <span>Study Profile &amp; Year</span>
+                  </Link>
+
                   {effectiveUser?.userType === "student" && savedPlanStatus?.tier !== "pro" ? (
                     <button
                       type="button"

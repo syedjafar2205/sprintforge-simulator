@@ -44,6 +44,11 @@ import {
   VISUAL_TRACK_CATALOG,
 } from "../../domain/visual-syllabus/catalog";
 import type { User } from "../../domain/types";
+import {
+  getRoadmapTrack,
+  readLocalStudyProfile,
+  type RoadmapTrackId,
+} from "../../domain/year-roadmaps";
 import { getUserPlanStatus } from "../../domain/plans";
 import type {
   AlgoLang,
@@ -229,6 +234,7 @@ export function VisualStudioShell({
   const [lessonNotes, setLessonNotes] = useState<Record<string, string>>({});
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");
+  const [preferredTrackOrder, setPreferredTrackOrder] = useState<string[]>([]);
   useEffect(() => {
     setNoteOpen(false);
   }, [trackId, moduleIdx, lessonIdx]);
@@ -453,6 +459,13 @@ export function VisualStudioShell({
             toolState?.workspace?.lessonNotes && typeof toolState.workspace.lessonNotes === "object"
               ? toolState.workspace.lessonNotes
               : {};
+          const localProf = readLocalStudyProfile(uid);
+          const rmId =
+            (toolState?.workspace as { roadmapTrackId?: string } | undefined)?.roadmapTrackId ??
+            localProf?.roadmapTrackId;
+          if (rmId) {
+            setPreferredTrackOrder(getRoadmapTrack(rmId as RoadmapTrackId).trackOrder);
+          }
           const mergedBookmarks = Array.from(new Set([...localBookmarks, ...cloudBookmarks]));
           const mergedNotes = { ...localNotes, ...cloudNotes };
           setLessonBookmarks(mergedBookmarks);
@@ -1066,7 +1079,19 @@ export function VisualStudioShell({
               aria-label="Select tech track"
               className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1"
             >
-              {VISUAL_TRACK_CATALOG.filter((m) => m.id !== "ml" && m.id !== "llm").map((meta) => {
+              {[...VISUAL_TRACK_CATALOG]
+                .filter((m) => m.id !== "ml" && m.id !== "llm")
+                .sort((a, b) => {
+                  if (preferredTrackOrder.length === 0) return 0;
+                  const ia = preferredTrackOrder.indexOf(a.id);
+                  const ib = preferredTrackOrder.indexOf(b.id);
+                  if (ia === -1 && ib === -1) return 0;
+                  if (ia === -1) return 1;
+                  if (ib === -1) return -1;
+                  return ia - ib;
+                })
+                .map((meta) => {
+                const isOnPath = preferredTrackOrder.includes(meta.id);
                 const Icon = TRACK_ICONS[meta.id];
                 const langIconId = TRACK_LANG_ICON_ID[meta.id];
                 const badgeColor = TRACK_BADGE_COLORS[meta.id] ?? "bg-[#4F46E5] text-white";
@@ -1098,6 +1123,12 @@ export function VisualStudioShell({
                       </span>
                     )}
                     <span>{TRACK_SHORT_LABELS[meta.id]}</span>
+                    {isOnPath && !isActive && (
+                      <span
+                        title="On your roadmap"
+                        className="h-1.5 w-1.5 rounded-full bg-[var(--accent)] shrink-0"
+                      />
+                    )}
                     {isLocked && <Lock className="h-3 w-3 opacity-60 shrink-0" />}
                   </button>
                 );

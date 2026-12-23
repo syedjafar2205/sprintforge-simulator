@@ -64,6 +64,12 @@ import {
 import { runJavaInSandbox, runPythonInPyodide } from "../../domain/browser-runner";
 import { buildOaJudgeScript, parseOaJudgeOutput, type OaChallenge, type OaJudgeCaseLog } from "../../domain/oa-judge-runtime";
 import {
+  buildYearPhases,
+  getRoadmapTrack,
+  inferStudyProfile,
+  readLocalStudyProfile,
+} from "../../domain/year-roadmaps";
+import {
   enqueueWrongAnswers,
   markReviewItemResult,
   splitReviewQueue,
@@ -225,8 +231,34 @@ export function CodingArena({
         setLang(resolved.lang);
         setActiveId(resolved.questions[0]!.id);
       }
+      return;
     }
-  }, [questions]);
+
+    // Apply URL lang/difficulty overrides first; otherwise follow saved Study Profile
+    const langParam = params.get("lang");
+    const diffParam = params.get("difficulty");
+    if (langParam === "java" || langParam === "python" || langParam === "sql") {
+      setLang(langParam);
+    }
+    if (
+      diffParam === "Easy" ||
+      diffParam === "Medium" ||
+      diffParam === "Hard" ||
+      diffParam === "Top75"
+    ) {
+      setDifficultyFilter(diffParam);
+    }
+    if (!langParam && !diffParam) {
+      const lp = readLocalStudyProfile(userScope);
+      if (lp?.studyProgram || lp?.studyYear || lp?.roadmapTrackId) {
+        const inferred = inferStudyProfile(lp);
+        const rt = getRoadmapTrack(inferred.roadmapTrackId);
+        const phase = buildYearPhases(inferred).find((p) => p.year === inferred.studyYear);
+        setLang(rt.arenaLang);
+        if (phase) setDifficultyFilter(phase.arenaDifficulty);
+      }
+    }
+  }, [questions, userScope]);
 
   useEffect(() => {
     if (!duelSession || duelSecondsLeft <= 0) return;

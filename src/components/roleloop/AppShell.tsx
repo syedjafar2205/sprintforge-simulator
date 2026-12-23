@@ -1880,18 +1880,14 @@ export function AppShell({
           </div>
 
           {headerStudyProfile && effectiveUser?.userType === "student" && (
-            <Link
-              href="/profile"
-              title="Update your year and goal roadmap"
-              className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1 text-[11.5px] font-bold text-[var(--ink-2)] hover:border-[var(--accent)]/45 hover:text-[var(--accent)] no-underline whitespace-nowrap shrink-0 transition-colors"
-            >
+            <span className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1 text-[11.5px] font-bold text-[var(--ink-2)] whitespace-nowrap shrink-0 select-none">
               <GraduationCap className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
               <span className="text-[var(--ink)] font-extrabold">
                 {formatStudyYearLabel(headerStudyProfile.studyProgram, headerStudyProfile.studyYear)}
               </span>
               <span className="text-[var(--ink-3)]">·</span>
               <span>{getRoadmapTrack(headerStudyProfile.roadmapTrackId).label}</span>
-            </Link>
+            </span>
           )}
 
           <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 lg:flex-1 relative">

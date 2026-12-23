@@ -552,10 +552,9 @@ export function LaunchExperience({
               size="md"
               aria-label="Sign Up / Sign In"
               onClick={() => onOpenAuth({ portal: "student", studentTab: "login" })}
-              className="!h-10 !px-3 sm:!px-4 text-xs sm:text-[13px] !rounded-xl whitespace-nowrap"
+              className="hidden sm:inline-flex !h-10 !px-4 text-[13px] !rounded-xl whitespace-nowrap"
             >
-              <span className="hidden sm:inline">Sign Up / Sign In</span>
-              <span className="sm:hidden">Sign In</span>
+              <span>Sign Up / Sign In</span>
             </Button>
             <button
               type="button"
@@ -607,6 +606,18 @@ export function LaunchExperience({
                 Institute Portal
               </button>
             </div>
+            <Button
+              type="button"
+              variant="primary"
+              size="md"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                onOpenAuth({ portal: "student", studentTab: "login" });
+              }}
+              className="w-full min-h-[44px] justify-center text-xs font-bold !rounded-xl"
+            >
+              Sign In
+            </Button>
           </div>
         )}
       </header>
@@ -638,26 +649,27 @@ export function LaunchExperience({
 
         {/* Section 1: Calm, Spacious Split Hero */}
         <section className="border-b border-[var(--line-soft)] bg-[var(--surface)]">
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-14 lg:py-18">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-14 lg:py-18">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-12 items-center">
               {/* Left Pitch */}
-              <div className="lg:col-span-5 space-y-4 sm:space-y-5 text-left">
-                <p className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--accent)]">
+              <div className="lg:col-span-5 space-y-3 sm:space-y-5 text-left">
+                <p className="hidden sm:block font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--accent)]">
                   Simulated Engineering Workplace · 14 Roles
                 </p>
 
-                <h1 className="text-[32px] sm:text-5xl lg:text-[52px] font-black leading-[1.05] tracking-[-0.03em] text-[var(--ink)]">
+                <h1 className="text-[28px] sm:text-5xl lg:text-[52px] font-black leading-[1.06] tracking-[-0.03em] text-[var(--ink)]">
                   Real Company Workflow.
-                  <span className="block text-[var(--accent)] mt-1">
+                  <span className="block text-[var(--accent)] mt-0.5 sm:mt-1">
                     Zero Toy Clones.
                   </span>
                 </h1>
 
-                <p className="text-[14.5px] sm:text-base text-[var(--ink-2)] leading-relaxed max-w-lg">
-                  Learn visually from day one, pick a roadmap for your year, and build real software projects across 14 team roles—with browser IDEs, code audits, and verified portfolio proof.
+                <p className="text-[14px] sm:text-base text-[var(--ink-2)] leading-snug sm:leading-relaxed max-w-lg">
+                  Learn visually from day one, pick a roadmap for your year, and build real software projects
+                  <span className="hidden sm:inline"> across 14 team roles—with browser IDEs, code audits, and verified portfolio proof</span>.
                 </p>
 
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 pt-1">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-2.5 pt-0.5 sm:pt-1">
                   <Button
                     type="button"
                     variant="primary"
@@ -665,21 +677,33 @@ export function LaunchExperience({
                     onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
                     className="w-full sm:w-auto justify-center min-h-[46px] px-6 text-sm font-bold !rounded-xl"
                   >
-                    Get Started
+                    <span className="sm:hidden">Get Started Free</span>
+                    <span className="hidden sm:inline">Get Started</span>
                     <ArrowRight className="h-4 w-4" />
                   </Button>
                   <Button
                     type="button"
                     size="lg"
                     onClick={() => onOpenAuth({ portal: "institute", instituteTab: "login" })}
-                    className="w-full sm:w-auto justify-center min-h-[46px] px-5 text-sm font-semibold !rounded-xl"
+                    className="hidden sm:inline-flex w-full sm:w-auto justify-center min-h-[46px] px-5 text-sm font-semibold !rounded-xl"
                   >
                     <Building2 className="h-4 w-4 text-[var(--accent)]" />
                     Institute Portal
                   </Button>
                 </div>
 
-                <p className="text-xs font-medium text-[var(--ink-3)] leading-relaxed">
+                <p className="sm:hidden text-center text-[13px] font-medium text-[var(--ink-2)] pt-0.5">
+                  Already have an account?{" "}
+                  <button
+                    type="button"
+                    onClick={() => onOpenAuth({ portal: "student", studentTab: "login" })}
+                    className="font-bold text-[var(--accent)] underline underline-offset-2 cursor-pointer"
+                  >
+                    Sign in
+                  </button>
+                </p>
+
+                <p className="hidden sm:block text-xs font-medium text-[var(--ink-3)] leading-relaxed">
                   Zero coding experience needed for Day 1 — Track 1 (57 SQL lessons) &amp; Project 1 Days 1–5 are free. Runs in your browser on 4GB lab PCs.
                 </p>
               </div>
@@ -1044,7 +1068,7 @@ export function LaunchExperience({
 
       {/* Clean, De-duplicated Footer */}
       <footer className="border-t border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink)]">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] lg:pb-10 space-y-8">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-[max(2.5rem,env(safe-area-inset-bottom,0px))] space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
             <div className="md:col-span-4 space-y-3">
               <Link href="/" aria-label="RoleLoop Home" className="inline-flex items-center no-underline">
@@ -1260,18 +1284,6 @@ export function LaunchExperience({
           </div>
         </div>
       )}
-
-      {/* Single Clean Sticky Mobile Launch CTA */}
-      <div className="rl-mobile-tabbar fixed bottom-0 left-0 right-0 z-40 lg:hidden print:hidden border-t border-[var(--line-soft)] px-3 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom,0px))]">
-        <button
-          type="button"
-          onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
-          className="btn press btn-primary w-full max-w-lg mx-auto flex min-h-[44px] text-xs font-bold !rounded-xl"
-        >
-          Start Free on Day 1
-          <ArrowRight className="h-3.5 w-3.5" />
-        </button>
-      </div>
     </div>
   );
 }

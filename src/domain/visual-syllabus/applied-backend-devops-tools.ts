@@ -50,6 +50,7 @@ type StepSpec = {
   zones?: IsoFloorZone[];
   noteCard?: StageNoteCard;
   code: string;
+  codeLang?: AppliedVisualLesson["codeLang"];
   activeLines: number[];
   packet: string;
   telemetry: TelemetryCardSpec[];
@@ -84,6 +85,7 @@ function makeBackendLesson(
       ...(s.zones ? { zones: s.zones } : {}),
       ...(s.noteCard ? { noteCard: s.noteCard } : {}),
       code: s.code,
+      ...(s.codeLang ? { codeLang: s.codeLang } : {}),
       activeLines: s.activeLines,
       activePacketLabel: s.packet,
       telemetry: s.telemetry,
@@ -120,6 +122,7 @@ function makeDevopsLesson(
       ...(s.zones ? { zones: s.zones } : {}),
       ...(s.noteCard ? { noteCard: s.noteCard } : {}),
       code: s.code,
+      ...(s.codeLang ? { codeLang: s.codeLang } : {}),
       activeLines: s.activeLines,
       activePacketLabel: s.packet,
       telemetry: s.telemetry,
@@ -2654,6 +2657,7 @@ print("BFFs:", bff_targets)`,
               code: `// Mobile BFF aggregates 3 microservices in parallel -> 1 tiny JSON!
 const [user, orders] = await Promise.all([userSvc.get(id), orderSvc.recent(id)]);
 return { name: user.firstName, activeCount: orders.length };`,
+              codeLang: "typescript",
               activeLines: [2, 3],
               packet: "BFF Aggregation",
               telemetry: [
@@ -3205,6 +3209,7 @@ print("Metadata 169.254.169.254:", is_safe_webhook_ip("169.254.169.254"))`,
               notice: "Also validate `href` URLs—`javascript:alert(1)` inside `<a href>` still triggers XSS without `<script>` tags!",
               code: `// Safe: validate URL scheme before rendering user links!
 const safeHref = /^https?:\\/\\//i.test(userUrl) ? userUrl : "#";`,
+              codeLang: "javascript",
               activeLines: [2],
               packet: "XSS + URL Guard",
               telemetry: [
@@ -3660,6 +3665,7 @@ for step in sai_pipeline:
               notice: "SAI objects use clean CRUD operations (`create`, `remove`, `set`, `get`) across ports, routes, and queues.",
               code: `// Vendor-neutral SAI Route creation (works across any SAI-compliant ASIC!)
 sai_route_api->create_route_entry(&route_entry, attr_count, attrs);`,
+              codeLang: "c",
               activeLines: [2],
               packet: "SAI C-API",
               telemetry: [

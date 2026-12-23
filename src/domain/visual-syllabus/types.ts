@@ -294,6 +294,7 @@ export interface AppliedStep {
   noteCard?: StageNoteCard;
   packetLegend?: Array<{ label: string; tone?: "indigo" | "emerald" | "amber" | "violet" | "rose" | "sky" }>;
   code: string;
+  codeLang?: AppliedCodeLang;
   activeLines: number[];
   activePacketLabel: string;
   telemetry: TelemetryCardSpec[];
@@ -308,13 +309,24 @@ export interface AppliedStep {
   stateInspect: Array<{ key: string; val: string; highlight?: boolean }>;
 }
 
+export type AppliedCodeLang =
+  | "javascript"
+  | "python"
+  | "typescript"
+  | "yaml"
+  | "html"
+  | "css"
+  | "bash"
+  | "sql"
+  | "c";
+
 export interface AppliedVisualLesson {
   kind: "applied";
   domainKind: AppliedDomainKind;
   id: string;
   moduleNumber: number;
   title: string;
-  codeLang: "javascript" | "python" | "typescript" | "yaml" | "html" | "css" | "bash";
+  codeLang: AppliedCodeLang;
   runnableSnippet?: string;
   steps: AppliedStep[];
 }

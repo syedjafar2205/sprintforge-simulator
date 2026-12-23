@@ -48,6 +48,7 @@ type StepSpec = {
   zones?: IsoFloorZone[];
   noteCard?: StageNoteCard;
   code: string;
+  codeLang?: AppliedVisualLesson["codeLang"];
   activeLines: number[];
   packet: string;
   telemetry: TelemetryCardSpec[];
@@ -82,6 +83,7 @@ function makeCloudLesson(
       ...(s.zones ? { zones: s.zones } : {}),
       ...(s.noteCard ? { noteCard: s.noteCard } : {}),
       code: s.code,
+      ...(s.codeLang ? { codeLang: s.codeLang } : {}),
       activeLines: s.activeLines,
       activePacketLabel: s.packet,
       telemetry: s.telemetry,
@@ -1513,6 +1515,7 @@ ON orders (tenant_id, created_at DESC);`,
               notice: "A single `BEGIN;` transaction left idle for days blocks `autovacuum` across the entire database!",
               code: `ALTER TABLE job_queue SET (autovacuum_vacuum_scale_factor = 0.02);
 ALTER DATABASE prod SET idle_in_transaction_session_timeout = '30s';`,
+              codeLang: "sql",
               activeLines: [1, 2],
               packet: "Vacuum Guard",
               telemetry: [

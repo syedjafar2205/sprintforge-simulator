@@ -48,6 +48,7 @@ type StepSpec = {
   zones?: IsoFloorZone[];
   noteCard?: StageNoteCard;
   code: string;
+  codeLang?: AppliedVisualLesson["codeLang"];
   activeLines: number[];
   packet: string;
   telemetry: TelemetryCardSpec[];
@@ -82,6 +83,7 @@ function makeCyberLesson(
       ...(s.zones ? { zones: s.zones } : {}),
       ...(s.noteCard ? { noteCard: s.noteCard } : {}),
       code: s.code,
+      ...(s.codeLang ? { codeLang: s.codeLang } : {}),
       activeLines: s.activeLines,
       activePacketLabel: s.packet,
       telemetry: s.telemetry,
@@ -2302,6 +2304,7 @@ for p in pentest_phases:
 def test_cannot_read_other_tenant_order():
     res = client.get("/orders/tenant_b_1", headers=tenant_a_token)
     assert res.status_code in (403, 404)`,
+              codeLang: "python",
               activeLines: [2, 3, 4],
               packet: "CI Regression Test",
               telemetry: [

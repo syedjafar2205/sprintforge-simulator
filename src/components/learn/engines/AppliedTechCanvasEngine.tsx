@@ -652,8 +652,9 @@ export function AppliedTechCanvasEngine({
         )
       : -1;
 
+  const activeCodeLang = cur.codeLang ?? lesson.codeLang;
   const sandboxLang: "python" | "javascript" =
-    lesson.codeLang === "python" ? "python" : "javascript";
+    activeCodeLang === "python" ? "python" : "javascript";
 
   const isPlaying = autoplay && !paused;
   const handlePlayPause = () => {
@@ -2169,7 +2170,7 @@ export function AppliedTechCanvasEngine({
           </div>
 
           <LineCodeCard
-            langLabel={lesson.codeLang.toUpperCase()}
+            langLabel={activeCodeLang.toUpperCase()}
             code={cur.code}
             activeLines={effectiveActiveLines}
             linkedHoverLines={linkedCodeLines}

@@ -48,6 +48,7 @@ type StepSpec = {
   zones?: IsoFloorZone[];
   noteCard?: StageNoteCard;
   code: string;
+  codeLang?: AppliedVisualLesson["codeLang"];
   activeLines: number[];
   packet: string;
   telemetry: TelemetryCardSpec[];
@@ -82,6 +83,7 @@ function makeSdlcAdlcLesson(
       ...(s.zones ? { zones: s.zones } : {}),
       ...(s.noteCard ? { noteCard: s.noteCard } : {}),
       code: s.code,
+      ...(s.codeLang ? { codeLang: s.codeLang } : {}),
       activeLines: s.activeLines,
       activePacketLabel: s.packet,
       telemetry: s.telemetry,
@@ -730,6 +732,7 @@ test("double-tap Cancel on 3G only issues ONE refund", async () => {
   await Promise.all([clickCancel(), clickCancel()]);
   expect(refundCalls).toBe(1);
 });`,
+              codeLang: "typescript",
               activeLines: [1, 2, 3, 4, 5],
               packet: "QA + UAT Sign-Off",
               telemetry: [
@@ -764,6 +767,7 @@ test("double-tap Cancel on 3G only issues ONE refund", async () => {
                 "A test suite teams don't trust is worse than useless—it slows shipping while letting bugs slip through.",
               code: `// BAD: sleep(100) race condition -> fails randomly!
 // BAD: mock(entire_service) -> always passes even when code is broken!`,
+              codeLang: "typescript",
               activeLines: [1, 2],
               packet: "Kill Flakes · Real Asserts",
               telemetry: [

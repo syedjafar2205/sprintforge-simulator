@@ -48,6 +48,7 @@ type StepSpec = {
   zones?: IsoFloorZone[];
   noteCard?: StageNoteCard;
   code: string;
+  codeLang?: AppliedVisualLesson["codeLang"];
   activeLines: number[];
   packet: string;
   telemetry: TelemetryCardSpec[];
@@ -82,6 +83,7 @@ function makeDataLesson(
       ...(s.zones ? { zones: s.zones } : {}),
       ...(s.noteCard ? { noteCard: s.noteCard } : {}),
       code: s.code,
+      ...(s.codeLang ? { codeLang: s.codeLang } : {}),
       activeLines: s.activeLines,
       activePacketLabel: s.packet,
       telemetry: s.telemetry,
@@ -2251,6 +2253,7 @@ console.log("Final replicated rows:", lake.size);`,
               notice: "Log-based CDC captures every commit sequentially without running SQL polls.",
               code: `-- Polling anti-pattern: misses hard DELETEs & adds DB load
 SELECT * FROM orders WHERE updated_at > '2026-05-01 10:00:00';`,
+              codeLang: "sql",
               activeLines: [2],
               packet: "OLTP Poll Load",
               telemetry: [

@@ -1,4 +1,4 @@
-import { getDomainEntity, getEntityFieldMeta } from "./expected-vault";
+import { getDomainEntity, getEntityFieldMeta } from "./expected-vault-entities";
 import { ROLE_CATALOG } from "./roles";
 import type { PreferredProjectLanguage, RoleId } from "./types";
 

@@ -41,6 +41,7 @@ type SimpleStepInput = {
   explanation: string;
   notice?: string;
   code: string;
+  codeLang?: AppliedVisualLesson["codeLang"];
   packet: string;
   stages: AppliedStep["stages"];
   telemetry: TelemetryCardSpec[];
@@ -68,6 +69,7 @@ function makeLesson(
       explanation: s.explanation,
       ...(s.notice ? { notice: s.notice } : {}),
       code: s.code,
+      ...(s.codeLang ? { codeLang: s.codeLang } : {}),
       activeLines: s.code.includes("\n") ? [1, 2] : [1],
       activePacketLabel: s.packet,
       telemetry: s.telemetry,
@@ -434,6 +436,7 @@ const WEB_TRACK: VisualTrack<AppliedVisualLesson> = {
             title: "3. Watch Out: Never Insert Banners Above Visible Scroll Without Reserve",
             explanation: "Dropping an async alert banner at `y = 0` pushes everything below down. Show status banners inside a fixed slot or smooth toast overlay instead.",
             code: `<div className="min-h-[40px]">{statusMsg && <Alert>{statusMsg}</Alert>}</div>`,
+            codeLang: "typescript",
             packet: "Alert Slot Reserved -> Screen Never Jumps ✓",
             telemetry: [tm("Fixed Slot", "Reserved"), tm("Page Shift", "0px ✓"), tm("UX Polish", "Pro Grade")],
             stages: [st("slot", "Reserved Slot", "Ready", "done"), st("msg", "Alert Appears", "Zero push-down", "active"), st("ok", "Calm Page", "Zero CLS ✓", "done")],

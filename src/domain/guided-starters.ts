@@ -1,4 +1,4 @@
-import { getDomainEntity, getEntityFieldMeta } from "./expected-vault";
+import { getDomainEntity, getEntityFieldMeta } from "./expected-vault-entities";
 import type { PreferredProjectLanguage, RoleId } from "./types";
 
 export interface GuidedBlankItem {

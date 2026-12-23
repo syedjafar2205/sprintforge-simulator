@@ -160,8 +160,9 @@ button,
 
 @media (pointer: coarse) {
   input,
-  textarea:not(.rl-code-textarea),
-  select {
+  textarea,
+  select,
+  .monaco-editor .inputarea {
     font-size: 16px;
   }
 }

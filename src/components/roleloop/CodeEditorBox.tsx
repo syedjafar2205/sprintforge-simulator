@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import {
   detectLanguageFromCode,
@@ -100,7 +100,22 @@ export function CodeEditorBox({
     return 1;
   });
 
-  const fontPreset = IDE_FONT_PRESETS[fontIdx] ?? IDE_FONT_PRESETS[1];
+  const [isCoarsePointer, setIsCoarsePointer] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia("(pointer: coarse)");
+    const sync = () => setIsCoarsePointer(mq.matches);
+    sync();
+    mq.addEventListener?.("change", sync);
+    return () => mq.removeEventListener?.("change", sync);
+  }, []);
+
+  const rawPreset = IDE_FONT_PRESETS[fontIdx] ?? IDE_FONT_PRESETS[1];
+  // Enforce >=16px on coarse touch devices so iOS Safari never auto-zooms & locks on tap
+  const fontPreset = isCoarsePointer
+    ? { ...rawPreset, px: Math.max(16, rawPreset.px), lh: Math.max(24, rawPreset.lh) }
+    : rawPreset;
 
   function updateFontIdx(delta: number) {
     setFontIdx((prev) => {

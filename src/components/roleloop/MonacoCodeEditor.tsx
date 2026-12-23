@@ -183,8 +183,9 @@ export function MonacoCodeEditor({
           }}
           options={{
             minimap: { enabled: false },
-            fontSize: 13,
-            lineHeight: 20,
+            // Keep >=16px on phones so iOS Safari never auto-zooms when tapping the editor
+            fontSize: isNarrowViewport ? 16 : 13,
+            lineHeight: isNarrowViewport ? 24 : 20,
             tabSize: 2,
             automaticLayout: true,
             scrollBeyondLastLine: false,

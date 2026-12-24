@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { ChevronDown, ChevronUp, Flame, Users, ArrowRightLeft } from "lucide-react";
+import { ChevronDown, ChevronUp, Flame, Users, ArrowRightLeft, Zap } from "lucide-react";
 import { Button, Mark } from "../roleloop/ui";
 
 export interface RoomRosterSlotView {
@@ -68,7 +68,8 @@ export function SquadPulseBar({
           onClick={() => void onQuickMatch()}
           className="!h-7 !px-2.5 text-[11px] shrink-0"
         >
-          ⚡ Quick Match Room
+          <Zap className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          Quick Match Room
         </Button>
       </div>
     );

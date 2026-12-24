@@ -199,7 +199,7 @@ export function ContinueLearningShelf({
                   key={item.id}
                   href={item.href}
                   onClick={() => handleTap(item.id, item.href)}
-                  className={`group snap-start shrink-0 w-[238px] sm:w-[228px] lg:w-auto rounded-xl border p-2.5 flex flex-col justify-between gap-2 no-underline transition-all ${
+                  className={`group snap-start shrink-0 w-[238px] sm:w-[228px] lg:w-auto rounded-xl border p-2.5 flex flex-col justify-between gap-2 no-underline transition-[border-color,box-shadow,transform] ${
                     isLatest
                       ? "border-[#4F46E5]/45 bg-[#4F46E5]/[0.04] dark:bg-[#6366F1]/[0.08] shadow-xs"
                       : "border-[var(--line-soft)] bg-[var(--paper)] hover:border-[#4F46E5]/35"
@@ -242,7 +242,7 @@ export function ContinueLearningShelf({
                     </div>
                     <div className="h-1.5 w-full rounded-full bg-[var(--line-soft)] overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all duration-300 ${meta.barClass}`}
+                        className={`h-full rounded-full transition-[width] duration-300 ${meta.barClass}`}
                         style={{ width: `${item.percent}%` }}
                       />
                     </div>

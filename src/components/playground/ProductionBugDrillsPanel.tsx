@@ -236,7 +236,7 @@ export function ProductionBugDrillsPanel() {
                 key={drill.id}
                 type="button"
                 onClick={() => handleSelectDrill(drill.id)}
-                className={`shrink-0 text-left rounded-xl border px-3 py-2 max-w-[235px] transition-all cursor-pointer ${
+                className={`shrink-0 text-left rounded-xl border px-3 py-2 max-w-[235px] transition-[background-color,border-color,color] cursor-pointer ${
                   isSelected
                     ? "border-[var(--accent)] bg-[var(--accent-soft)] shadow-xs"
                     : "border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--ink-3)]"

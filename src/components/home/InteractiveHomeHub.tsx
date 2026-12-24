@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { AppIconTile, type AppIconName } from "../roleloop/AppIconTile";
+import { HairlineStack } from "../roleloop/HairlineStack";
 import { RoadmapPickerModal } from "../learn/RoadmapPickerModal";
 import { getUserPlanStatus } from "../../domain/plans";
 import type { User } from "../../domain/types";
@@ -597,6 +598,9 @@ export function InteractiveHomeHub() {
                   Aligns lessons, playground, projects &amp; team roles to your year and goal.
                 </p>
               </div>
+            </div>
+            <div className="hidden md:block shrink-0">
+              <HairlineStack compact />
             </div>
             <button
               type="button"

@@ -1457,7 +1457,7 @@ function StrictRoleDailyWorkspaceContent() {
                     return (
                     <div
                       key={item.projectNumber}
-                      className={`group rounded-[12px] border bg-[var(--surface)] overflow-hidden flex flex-col justify-between transition-all duration-150 ${
+                      className={`group rounded-[12px] border bg-[var(--surface)] overflow-hidden flex flex-col justify-between transition-[border-color,box-shadow,transform] duration-150 ${
                         item.status === "active"
                           ? "border-2 border-[var(--accent)] shadow-[var(--sh-sm)]"
                           : "border-[var(--line-mid)] hover:border-[var(--accent)]/60 hover:-translate-y-0.5 hover:shadow-[var(--sh-sm)]"
@@ -1487,7 +1487,7 @@ function StrictRoleDailyWorkspaceContent() {
                                 </span>
                               ) : item.status === "active" ? (
                                 <span className="inline-flex items-center gap-1 text-[var(--accent)]">
-                                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)] animate-pulse" />
+                                  <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
                                   Active
                                 </span>
                               ) : item.projectNumber === 1 ? (
@@ -2068,7 +2068,7 @@ function StrictRoleDailyWorkspaceContent() {
                     type="button"
                     onClick={() => setPendingRoleId(rId)}
                     aria-pressed={isSelected}
-                    className={`text-left rounded-[var(--r)] border-2 p-3.5 flex flex-col justify-between gap-2 transition-all cursor-pointer ${
+                    className={`text-left rounded-[var(--r)] border-2 p-3.5 flex flex-col justify-between gap-2 transition-[background-color,border-color,box-shadow,transform] cursor-pointer ${
                       isSelected
                         ? "border-[var(--ink)] bg-[var(--surface)] ring-2 ring-[var(--accent)] shadow-[var(--sh-sm)]"
                         : "border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--ink)]"
@@ -2508,7 +2508,7 @@ function StrictRoleDailyWorkspaceContent() {
                                     ? `Switch to Day ${d.day} (${d.tag})`
                                     : `Day ${d.day} unlocks after completing earlier days`
                                 }
-                                className={`min-w-[64px] shrink-0 sm:min-w-0 min-h-[42px] sm:min-h-0 rounded-lg border px-1.5 py-1.5 text-center transition-all ${
+                                className={`min-w-[64px] shrink-0 sm:min-w-0 min-h-[42px] sm:min-h-0 rounded-lg border px-1.5 py-1.5 text-center transition-[background-color,border-color,color] ${
                                   isCurrent
                                     ? "border-[#4F46E5] bg-[#4F46E5] text-white shadow-xs cursor-pointer"
                                     : isCompleted

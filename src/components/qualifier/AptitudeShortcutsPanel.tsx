@@ -93,7 +93,7 @@ export function AptitudeShortcutsPanel({
                   setSelectedId(topic.id);
                   setPickedOption(null);
                 }}
-                className={`w-full text-left rounded-xl border p-3 transition-all cursor-pointer flex items-start justify-between gap-2 ${
+                className={`w-full text-left rounded-xl border p-3 transition-[background-color,border-color,color] cursor-pointer flex items-start justify-between gap-2 ${
                   isSelected
                     ? "border-[#4F46E5] bg-[#4F46E5]/10 shadow-xs"
                     : "border-[var(--line-mid)] bg-[var(--surface)] hover:border-[#4F46E5]/40"

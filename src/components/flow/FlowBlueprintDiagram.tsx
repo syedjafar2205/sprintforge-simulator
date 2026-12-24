@@ -74,7 +74,7 @@ export function FlowBlueprintDiagram({
                     onSelectStage(st.stageNumber);
                   }
                 }}
-                className={`flex-1 min-w-0 text-left rounded-[var(--r)] border-2 p-3 transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                className={`flex-1 min-w-0 text-left rounded-[var(--r)] border-2 p-3 transition-[background-color,border-color,color,box-shadow] cursor-pointer flex flex-col justify-between gap-2 ${
                   isFiltered || containsSelected
                     ? "border-[var(--ink)] border-t-4 border-t-[var(--accent)] bg-[var(--surface)] shadow-[var(--sh-sm)]"
                     : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"

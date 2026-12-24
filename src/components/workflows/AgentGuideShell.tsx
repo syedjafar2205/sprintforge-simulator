@@ -582,7 +582,7 @@ export function AgentGuideShell() {
           {/* Progress Bar */}
           <div className="h-1.5 w-full bg-[var(--paper-2)]">
             <div
-              className="h-full bg-[#4F46E5] transition-all duration-300"
+              className="h-full bg-[#4F46E5] transition-[width] duration-300"
               style={{ width: `${((activeIdx + 1) / SLIDES.length) * 100}%` }}
             />
           </div>

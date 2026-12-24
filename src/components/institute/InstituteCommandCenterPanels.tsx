@@ -346,7 +346,7 @@ export function DepartmentComparisonPanel({
               </div>
               <div className="h-2 w-full rounded-full bg-[var(--surface-2)] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-[#4F46E5] transition-all"
+                  className="h-full rounded-full bg-[#4F46E5] transition-[width]"
                   style={{ width: `${d.avgReadinessPct}%` }}
                 />
               </div>

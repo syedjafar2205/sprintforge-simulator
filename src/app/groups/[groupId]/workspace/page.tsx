@@ -223,7 +223,7 @@ function SprintWorkspaceContent() {
                     key={rId}
                     type="button"
                     onClick={() => setSelectedRole(rId)}
-                    className={`press rounded-[var(--r-sm)] border-2 px-2.5 py-1 text-[11px] font-extrabold transition-all ${
+                    className={`press rounded-[var(--r-sm)] border-2 px-2.5 py-1 text-[11px] font-extrabold transition-[background-color,border-color,color] ${
                       active
                         ? "border-[var(--ink)] shadow-[var(--sh-sm)]"
                         : "border-transparent bg-[var(--paper-2)] hover:border-[var(--ink)]"

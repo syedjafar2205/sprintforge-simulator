@@ -93,7 +93,7 @@ export function SystemDesignSimPanel() {
             ].map((node, idx, arr) => (
               <React.Fragment key={node.label}>
                 <div
-                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold shrink-0 transition-all ${
+                  className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold shrink-0 transition-[background-color,border-color,color] ${
                     node.active
                       ? "border-[#4F46E5]/45 bg-[var(--surface)] text-[var(--ink)] shadow-2xs"
                       : "border-dashed border-[var(--line-mid)] bg-transparent text-[var(--ink-3)] opacity-55"
@@ -121,7 +121,7 @@ export function SystemDesignSimPanel() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => toggleNode(comp.id)}
-                className={`text-left rounded-xl border-2 p-3 space-y-1 transition-all cursor-pointer ${
+                className={`text-left rounded-xl border-2 p-3 space-y-1 transition-[background-color,border-color,color] cursor-pointer ${
                   active
                     ? "border-[#4F46E5] bg-[#4F46E5]/10 shadow-xs"
                     : isRecommended

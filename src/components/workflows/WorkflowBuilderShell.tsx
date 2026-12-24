@@ -2811,7 +2811,7 @@ export function WorkflowBuilderShell() {
                   type="button"
                   disabled={running}
                   onClick={() => void handleTestRun()}
-                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] text-white px-4 py-1.5 text-[11px] font-extrabold shadow-xs transition-all active:scale-[0.97] disabled:opacity-60 cursor-pointer shrink-0"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] text-white px-4 py-1.5 text-[11px] font-extrabold shadow-xs transition-[background-color,transform,opacity] active:scale-[0.97] disabled:opacity-60 cursor-pointer shrink-0"
                 >
                   {running ? (
                     <Loader2 className="h-3 w-3 animate-spin" />
@@ -3247,7 +3247,7 @@ export function WorkflowBuilderShell() {
               type="button"
               disabled={running}
               onClick={() => void handleTestRun()}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#18181B] hover:bg-[#27272A] dark:bg-[#4F46E5] dark:hover:bg-[#4338CA] text-white px-4 py-2 text-xs font-extrabold shadow-xs transition-all active:scale-[0.97] disabled:opacity-60 cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#18181B] hover:bg-[#27272A] dark:bg-[#4F46E5] dark:hover:bg-[#4338CA] text-white px-4 py-2 text-xs font-extrabold shadow-xs transition-[background-color,transform,opacity] active:scale-[0.97] disabled:opacity-60 cursor-pointer"
             >
               {running ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -3622,7 +3622,7 @@ export function WorkflowBuilderShell() {
                             setSaving(false);
                           }
                         }}
-                        className="group text-left rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[#4F46E5] p-4 space-y-2.5 transition-all duration-150 hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 active:scale-[0.99] shadow-xs hover:shadow-md cursor-pointer flex flex-col justify-between"
+                        className="group text-left rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[#4F46E5] p-4 space-y-2.5 transition-[border-color,box-shadow,transform] duration-150 hover:-translate-y-0.5 motion-reduce:hover:translate-y-0 active:scale-[0.99] shadow-xs hover:shadow-md cursor-pointer flex flex-col justify-between"
                       >
                         <div className="space-y-2">
                           <div className="flex items-center justify-between gap-2">

@@ -1177,7 +1177,7 @@ export function CodingArena({
               </div>
               <div className="h-2 w-full rounded-full bg-[var(--paper-2)] overflow-hidden">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#4F46E5] to-[#6366F1] transition-all duration-300"
+                  className="h-full rounded-full bg-gradient-to-r from-[#4F46E5] to-[#6366F1] transition-[width] duration-300"
                   style={{ width: `${Math.max(2, Math.round((difficultyCounts.Solved / 120) * 100))}%` }}
                 />
               </div>

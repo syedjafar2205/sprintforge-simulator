@@ -169,7 +169,7 @@ export function ZeroCodeSoftwareSandbox({
               type="button"
               onClick={() => setActiveStep(item.step)}
               aria-pressed={isActive}
-              className={`text-left rounded-xl border p-2.5 space-y-1.5 transition-all cursor-pointer min-w-0 ${
+              className={`text-left rounded-xl border p-2.5 space-y-1.5 transition-[background-color,border-color,color] cursor-pointer min-w-0 ${
                 isActive
                   ? "border-2 border-[#4F46E5] bg-[#4F46E5]/[0.08] shadow-xs"
                   : isVisited

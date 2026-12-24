@@ -140,7 +140,7 @@ export function WorkflowCanvasNode({ id, data, selected }: NodeProps) {
           </>
         )}
         <div
-          className={`h-12 w-12 rounded-full border-2 bg-[var(--surface)] shadow-[var(--sh-sm)] flex items-center justify-center transition-all ${borderClass}`}
+          className={`h-12 w-12 rounded-full border-2 bg-[var(--surface)] shadow-[var(--sh-sm)] flex items-center justify-center transition-[border-color,box-shadow] ${borderClass}`}
         >
           <WorkflowNodeLogo
             kind={nodeData.kind}
@@ -189,7 +189,7 @@ export function WorkflowCanvasNode({ id, data, selected }: NodeProps) {
         isAgent ? "min-w-[270px] max-w-[300px]" : "min-w-[220px] max-w-[255px]"
       } ${
         isTrigger ? "rounded-l-[24px] rounded-r-xl" : "rounded-xl"
-      } border-2 bg-[var(--surface)] shadow-[var(--sh-sm)] transition-all overflow-visible ${borderClass}`}
+      } border-2 bg-[var(--surface)] shadow-[var(--sh-sm)] transition-[border-color,box-shadow] overflow-visible ${borderClass}`}
     >
       {/* Floating Hover Action Toolbar (Execute step, Disable, Edit, Delete) */}
       <div

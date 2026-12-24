@@ -760,8 +760,17 @@ export function AiAcademyView({
                   <Mark color="lavender" className="!text-[10px]">
                     Interactive AI Labs · {activeLabIdx + 1} / {labList.length}
                   </Mark>
-                  <Mark color={isCurrentFree ? "mint" : proUnlocked ? "acid" : "yellow"} className="!text-[10px]">
-                    {isCurrentFree ? "Free Try" : proUnlocked ? "Pro Unlocked ✓" : "🔒 Pro Lab"}
+                  <Mark color={isCurrentFree ? "mint" : proUnlocked ? "acid" : "yellow"} className="!text-[10px] inline-flex items-center gap-1">
+                    {isCurrentFree ? (
+                      "Free Try"
+                    ) : proUnlocked ? (
+                      "Pro Unlocked ✓"
+                    ) : (
+                      <>
+                        <Lock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                        Pro Lab
+                      </>
+                    )}
                   </Mark>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
@@ -812,7 +821,7 @@ export function AiAcademyView({
                     const isFreeLab = spec.projectNumber === 101;
                     return (
                       <option key={spec.projectNumber} value={spec.projectNumber}>
-                        {!proUnlocked && !isFreeLab ? "🔒 " : ""}
+                        {!proUnlocked && !isFreeLab ? "Pro · " : ""}
                         {spec.code} · {spec.shortTitle} {isFreeLab ? "(Free Try)" : ""}
                       </option>
                     );
@@ -854,7 +863,14 @@ export function AiAcademyView({
                   href={proUnlocked ? `/workspace?project=${proj.projectNumber}` : "/pricing?upgrade=pro"}
                   className="btn press min-h-[40px] sm:min-h-0 sm:!h-8 px-3 text-xs shrink-0"
                 >
-                  {proUnlocked ? "Build in Workspace →" : "🔒 Pro Project"}
+                  {proUnlocked ? (
+                    "Build in Workspace →"
+                  ) : (
+                    <>
+                      <Lock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      Pro Project
+                    </>
+                  )}
                 </Link>
               </div>
             </Card>

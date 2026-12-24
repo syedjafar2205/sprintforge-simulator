@@ -688,7 +688,7 @@ export function LobbyWalkthrough({
                 type="button"
                 onClick={() => setStepIndex(idx)}
                 aria-label={`Go to walkthrough step ${idx + 1}: ${s.title}`}
-                className={`h-2 rounded-full border transition-all cursor-pointer ${
+                className={`h-2 rounded-full border transition-[width,background-color,border-color] cursor-pointer ${
                   idx === stepIndex
                     ? "w-5 border-[var(--ink)] bg-[var(--accent)]"
                     : idx < stepIndex
@@ -751,11 +751,10 @@ export function LobbyTourButton({
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
-      className={`btn btn-tour-blink press !h-8 !px-2.5 text-xs font-black bg-[var(--surface)] text-[var(--ink)] border-2 border-[var(--ink)] hover:bg-[var(--paper-2)] whitespace-nowrap relative ${className}`}
+      className={`btn btn-tour-blink press !h-8 !px-2.5 text-xs font-bold bg-[var(--surface)] text-[var(--ink)] border border-[var(--line-mid)] hover:bg-[var(--paper-2)] whitespace-nowrap relative ${className}`}
     >
       <span className="relative inline-flex h-2 w-2 shrink-0" aria-hidden="true">
-        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#dc2626] opacity-85" />
-        <span className="relative inline-flex rounded-full h-2 w-2 bg-[#dc2626]" />
+        <span className="relative inline-flex rounded-full h-2 w-2 bg-[var(--accent)]" />
       </span>
       <Compass className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
       <span>{label}</span>

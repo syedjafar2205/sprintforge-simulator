@@ -1094,7 +1094,7 @@ export function AiArchitectConsole() {
           });
           if (!ollamaRes.ok) {
             patchAssistant({
-              content: `⚠️ Local Ollama returned HTTP ${ollamaRes.status}. Ensure Ollama is running on http://localhost:11434 with model "${ollamaModel}" pulled.`,
+              content: `Local Ollama returned HTTP ${ollamaRes.status}. Ensure Ollama is running on http://localhost:11434 with model "${ollamaModel}" pulled.`,
               aiSource: "personal_key",
             });
             return;
@@ -1106,7 +1106,7 @@ export function AiArchitectConsole() {
           patchAssistant({
             content:
               out ||
-              "⚠️ Local Ollama returned an empty response. Switch back to your Key Ring or check the model.",
+              "Local Ollama returned an empty response. Switch back to your Key Ring or check the model.",
             aiSource: "personal_key",
             provider: "ollama",
             model: ollamaModel,
@@ -1147,7 +1147,7 @@ export function AiArchitectConsole() {
             return;
           }
           patchAssistant({
-            content: `⚠️ ${errJson.error || `Request failed (HTTP ${response.status}). Please verify your personal API key and try again.`}`,
+            content: `${errJson.error || `Request failed (HTTP ${response.status}). Please verify your personal API key and try again.`}`,
             aiSource: "personal_key",
           });
           return;
@@ -1156,7 +1156,7 @@ export function AiArchitectConsole() {
         const reader = response.body?.getReader();
         if (!reader) {
           patchAssistant({
-            content: "⚠️ Streaming response unavailable. Please retry.",
+            content: "Streaming response unavailable. Please retry.",
             aiSource: "personal_key",
           });
           return;
@@ -1254,7 +1254,7 @@ export function AiArchitectConsole() {
                     code: "error",
                     message: payload.message || "Your API key returned an error.",
                   },
-                  append: `\n\n⚠️ ${payload.message || "Stream interrupted. Check or replace your personal API key."}`,
+                  append: `\n\n${payload.message || "Stream interrupted. Check or replace your personal API key."}`,
                 });
                 syncQuotaMeta(payload.credentialId, payload.provider, payload.quota);
               }
@@ -1269,7 +1269,7 @@ export function AiArchitectConsole() {
         } else {
           patchAssistant({
             content:
-              "⚠️ Could not reach RoleLoop AI Studio right now. Check your connection and retry.",
+              "Could not reach RoleLoop AI Studio right now. Check your connection and retry.",
             aiSource: "personal_key",
           });
         }

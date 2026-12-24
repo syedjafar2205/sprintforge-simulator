@@ -56,7 +56,7 @@ export default function PublicTracksHubPage() {
               <Link
                 key={track.id}
                 href={`/tracks/${track.id}`}
-                className="group rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-5 shadow-[var(--sh-sm)] hover:-translate-y-0.5 hover:shadow-[var(--sh)] transition-all no-underline flex flex-col justify-between gap-4"
+                className="group rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-5 shadow-[var(--sh-sm)] hover:-translate-y-0.5 hover:shadow-[var(--sh)] transition-[transform,box-shadow] no-underline flex flex-col justify-between gap-4"
               >
                 <div className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">

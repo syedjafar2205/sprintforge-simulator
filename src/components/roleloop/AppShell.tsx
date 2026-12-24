@@ -1511,7 +1511,7 @@ export function AppShell({
       color: "orange",
       section: "MY WORK & REPORTS",
       locked: isProLocked,
-      badge: isProLocked ? "Project 1 Free · 2–125 🔒 Pro" : undefined,
+      badge: isProLocked ? "Project 1 Free · 2–125 Pro" : undefined,
     },
     {
       href: isProLocked ? "/pricing?upgrade=pro" : "/flow",

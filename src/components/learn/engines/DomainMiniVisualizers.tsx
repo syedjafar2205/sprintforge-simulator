@@ -262,7 +262,18 @@ function GitDagLab() {
                 p.y === c.y
                   ? `M ${p.x} ${p.y} L ${c.x} ${c.y}`
                   : `M ${p.x} ${p.y} C ${(p.x + c.x) / 2} ${p.y}, ${(p.x + c.x) / 2} ${c.y}, ${c.x} ${c.y}`;
-              return <path key={`${pid}-${c.id}`} d={d} fill="none" stroke={color} strokeWidth="3" strokeLinecap="round" />;
+              return (
+                <path
+                  key={`${pid}-${c.id}`}
+                  d={d}
+                  fill="none"
+                  stroke={color}
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  pathLength={100}
+                  className="hairline-path-draw"
+                />
+              );
             })
           )}
           {dag.commits.map((c) => {
@@ -349,10 +360,12 @@ function LlmAttentionLab() {
                 d={`M ${sx} 74 Q ${(sx + tx) / 2} ${74 - h} ${tx} 74`}
                 fill="none"
                 stroke="var(--accent)"
-                strokeOpacity={Number((0.18 + w * 1.4).toFixed(2))}
-                strokeWidth={Number((1.5 + w * 9).toFixed(1))}
+                strokeOpacity={Number((0.2 + w * 1.35).toFixed(2))}
+                strokeWidth={Number((1.2 + w * 7.5).toFixed(1))}
                 strokeLinecap="round"
-                className="learn-smooth"
+                pathLength={100}
+                className="hairline-path-draw"
+                style={{ animationDelay: `${Math.abs(i - activeTok) * 35}ms` }}
               />
             );
           })}

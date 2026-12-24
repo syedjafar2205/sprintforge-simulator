@@ -1846,7 +1846,7 @@ export function AppliedTechCanvasEngine({
                         </div>
                         <div className="h-2 w-full rounded-full bg-[var(--paper-2)] overflow-hidden border border-[var(--line-soft)]">
                           <div
-                            className={`h-full rounded-full transition-all duration-500 ${
+                            className={`h-full rounded-full transition-[width] duration-500 ${
                               bar.highlight
                                 ? "bg-[#4F46E5]"
                                 : "bg-[var(--ink-3)]/50"
@@ -1893,7 +1893,7 @@ export function AppliedTechCanvasEngine({
                       aria-selected={isCur}
                       data-active-step={isCur ? "true" : undefined}
                       onClick={() => onStepChange(idx)}
-                      className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-extrabold transition-all cursor-pointer ${
+                      className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-extrabold transition-[background-color,border-color,color] cursor-pointer ${
                         isCur
                           ? "border-[#4F46E5] bg-[#4F46E5] text-white shadow-xs"
                           : isDoneStep

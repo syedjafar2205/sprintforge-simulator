@@ -78,10 +78,10 @@ const TRACK_PREVIEWS = [
     label: "SQL & Data",
     title: "Interactive PostgreSQL Tables, Joins & Query Execution",
     summary:
-      "Watch database rows filter, join, group, and update live in SQL Visual Lessons (Track 1 Free!), then practice real SQL queries in the playground.",
+      "Watch database rows filter, join, group, and update live in SQL Visual Lessons (Track 1 Free), then practice real SQL queries in the playground.",
     projectExample: "UPI PulseGuard: Failed Payment & Double-Debit Ledger",
     skills: [
-      "57 SQL Visual Lessons (Free!)",
+      "57 SQL Visual Lessons (Free)",
       "120 SQL Coding Arena Qs",
       "Live Browser SQL Studio",
       "Joins & Aggregations",
@@ -354,7 +354,7 @@ export function LaunchExperience({
 
           <nav
             aria-label="Primary launch navigation"
-            className="hidden md:flex items-center gap-1 text-[13.5px] font-semibold"
+            className="hidden md:flex items-center gap-1 text-sm font-medium"
           >
             {/* Platform Dropdown */}
             <div className="relative">
@@ -545,7 +545,7 @@ export function LaunchExperience({
 
           {/* Clean Right Cluster */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <ThemeToggle className="!h-10 !w-10 sm:!w-auto sm:!px-3 text-xs !rounded-xl shrink-0" />
+            <ThemeToggle className="!h-10 !w-10 sm:!w-auto sm:!px-3 !rounded-xl shrink-0" />
             <Button
               type="button"
               variant="primary"
@@ -649,18 +649,18 @@ export function LaunchExperience({
 
         {/* Section 1: Calm, Spacious Split Hero */}
         <section className="border-b border-[var(--line-soft)] bg-[var(--surface)]">
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-14 lg:py-18">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-8 lg:gap-12 items-center">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-14 lg:py-16">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-12 items-center">
               {/* Left Pitch */}
               <div className="lg:col-span-5 space-y-3 sm:space-y-5 text-left">
-                <p className="hidden sm:block font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--accent)]">
-                  Simulated Engineering Workplace · 14 Roles
+                <p className="hidden sm:block font-mono text-xs font-medium text-[var(--accent)]">
+                  Simulated engineering workplace · 14 roles
                 </p>
 
-                <h1 className="text-[28px] sm:text-5xl lg:text-[52px] font-black leading-[1.06] tracking-[-0.03em] text-[var(--ink)]">
-                  Real Company Workflow.
+                <h1 className="text-[28px] sm:text-5xl lg:text-[52px] font-bold leading-[1.08] tracking-[-0.025em] text-[var(--ink)]">
+                  Real Company Workflow
                   <span className="block text-[var(--accent)] mt-0.5 sm:mt-1">
-                    Zero Toy Clones.
+                    Zero Toy Clones
                   </span>
                 </h1>
 
@@ -806,11 +806,11 @@ export function LaunchExperience({
         >
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
             <div className="max-w-2xl space-y-2">
-              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--accent)]">
-                How It Works
+              <p className="font-mono text-xs font-medium text-[var(--accent)]">
+                How it works
               </p>
-              <h2 className="text-2xl sm:text-4xl font-black tracking-[-0.025em] text-[var(--ink)]">
-                From problem spec to verified proof, like a real engineering team.
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.02em] text-[var(--ink)]">
+                From problem spec to verified proof, like a real engineering team
               </h2>
             </div>
 
@@ -820,10 +820,10 @@ export function LaunchExperience({
                   key={card.step}
                   className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-5 space-y-2.5"
                 >
-                  <span className="font-mono text-xs font-extrabold text-[var(--accent)]">
+                  <span className="font-mono text-xs font-semibold tabular-nums text-[var(--accent)]">
                     {card.step}
                   </span>
-                  <h3 className="text-[15.5px] font-extrabold text-[var(--ink)]">{card.title}</h3>
+                  <h3 className="text-base font-semibold text-[var(--ink)]">{card.title}</h3>
                   <p className="text-[13px] text-[var(--ink-2)] leading-relaxed">{card.desc}</p>
                 </div>
               ))}
@@ -839,11 +839,11 @@ export function LaunchExperience({
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
               <div className="space-y-2">
-                <p className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--accent)]">
-                  Curriculum Preview
+                <p className="font-mono text-xs font-medium text-[var(--accent)]">
+                  Curriculum preview
                 </p>
-                <h2 className="text-2xl sm:text-4xl font-black tracking-[-0.025em] text-[var(--ink)]">
-                  18 visual tracks built for real software jobs.
+                <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.02em] text-[var(--ink)]">
+                  18 visual tracks built for real software jobs
                 </h2>
               </div>
               <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)] max-w-md">
@@ -851,30 +851,36 @@ export function LaunchExperience({
               </p>
             </div>
 
-            <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-2 pb-1 sm:pb-0">
-              {TRACK_PREVIEWS.map((track) => {
-                const active = track.id === currentTrack.id;
-                return (
-                  <button
-                    key={track.id}
-                    type="button"
-                    onClick={() => setActiveTrackId(track.id)}
-                    className={`shrink-0 whitespace-nowrap min-h-[42px] sm:min-h-[38px] rounded-xl border px-3.5 text-xs sm:text-[13px] font-bold cursor-pointer transition-colors ${
-                      active
-                        ? "border-[var(--accent)] bg-[var(--accent)] text-white"
-                        : "border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink-2)] hover:border-[var(--accent)]/45 hover:text-[var(--ink)]"
-                    }`}
-                  >
-                    {track.label}
-                  </button>
-                );
-              })}
+            <div className="relative">
+              <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-2 pb-1 pr-6 sm:pr-0 sm:pb-0">
+                {TRACK_PREVIEWS.map((track) => {
+                  const active = track.id === currentTrack.id;
+                  return (
+                    <button
+                      key={track.id}
+                      type="button"
+                      onClick={() => setActiveTrackId(track.id)}
+                      className={`shrink-0 whitespace-nowrap min-h-[42px] sm:min-h-[38px] rounded-xl border px-3.5 text-xs sm:text-[13px] font-semibold cursor-pointer transition-colors ${
+                        active
+                          ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+                          : "border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink-2)] hover:border-[var(--accent)]/45 hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {track.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-[var(--surface)] to-transparent sm:hidden"
+              />
             </div>
 
             <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--paper)] p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
               <div className="lg:col-span-7 space-y-3 min-w-0">
                 <Mark color="indigo">{currentTrack.label}</Mark>
-                <h3 className="text-xl sm:text-2xl font-black tracking-[-0.02em] text-[var(--ink)]">
+                <h3 className="text-xl sm:text-2xl font-bold tracking-[-0.015em] text-[var(--ink)]">
                   {currentTrack.title}
                 </h3>
                 <p className="text-sm text-[var(--ink-2)] leading-relaxed">
@@ -915,11 +921,11 @@ export function LaunchExperience({
         <section className="border-b border-[var(--line-soft)] bg-[var(--paper)] py-12 sm:py-16">
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
             <div className="max-w-2xl space-y-2">
-              <p className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--accent)]">
-                Verified Outcomes
+              <p className="font-mono text-xs font-medium text-[var(--accent)]">
+                Verified outcomes
               </p>
-              <h2 className="text-2xl sm:text-4xl font-black tracking-[-0.025em] text-[var(--ink)]">
-                Graduate with a 92/100 ATS Resume &amp; Verified Certificate.
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.02em] text-[var(--ink)]">
+                Graduate with a 92/100 ATS Resume and verified certificate
               </h2>
             </div>
 
@@ -992,20 +998,20 @@ export function LaunchExperience({
 
                 <div className="rounded-xl border border-[#4F46E5]/20 bg-white text-[#16182E] p-4 flex flex-col justify-between gap-3 flex-1">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-extrabold text-[#1B1B4B]">RoleLoop Verified</span>
-                    <span className="font-mono text-[10px] font-bold text-[#047857]">ID: RL-2026</span>
+                    <span className="font-semibold text-[#1B1B4B]">RoleLoop Verified</span>
+                    <span className="font-mono text-[11px] font-semibold tabular-nums text-[#047857]">ID: RL-2026</span>
                   </div>
                   <div className="text-center space-y-1 py-1">
-                    <p className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#4F46E5]">
-                      Engineering Readiness
+                    <p className="font-mono text-[11px] font-medium text-[#4F46E5]">
+                      Engineering readiness
                     </p>
-                    <p className="text-lg font-black text-[#1B1B4B]">Priya Sharma</p>
-                    <p className="text-[11px] text-[#4A4E69]">
+                    <p className="text-lg font-bold text-[#1B1B4B]">Priya Sharma</p>
+                    <p className="text-xs text-[#4A4E69]">
                       Full-Stack Engineering &amp; Core CS · Verified Sprint Proof
                     </p>
                   </div>
-                  <p className="text-center font-mono text-[10px] text-[#6C7293] border-t border-[#1B1B4B]/10 pt-2">
-                    Sample Preview · Unlocks after real milestone
+                  <p className="text-center font-mono text-[11px] text-[#4A4E69] border-t border-[#1B1B4B]/10 pt-2">
+                    Sample preview · Unlocks after real milestone
                   </p>
                 </div>
               </div>
@@ -1036,11 +1042,11 @@ export function LaunchExperience({
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
             <div className="rounded-2xl bg-[#1B1B4B] p-6 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6 text-white">
               <div className="space-y-2 max-w-xl">
-                <h2 className="text-2xl sm:text-3xl font-black tracking-[-0.02em] text-white">
+                <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-white">
                   Ready to build verified engineering proof?
                 </h2>
-                <p className="text-sm text-indigo-100/80">
-                  Start Track 1 free in 10 seconds — no credit card required.
+                <p className="text-sm text-indigo-100/85">
+                  Start Track 1 free — no credit card required
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -1048,7 +1054,7 @@ export function LaunchExperience({
                   type="button"
                   size="lg"
                   onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
-                  className="min-h-[46px] px-6 text-sm !bg-white !text-[#1B1B4B] hover:!bg-[#EEF2FF] !border-transparent font-extrabold !rounded-xl"
+                  className="min-h-[46px] px-6 text-sm !bg-white !text-[#1B1B4B] hover:!bg-[#EEF2FF] !border-transparent font-semibold !rounded-xl"
                 >
                   Start for free
                   <ArrowRight className="h-4 w-4" />
@@ -1056,7 +1062,7 @@ export function LaunchExperience({
                 <button
                   type="button"
                   onClick={onOpenPricing}
-                  className="btn press min-h-[46px] !bg-white/10 !text-white !border-white/25 hover:!bg-white/20 px-5 text-sm font-bold !rounded-xl"
+                  className="btn press min-h-[46px] !bg-white/15 !text-white !border-white/40 hover:!bg-white/25 px-5 text-sm font-semibold !rounded-xl"
                 >
                   View Plans
                 </button>

@@ -366,7 +366,7 @@ export function PortfolioInteractiveHub({
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-[var(--paper-2)] overflow-hidden">
                     <div
-                      className="h-full rounded-full bg-[#4F46E5] dark:bg-[#6366F1] transition-all duration-300"
+                      className="h-full rounded-full bg-[#4F46E5] dark:bg-[#6366F1] transition-[width] duration-300"
                       style={{ width: `${Math.max(pct, pillar.pts > 0 ? 6 : 0)}%` }}
                     />
                   </div>
@@ -418,7 +418,7 @@ export function PortfolioInteractiveHub({
               role="tab"
               aria-selected={active}
               onClick={() => setActiveTab(tab.id)}
-              className={`h-10 sm:h-9 px-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer truncate ${
+              className={`h-10 sm:h-9 px-2.5 rounded-xl text-xs font-semibold transition-[background-color,border-color,color] cursor-pointer truncate ${
                 idx === 4 ? "col-span-2 sm:col-span-1" : ""
               } ${
                 active

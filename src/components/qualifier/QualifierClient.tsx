@@ -633,7 +633,7 @@ export function QualifierClient({
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0" data-tour="qf-week">
                   <div className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] px-2.5 min-h-[40px] sm:h-8 text-xs">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
                     <label
                       htmlFor="qualifier-week-select"
                       className="sr-only"

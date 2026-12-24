@@ -1629,7 +1629,7 @@ export function SystemDesignCanvasEngine({
               return (
                 <li
                   key={goal}
-                  className={`flex items-start gap-2 rounded-[var(--r-sm)] border px-2.5 py-1.5 text-xs transition-all ${
+                  className={`flex items-start gap-2 rounded-[var(--r-sm)] border px-2.5 py-1.5 text-xs transition-[background-color,border-color,color] ${
                     unlocked
                       ? "border-[var(--ink)] bg-[var(--surface)] font-bold text-[var(--ink)]"
                       : "border-transparent bg-transparent text-[var(--ink-3)]"

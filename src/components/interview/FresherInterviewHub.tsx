@@ -698,7 +698,7 @@ export function FresherInterviewHub() {
                     </div>
                     <div className="h-2 w-full rounded-full bg-[var(--surface)] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-[var(--accent)] transition-all"
+                        className="h-full rounded-full bg-[var(--accent)] transition-[width]"
                         style={{ width: `${rubric.score}%` }}
                       />
                     </div>

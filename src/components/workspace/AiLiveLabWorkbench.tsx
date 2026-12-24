@@ -140,7 +140,7 @@ export function AiLiveLabWorkbench({
                   : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
               }`}
             >
-              {preset.kind === "attack" ? "⚠ " : preset.kind === "edge" ? "◆ " : "✓ "}
+              {preset.kind === "attack" ? "Attack · " : preset.kind === "edge" ? "Edge · " : "Valid · "}
               {preset.label}
             </button>
           ))}
@@ -216,7 +216,7 @@ export function AiLiveLabWorkbench({
       {result && (
         <div
           ref={resultRef}
-          className={`rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-3 transition-all ${
+          className={`rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-3 transition-[background-color,border-color] ${
             runningPulse ? "opacity-60" : "ring-2 ring-[var(--accent)]/25"
           }`}
         >

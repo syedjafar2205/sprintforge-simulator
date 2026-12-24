@@ -142,7 +142,7 @@ export function AutoQaTargetPreview({
                 Field: <code>{field}</code>
               </label>
               <div
-                className={`rounded-lg border px-2.5 py-1.5 font-mono text-xs transition-all truncate ${
+                className={`rounded-lg border px-2.5 py-1.5 font-mono text-xs transition-[background-color,border-color,color] truncate ${
                   phase === 2
                     ? "border-[#4F46E5] ring-2 ring-[#4F46E5]/25 bg-[var(--surface)] text-amber-700 dark:text-amber-300 font-bold"
                     : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)]"
@@ -154,7 +154,7 @@ export function AutoQaTargetPreview({
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span
-                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-extrabold transition-all ${
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-extrabold transition-[background-color,border-color,color] ${
                   buttonPressed
                     ? "border-[#4F46E5] bg-[#4F46E5] text-white scale-[0.98] ring-2 ring-[#4F46E5]/30"
                     : "border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)]"

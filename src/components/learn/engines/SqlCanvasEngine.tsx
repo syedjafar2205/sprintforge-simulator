@@ -914,34 +914,38 @@ export function SqlCanvasEngine({
 
               {/* Real Database Execution-Order Strip (auto-derived from cur.sql) */}
               {sqlExecutionOrder.length > 0 && (
-                <div
-                  className="flex flex-wrap items-center gap-1 rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] px-2.5 py-1.5 text-[9.5px] font-mono"
-                  aria-label="SQL execution order"
-                >
-                  <span className="font-black uppercase tracking-wider text-[var(--ink-3)] mr-1 whitespace-nowrap">
-                    Order:
-                  </span>
-                  {sqlExecutionOrder.map((clause, cIdx) => (
-                    <React.Fragment key={`${clause}-${cIdx}`}>
-                      <span
-                        className={`rounded px-1.5 py-0.5 font-bold whitespace-nowrap ${
-                          clause === "WHERE" || clause === "HAVING" || clause === "JOIN"
-                            ? "bg-[var(--warning)]/15 text-[var(--warning)] border border-[var(--warning)]/35"
-                            : clause === "SELECT" || clause === "DISTINCT"
-                              ? "bg-[var(--success)]/15 text-[var(--success)] border border-[var(--success)]/35"
-                              : "bg-[var(--accent)]/12 text-[var(--accent)] border border-[var(--accent)]/25"
-                        }`}
-                      >
-                        {cIdx + 1}. {clause}
-                      </span>
-                      {cIdx < sqlExecutionOrder.length - 1 && (
-                        <span aria-hidden="true" className="text-[var(--ink-4)]">
-                          &rarr;
+                <>
+                  <div className="hairline-rule-in h-px w-full bg-[var(--line-mid)]" aria-hidden="true" />
+                  <div
+                    key={`order-${lesson.id}-${clamped}-${replayNonce}`}
+                    className="flex flex-wrap items-center gap-1 rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] px-2.5 py-1.5 text-[9.5px] font-mono"
+                    aria-label="SQL execution order"
+                  >
+                    <span className="font-black uppercase tracking-wider text-[var(--ink-3)] mr-1 whitespace-nowrap">
+                      Order:
+                    </span>
+                    {sqlExecutionOrder.map((clause, cIdx) => (
+                      <React.Fragment key={`${clause}-${cIdx}`}>
+                        <span
+                          className={`rounded px-1.5 py-0.5 font-bold whitespace-nowrap ${
+                            clause === "WHERE" || clause === "HAVING" || clause === "JOIN"
+                              ? "bg-[var(--warning)]/15 text-[var(--warning)] border border-[var(--warning)]/35"
+                              : clause === "SELECT" || clause === "DISTINCT"
+                                ? "bg-[var(--success)]/15 text-[var(--success)] border border-[var(--success)]/35"
+                                : "bg-[var(--accent)]/12 text-[var(--accent)] border border-[var(--accent)]/25"
+                          }`}
+                        >
+                          {cIdx + 1}. {clause}
                         </span>
-                      )}
-                    </React.Fragment>
-                  ))}
-                </div>
+                        {cIdx < sqlExecutionOrder.length - 1 && (
+                          <span aria-hidden="true" className="text-[var(--ink-4)]">
+                            &rarr;
+                          </span>
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </>
               )}
 
               {/* Zone 2 & Zone 3 Pipeline */}

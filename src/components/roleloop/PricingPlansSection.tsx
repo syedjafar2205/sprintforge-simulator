@@ -582,7 +582,7 @@ export function PricingPlansSection({
                       role="tab"
                       aria-selected={activeOpt}
                       onClick={() => setSelectedProPlanId(opt.id)}
-                      className={`rounded-lg px-1.5 py-1.5 text-center transition-all cursor-pointer ${
+                      className={`rounded-lg px-1.5 py-1.5 text-center transition-[background-color,border-color,color] cursor-pointer ${
                         activeOpt
                           ? "bg-[#4F46E5] text-white shadow-sm"
                           : "text-[var(--ink-2)] hover:bg-[var(--surface)] hover:text-[var(--ink)]"

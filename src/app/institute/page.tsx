@@ -978,7 +978,7 @@ export default function InstituteDashboardPage() {
                     </div>
                     <div className="h-2.5 w-full rounded-full border border-[var(--ink)]/20 bg-[var(--surface)] overflow-hidden">
                       <div
-                        className={`h-full rounded-full transition-all ${style.bar}`}
+                        className={`h-full rounded-full transition-[width] ${style.bar}`}
                         style={{ width: `${Math.max(track.studentCount > 0 ? 4 : 0, track.avgScorePct)}%` }}
                       />
                     </div>

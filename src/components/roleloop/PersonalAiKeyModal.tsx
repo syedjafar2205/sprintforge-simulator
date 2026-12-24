@@ -598,7 +598,7 @@ export function PersonalAiKeyModal({
                       <div className="space-y-1">
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--paper-2)]">
                           <div
-                            className={`h-full rounded-full transition-all duration-300 ${getQuotaBarColor(
+                            className={`h-full rounded-full transition-[width] duration-300 ${getQuotaBarColor(
                               qStatus
                             )}`}
                             style={{ width: `${pct}%` }}
@@ -702,7 +702,7 @@ export function PersonalAiKeyModal({
                   Paste {selectedProviderCfg.label} API Key
                 </label>
                 <p className="text-[10px] text-[var(--ink-3)]">
-                  Save multiple distinct keys even from the same provider (e.g. 2–3 free Gemini keys) for seamless failover.
+                  Save multiple distinct keys even from the same provider (e.g. 2–3 free Gemini keys) for automatic failover.
                 </p>
                 <div className="relative">
                   <input

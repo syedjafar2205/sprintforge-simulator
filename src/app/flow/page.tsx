@@ -391,14 +391,20 @@ export default function SprintDeliveryFlowPage() {
                           <path
                             d="M 1 6 L 22 6"
                             fill="none"
-                            stroke={isDoneStage ? "var(--success)" : "var(--accent)"}
-                            strokeWidth="2"
+                            stroke={isDoneStage ? "var(--success)" : "var(--ink-3)"}
+                            strokeWidth="1.35"
                             strokeLinecap="round"
-                            className={isDoneStage ? undefined : "learn-flow-edge"}
+                            pathLength={100}
+                            className="hairline-path-draw"
+                            style={{ animationDelay: `${sIdx * 65}ms` }}
                           />
-                          <polygon
-                            points="20,2 27,6 20,10"
-                            fill={isDoneStage ? "var(--success)" : "var(--accent)"}
+                          <polyline
+                            points="18,2.5 22.5,6 18,9.5"
+                            fill="none"
+                            stroke={isDoneStage ? "var(--success)" : "var(--ink-3)"}
+                            strokeWidth="1.35"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
                           />
                         </svg>
                       )}

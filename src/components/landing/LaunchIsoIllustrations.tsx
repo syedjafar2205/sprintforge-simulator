@@ -353,8 +353,8 @@ export function LaunchIsoInteractiveStudio({
             className={`lg:col-span-6 p-5 sm:p-8 flex flex-col justify-between gap-4 border-b lg:border-b-0 lg:border-r border-[var(--line-mid)] transition-colors duration-200 ${activeMeta.accentBg}`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ink)] bg-[var(--surface)] px-3 py-1 font-mono text-[10.5px] font-black uppercase tracking-wider text-[var(--ink)] shadow-[var(--sh-sm)]">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--ink)] bg-[var(--surface)] px-3 py-1 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[var(--ink)] shadow-[var(--sh-sm)]">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
                 Live Preview
               </span>
               <span className="rounded-full border border-[#4F46E5]/30 bg-white/85 dark:bg-[var(--surface)] px-3 py-1 font-mono text-[10.5px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC]">
@@ -417,7 +417,7 @@ export function LaunchIsoInteractiveStudio({
                         key={m.id}
                         type="button"
                         onClick={() => setMode(m.id)}
-                        className={`press flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 p-2.5 min-h-[68px] cursor-pointer transition-all ${
+                        className={`press flex flex-col items-center justify-center gap-1.5 rounded-xl border-2 p-2.5 min-h-[68px] cursor-pointer transition-[background-color,border-color,color,transform] ${
                           active
                             ? "border-[var(--ink)] bg-[#EEF2FF] dark:bg-[#312E81]/50 shadow-[var(--sh-sm)]"
                             : "border-[var(--line-mid)] bg-[var(--paper)] hover:border-[#4F46E5]/50"

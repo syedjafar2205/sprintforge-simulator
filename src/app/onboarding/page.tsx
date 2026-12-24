@@ -315,7 +315,7 @@ export default function OnboardingPage() {
                     setJoiningMode("solo");
                     setError(null);
                   }}
-                  className={`relative p-2.5 sm:p-3 rounded-[var(--r)] border-2 text-left transition-all cursor-pointer min-h-[56px] ${
+                  className={`relative p-2.5 sm:p-3 rounded-[var(--r)] border-2 text-left transition-[background-color,border-color,color,box-shadow] cursor-pointer min-h-[56px] ${
                     joiningMode === "solo"
                       ? "border-[var(--accent)] bg-[var(--accent-soft)] shadow-[var(--sh-sm)]"
                       : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
@@ -342,7 +342,7 @@ export default function OnboardingPage() {
                     setJoiningMode("campus");
                     setError(null);
                   }}
-                  className={`relative p-2.5 sm:p-3 rounded-[var(--r)] border-2 text-left transition-all cursor-pointer min-h-[56px] ${
+                  className={`relative p-2.5 sm:p-3 rounded-[var(--r)] border-2 text-left transition-[background-color,border-color,color,box-shadow] cursor-pointer min-h-[56px] ${
                     joiningMode === "campus"
                       ? "border-[var(--ink)] bg-[var(--mint)]/45 shadow-[var(--sh-sm)]"
                       : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
@@ -443,7 +443,7 @@ export default function OnboardingPage() {
                   type="button"
                   aria-pressed={skillLevel === "zero"}
                   onClick={() => setSkillLevel("zero")}
-                  className={`p-2.5 sm:p-3 rounded-[var(--r)] border-2 text-left transition-all cursor-pointer min-h-[58px] ${
+                  className={`p-2.5 sm:p-3 rounded-[var(--r)] border-2 text-left transition-[background-color,border-color,color,box-shadow] cursor-pointer min-h-[58px] ${
                     skillLevel === "zero"
                       ? "border-[var(--ink)] bg-[var(--acid)]/50 shadow-[var(--sh-sm)]"
                       : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
@@ -466,7 +466,7 @@ export default function OnboardingPage() {
                   type="button"
                   aria-pressed={skillLevel === "basics"}
                   onClick={() => setSkillLevel("basics")}
-                  className={`p-2.5 sm:p-3 rounded-[var(--r)] border-2 text-left transition-all cursor-pointer min-h-[58px] ${
+                  className={`p-2.5 sm:p-3 rounded-[var(--r)] border-2 text-left transition-[background-color,border-color,color,box-shadow] cursor-pointer min-h-[58px] ${
                     skillLevel === "basics"
                       ? "border-[var(--accent)] bg-[var(--accent-soft)] shadow-[var(--sh-sm)]"
                       : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"

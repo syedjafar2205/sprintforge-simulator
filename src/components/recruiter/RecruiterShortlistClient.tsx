@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Award, Check, Copy, Download, ExternalLink, Mail, Radio, Search, Send, ShieldCheck, Target, X } from "lucide-react";
+import { Award, Check, Copy, Download, ExternalLink, Flame, Mail, Radio, Search, Send, ShieldCheck, Target, X } from "lucide-react";
 import { BackButton } from "../roleloop/BackButton";
 import { RoleLoopBrand } from "../roleloop/RoleLoopLogo";
 import { RoleLoopSticker } from "../roleloop/RoleLoopSticker";
@@ -279,8 +279,9 @@ export function RecruiterShortlistClient({
                 <Mark color="mint">{city}</Mark>
                 <Mark color="lavender">{candidates.length} Verified Candidates</Mark>
                 {liveRoomsSummary && (
-                  <Mark color="acid">
-                    🔥 {liveRoomsSummary.openRoomsCount} Open Rooms · {liveRoomsSummary.inMatchCount} Full Squads (14/14) · {liveRoomsSummary.activeHumansTotal} Coding Live
+                  <Mark color="acid" className="inline-flex items-center gap-1">
+                    <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    {liveRoomsSummary.openRoomsCount} Open Rooms · {liveRoomsSummary.inMatchCount} Full Squads (14/14) · {liveRoomsSummary.activeHumansTotal} Coding Live
                   </Mark>
                 )}
               </div>

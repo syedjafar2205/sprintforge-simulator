@@ -71,13 +71,7 @@ function CompanyToolsContent() {
   const [ws, setWs] = useState<DailyWorkspacePayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<ToolTab | null>(null);
-  const [isFullscreen, setIsFullscreen] = useState(true);
-
-  useEffect(() => {
-    if (typeof window !== "undefined" && window.innerWidth < 1024) {
-      setIsFullscreen(false);
-    }
-  }, []);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const [showSteps, setShowSteps] = useState(false);
   const [toolsTourOpen, setToolsTourOpen, closeToolsTour] = useFirstTimeScreenTour(
     "tools",

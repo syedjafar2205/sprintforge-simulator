@@ -102,9 +102,9 @@ describe("RoleLoop 5-Fix Suite Verification", () => {
     expect(flowSrc).not.toContain('aria-label="Change project"');
   });
 
-  it("5. Defaults Company Tools to Full Screen, removes third-party names, and wires Git rebase/cherry-pick", () => {
+  it("5. Keeps Company Tools out of Full Screen by default, removes third-party names, and wires Git rebase/cherry-pick", () => {
     const toolsSrc = readSrc("src/app/tools/page.tsx");
-    expect(toolsSrc).toContain("useState(true)");
+    expect(toolsSrc).toContain("const [isFullscreen, setIsFullscreen] = useState(false);");
     expect(toolsSrc).toContain("Exit Full Screen");
 
     const apiToolsSrc = readSrc("src/app/api/tools/state/route.ts");

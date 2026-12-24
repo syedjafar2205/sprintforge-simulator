@@ -5,8 +5,8 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   test.setTimeout(120000);
   await page.goto("/");
   await expect(page.locator("body")).toContainText("RoleLoop");
-  await expect(page.locator("body")).toContainText("Real Company Workflow.");
-  await expect(page.locator("body")).toContainText("Zero Toy Clones.");
+  await expect(page.locator("body")).toContainText("Real Company Workflow");
+  await expect(page.locator("body")).toContainText("Zero Toy Clones");
   // Login screen hides direct prices until Pricing header button is clicked & removes duplicate Start for free button from header
   await expect(page.locator("header").getByRole("button", { name: /Start for free/i })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("Simple Student-Friendly Pricing");
@@ -493,7 +493,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.locator("body")).toContainText("SDLC vs ADLC — Deterministic Software vs. Autonomous AI Agents");
   await flowTabs.getByRole("tab", { name: "Plan" }).click();
 
-  // Tools + Default Full Screen + PR Gate + Git & Merge Lab (single clean tab bar across all 7 tools)
+  // Tools + Normal Default View + Full Screen Toggle + PR Gate + Git & Merge Lab (single clean tab bar across all 7 tools)
   await page.goto("/tools?tool=github");
   const toolsTourDialog = page.getByRole("dialog", { name: /Company Tools Walkthrough/i });
   await expect(toolsTourDialog).toBeVisible();
@@ -502,10 +502,10 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   const toolTablist = page.getByRole("tablist", { name: "Select company tool" });
   await expect(toolTablist.getByRole("tab")).toHaveCount(7);
   await expect(page.locator("body")).toContainText("Files changed");
-  await expect(page.getByRole("button", { name: /Exit full screen/i })).toHaveCount(1);
-  await page.getByRole("button", { name: /Exit full screen/i }).click();
   await expect(page.getByRole("button", { name: /Enter full screen/i })).toHaveCount(1);
   await page.getByRole("button", { name: /Enter full screen/i }).click();
+  await expect(page.getByRole("button", { name: /Exit full screen/i })).toHaveCount(1);
+  await page.getByRole("button", { name: /Exit full screen/i }).click();
   await page.getByRole("button", { name: /^split$/i }).click();
   await expect(page.locator("body")).toContainText("Before (Base Branch)");
   await page.getByRole("button", { name: /^unified$/i }).click();
@@ -849,7 +849,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   // Signed-out `/` Landing page & auth gate check
   await page.context().clearCookies();
   await page.goto("/");
-  await expect(page.locator("body")).toContainText("Real Company Workflow.");
+  await expect(page.locator("body")).toContainText("Real Company Workflow");
   await page.getByRole("button", { name: /^Sign Up \/ Sign In$/i }).first().click();
   await expect(page.getByRole("dialog", { name: /RoleLoop Account Access/i })).toBeVisible();
   await expect(page.locator("body")).toContainText(/Student sign in|Sign in to RoleLoop/i);

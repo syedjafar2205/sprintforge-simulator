@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { clampRealPercent, recordRecentLearning } from "../../lib/recent-learning";
 import { AI_ACADEMY_FREE_LESSON_IDS } from "../../domain/ai-academy-curriculum";
+import { DomainMiniVisualizer } from "../learn/engines/DomainMiniVisualizers";
 import {
   AI_ATLAS_CATEGORIES,
   AI_STORIES_FREE_LESSON_ID,
@@ -105,6 +106,7 @@ export function AiAcademyView({
   const [replayNonce, setReplayNonce] = useState(0);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [selectedLabNum, setSelectedLabNum] = useState<number>(101);
+  const [showAttnLab, setShowAttnLab] = useState(false);
 
   const [sandboxOpen, setSandboxOpen] = useState(false);
   const [sandboxLang, setSandboxLang] = useState<SandboxLang>("python");
@@ -396,6 +398,17 @@ export function AiAcademyView({
             <Button
               type="button"
               size="sm"
+              onClick={() => setShowAttnLab((v) => !v)}
+              className={`min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs font-bold whitespace-nowrap ${
+                showAttnLab ? "!border-[var(--accent)] !bg-[var(--accent)] !text-white" : ""
+              }`}
+            >
+              <Brain className="h-3.5 w-3.5 shrink-0" />
+              <span>{showAttnLab ? "Hide Attention Lab" : "Attention & Temp"}</span>
+            </Button>
+            <Button
+              type="button"
+              size="sm"
               onClick={() => setWarmupOpen(true)}
               className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
             >
@@ -421,6 +434,12 @@ export function AiAcademyView({
           )}
         </div>
       </div>
+
+      {showAttnLab && (
+        <div className="learn-row-enter">
+          <DomainMiniVisualizer domainKind="llm" />
+        </div>
+      )}
 
       {/* TAB 1: VISUAL LESSONS — Exact Visual Learning Hub Top Icon Bar + Explore Topics (Zero Dropdowns) */}
       {tab === "lessons" && (

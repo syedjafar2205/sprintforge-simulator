@@ -1,6 +1,7 @@
 "use client";
 
 import { BeginnerExplainCard } from "./BeginnerExplainCard";
+import { getOverlapDelayMs } from "./motion";
 
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
@@ -1222,7 +1223,8 @@ export function AlgoCanvasEngine({
                       highlightedIds,
                       focusActiveInSvg,
                       scheduleHoverItem,
-                      toggleItemSelection
+                      toggleItemSelection,
+                      `${lesson.id}-${clamped}-${replayNonce}`
                     );
                   }
                   if (sec.kind === "cells" && cur.cells) {
@@ -1238,7 +1240,8 @@ export function AlgoCanvasEngine({
                       focusActiveInSvg,
                       true,
                       scheduleHoverItem,
-                      toggleItemSelection
+                      toggleItemSelection,
+                      `${lesson.id}-${clamped}-${replayNonce}`
                     );
                   }
                   if (sec.kind === "stack_tower" && cur.nodes) {
@@ -1672,7 +1675,8 @@ function renderBars(
   highlightedIds: Set<string>,
   hasFocus: boolean,
   onHover: (id: string | null) => void,
-  onSelect: (id: string) => void
+  onSelect: (id: string) => void,
+  stepKey = "step"
 ) {
   const maxVal = Math.max(1, ...bars.map((b) => b.value));
   const areaW = 540;
@@ -1730,7 +1734,12 @@ function renderBars(
               transition: "opacity 180ms ease",
             }}
           >
-            <g filter={`url(#${shadowId})`} className="learn-smooth">
+            <g
+              key={`${stepKey}-bar-${idx}`}
+              filter={`url(#${shadowId})`}
+              className="learn-smooth learn-bar-rise"
+              style={{ animationDelay: `${getOverlapDelayMs(idx)}ms` }}
+            >
               {/* Front face */}
               <rect
                 x={bx}
@@ -1818,7 +1827,8 @@ function renderCells(
   hasFocus: boolean,
   followActive: boolean,
   onHover: (id: string | null) => void,
-  onSelect: (id: string) => void
+  onSelect: (id: string) => void,
+  stepKey = "step"
 ) {
   const maxValLen = Math.max(1, ...cells.map((c) => String(c.val).length));
   const perRow =
@@ -2019,7 +2029,12 @@ function renderCells(
                     pointerEvents="none"
                     className={cell.state === "active" && followActive ? "learn-algo-float" : undefined}
                   >
-                    <g filter={`url(#${shadowId})`}>
+                    <g
+                      key={`${stepKey}-cell-${cIdx}`}
+                      filter={`url(#${shadowId})`}
+                      className="learn-cell-enter"
+                      style={{ animationDelay: `${getOverlapDelayMs(cIdx)}ms` }}
+                    >
                       <polygon
                         points={`${x},${cellY} ${x + dx},${cellY - dy} ${x + cellW + dx},${cellY - dy} ${x + cellW},${cellY}`}
                         fill={st.top}
@@ -2113,7 +2128,8 @@ function renderStackTower(
   hasFocus: boolean,
   followActive: boolean,
   onHover: (id: string | null) => void,
-  onSelect: (id: string) => void
+  onSelect: (id: string) => void,
+  stepKey = "step"
 ) {
   const isRecursion =
     lesson.id.includes("recursion") || lesson.title.toLowerCase().includes("recursion");
@@ -2441,7 +2457,8 @@ function renderChainNodes(
   highlightedIds: Set<string>,
   hasFocus: boolean,
   onHover: (id: string | null) => void,
-  onSelect: (id: string) => void
+  onSelect: (id: string) => void,
+  stepKey = "step"
 ) {
   const layoutRows = computeChainNodeRows(nodes);
   const gap = 34;
@@ -2737,7 +2754,8 @@ function renderBuckets(
   highlightedIds: Set<string>,
   hasFocus: boolean,
   onHover: (id: string | null) => void,
-  onSelect: (id: string) => void
+  onSelect: (id: string) => void,
+  stepKey = "step"
 ) {
   const forceSingleCol =
     buckets.length <= 4 ||
@@ -2908,7 +2926,8 @@ function renderGraph(
   highlightedIds: Set<string>,
   hasFocus: boolean,
   onHover: (id: string | null) => void,
-  onSelect: (id: string) => void
+  onSelect: (id: string) => void,
+  stepKey = "step"
 ) {
   const maxX = Math.max(100, ...nodes.map((n) => n.x));
   const maxY = Math.max(100, ...nodes.map((n) => n.y));
@@ -3164,7 +3183,8 @@ function renderMatrix(
   highlightedIds: Set<string>,
   hasFocus: boolean,
   onHover: (id: string | null) => void,
-  onSelect: (id: string) => void
+  onSelect: (id: string) => void,
+  stepKey = "step"
 ) {
   const cols = Math.max(1, matrix.colLabels.length);
   const maxRowLabelLen = Math.max(4, ...matrix.rowLabels.map((r) => String(r).length));

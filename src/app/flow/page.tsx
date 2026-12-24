@@ -353,6 +353,60 @@ export default function SprintDeliveryFlowPage() {
                 </div>
               </div>
 
+              {/* Animated SDLC Stage Handoff Flow Strip */}
+              <div
+                aria-label="SDLC stage handoff flow"
+                className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1"
+              >
+                {SPRINT_FLOW_STAGES.map((stage, sIdx) => {
+                  const isMyStage = studentStep.stageNumber === stage.stageNumber;
+                  const isDoneStage = stage.stageNumber < studentStep.stageNumber;
+                  return (
+                    <React.Fragment key={`flow-strip-${stage.stageNumber}`}>
+                      <button
+                        type="button"
+                        onClick={() => setStageFilter(stage.stageNumber)}
+                        className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.97] cursor-pointer ${
+                          isMyStage
+                            ? "border-[var(--accent)] bg-[var(--accent)] text-white shadow-[var(--sh-sm)]"
+                            : isDoneStage
+                              ? "border-[var(--success)]/45 bg-[var(--success)]/12 text-[var(--success)]"
+                              : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--accent)]"
+                        }`}
+                      >
+                        {isMyStage && (
+                          <span
+                            className="h-1.5 w-1.5 rounded-full bg-white learn-algo-spotlight"
+                            aria-hidden="true"
+                          />
+                        )}
+                        {stage.shortLabel}
+                      </button>
+                      {sIdx < SPRINT_FLOW_STAGES.length - 1 && (
+                        <svg
+                          viewBox="0 0 28 12"
+                          className="w-6 h-3 shrink-0"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M 1 6 L 22 6"
+                            fill="none"
+                            stroke={isDoneStage ? "var(--success)" : "var(--accent)"}
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            className={isDoneStage ? undefined : "learn-flow-edge"}
+                          />
+                          <polygon
+                            points="20,2 27,6 20,10"
+                            fill={isDoneStage ? "var(--success)" : "var(--accent)"}
+                          />
+                        </svg>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+
               <div className="flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-2.5 pb-2 sm:grid sm:grid-cols-2 lg:grid-cols-5 sm:overflow-visible">
                 {SPRINT_FLOW_STAGES.map((stage) => {
                   const stageSteps = steps.filter((s) => s.stageNumber === stage.stageNumber);

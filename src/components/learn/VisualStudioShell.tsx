@@ -1362,7 +1362,7 @@ export function VisualStudioShell({
           <div data-tour="learn-canvas" className="space-y-3">
             {/* Compact inline lesson title + essential controls inside canvas (zero extra header bar clutter) */}
             <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-              <div className="flex items-center gap-2 min-w-0 flex-1">
+              <div className="flex items-center gap-2 min-w-0 basis-full sm:basis-auto sm:flex-1">
                 <span className="inline-flex items-center rounded-md bg-[var(--paper-2)] border border-[var(--line-soft)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink-2)] shrink-0 tabular-nums">
                   M{activeModule.moduleNumber} · {Math.min(lessonIdx + 1, activeModule.lessons.length)}/{activeModule.lessons.length}
                 </span>

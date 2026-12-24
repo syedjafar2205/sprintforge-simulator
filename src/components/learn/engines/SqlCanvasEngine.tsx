@@ -1,6 +1,12 @@
 "use client";
 
 import { BeginnerExplainCard } from "./BeginnerExplainCard";
+import { SqlFilterPlayground } from "./SqlFilterPlayground";
+import {
+  VISUAL_COLOR_GRAMMAR,
+  extractSqlExecutionOrder,
+  getOverlapDelayMs,
+} from "./motion";
 
 import React, {
   useCallback,
@@ -319,6 +325,10 @@ export function SqlCanvasEngine({
   const total = lesson.steps.length;
   const clamped = Math.max(0, Math.min(stepIdx, Math.max(0, total - 1)));
   const cur = lesson.steps[clamped];
+  const sqlExecutionOrder = useMemo(
+    () => extractSqlExecutionOrder(cur?.sql),
+    [cur?.sql]
+  );
 
   useEffect(() => {
     setSelectedItemId(null);
@@ -670,6 +680,23 @@ export function SqlCanvasEngine({
                   <TxTimelineView events={cur.txEvents} />
                 )}
 
+              {/* Compact Shared Semantic Color Grammar (wraps cleanly on 360px mobile) */}
+              <div
+                className="flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5 text-[9.5px] font-mono font-bold text-[var(--ink-3)]"
+                aria-label="Visual color key"
+              >
+                {VISUAL_COLOR_GRAMMAR.map((token) => (
+                  <span key={token.role} className="inline-flex items-center gap-1 whitespace-nowrap">
+                    <span
+                      className="h-2 w-2 rounded-full shrink-0"
+                      style={{ backgroundColor: token.colorVar }}
+                      aria-hidden="true"
+                    />
+                    {token.label}
+                  </span>
+                ))}
+              </div>
+
               {/* Zone 1: DATABASE (Real SQL Database Table Grid) */}
               <div className="rounded-[6px] border border-[#cbd5e1] dark:border-[#343a44] bg-[#f8fafc] dark:bg-[#171a1f] p-3 shadow-sm space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -875,7 +902,7 @@ export function SqlCanvasEngine({
                   <button
                     type="button"
                     onClick={() => setSelectedItemId((p) => (p === "zone-res" ? null : "zone-res"))}
-                    className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#94a3b8] dark:border-[#475569] bg-white dark:bg-[#1e222a] text-[var(--ink)] px-2 py-0.5 cursor-pointer transition-all ${
+                    className={`hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#94a3b8] dark:border-[#475569] bg-white dark:bg-[#1e222a] text-[var(--ink)] px-2 py-0.5 cursor-pointer transition-[border-color,box-shadow,transform] duration-150 ease-out active:scale-[0.97] ${
                       selectedItemId === "zone-res" ? "ring-2 ring-[#2563eb]" : ""
                     }`}
                   >
@@ -884,6 +911,38 @@ export function SqlCanvasEngine({
                   </button>
                 </div>
               </div>
+
+              {/* Real Database Execution-Order Strip (auto-derived from cur.sql) */}
+              {sqlExecutionOrder.length > 0 && (
+                <div
+                  className="flex flex-wrap items-center gap-1 rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] px-2.5 py-1.5 text-[9.5px] font-mono"
+                  aria-label="SQL execution order"
+                >
+                  <span className="font-black uppercase tracking-wider text-[var(--ink-3)] mr-1 whitespace-nowrap">
+                    Order:
+                  </span>
+                  {sqlExecutionOrder.map((clause, cIdx) => (
+                    <React.Fragment key={`${clause}-${cIdx}`}>
+                      <span
+                        className={`rounded px-1.5 py-0.5 font-bold whitespace-nowrap ${
+                          clause === "WHERE" || clause === "HAVING" || clause === "JOIN"
+                            ? "bg-[var(--warning)]/15 text-[var(--warning)] border border-[var(--warning)]/35"
+                            : clause === "SELECT" || clause === "DISTINCT"
+                              ? "bg-[var(--success)]/15 text-[var(--success)] border border-[var(--success)]/35"
+                              : "bg-[var(--accent)]/12 text-[var(--accent)] border border-[var(--accent)]/25"
+                        }`}
+                      >
+                        {cIdx + 1}. {clause}
+                      </span>
+                      {cIdx < sqlExecutionOrder.length - 1 && (
+                        <span aria-hidden="true" className="text-[var(--ink-4)]">
+                          &rarr;
+                        </span>
+                      )}
+                    </React.Fragment>
+                  ))}
+                </div>
+              )}
 
               {/* Zone 2 & Zone 3 Pipeline */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
@@ -960,7 +1019,7 @@ export function SqlCanvasEngine({
                               const isDimmed = hasRowHighlight && !isLinkedRes;
                               return (
                                 <tr
-                                  key={rIdx}
+                                  key={`${lesson.id}-${clamped}-${replayNonce}-r-${rIdx}`}
                                   ref={(el) => {
                                     resRowRefs.current[rIdx] = el;
                                   }}
@@ -977,13 +1036,16 @@ export function SqlCanvasEngine({
                                       setSelectedItemId((p) => (p === resId ? null : resId));
                                     }
                                   }}
-                                  style={{ cursor: "pointer" }}
+                                  style={{
+                                    cursor: "pointer",
+                                    animationDelay: `${getOverlapDelayMs(rIdx)}ms`,
+                                  }}
                                   className={
                                     isSel
-                                      ? "border-t border-[#cbd5e1] dark:border-[#343a44] bg-[#ffedd5] dark:bg-[#7c2d12]/45 ring-2 ring-inset ring-[#ea580c] font-bold text-[#0f172a] dark:text-[#fff7ed]"
+                                      ? "learn-row-enter border-t border-[#cbd5e1] dark:border-[#343a44] bg-[#ffedd5] dark:bg-[#7c2d12]/45 ring-2 ring-inset ring-[#ea580c] font-bold text-[#0f172a] dark:text-[#fff7ed]"
                                       : isDimmed
                                         ? "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-[#fafafa] dark:bg-[#15181e] text-[#64748b] opacity-35 learn-smooth"
-                                        : "border-t border-[#e2e8f0] dark:border-[#2c323d] bg-white dark:bg-[#181c23] even:bg-[#f8fafc] dark:even:bg-[#1d222b] text-[#0f172a] dark:text-[#f1f5f9] hover:bg-[#ffedd5]/55 dark:hover:bg-[#7c2d12]/20 learn-smooth"
+                                        : "learn-row-enter border-t border-[#e2e8f0] dark:border-[#2c323d] bg-white dark:bg-[#181c23] even:bg-[#f8fafc] dark:even:bg-[#1d222b] text-[#0f172a] dark:text-[#f1f5f9] hover:bg-[#ffedd5]/55 dark:hover:bg-[#7c2d12]/20 learn-smooth"
                                   }
                                 >
                                   <td className="px-2 py-1 text-center text-[10px] text-[#64748b] border-r border-[#e2e8f0] dark:border-[#2c323d]">
@@ -1034,7 +1096,11 @@ export function SqlCanvasEngine({
                               : "bg-[#e2e8f0] text-[#334155] dark:bg-[#334155] dark:text-[#e2e8f0]"
                           : "";
                         return (
-                          <li key={`${item}-${iIdx}`}>
+                          <li
+                            key={`${lesson.id}-${clamped}-${replayNonce}-a-${item}-${iIdx}`}
+                            className="learn-row-enter"
+                            style={{ animationDelay: `${getOverlapDelayMs(iIdx) + 36}ms` }}
+                          >
                             <button
                               ref={(el) => {
                                 appCardRefs.current[iIdx] = el;
@@ -1048,7 +1114,7 @@ export function SqlCanvasEngine({
                               }
                               className={`w-full flex items-center justify-between gap-2 text-left rounded-[5px] border ${
                                 compact ? "px-2 py-1.5 text-[10.5px]" : "px-2.5 py-1.5 text-[11px]"
-                              } font-semibold transition-all cursor-pointer ${
+                              } font-semibold transition-[transform,border-color,background-color,opacity] duration-150 ease-out active:scale-[0.98] cursor-pointer ${
                                 isSel
                                   ? "border-[#ea580c] bg-[#ffedd5] dark:bg-[#7c2d12]/50 ring-2 ring-[#ea580c] text-[#0f172a] dark:text-white"
                                   : isDimmed
@@ -1272,6 +1338,9 @@ export function SqlCanvasEngine({
           stepIdx={clamped}
           onStepChange={onStepChange}
         />
+
+        {/* Phase 3 Interactive SQL WHERE & JOIN Playground */}
+        <SqlFilterPlayground />
       </div>
 
       {/* Right 5 Columns: Narrative + Result Set + SQL Syntax & Live Runner */}

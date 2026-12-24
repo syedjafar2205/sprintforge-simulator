@@ -27,6 +27,7 @@ import type {
 } from "../../../domain/visual-syllabus/types";
 import { Button, Label, Mark } from "../../roleloop/ui";
 import { BeginnerExplainCard } from "./BeginnerExplainCard";
+import { DomainMiniVisualizer } from "./DomainMiniVisualizers";
 import {
   getFriendlyStepTag,
   InteractiveFocusBar,
@@ -768,7 +769,7 @@ export function AppliedTechCanvasEngine({
       nextEdgeActive && cur.activePacketLabel
         ? cur.activePacketLabel.split("·")[0]!.trim()
         : st.badge || st.sub,
-      14
+      18
     );
 
     return {
@@ -862,7 +863,7 @@ export function AppliedTechCanvasEngine({
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-1">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {/* Previous Step */}
                 <Button
                   type="button"
@@ -899,14 +900,14 @@ export function AppliedTechCanvasEngine({
                 <div
                   role="group"
                   aria-label="Animation speed"
-                  className="inline-flex items-center rounded-md border border-[var(--line-mid)] bg-[var(--surface)] p-0.5 font-mono text-[9.5px] font-black"
+                  className="inline-flex h-7 items-center rounded-md border border-[var(--line-mid)] bg-[var(--surface)] p-0.5 font-mono text-[10px] font-black shrink-0"
                 >
                   {SPEED_OPTIONS.map((spd) => (
                     <button
                       key={spd}
                       type="button"
                       onClick={() => handleSpeedSelect(spd)}
-                      className={`px-1.5 py-0.5 rounded cursor-pointer transition-colors tabular-nums ${
+                      className={`h-full px-1.5 rounded cursor-pointer transition-colors tabular-nums whitespace-nowrap shrink-0 ${
                         effectiveSpeed === spd
                           ? "bg-[#4F46E5] text-white"
                           : "text-[var(--ink-3)] hover:text-[var(--ink)]"
@@ -951,12 +952,12 @@ export function AppliedTechCanvasEngine({
                 <div
                   role="group"
                   aria-label="Diagram view style"
-                  className="inline-flex items-center rounded-md border border-[var(--line-mid)] bg-[var(--surface)] p-0.5 text-[10px] font-extrabold"
+                  className="inline-flex h-7 items-center rounded-md border border-[var(--line-mid)] bg-[var(--surface)] p-0.5 text-[10px] font-extrabold shrink-0"
                 >
                   <button
                     type="button"
                     onClick={() => setDiagramStyle("flat")}
-                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded cursor-pointer transition-colors ${
+                    className={`inline-flex h-full items-center gap-1 px-1.5 rounded cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                       diagramStyle === "flat"
                         ? "bg-[#4F46E5] text-white"
                         : "text-[var(--ink-3)] hover:text-[var(--ink)]"
@@ -968,7 +969,7 @@ export function AppliedTechCanvasEngine({
                   <button
                     type="button"
                     onClick={() => setDiagramStyle("isometric")}
-                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded cursor-pointer transition-colors ${
+                    className={`inline-flex h-full items-center gap-1 px-1.5 rounded cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                       diagramStyle === "isometric"
                         ? "bg-[#4F46E5] text-white"
                         : "text-[var(--ink-3)] hover:text-[var(--ink)]"
@@ -983,14 +984,14 @@ export function AppliedTechCanvasEngine({
                 <div
                   role="group"
                   aria-label="Explanation and caption text size"
-                  className="inline-flex items-center rounded-md border border-[var(--line-mid)] bg-[var(--surface)] p-0.5 font-mono text-[9.5px] font-black"
+                  className="inline-flex h-7 items-center rounded-md border border-[var(--line-mid)] bg-[var(--surface)] p-0.5 font-mono text-[10px] font-black shrink-0"
                 >
                   {(["sm", "md", "lg"] as const).map((sz) => (
                     <button
                       key={sz}
                       type="button"
                       onClick={() => setTextSize(sz)}
-                      className={`px-1.5 py-0.5 rounded cursor-pointer uppercase transition-colors ${
+                      className={`h-full px-1.5 rounded cursor-pointer uppercase transition-colors whitespace-nowrap shrink-0 ${
                         textSize === sz
                           ? "bg-[#1B1B4B] text-white"
                           : "text-[var(--ink-3)] hover:text-[var(--ink)]"
@@ -1275,8 +1276,8 @@ export function AppliedTechCanvasEngine({
                         {computedLinks.map((lnk) => {
                           const pillText = lnk.packetText;
                           const pillW = Math.max(
-                            62,
-                            Math.min(118, pillText.length * 5.8 + 24)
+                            68,
+                            Math.min(152, pillText.length * 6.0 + 30)
                           );
                           const baseDur = lnk.nextEdgeActive ? 2.1 : 3.2;
                           const scaledDur = `${(baseDur / effectiveSpeed).toFixed(2)}s`;
@@ -1648,25 +1649,25 @@ export function AppliedTechCanvasEngine({
                         })}
                       </g>
 
-                      {/* LAYER 6: Uppercase Monospace Floor Zone Labels */}
+                      {/* LAYER 6: Uppercase Monospace Floor Zone Labels (bottom-left edge, clear of icons & badges) */}
                       <g id="layer-zone-labels">
                         {floorZones.map((zone) => {
                           const fromI = clampVal(zone.fromIdx, 0, coords.length - 1);
                           const toI = clampVal(zone.toIdx, fromI, coords.length - 1);
                           const slice = coords.slice(fromI, toI + 1);
                           const minX = Math.min(...slice.map((c) => c.cx)) - 68;
-                          const minY = Math.min(...slice.map((c) => c.cy)) - 48;
+                          const maxY = Math.max(...slice.map((c) => c.cy)) + 64;
                           const anchor = projectPoint(
-                            minX + 8,
-                            minY + 12,
+                            minX + 10,
+                            maxY + 2,
                             -24,
                             renderCam,
                             svgW / 2,
                             svgH / 2 + 8
                           );
                           const tone = ZONE_TONE_STYLES[zone.tone ?? "indigo"];
-                          const zTxt = truncateText(zone.label.toUpperCase(), 24);
-                          const zw = Math.max(72, zTxt.length * 5.6 + 14);
+                          const zTxt = truncateText(zone.label.toUpperCase(), 26);
+                          const zw = Math.max(76, zTxt.length * 5.8 + 16);
                           return (
                             <g
                               key={`zlbl-${zone.id}`}
@@ -1676,18 +1677,18 @@ export function AppliedTechCanvasEngine({
                                 x="0"
                                 y="-9"
                                 width={zw}
-                                height="15"
+                                height="16"
                                 rx="4"
                                 fill={tone.labelBg}
-                                fillOpacity="0.94"
+                                fillOpacity="0.98"
                                 stroke={tone.stroke}
-                                strokeOpacity="0.45"
-                                strokeWidth="0.9"
+                                strokeOpacity="0.55"
+                                strokeWidth="1"
                               />
                               <text
-                                x="7"
-                                y="1.5"
-                                fontSize="7.8"
+                                x="8"
+                                y="2"
+                                fontSize="8"
                                 fontWeight="800"
                                 fontFamily="ui-monospace, monospace"
                                 fill={tone.labelText}
@@ -1982,6 +1983,9 @@ export function AppliedTechCanvasEngine({
             stepIdx={clamped}
             onStepChange={onStepChange}
           />
+
+          {/* Phase 2 Interactive Domain Mini-Lab (HTML/CSS, Git DAG, LLM Attention, Core CS TCP) */}
+          <DomainMiniVisualizer domainKind={lesson.domainKind} />
         </div>
 
         {/* Right 5 Columns: Explain / Scenes Panel + Line-Highlighted Code Card */}
@@ -2007,7 +2011,7 @@ export function AppliedTechCanvasEngine({
                   <button
                     type="button"
                     onClick={() => setRightTab("scenes")}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded cursor-pointer transition-colors ${
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded cursor-pointer transition-colors whitespace-nowrap shrink-0 ${
                       rightTab === "scenes"
                         ? "bg-[#4F46E5] text-white shadow-xs"
                         : "text-[var(--ink-3)] hover:text-[var(--ink)]"

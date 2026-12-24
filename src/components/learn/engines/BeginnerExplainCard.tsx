@@ -794,6 +794,36 @@ export function BeginnerExplainCard({
         </section>
       )}
 
+      {/* 3-Panel Visual Mental Model Strip (Problem -> Mechanism -> Result) */}
+      <div
+        aria-label="3-step visual mental model"
+        className="grid grid-cols-3 gap-1.5 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-2 text-center"
+      >
+        {[
+          { step: "1", label: "Input", colorVar: "var(--blue)", note: isSql ? "Table rows" : "Raw data" },
+          { step: "2", label: "Rule", colorVar: "var(--accent)", note: isSql ? "Filter / join" : "Core step" },
+          { step: "3", label: "Output", colorVar: "var(--success)", note: isSql ? "Clean result" : "Safe answer" },
+        ].map((item) => (
+          <div
+            key={item.step}
+            className="min-w-0 rounded-lg border border-[var(--line-soft)] bg-[var(--surface)] px-1.5 py-2 space-y-0.5"
+          >
+            <div
+              className="mx-auto inline-flex h-5 w-5 items-center justify-center rounded-full font-mono text-[10px] font-black text-white"
+              style={{ backgroundColor: item.colorVar }}
+            >
+              {item.step}
+            </div>
+            <div className="font-mono text-[10px] font-black text-[var(--ink)] truncate">
+              {item.label}
+            </div>
+            <div className="text-[9.5px] font-semibold text-[var(--ink-3)] truncate">
+              {item.note}
+            </div>
+          </div>
+        ))}
+      </div>
+
       {/* SECTION 0: Plain "What Is This?" Intro (Mobile 360px + Desktop) */}
       <section className="rounded-xl border border-teal-500/25 bg-gradient-to-br from-teal-500/[0.06] via-[var(--surface)] to-[var(--surface)] p-3.5 space-y-2 shadow-[var(--sh-sm)] min-w-0">
         <div className="flex items-center gap-2 min-w-0">
@@ -849,7 +879,7 @@ export function BeginnerExplainCard({
               key={tc.id}
               type="button"
               onClick={() => setActiveTryId(tc.id)}
-              className={`min-h-[44px] sm:min-h-[36px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold text-left sm:text-center cursor-pointer transition-all ${
+              className={`min-h-[44px] sm:min-h-[36px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold text-left sm:text-center cursor-pointer transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.98] ${
                 activeTryId === tc.id
                   ? "border-[#4F46E5] bg-[#4F46E5] text-white shadow-sm"
                   : "border-[var(--line-soft)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[#4F46E5]/40 hover:text-[var(--ink)]"
@@ -863,13 +893,13 @@ export function BeginnerExplainCard({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div className="rounded-md bg-[var(--surface)] border border-[var(--line-soft)] px-2.5 py-1.5 min-w-0 overflow-x-auto">
               <span className="block font-mono text-[9.5px] font-bold uppercase text-[var(--ink-3)]">Input</span>
-              <span className="font-mono text-[11px] font-semibold text-[var(--ink)] break-all">
+              <span className="font-mono text-[11px] font-semibold text-[var(--ink)] break-words">
                 {activeTryCase.sampleInput}
               </span>
             </div>
             <div className="rounded-md bg-[#4F46E5]/[0.07] border border-[#4F46E5]/20 px-2.5 py-1.5 min-w-0 overflow-x-auto">
               <span className="block font-mono text-[9.5px] font-bold uppercase text-[#4F46E5] dark:text-[#A5B4FC]">Output / Result</span>
-              <span className="font-mono text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC] break-all">
+              <span className="font-mono text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC] break-words">
                 {activeTryCase.sampleOutput}
               </span>
             </div>
@@ -898,30 +928,30 @@ export function BeginnerExplainCard({
             <p className="font-mono text-[9.5px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
               Plain Symbol Translator (What Each Word / Sign Means)
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+            <div className="grid grid-cols-1 gap-2">
               {zeroPack.symbols.map((sym) => (
                 <div
                   key={sym.token}
-                  className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] px-2.5 py-2 text-[11px] leading-snug min-w-0 flex flex-wrap sm:flex-nowrap items-start gap-2"
+                  className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] px-3 py-2 text-[11.5px] leading-snug min-w-0 flex flex-col items-start gap-1"
                 >
-                  <span className="inline-flex max-w-full break-all rounded bg-[#4F46E5]/12 px-1.5 py-0.5 font-mono text-[10.5px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] shrink-0">
+                  <span className="inline-flex max-w-full break-words rounded bg-[#4F46E5]/12 px-1.5 py-0.5 font-mono text-[10.5px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC]">
                     {sym.token}
                   </span>
-                  <span className="text-[var(--ink-2)] break-words">{sym.meaning}</span>
+                  <span className="text-[var(--ink-2)] break-words w-full">{sym.meaning}</span>
                 </div>
               ))}
             </div>
           </div>
         )}
 
-        {/* Side-by-Side Real Examples */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+        {/* Stacked Full-Width Examples (prevents cramped narrow columns & header truncation) */}
+        <div className="grid grid-cols-1 gap-2">
           {deepExamples.examples.map((ex, idx) => (
             <div
               key={ex.label}
               className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)]/70 p-2.5 space-y-1 min-w-0"
             >
-              <p className="font-mono text-[9.5px] font-extrabold uppercase text-[#4F46E5] dark:text-[#A5B4FC] truncate">
+              <p className="font-mono text-[9.5px] font-extrabold uppercase tracking-wide text-[#4F46E5] dark:text-[#A5B4FC] break-words">
                 Example {idx + 1} · {ex.label}
               </p>
               <p className="text-[11.5px] font-medium text-[var(--ink)] leading-relaxed break-words">
@@ -1000,7 +1030,7 @@ export function BeginnerExplainCard({
                 key={opt}
                 type="button"
                 onClick={() => setQuickAnswerIdx(idx)}
-                className={`min-h-[44px] sm:min-h-[36px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold text-left flex items-center gap-1.5 cursor-pointer transition-all ${
+                className={`min-h-[44px] sm:min-h-[36px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold text-left flex items-center gap-1.5 cursor-pointer transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.98] ${
                   picked
                     ? isCorrect
                       ? "border-emerald-500 bg-emerald-500/12 text-emerald-800 dark:text-emerald-200"

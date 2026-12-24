@@ -317,7 +317,9 @@ const SPECIFIC_TOPIC_RULES: TopicRule[] = [
   },
   {
     scope: "sql",
-    test: (t) => /\b(where|between|is\s+null|like\s+'|and\s+|or\s+)\b/.test(t) && /\b(select|from)\b/.test(t),
+    test: (t) =>
+      /\b(where|between|is\s+(?:not\s+)?null|like\s+')\b/.test(t) &&
+      /\b(select|from|update|delete)\b/.test(t),
     whatIsIt:
       "WHERE is SQL's row filter: it checks every row against a condition (like score >= 80 or phone IS NULL) and keeps only the matches.",
     whyTeamsUseIt:

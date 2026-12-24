@@ -346,6 +346,7 @@ export function CodingArena({
   const [oaReport, setOaReport] = useState<OaFinalReport | null>(null);
   const [aiTutorByQ, setAiTutorByQ] = useState<Record<string, ArenaAiTutorReply>>({});
   const [aiTutorLoading, setAiTutorLoading] = useState(false);
+  const [showTraceFlow, setShowTraceFlow] = useState(false);
   const [chTourOpen, setChTourOpen, closeChTour] = useFirstTimeScreenTour(
     "challenges",
     planLoaded
@@ -1800,6 +1801,79 @@ export function CodingArena({
                       ))}
                   </div>
                 )}
+
+                {/* Lightweight Dry-Run Execution Visualizer (Zero Server CPU) */}
+                <div className="space-y-2 pt-1 border-t border-[var(--line-soft)]">
+                  <button
+                    type="button"
+                    onClick={() => setShowTraceFlow((v) => !v)}
+                    className="inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1.5 font-mono text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--accent)] transition-[border-color,background-color,transform] duration-150 ease-out active:scale-[0.97] cursor-pointer"
+                  >
+                    {showTraceFlow ? "Hide Execution Flow" : "Visualize Execution Flow"}
+                  </button>
+                  {showTraceFlow && (
+                    <div
+                      aria-label="Dry-run execution flow"
+                      className="learn-row-enter grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2"
+                    >
+                      {(activeQuestion.dryRunSteps && activeQuestion.dryRunSteps.length > 0
+                        ? activeQuestion.dryRunSteps.slice(0, 4).map((text, idx) => ({
+                            step: `Step ${idx + 1}`,
+                            colorVar:
+                              idx === 0
+                                ? "var(--blue)"
+                                : idx === 1
+                                  ? "var(--warning)"
+                                  : idx === 2
+                                    ? "var(--accent)"
+                                    : "var(--success)",
+                            detail: text,
+                          }))
+                        : [
+                            {
+                              step: "1. Input",
+                              colorVar: "var(--blue)",
+                              detail:
+                                activeQuestion.pythonCases?.find((c) => !c.hidden)?.argsJson ??
+                                "Read parameters / table rows",
+                            },
+                            {
+                              step: "2. Guard",
+                              colorVar: "var(--warning)",
+                              detail: deepGuide?.constraints[0] ?? "Check empty, 0, or null",
+                            },
+                            {
+                              step: "3. Core Step",
+                              colorVar: "var(--accent)",
+                              detail: activeQuestion.companyPattern || "Apply algorithm / SQL rule",
+                            },
+                            {
+                              step: "4. Output",
+                              colorVar: "var(--success)",
+                              detail:
+                                activeQuestion.pythonCases?.find((c) => !c.hidden)?.expectedJson ??
+                                "Return verified result",
+                            },
+                          ]
+                      ).map((stage) => (
+                        <div
+                          key={stage.step}
+                          className="min-w-0 rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--surface)] p-2 space-y-1"
+                        >
+                          <div
+                            className="inline-block rounded px-1.5 py-0.5 font-mono text-[9.5px] font-black text-white whitespace-nowrap"
+                            style={{ backgroundColor: stage.colorVar }}
+                          >
+                            {stage.step}
+                          </div>
+                          <p className="m-0 font-mono text-[10px] leading-snug text-[var(--ink-2)] break-words line-clamp-3">
+                            {stage.detail}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
 
                 {/* Progressive Hints (clean & unobtrusive) */}
                 <div className="space-y-2 pt-1 border-t border-[var(--line-soft)]">

@@ -99,6 +99,9 @@ export async function POST(request: Request) {
     personaId: submission.personaId,
     prompt,
     turns,
+    focusTopics: submission.focusTopics,
+    difficulty: submission.difficulty,
+    targetRole: submission.targetRole,
     allowSharedCloudPool: aiAccess.isPro,
     userOverride: aiAccess.personalKey
       ? {

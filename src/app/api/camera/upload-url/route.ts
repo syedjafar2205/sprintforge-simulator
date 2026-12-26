@@ -131,7 +131,13 @@ export async function POST(request: Request) {
     mode: nonce.mode,
     confidenceLevel: nonce.confidenceLevel,
     personaId: nonce.personaId,
-    domain: prompt?.domain ?? "general",
+    domain:
+      nonce.focusTopics && nonce.focusTopics.length > 0
+        ? nonce.focusTopics[0]
+        : prompt?.domain ?? "general",
+    focusTopics: nonce.focusTopics,
+    difficulty: nonce.difficulty,
+    targetRole: nonce.targetRole,
     r2Key,
     mimeType: normalizeBaseMime(input.mimeType),
     sizeBytes: input.sizeBytes,

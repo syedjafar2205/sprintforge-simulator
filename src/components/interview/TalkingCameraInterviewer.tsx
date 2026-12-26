@@ -1,33 +1,48 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
+  ArrowRight,
   Camera,
   CheckCircle2,
+  Clock,
   FileText,
   Loader2,
   Mic,
+  Pin,
   Square,
   Upload,
   Video,
 } from "lucide-react";
 import {
   CAMERA_LIMITS,
+  HR_FOCUS_TOPICS,
+  INTERVIEW_DIFFICULTY_OPTIONS,
   INTERVIEW_PERSONAS,
+  TARGET_ROLE_PRESETS,
+  TECH_FOCUS_TOPICS,
   type CameraQuotaInfo,
   type ConfidenceLevel,
   type FixItCard,
+  type InterviewDifficulty,
   type InterviewPersonaId,
   type InterviewTurnRecord,
   type VideoSubmissionRecord,
 } from "../../domain/camera-types";
 import { Button, Card, Label } from "../roleloop/ui";
-import { CameraReplayScorecard } from "./CameraReplayScorecard";
+import {
+  CameraReplayScorecard,
+  getDifficultyLabel,
+  getFocusTopicLabel,
+} from "./CameraReplayScorecard";
 import {
   InterviewerTile,
   type InterviewerState,
   type MouthFrame,
 } from "./InterviewerTile";
+
+const RETRY_CARD_STORAGE_KEY = "roleloop_camera_retry_card_v1";
 
 type SessionPhase =
   | "setup"
@@ -44,7 +59,8 @@ interface SpeechRecLike {
   interimResults: boolean;
   lang: string;
   onresult: ((ev: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((ev: { error?: string }) => void) | null;
+  onend: (() => void) | null;
   start: () => void;
   stop: () => void;
 }
@@ -54,6 +70,20 @@ interface SavedInterviewItem {
   turns: InterviewTurnRecord[];
   playbackUrl: string | null;
   localPreviewUrl?: string | null;
+}
+
+function pickClearEnglishVoice(): SpeechSynthesisVoice | null {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices.length) return null;
+  return (
+    voices.find((v) => v.lang === "en-IN" && /natural|google|microsoft|rishi|heera|neerja/i.test(v.name)) ||
+    voices.find((v) => v.lang === "en-IN") ||
+    voices.find((v) => /en-GB/i.test(v.lang) && /google|natural|microsoft/i.test(v.name)) ||
+    voices.find((v) => /en-US/i.test(v.lang) && /google|natural|samantha|aria/i.test(v.name)) ||
+    voices.find((v) => v.lang.startsWith("en")) ||
+    null
+  );
 }
 
 function pickSupportedRecorderMime(cameraOn: boolean): string {
@@ -78,8 +108,15 @@ function pickSupportedRecorderMime(cameraOn: boolean): string {
 export function TalkingCameraInterviewer() {
   const [personaId, setPersonaId] = useState<InterviewPersonaId>("arjun");
   const [confidenceLevel, setConfidenceLevel] = useState<ConfidenceLevel>("audio_only");
+  const [focusTopics, setFocusTopics] = useState<string[]>(["java", "sql"]);
+  const [difficulty, setDifficulty] = useState<InterviewDifficulty>("beginner");
+  const [targetRole, setTargetRole] = useState("Java Backend Fresher");
+  const [customRoleMode, setCustomRoleMode] = useState(false);
+  const [questionCount, setQuestionCount] = useState<5 | 10>(10);
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [resumeText, setResumeText] = useState("");
+  const [showPasteResume, setShowPasteResume] = useState(false);
+  const [pendingRetryCard, setPendingRetryCard] = useState<FixItCard | null>(null);
   const [phase, setPhase] = useState<SessionPhase>("setup");
   const [muted, setMuted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,12 +128,16 @@ export function TalkingCameraInterviewer() {
   const [maxTurns, setMaxTurns] = useState(CAMERA_LIMITS.MAX_TURNS);
   const [currentQuestion, setCurrentQuestion] = useState("");
   const [liveTranscript, setLiveTranscript] = useState("");
-  const [prepLeft, setPrepLeft] = useState(15);
+  const [prepLeft, setPrepLeft] = useState(CAMERA_LIMITS.PREP_SECONDS);
   const [answerSec, setAnswerSec] = useState(0);
+  const [silenceCountdown, setSilenceCountdown] = useState<number | null>(null);
+  const [micLevel, setMicLevel] = useState(0);
+  const [speechNotice, setSpeechNotice] = useState<string | null>(null);
   const [mouthFrame, setMouthFrame] = useState<MouthFrame>("closed");
   const [interviewerState, setInterviewerState] = useState<InterviewerState>("idle");
   const [resumeBadge, setResumeBadge] = useState<string | null>(null);
   const [tabSwitches, setTabSwitches] = useState(0);
+  const [liveTip, setLiveTip] = useState<string | null>(null);
   const [turnHistory, setTurnHistory] = useState<Array<{ turnNumber: number; questionText: string; timestampSec: number }>>([]);
 
   // Library / replay
@@ -118,6 +159,14 @@ export function TalkingCameraInterviewer() {
   const rafRef = useRef<number>(0);
   const activeAudioElRef = useRef<HTMLAudioElement | null>(null);
   const mouthIntervalRef = useRef<number | null>(null);
+  // Stale-closure-proof refs for live STT & 4.5s silence auto-submit
+  const liveTranscriptRef = useRef<string>("");
+  const isAnsweringRef = useRef<boolean>(false);
+  const committedTranscriptRef = useRef<string>("");
+  const finishingTurnRef = useRef<boolean>(false);
+  const silenceRafRef = useRef<number>(0);
+  const silenceCtxRef = useRef<AudioContext | null>(null);
+  const finishTurnFnRef = useRef<() => Promise<void>>(async () => {});
 
   const stopMouthAnimation = useCallback(() => {
     if (rafRef.current) {
@@ -138,7 +187,22 @@ export function TalkingCameraInterviewer() {
     setMouthFrame("closed");
   }, []);
 
+  const stopSilenceMonitor = useCallback(() => {
+    if (silenceRafRef.current) {
+      cancelAnimationFrame(silenceRafRef.current);
+      silenceRafRef.current = 0;
+    }
+    if (silenceCtxRef.current) {
+      void silenceCtxRef.current.close().catch(() => null);
+      silenceCtxRef.current = null;
+    }
+    setSilenceCountdown(null);
+    setMicLevel(0);
+  }, []);
+
   const stopAllMedia = useCallback(() => {
+    isAnsweringRef.current = false;
+    stopSilenceMonitor();
     stopMouthAnimation();
     try {
       recognitionRef.current?.stop();
@@ -170,7 +234,7 @@ export function TalkingCameraInterviewer() {
       void audioCtxRef.current.close().catch(() => null);
       audioCtxRef.current = null;
     }
-  }, [stopMouthAnimation]);
+  }, [stopMouthAnimation, stopSilenceMonitor]);
 
   // Guaranteed cleanup on unmount
   useEffect(() => {
@@ -207,7 +271,46 @@ export function TalkingCameraInterviewer() {
 
   useEffect(() => {
     void loadMyInterviews();
+    // Pick up any Retry This Question action triggered from /interviews/[id]
+    try {
+      const raw = sessionStorage.getItem(RETRY_CARD_STORAGE_KEY);
+      if (raw) {
+        sessionStorage.removeItem(RETRY_CARD_STORAGE_KEY);
+        const parsed = JSON.parse(raw) as {
+          card?: FixItCard;
+          personaId?: InterviewPersonaId;
+        };
+        if (parsed.personaId === "arjun" || parsed.personaId === "meera") {
+          setPersonaId(parsed.personaId);
+        }
+        if (parsed.card?.retryPrompt) {
+          setPendingRetryCard(parsed.card);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
   }, [loadMyInterviews]);
+
+  function handleSelectPersona(nextId: InterviewPersonaId) {
+    setPersonaId(nextId);
+    setFocusTopics(nextId === "meera" ? ["hr_intro", "hr_teamwork"] : ["java", "sql"]);
+  }
+
+  function handlePrimaryTopicChange(nextPrimary: string) {
+    setFocusTopics((prev) => {
+      const secondary = prev[1] && prev[1] !== nextPrimary ? prev[1] : undefined;
+      return secondary ? [nextPrimary, secondary] : [nextPrimary];
+    });
+  }
+
+  function handleSecondaryTopicChange(nextSecondary: string) {
+    setFocusTopics((prev) => {
+      const primary = prev[0] || (personaId === "meera" ? "hr_intro" : "java");
+      if (!nextSecondary || nextSecondary === primary) return [primary];
+      return [primary, nextSecondary];
+    });
+  }
 
   // Prep countdown -> automatically begins answering phase
   useEffect(() => {
@@ -301,8 +404,15 @@ export function TalkingCameraInterviewer() {
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
         try {
           const utter = new SpeechSynthesisUtterance(text);
-          utter.lang = "en-IN";
-          utter.rate = 0.96;
+          const clearVoice = pickClearEnglishVoice();
+          if (clearVoice) {
+            utter.voice = clearVoice;
+            utter.lang = clearVoice.lang;
+          } else {
+            utter.lang = "en-IN";
+          }
+          utter.rate = 0.88;
+          utter.pitch = 1.0;
           let step = 0;
           mouthIntervalRef.current = window.setInterval(() => {
             step = (step + 1) % 3;
@@ -338,36 +448,194 @@ export function TalkingCameraInterviewer() {
       webkitSpeechRecognition?: new () => SpeechRecLike;
     };
     const Rec = W.SpeechRecognition || W.webkitSpeechRecognition;
-    if (!Rec) return;
+    if (!Rec) {
+      setSpeechNotice("Live captions need Chrome or Edge. You can type your answer below.");
+      return;
+    }
+    setSpeechNotice(null);
+    committedTranscriptRef.current = liveTranscriptRef.current;
+    let activeLang = "en-IN";
+    let interimBuffer = "";
+    let fatalError = false;
+    let restartCount = 0;
+
+    const launch = () => {
+      if (!isAnsweringRef.current || fatalError) return;
+      try {
+        const rec = new Rec();
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.lang = activeLang;
+        interimBuffer = "";
+
+        rec.onresult = (ev) => {
+          let finalChunk = "";
+          let interimChunk = "";
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const res = ev.results[i];
+            const txt = res[0]?.transcript ?? "";
+            if (res.isFinal) {
+              finalChunk += (finalChunk ? " " : "") + txt.trim();
+            } else {
+              interimChunk += (interimChunk ? " " : "") + txt.trim();
+            }
+          }
+          if (finalChunk) {
+            committedTranscriptRef.current = (
+              committedTranscriptRef.current +
+              (committedTranscriptRef.current ? " " : "") +
+              finalChunk
+            ).trim();
+          }
+          interimBuffer = interimChunk;
+          const combined = (
+            committedTranscriptRef.current +
+            (interimChunk ? " " + interimChunk : "")
+          ).trim();
+          if (combined) {
+            liveTranscriptRef.current = combined;
+            setLiveTranscript(combined);
+            setSpeechNotice(null);
+          }
+        };
+
+        rec.onerror = (ev) => {
+          const code = ev?.error ?? "";
+          if (code === "not-allowed" || code === "service-not-allowed") {
+            fatalError = true;
+            setSpeechNotice(
+              "Speech-to-text blocked by browser. Allow Microphone in address bar, or type your answer below."
+            );
+          } else if (code === "audio-capture") {
+            fatalError = true;
+            setSpeechNotice("No working microphone detected. Check mic selection or type below.");
+          } else if (code === "language-not-supported" && activeLang === "en-IN") {
+            activeLang = "en-US";
+          } else if (code === "network") {
+            setSpeechNotice(
+              "Browser speech service offline (Chrome needs internet for live text). Audio still records, or type your answer below."
+            );
+          }
+        };
+
+        rec.onend = () => {
+          // Preserve any unfinalized interim text before restarting so words are NEVER lost!
+          if (interimBuffer.trim()) {
+            committedTranscriptRef.current = (
+              committedTranscriptRef.current +
+              (committedTranscriptRef.current ? " " : "") +
+              interimBuffer.trim()
+            ).trim();
+            liveTranscriptRef.current = committedTranscriptRef.current;
+            setLiveTranscript(committedTranscriptRef.current);
+            interimBuffer = "";
+          }
+          // Chrome stops SpeechRecognition on short pauses — restart cleanly while still answering!
+          if (isAnsweringRef.current && !fatalError && recognitionRef.current === rec && restartCount < 30) {
+            restartCount += 1;
+            window.setTimeout(launch, 150);
+          }
+        };
+
+        rec.start();
+        recognitionRef.current = rec;
+      } catch {
+        setSpeechNotice("Live speech text unavailable right now — you can type your answer below.");
+      }
+    };
+    launch();
+  }
+
+  function startSilenceAutoSubmitMonitor() {
+    stopSilenceMonitor();
+    const stream = streamRef.current;
+    if (!stream || typeof window === "undefined") return;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+
     try {
-      const rec = new Rec();
-      rec.continuous = true;
-      rec.interimResults = true;
-      rec.lang = "en-IN";
-      let committed = "";
-      rec.onresult = (ev) => {
-        let interim = "";
-        for (let i = ev.resultIndex; i < ev.results.length; i++) {
-          const txt = ev.results[i][0]?.transcript ?? "";
-          if (ev.results[i].isFinal) committed += (committed ? " " : "") + txt.trim();
-          else interim += txt;
+      const ctx = new AudioCtx();
+      if (ctx.state === "suspended") {
+        void ctx.resume().catch(() => null);
+      }
+      silenceCtxRef.current = ctx;
+      const src = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      src.connect(analyser);
+      const buf = new Uint8Array(analyser.frequencyBinCount);
+
+      let lastSpeechMs = Date.now();
+      let lastShownSec = -1;
+      let lastLevelUpdate = 0;
+
+      const check = () => {
+        if (!isAnsweringRef.current || finishingTurnRef.current) return;
+        analyser.getByteFrequencyData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) sum += buf[i];
+        const avg = sum / buf.length;
+        const now = Date.now();
+
+        if (now - lastLevelUpdate > 80) {
+          lastLevelUpdate = now;
+          setMicLevel(Math.min(100, Math.round((avg / 48) * 100)));
         }
-        setLiveTranscript((committed + (interim ? " " + interim : "")).trim());
+
+        const hasCapturedWords = liveTranscriptRef.current.trim().length >= 3;
+        if (avg > 18) {
+          lastSpeechMs = now;
+          if (lastShownSec !== -1) {
+            lastShownSec = -1;
+            setSilenceCountdown(null);
+          }
+        } else if (hasCapturedWords) {
+          // Only auto-submit on silence when real words were actually captured!
+          const silentMs = now - lastSpeechMs;
+          if (silentMs >= CAMERA_LIMITS.SILENCE_AUTO_STOP_MS) {
+            setSilenceCountdown(null);
+            void finishTurnFnRef.current();
+            return;
+          }
+          if (silentMs >= 1500) {
+            const leftSec = Math.max(
+              1,
+              Math.ceil((CAMERA_LIMITS.SILENCE_AUTO_STOP_MS - silentMs) / 1000)
+            );
+            if (leftSec !== lastShownSec) {
+              lastShownSec = leftSec;
+              setSilenceCountdown(leftSec);
+            }
+          }
+        } else {
+          // Reset timer while waiting for first real spoken words
+          lastSpeechMs = now;
+          if (lastShownSec !== -1) {
+            lastShownSec = -1;
+            setSilenceCountdown(null);
+          }
+        }
+        silenceRafRef.current = requestAnimationFrame(check);
       };
-      rec.onerror = () => null;
-      rec.start();
-      recognitionRef.current = rec;
+      silenceRafRef.current = requestAnimationFrame(check);
     } catch {
-      // Optional caption helper — Deepgram STT handles authoritative transcription
+      // Non-fatal — manual Next Question button still works
     }
   }
 
   function startAnsweringTurn() {
     stopMouthAnimation();
+    finishingTurnRef.current = false;
+    isAnsweringRef.current = true;
+    liveTranscriptRef.current = "";
+    committedTranscriptRef.current = "";
     setPhase("answering");
     setInterviewerState("listening");
     setAnswerSec(0);
     setLiveTranscript("");
+    setSilenceCountdown(null);
     turnStartOffsetRef.current = Math.max(0, Math.round((Date.now() - sessionStartMsRef.current) / 1000));
 
     // Start short per-turn audio clip recorder for Deepgram Nova-3
@@ -391,12 +659,14 @@ export function TalkingCameraInterviewer() {
       }
     }
     startLiveSpeechCaptionHelper();
+    startSilenceAutoSubmitMonitor();
   }
 
   async function startSession(options?: { retryCard?: FixItCard }) {
     setError(null);
     setActiveResult(null);
     setTabSwitches(0);
+    setLiveTip(null);
     setTurnHistory([]);
     const useLevel: ConfidenceLevel = options?.retryCard ? "audio_only" : confidenceLevel;
     const cameraOn = useLevel === "camera_verified";
@@ -454,9 +724,14 @@ export function TalkingCameraInterviewer() {
       const form = new FormData();
       form.set("mode", INTERVIEW_PERSONAS[personaId].mode);
       form.set("confidenceLevel", useLevel);
+      form.set("focusTopics", JSON.stringify(focusTopics));
+      form.set("difficulty", difficulty);
+      if (targetRole.trim()) form.set("targetRole", targetRole.trim());
+      form.set("questionCount", String(options?.retryCard ? 3 : questionCount));
       if (resumeText.trim()) form.set("resumeText", resumeText.trim());
       if (resumeFile) form.set("resumeFile", resumeFile);
       if (options?.retryCard) {
+        setPendingRetryCard(null);
         form.set("retryPromptText", options.retryCard.retryPrompt);
         form.set("retryTrackId", options.retryCard.linkedTrackId);
         form.set("retryLessonSlug", options.retryCard.linkedLessonSlug);
@@ -494,7 +769,7 @@ export function TalkingCameraInterviewer() {
 
       setPhase("ai_speaking");
       void speakQuestion(data.questionText, data.tts, () => {
-        setPrepLeft(data.prompt?.prepSeconds ?? 15);
+        setPrepLeft(CAMERA_LIMITS.PREP_SECONDS);
         setPhase("prep");
         setInterviewerState("idle");
       });
@@ -507,16 +782,39 @@ export function TalkingCameraInterviewer() {
   }
 
   async function finishCurrentTurn() {
-    if (!nonceId) return;
+    if (!nonceId || finishingTurnRef.current) return;
+    finishingTurnRef.current = true;
+    isAnsweringRef.current = false;
+    stopSilenceMonitor();
     setPhase("processing_turn");
     setInterviewerState("thinking");
 
-    try {
-      recognitionRef.current?.stop();
-    } catch {
-      // ignore
-    }
+    // Wait briefly (up to 450ms) for Web Speech API to flush final recognized words on stop()
+    const prevRec = recognitionRef.current;
     recognitionRef.current = null;
+    if (prevRec) {
+      await new Promise<void>((resolve) => {
+        let settled = false;
+        const done = () => {
+          if (settled) return;
+          settled = true;
+          resolve();
+        };
+        const prevEnd = prevRec.onend;
+        prevRec.onend = () => {
+          prevEnd?.();
+          done();
+        };
+        try {
+          prevRec.stop();
+        } catch {
+          done();
+        }
+        window.setTimeout(done, 450);
+      });
+    }
+
+    const capturedTranscript = liveTranscriptRef.current.trim();
 
     // Wait briefly for final turn audio chunk
     const turnBlob = await new Promise<Blob | null>((resolve) => {
@@ -541,7 +839,7 @@ export function TalkingCameraInterviewer() {
       form.set("turnNumber", String(turnNumber));
       form.set("durationSec", String(Math.max(1, answerSec)));
       form.set("timestampSec", String(turnStartOffsetRef.current));
-      form.set("clientTranscript", liveTranscript);
+      form.set("clientTranscript", capturedTranscript);
       if (turnBlob && turnBlob.size > 0) {
         form.set("audio", turnBlob, `turn-${turnNumber}.webm`);
       }
@@ -552,14 +850,25 @@ export function TalkingCameraInterviewer() {
         done?: boolean;
         nextTurnNumber?: number;
         nextQuestionText?: string;
+        evaluation?: { needsHint?: boolean; gentleNote?: string };
         tts?: { audioUrl?: string | null; audioDataUrl?: string | null; provider?: string };
         error?: string;
       };
       if (!res.ok) {
+        finishingTurnRef.current = false;
         setError(data.error ?? "Could not process your answer.");
         setPhase("answering");
+        isAnsweringRef.current = true;
         setInterviewerState("listening");
+        startLiveSpeechCaptionHelper();
+        startSilenceAutoSubmitMonitor();
         return;
+      }
+
+      if (data.evaluation?.needsHint && data.evaluation.gentleNote) {
+        setLiveTip(data.evaluation.gentleNote);
+      } else {
+        setLiveTip(null);
       }
 
       if (data.done || !data.nextQuestionText) {
@@ -577,16 +886,23 @@ export function TalkingCameraInterviewer() {
       ]);
       setPhase("ai_speaking");
       void speakQuestion(data.nextQuestionText, data.tts, () => {
-        setPrepLeft(10);
+        setPrepLeft(CAMERA_LIMITS.PREP_SECONDS);
         setPhase("prep");
         setInterviewerState("idle");
       });
     } catch {
+      finishingTurnRef.current = false;
       setError("Network error sending turn.");
       setPhase("answering");
+      isAnsweringRef.current = true;
       setInterviewerState("listening");
+      startLiveSpeechCaptionHelper();
+      startSilenceAutoSubmitMonitor();
     }
   }
+
+  // Keep latest ref for the Web Audio silence auto-submit callback
+  finishTurnFnRef.current = finishCurrentTurn;
 
   async function finalizeSession() {
     if (!nonceId) return;
@@ -664,7 +980,7 @@ export function TalkingCameraInterviewer() {
           durationSeconds: totalSec,
           tabSwitches,
           unusualPauses: 0,
-          localTranscriptFallback: liveTranscript,
+          localTranscriptFallback: liveTranscriptRef.current.trim(),
         }),
       });
       const finJson = (await finRes.json()) as {
@@ -700,32 +1016,50 @@ export function TalkingCameraInterviewer() {
   }
 
   return (
-    <div className="space-y-5">
-      {/* Header Banner */}
-      <Card className="p-4 sm:p-5 bg-[var(--surface)] border border-[var(--line-mid)] space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--ink)] bg-[var(--yellow)] px-2.5 py-0.5 text-[11px] font-bold text-[#16182e]">
-              <Camera className="h-3.5 w-3.5" />
-              Camera Proof &amp; Talking Interviewer
-            </span>
-            {quota && (
-              <span className="font-mono text-[11px] font-semibold text-[var(--ink-3)]">
-                Verified left this month: {quota.remaining}/{quota.monthlyLimit} · Pinned: {quota.pinnedCount}/{quota.maxPinned}
-              </span>
-            )}
-          </div>
-          <span className="text-[11px] font-medium text-[var(--ink-3)]">
-            4GB lab PC safe · One-take · No gallery uploads
+    <div className="space-y-4">
+      {/* Compact Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--ink)] bg-[var(--yellow)] px-2.5 py-0.5 text-[11px] font-bold text-[#16182e]">
+            <Camera className="h-3.5 w-3.5" />
+            Camera Proof
           </span>
+          <h2 className="headline text-base sm:text-lg text-[var(--ink)]">
+            Live Interview Studio
+          </h2>
         </div>
-        <h2 className="headline text-xl text-[var(--ink)]">
-          Practice with Arjun &amp; Meera — Live 3-Turn Spoken Rounds
-        </h2>
-        <p className="text-xs text-[var(--ink-2)] leading-relaxed max-w-3xl">
-          Start privately in Audio-Only Practice or switch to One-Take Verified Camera Mode. Your interviewer listens, asks real follow-ups based on what you actually said, and builds Fix-It Cards linked straight to RoleLoop visual lessons.
-        </p>
-      </Card>
+        {quota && (
+          <span className="font-mono text-[11px] font-semibold text-[var(--ink-3)]">
+            Verified left: {quota.remaining}/{quota.monthlyLimit} · Pinned: {quota.pinnedCount}/{quota.maxPinned}
+          </span>
+        )}
+      </div>
+
+      {pendingRetryCard && phase === "setup" && (
+        <Card className="p-3.5 sm:p-4 bg-[var(--yellow)]/25 border border-[var(--ink)]/20 flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-xs font-bold text-[var(--ink)]">Ready to retry this question privately:</p>
+            <p className="text-xs text-[var(--ink-2)] break-words">{pendingRetryCard.retryPrompt}</p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Button
+              type="button"
+              size="sm"
+              variant="primary"
+              onClick={() => void startSession({ retryCard: pendingRetryCard })}
+            >
+              <Mic className="h-3.5 w-3.5" /> Start Retry
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setPendingRetryCard(null)}
+            >
+              Dismiss
+            </Button>
+          </div>
+        </Card>
+      )}
 
       {error && (
         <div role="alert" className="rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2.5 text-xs font-bold text-[var(--danger)]">
@@ -735,11 +1069,11 @@ export function TalkingCameraInterviewer() {
 
       {/* SETUP PHASE */}
       {phase === "setup" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           <Card className="lg:col-span-7 p-4 sm:p-5 bg-[var(--surface)] border border-[var(--line-mid)] space-y-4">
             {/* 1. Round & Persona */}
             <div className="space-y-2">
-              <Label className="!text-[11px]">1. Choose Interviewer Round</Label>
+              <Label className="!text-[11px]">1. Interviewer</Label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {(["arjun", "meera"] as const).map((id) => {
                   const p = INTERVIEW_PERSONAS[id];
@@ -749,24 +1083,27 @@ export function TalkingCameraInterviewer() {
                       key={id}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => setPersonaId(id)}
-                      className={`rounded-xl border p-3 text-left flex items-center gap-3 cursor-pointer transition-colors ${
+                      onClick={() => handleSelectPersona(id)}
+                      className={`relative rounded-xl p-3 text-left flex items-center gap-3 cursor-pointer transition-colors ${
                         active
-                          ? "border-[var(--accent)] bg-[var(--accent)]/8"
-                          : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
+                          ? "border-2 border-[var(--accent)] bg-[#eef2ff] dark:bg-[#23264d] shadow-sm"
+                          : "border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)]/60"
                       }`}
                     >
+                      {active && (
+                        <CheckCircle2 className="h-4 w-4 text-[var(--accent)] absolute top-2.5 right-2.5 shrink-0" />
+                      )}
                       <img
-                        src={`${p.portraitDir}/closed.png`}
+                        src={`${p.portraitDir}/closed.png?v3`}
                         alt={p.name}
-                        className="h-12 w-12 rounded-full border border-[var(--line-mid)] shrink-0 object-cover"
+                        className="h-11 w-11 rounded-full border border-[var(--line-mid)] shrink-0 object-cover"
                       />
-                      <div className="min-w-0">
+                      <div className="min-w-0 pr-5">
                         <p className="text-xs font-bold text-[var(--ink)] truncate">
                           {p.name} · {p.role}
                         </p>
-                        <p className="text-[11px] text-[var(--ink-2)] line-clamp-2 mt-0.5">
-                          {p.tagline}
+                        <p className="text-[11px] text-[var(--ink-2)] truncate mt-0.5">
+                          {p.accentLabel}
                         </p>
                       </div>
                     </button>
@@ -775,87 +1112,211 @@ export function TalkingCameraInterviewer() {
               </div>
             </div>
 
-            {/* 2. Confidence Ladder */}
+            {/* 2. Mode (Consistent active highlight across both cards!) */}
             <div className="space-y-2">
-              <Label className="!text-[11px]">2. Confidence Ladder</Label>
+              <Label className="!text-[11px]">2. Mode</Label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   aria-pressed={confidenceLevel === "audio_only"}
                   onClick={() => setConfidenceLevel("audio_only")}
-                  className={`rounded-xl border p-3 text-left cursor-pointer transition-colors ${
+                  className={`relative rounded-xl p-3 text-left cursor-pointer transition-colors ${
                     confidenceLevel === "audio_only"
-                      ? "border-[var(--ink)] bg-[var(--yellow)]/35"
-                      : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
+                      ? "border-2 border-[var(--accent)] bg-[#eef2ff] dark:bg-[#23264d] shadow-sm"
+                      : "border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)]/60"
                   }`}
                 >
-                  <p className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+                  {confidenceLevel === "audio_only" && (
+                    <CheckCircle2 className="h-4 w-4 text-[var(--accent)] absolute top-2.5 right-2.5 shrink-0" />
+                  )}
+                  <p className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5 pr-5">
                     <Mic className="h-3.5 w-3.5 text-[var(--accent)]" />
-                    Level 1 · Audio-Only Practice
+                    Audio Practice
                   </p>
                   <p className="text-[11px] text-[var(--ink-2)] mt-1">
-                    Private warm-up. Auto-deleted after 7 days. Recruiters never see this.
+                    Private warm-up · 7-day auto-delete
                   </p>
                 </button>
                 <button
                   type="button"
                   aria-pressed={confidenceLevel === "camera_verified"}
                   onClick={() => setConfidenceLevel("camera_verified")}
-                  className={`rounded-xl border p-3 text-left cursor-pointer transition-colors ${
+                  className={`relative rounded-xl p-3 text-left cursor-pointer transition-colors ${
                     confidenceLevel === "camera_verified"
-                      ? "border-[var(--accent)] bg-[var(--accent)]/10"
-                      : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
+                      ? "border-2 border-[var(--accent)] bg-[#eef2ff] dark:bg-[#23264d] shadow-sm"
+                      : "border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)]/60"
                   }`}
                 >
-                  <p className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5">
+                  {confidenceLevel === "camera_verified" && (
+                    <CheckCircle2 className="h-4 w-4 text-[var(--accent)] absolute top-2.5 right-2.5 shrink-0" />
+                  )}
+                  <p className="text-xs font-bold text-[var(--ink)] flex items-center gap-1.5 pr-5">
                     <Video className="h-3.5 w-3.5 text-[var(--accent)]" />
-                    Level 2 · One-Take Verified Camera
+                    Verified Camera
                   </p>
                   <p className="text-[11px] text-[var(--ink-2)] mt-1">
-                    Single continuous take, 15s prep, no gallery upload or retakes. Eligible to pin.
+                    One-take proof · Eligible to pin
                   </p>
                 </button>
               </div>
             </div>
 
-            {/* 3. Optional PDF Resume Upload for Personalized Probing */}
-            <div className="space-y-2">
-              <Label className="!text-[11px]">3. Optional Resume Upload (Personalizes Questions)</Label>
-              <div className="flex flex-wrap items-center gap-2">
-                <label className="btn press !h-9 text-xs inline-flex items-center gap-1.5 cursor-pointer">
-                  <Upload className="h-3.5 w-3.5" />
-                  {resumeFile ? resumeFile.name : "Upload PDF / TXT Resume"}
-                  <input
-                    type="file"
-                    accept=".pdf,.txt,.md,application/pdf,text/plain"
-                    className="sr-only"
-                    onChange={(e) => setResumeFile(e.target.files?.[0] ?? null)}
-                  />
-                </label>
-                {resumeFile && (
-                  <button
-                    type="button"
-                    onClick={() => setResumeFile(null)}
-                    className="text-xs font-semibold text-[var(--danger)] underline cursor-pointer"
+            {/* 3. Clean Dropdowns for Role, Focus Skills, Level & Questions */}
+            <div className="space-y-3 pt-2 border-t border-[var(--line-soft)]">
+              <Label className="!text-[11px]">3. Interview Setup</Label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {/* Target Role dropdown */}
+                <label className="space-y-1 block">
+                  <span className="text-[11px] font-semibold text-[var(--ink-2)]">Target Role</span>
+                  <select
+                    value={customRoleMode ? "__custom__" : targetRole}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val === "__custom__") {
+                        setCustomRoleMode(true);
+                        setTargetRole("");
+                      } else {
+                        setCustomRoleMode(false);
+                        setTargetRole(val);
+                      }
+                    }}
+                    className="w-full h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
                   >
-                    Remove
-                  </button>
-                )}
+                    {TARGET_ROLE_PRESETS.map((preset) => (
+                      <option key={preset} value={preset}>
+                        {preset}
+                      </option>
+                    ))}
+                    <option value="__custom__">Custom role...</option>
+                  </select>
+                </label>
+
+                {/* Primary Focus dropdown */}
+                <label className="space-y-1 block">
+                  <span className="text-[11px] font-semibold text-[var(--ink-2)]">Main Skill</span>
+                  <select
+                    value={focusTopics[0] ?? (personaId === "meera" ? "hr_intro" : "java")}
+                    onChange={(e) => handlePrimaryTopicChange(e.target.value)}
+                    className="w-full h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                  >
+                    {(personaId === "meera" ? HR_FOCUS_TOPICS : TECH_FOCUS_TOPICS).map((topic) => (
+                      <option key={topic.id} value={topic.id}>
+                        {topic.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {/* Secondary Focus dropdown */}
+                <label className="space-y-1 block">
+                  <span className="text-[11px] font-semibold text-[var(--ink-2)]">Second Skill (optional)</span>
+                  <select
+                    value={focusTopics[1] ?? ""}
+                    onChange={(e) => handleSecondaryTopicChange(e.target.value)}
+                    className="w-full h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                  >
+                    <option value="">None (focus on main skill)</option>
+                    {(personaId === "meera" ? HR_FOCUS_TOPICS : TECH_FOCUS_TOPICS)
+                      .filter((t) => t.id !== focusTopics[0])
+                      .map((topic) => (
+                        <option key={topic.id} value={topic.id}>
+                          {topic.label}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+
+                {/* Level + Length side by side on desktop */}
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="space-y-1 block">
+                    <span className="text-[11px] font-semibold text-[var(--ink-2)]">Level</span>
+                    <select
+                      value={difficulty}
+                      onChange={(e) => setDifficulty(e.target.value as InterviewDifficulty)}
+                      className="w-full h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                    >
+                      {INTERVIEW_DIFFICULTY_OPTIONS.map((opt) => (
+                        <option key={opt.id} value={opt.id}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="space-y-1 block">
+                    <span className="text-[11px] font-semibold text-[var(--ink-2)]">Questions</span>
+                    <select
+                      value={questionCount}
+                      onChange={(e) => setQuestionCount(Number(e.target.value) === 5 ? 5 : 10)}
+                      className="w-full h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                    >
+                      <option value={5}>5 Quick</option>
+                      <option value={10}>10 Full</option>
+                    </select>
+                  </label>
+                </div>
               </div>
-              <textarea
-                rows={2}
-                value={resumeText}
-                onChange={(e) => setResumeText(e.target.value)}
-                placeholder="Or paste 2–3 lines about your skills & project (we also pull from your RoleLoop portfolio automatically)..."
-                aria-label="Optional resume summary"
-                className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 text-xs text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
-              />
+
+              {customRoleMode && (
+                <input
+                  type="text"
+                  value={targetRole}
+                  onChange={(e) => setTargetRole(e.target.value)}
+                  maxLength={80}
+                  placeholder="Type your target role (e.g. Spring Boot Intern)..."
+                  aria-label="Custom target role"
+                  className="w-full h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                />
+              )}
+            </div>
+
+            {/* 4. Compact Optional Resume */}
+            <div className="space-y-2 pt-2 border-t border-[var(--line-soft)]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="btn press !h-9 text-xs inline-flex items-center gap-1.5 cursor-pointer">
+                    <Upload className="h-3.5 w-3.5" />
+                    {resumeFile ? resumeFile.name : "Upload Resume (Optional)"}
+                    <input
+                      type="file"
+                      accept=".pdf,.txt,.md,application/pdf,text/plain"
+                      className="sr-only"
+                      onChange={(e) => setResumeFile(e.target.files?.[0] ?? null)}
+                    />
+                  </label>
+                  {resumeFile && (
+                    <button
+                      type="button"
+                      onClick={() => setResumeFile(null)}
+                      className="text-xs font-semibold text-[var(--danger)] underline cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPasteResume((s) => !s)}
+                  className="text-[11px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                >
+                  {showPasteResume ? "Hide paste box" : "Paste skills instead"}
+                </button>
+              </div>
+              {showPasteResume && (
+                <textarea
+                  rows={2}
+                  value={resumeText}
+                  onChange={(e) => setResumeText(e.target.value)}
+                  placeholder="Paste 2–3 lines about your skills & project..."
+                  aria-label="Optional resume summary"
+                  className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 text-base sm:text-xs text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                />
+              )}
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--ink-3)]">
                 <FileText className="h-3.5 w-3.5" />
-                Default visibility: Private (you choose when to pin/share)
+                Private by default
               </span>
               <Button
                 type="button"
@@ -883,7 +1344,7 @@ export function TalkingCameraInterviewer() {
               personaId={personaId}
               state="idle"
               mouthFrame="closed"
-              captionText={`Hi! I'm ${INTERVIEW_PERSONAS[personaId].name}. I'll ask you up to 3 spoken questions and react directly to your answers.`}
+              captionText={`Hi! I'm ${INTERVIEW_PERSONAS[personaId].name}. I'll run a ${questionCount}-question ${getDifficultyLabel(difficulty)} round focused on ${focusTopics.map(getFocusTopicLabel).join(", ")}${targetRole.trim() ? ` for ${targetRole.trim()}` : ""}.`}
               muted={muted}
               onToggleMute={() => setMuted((m) => !m)}
             />
@@ -918,7 +1379,7 @@ export function TalkingCameraInterviewer() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-            <div className="lg:col-span-6">
+            <div className="lg:col-span-6 space-y-2.5">
               <InterviewerTile
                 personaId={personaId}
                 state={interviewerState}
@@ -927,6 +1388,11 @@ export function TalkingCameraInterviewer() {
                 muted={muted}
                 onToggleMute={() => setMuted((m) => !m)}
               />
+              {liveTip && (
+                <div className="rounded-xl border border-[var(--warning)]/35 bg-[var(--yellow)]/25 px-3 py-2 text-xs text-[var(--ink)]">
+                  <span className="font-bold">Gentle Note:</span> {liveTip}
+                </div>
+              )}
             </div>
 
             <Card className="lg:col-span-6 p-4 bg-[var(--surface)] border border-[var(--line-mid)] space-y-3">
@@ -970,11 +1436,28 @@ export function TalkingCameraInterviewer() {
 
               {phase === "answering" && (
                 <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                      Recording Answer · {answerSec}s (aim 30–60s)
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                        Mic Live · {answerSec}s
+                      </span>
+                      <div
+                        className="h-2 w-16 rounded-full bg-[var(--surface-2)] overflow-hidden border border-[var(--line-soft)]"
+                        title="Live microphone volume"
+                        aria-label="Microphone volume level"
+                      >
+                        <div
+                          className="h-full rounded-full bg-emerald-500 transition-[width] duration-75"
+                          style={{ width: `${micLevel}%` }}
+                        />
+                      </div>
+                      {silenceCountdown !== null && (
+                        <span className="rounded-full bg-[var(--yellow)] px-2 py-0.5 text-[10.5px] font-bold text-[#16182e]">
+                          Pause · next in {silenceCountdown}s
+                        </span>
+                      )}
+                    </div>
                     <Button
                       type="button"
                       size="sm"
@@ -982,12 +1465,24 @@ export function TalkingCameraInterviewer() {
                       onClick={() => void finishCurrentTurn()}
                     >
                       <Square className="h-3.5 w-3.5" />
-                      {turnNumber >= maxTurns ? "Finish & Grade" : "Done Answering"}
+                      {turnNumber >= maxTurns ? "Finish & Grade" : "Next Question"}
                     </Button>
                   </div>
-                  <div className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] p-2.5 text-xs text-[var(--ink-2)] min-h-[3.5rem]">
-                    {liveTranscript || "Speak naturally — your live caption preview appears here (final transcript processed on submit)."}
-                  </div>
+                  {speechNotice && (
+                    <p className="text-[11px] font-medium text-[var(--warning)]">{speechNotice}</p>
+                  )}
+                  <textarea
+                    rows={3}
+                    value={liveTranscript}
+                    onChange={(e) => {
+                      liveTranscriptRef.current = e.target.value;
+                      committedTranscriptRef.current = e.target.value;
+                      setLiveTranscript(e.target.value);
+                    }}
+                    placeholder="Speak into your mic — your words show here automatically (you can also type if your mic has no speech text)."
+                    aria-label="Live answer transcript"
+                    className="w-full rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] p-2.5 text-xs text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                  />
                 </div>
               )}
 
@@ -1035,10 +1530,19 @@ export function TalkingCameraInterviewer() {
       {phase === "review" && activeResult && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="headline text-lg text-[var(--ink)]">Your Interview Replay &amp; Scorecard</h3>
-            <Button type="button" size="sm" variant="primary" onClick={() => setPhase("setup")}>
-              Start Another Round
-            </Button>
+            <h3 className="headline text-lg text-[var(--ink)]">Your Interview Report</h3>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                href={`/interviews/${encodeURIComponent(activeResult.submission.id)}`}
+                className="btn press !h-8 text-xs inline-flex items-center gap-1 no-underline"
+              >
+                Open Full Report Page
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <Button type="button" size="sm" variant="primary" onClick={() => setPhase("setup")}>
+                Start Another Round
+              </Button>
+            </div>
           </div>
           <CameraReplayScorecard
             submission={activeResult.submission}
@@ -1046,6 +1550,7 @@ export function TalkingCameraInterviewer() {
             playbackUrl={activeResult.playbackUrl}
             localPreviewUrl={activeResult.localPreviewUrl}
             isOwner
+            expanded
             onUpdated={(updated) => {
               setActiveResult((prev) => (prev ? { ...prev, submission: updated } : prev));
               setSavedItems((prev) =>
@@ -1064,34 +1569,109 @@ export function TalkingCameraInterviewer() {
         </div>
       )}
 
-      {/* SAVED RECORDINGS HISTORY */}
-      {savedItems.length > 0 && phase !== "review" && (
-        <div className="space-y-3 pt-2">
-          <Label className="!text-[11px]">Your Recent Camera &amp; Practice Rounds ({savedItems.length})</Label>
-          <div className="space-y-4">
-            {savedItems.slice(0, 5).map((item) => (
-              <CameraReplayScorecard
-                key={item.submission.id}
-                submission={item.submission}
-                turns={item.turns}
-                playbackUrl={item.playbackUrl}
-                localPreviewUrl={item.localPreviewUrl}
-                isOwner
-                onUpdated={(updated) => {
-                  setSavedItems((prev) =>
-                    prev.map((it) => (it.submission.id === updated.id ? { ...it, submission: updated } : it))
-                  );
-                  void loadMyInterviews();
-                }}
-                onDeleted={(deletedId) => {
-                  setSavedItems((prev) => prev.filter((it) => it.submission.id !== deletedId));
-                  void loadMyInterviews();
-                }}
-                onRetryQuestion={(card) => void startSession({ retryCard: card })}
-              />
-            ))}
+      {/* INTERVIEW HISTORY LIST (Click any round to open full expanded report page) */}
+      {savedItems.length > 0 && phase === "setup" && (
+        <Card className="p-4 sm:p-5 bg-[var(--surface)] border border-[var(--line-mid)] space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <Label className="!text-[11px]">Your Past Interviews ({savedItems.length})</Label>
+              <p className="text-xs text-[var(--ink-3)] mt-0.5">
+                Click any interview to open the full report — strengths, missing gaps, improvement steps &amp; correct answers.
+              </p>
+            </div>
           </div>
-        </div>
+
+          <div className="divide-y divide-[var(--line-soft)] rounded-xl border border-[var(--line-soft)] overflow-hidden">
+            {savedItems.map((item) => {
+              const s = item.submission;
+              const p = INTERVIEW_PERSONAS[s.personaId];
+              const score = s.rubricJson?.overall ?? null;
+              const scoreCls =
+                score === null
+                  ? "bg-[var(--paper-2)] text-[var(--ink-2)]"
+                  : score >= 75
+                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                    : score >= 50
+                      ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                      : "bg-[var(--accent)]/12 text-[var(--accent)] border-[var(--accent)]/25";
+              const mins = Math.floor(Math.max(0, s.durationSeconds) / 60);
+              const secs = Math.max(0, s.durationSeconds) % 60;
+              const title = s.targetRole
+                ? `${s.targetRole}`
+                : `${p.name} · ${getFocusTopicLabel(s.domain)}`;
+
+              return (
+                <Link
+                  key={s.id}
+                  href={`/interviews/${encodeURIComponent(s.id)}`}
+                  className="group flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3.5 bg-[var(--surface)] hover:bg-[var(--paper-2)]/80 transition-colors no-underline"
+                >
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <img
+                      src={`${p.portraitDir}/closed.png?v3`}
+                      alt={p.name}
+                      className="h-10 w-10 rounded-full border border-[var(--line-mid)] shrink-0 object-cover"
+                    />
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="text-xs sm:text-[13px] font-bold text-[var(--ink)] truncate group-hover:text-[var(--accent)] transition-colors">
+                          {title}
+                        </p>
+                        <span className="inline-flex items-center rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--ink-2)]">
+                          {s.confidenceLevel === "camera_verified" ? "Camera Verified" : "Audio Practice"}
+                        </span>
+                        {s.isPinned && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--accent)]/12 px-1.5 py-0.5 text-[10.5px] font-bold text-[var(--accent)]">
+                            <Pin className="h-2.5 w-2.5" /> Pinned
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--ink-3)]">
+                        <span>{p.name} ({p.role})</span>
+                        <span>·</span>
+                        <span>{item.turns.length} Qs</span>
+                        <span>·</span>
+                        <span className="inline-flex items-center gap-0.5">
+                          <Clock className="h-3 w-3" />
+                          {mins}:{String(secs).padStart(2, "0")}
+                        </span>
+                        <span>·</span>
+                        <span>
+                          {new Date(s.createdAt).toLocaleDateString(undefined, {
+                            day: "numeric",
+                            month: "short",
+                          })}
+                        </span>
+                        {s.focusTopics && s.focusTopics.length > 0 && (
+                          <>
+                            <span>·</span>
+                            <span className="text-[var(--ink-2)] font-medium">
+                              {s.focusTopics.slice(0, 2).map(getFocusTopicLabel).join(", ")}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 shrink-0 ml-auto">
+                    {score !== null && (
+                      <span
+                        className={`inline-flex items-center rounded-full border px-2.5 py-1 font-mono text-xs font-extrabold tabular-nums ${scoreCls}`}
+                      >
+                        {score}/100
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent)] group-hover:translate-x-0.5 transition-transform">
+                      View Report
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        </Card>
       )}
     </div>
   );

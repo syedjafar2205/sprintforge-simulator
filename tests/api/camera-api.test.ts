@@ -69,10 +69,12 @@ describe("Camera Proof API security, nonce, quota, pin cap & privacy", () => {
       questionText: string;
       maxTurns: number;
     };
-    expect(pJson.maxTurns).toBe(3);
+    expect(pJson.maxTurns).toBe(10);
+    // Turn 1 always opens with a warm Self Introduction (referencing resume project when provided)
+    expect(pJson.questionText.toLowerCase()).toContain("introduce yourself");
     expect(pJson.questionText.toLowerCase()).toContain("mongodb");
 
-    // 2. Turn 1 -> references answer & produces Turn 2
+    // 2. Turn 1 -> moves to resume/MongoDB probing question on Turn 2
     const t1 = await postNextTurn(
       reqJson(
         "http://localhost/api/camera/next-turn",
@@ -82,7 +84,7 @@ describe("Camera Proof API security, nonce, quota, pin cap & privacy", () => {
           turnNumber: 1,
           durationSec: 20,
           timestampSec: 0,
-          clientTranscript: "I chose MongoDB because flexible schema felt faster initially.",
+          clientTranscript: "Hi, I am Aarav, final year CSE. I built an e-commerce project using MongoDB.",
         },
         ownerCookie
       )
@@ -91,18 +93,18 @@ describe("Camera Proof API security, nonce, quota, pin cap & privacy", () => {
     const t1Json = (await t1.json()) as { done: boolean; nextTurnNumber: number; nextQuestionText: string };
     expect(t1Json.done).toBe(false);
     expect(t1Json.nextTurnNumber).toBe(2);
-    expect(t1Json.nextQuestionText.length).toBeGreaterThan(15);
+    expect(t1Json.nextQuestionText.toLowerCase()).toContain("mongodb");
 
-    // 3. Hard 3-turn cap rejects Turn 4
-    const t4 = await postNextTurn(
+    // 3. Hard 10-turn cap rejects Turn 11
+    const t11 = await postNextTurn(
       reqJson(
         "http://localhost/api/camera/next-turn",
         "POST",
-        { nonceId: pJson.nonceId, turnNumber: 4, clientTranscript: "hack" },
+        { nonceId: pJson.nonceId, turnNumber: 11, clientTranscript: "hack" },
         ownerCookie
       )
     );
-    expect(t4.status).toBe(400);
+    expect(t11.status).toBe(400);
 
     // 4. Upload URL rejects oversized file (>20MB) and invalid mime
     const badSize = await postUploadUrl(
@@ -318,5 +320,107 @@ describe("Camera Proof API security, nonce, quota, pin cap & privacy", () => {
       { params: Promise.resolve({ id: ids[5] }) }
     );
     expect(pin6.status).toBe(409);
+  });
+
+  it("tailors interview rounds by focusTopics, difficulty, targetRole & questionCount and returns full report on GET /api/camera/[id]", async () => {
+    const student = upsertOAuthStudent({
+      provider: "google",
+      oauthId: "cam-focus-1",
+      email: "focus_cam@vit.ac.in",
+      name: "Focus Student",
+      emailVerified: true,
+    });
+    const cookie = `roleloop_session=${signSessionToken({ id: student.id, type: "student" })}`;
+
+    const pRes = await postPrompt(
+      reqJson(
+        "http://localhost/api/camera/prompt",
+        "POST",
+        {
+          mode: "tech_interview",
+          confidenceLevel: "audio_only",
+          focusTopics: ["python"],
+          difficulty: "beginner",
+          targetRole: "Python Developer",
+          questionCount: 5,
+        },
+        cookie
+      )
+    );
+    expect(pRes.status).toBe(200);
+    const pJson = (await pRes.json()) as {
+      nonceId: string;
+      maxTurns: number;
+      targetRole: string;
+      questionText: string;
+      focusTopics: string[];
+    };
+    expect(pJson.maxTurns).toBe(5);
+    expect(pJson.targetRole).toBe("Python Developer");
+    expect(pJson.focusTopics).toEqual(["python"]);
+    expect(pJson.questionText.toLowerCase()).toContain("python developer");
+
+    const t1 = await postNextTurn(
+      reqJson(
+        "http://localhost/api/camera/next-turn",
+        "POST",
+        {
+          nonceId: pJson.nonceId,
+          turnNumber: 1,
+          durationSec: 15,
+          timestampSec: 0,
+          clientTranscript: "Hi, I am Riya, final year CS student learning Python and Flask.",
+        },
+        cookie
+      )
+    );
+    expect(t1.status).toBe(200);
+    const t1Json = (await t1.json()) as { nextQuestionText: string };
+    expect(t1Json.nextQuestionText.toLowerCase()).toContain("python");
+
+    const uRes = await postUploadUrl(
+      reqJson(
+        "http://localhost/api/camera/upload-url",
+        "POST",
+        { nonceId: pJson.nonceId, mimeType: "audio/webm", sizeBytes: 2048, durationSeconds: 30 },
+        cookie
+      )
+    );
+    const uJson = (await uRes.json()) as { submissionId: string };
+    const fRes = await postFinalize(
+      reqJson(
+        "http://localhost/api/camera/finalize",
+        "POST",
+        { submissionId: uJson.submissionId, nonceId: pJson.nonceId, durationSeconds: 30 },
+        cookie
+      )
+    );
+    expect(fRes.status).toBe(200);
+
+    const detailRes = await getClip(
+      new Request(`http://localhost/api/camera/${uJson.submissionId}`, {
+        headers: { cookie },
+      }),
+      { params: Promise.resolve({ id: uJson.submissionId }) }
+    );
+    expect(detailRes.status).toBe(200);
+    const detailJson = (await detailRes.json()) as {
+      submission: {
+        targetRole?: string;
+        focusTopics?: string[];
+        difficulty?: string;
+        rubricJson: {
+          strengths?: string[];
+          missingAreas?: string[];
+          improvementPlan?: Array<{ title: string; action: string }>;
+        };
+      };
+    };
+    expect(detailJson.submission.targetRole).toBe("Python Developer");
+    expect(detailJson.submission.focusTopics).toEqual(["python"]);
+    expect(detailJson.submission.difficulty).toBe("beginner");
+    expect(detailJson.submission.rubricJson.strengths?.length ?? 0).toBeGreaterThanOrEqual(1);
+    expect(detailJson.submission.rubricJson.missingAreas?.length ?? 0).toBeGreaterThanOrEqual(1);
+    expect(detailJson.submission.rubricJson.improvementPlan?.length ?? 0).toBeGreaterThanOrEqual(1);
   });
 });

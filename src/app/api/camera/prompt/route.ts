@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import {
-  buildPersonalizedOpeningQuestion,
+  buildSelfIntroOpeningQuestion,
   extractSkillsAndProjectsFromText,
   pickCameraPrompt,
 } from "../../../../domain/camera-prompts";
 import {
   CAMERA_LIMITS,
   CameraPromptRequestSchema,
+  HR_FOCUS_TOPICS,
   INTERVIEW_PERSONAS,
+  TECH_FOCUS_TOPICS,
   type ResumeContext,
 } from "../../../../domain/camera-types";
 import { getUserPlanStatus } from "../../../../domain/plans";
@@ -72,10 +74,28 @@ export async function POST(request: Request) {
   try {
     if (contentType.includes("multipart/form-data")) {
       const form = await request.formData();
+      const rawFocus = form.get("focusTopics");
+      let parsedFocus: string[] | undefined;
+      if (rawFocus) {
+        try {
+          const arr = JSON.parse(String(rawFocus));
+          if (Array.isArray(arr)) parsedFocus = arr.map((x) => String(x)).filter(Boolean);
+        } catch {
+          parsedFocus = String(rawFocus)
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+        }
+      }
+      const rawQCount = form.get("questionCount");
       rawBody = {
         mode: String(form.get("mode") ?? "tech_interview"),
         confidenceLevel: String(form.get("confidenceLevel") ?? "audio_only"),
         domain: form.get("domain") ? String(form.get("domain")) : undefined,
+        focusTopics: parsedFocus,
+        difficulty: form.get("difficulty") ? String(form.get("difficulty")) : undefined,
+        targetRole: form.get("targetRole") ? String(form.get("targetRole")) : undefined,
+        questionCount: rawQCount ? Number(rawQCount) : undefined,
         projectRef: form.get("projectRef") ? String(form.get("projectRef")) : undefined,
         resumeText: form.get("resumeText") ? String(form.get("resumeText")) : undefined,
         retryPromptText: form.get("retryPromptText") ? String(form.get("retryPromptText")) : undefined,
@@ -175,18 +195,34 @@ export async function POST(request: Request) {
         }
       : null;
 
+  const focusCatalog = input.mode === "hr_interview" ? HR_FOCUS_TOPICS : TECH_FOCUS_TOPICS;
+  const validFocusIds = new Set(focusCatalog.map((f) => f.id));
+  const selectedFocusTopics = (input.focusTopics ?? []).filter((f) => validFocusIds.has(f));
+  const selectedFocusLabels = selectedFocusTopics
+    .map((id) => focusCatalog.find((f) => f.id === id)?.label)
+    .filter((x): x is string => Boolean(x));
+  const difficulty = input.difficulty ?? "beginner";
+  const targetRole = input.targetRole?.trim() ? sanitizeText(input.targetRole, 80) : undefined;
+  const maxTurns = input.retryPromptText
+    ? 3
+    : input.questionCount ?? CAMERA_LIMITS.MAX_TURNS;
+
   const basePrompt = pickCameraPrompt({
     mode: input.mode,
-    domain: input.domain,
+    domain: input.domain ?? (selectedFocusTopics[0] && input.mode === "tech_interview" ? selectedFocusTopics[0] : input.mode === "tech_interview" && !hasResume ? "java" : undefined),
+    focusTopics: selectedFocusTopics,
+    difficulty,
   });
 
   const openingQuestion = input.retryPromptText
     ? sanitizeText(input.retryPromptText, 400)
-    : buildPersonalizedOpeningQuestion({
+    : buildSelfIntroOpeningQuestion({
         mode: input.mode,
-        basePrompt,
+        hasResume,
         skills: extracted.skills,
         projects: allProjects,
+        targetRole,
+        focusLabels: selectedFocusLabels,
       });
 
   const nonce = await createCameraNonce({
@@ -195,7 +231,10 @@ export async function POST(request: Request) {
     mode: input.mode,
     confidenceLevel: input.confidenceLevel,
     personaId,
-    maxTurns: CAMERA_LIMITS.MAX_TURNS,
+    maxTurns,
+    focusTopics: selectedFocusTopics,
+    difficulty,
+    targetRole,
     resumeContext,
   });
 
@@ -203,6 +242,7 @@ export async function POST(request: Request) {
     submissionId: null,
     nonceId: nonce.id,
     turnNumber: 1,
+    promptId: input.mode === "hr_interview" ? "hr-intro-01" : "self-intro",
     questionText: openingQuestion,
     answerText: "",
     evaluation: null,
@@ -221,11 +261,14 @@ export async function POST(request: Request) {
     nonceId: nonce.id,
     expiresAt: nonce.expiresAt,
     maxTurns: nonce.maxTurns,
+    focusTopics: selectedFocusTopics,
+    difficulty,
+    targetRole: targetRole ?? null,
     persona,
     prompt: {
       id: basePrompt.id,
       domain: basePrompt.domain,
-      prepSeconds: basePrompt.prepSeconds,
+      prepSeconds: CAMERA_LIMITS.PREP_SECONDS,
       maxSeconds: basePrompt.maxSeconds,
       linkedTrackId: input.retryTrackId || basePrompt.linkedTrackId,
       linkedLessonSlug: input.retryLessonSlug || basePrompt.linkedLessonSlug,

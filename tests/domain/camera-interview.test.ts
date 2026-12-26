@@ -4,27 +4,91 @@ import {
   buildSafeLessonPath,
   extractSkillsAndProjectsFromText,
   pickCameraPrompt,
+  pickNextDistinctPrompt,
   SEEDED_CAMERA_PROMPTS,
 } from "../../src/domain/camera-prompts";
 import { VISUAL_TRACK_CATALOG } from "../../src/domain/visual-syllabus/catalog";
 import { buildDeterministicRubricAndFixIts } from "../../src/lib/camera-interviewer-llm";
 
 describe("Camera Proof & Talking Interviewer domain logic", () => {
-  it("validates every seeded prompt maps to a real RoleLoop visual track", () => {
+  it("validates every seeded prompt maps to a real RoleLoop visual track and has an accurate model answer", () => {
     const validIds = new Set(VISUAL_TRACK_CATALOG.map((t) => t.id));
-    expect(SEEDED_CAMERA_PROMPTS.length).toBeGreaterThanOrEqual(30);
+    expect(SEEDED_CAMERA_PROMPTS.length).toBeGreaterThanOrEqual(35);
 
     const techCount = SEEDED_CAMERA_PROMPTS.filter((p) => p.mode === "tech_interview").length;
     const hrCount = SEEDED_CAMERA_PROMPTS.filter((p) => p.mode === "hr_interview").length;
-    expect(techCount).toBeGreaterThanOrEqual(20);
+    expect(techCount).toBeGreaterThanOrEqual(25);
     expect(hrCount).toBeGreaterThanOrEqual(10);
 
     for (const p of SEEDED_CAMERA_PROMPTS) {
       expect(validIds.has(p.linkedTrackId as never)).toBe(true);
       expect(p.expectedConcepts.length).toBeGreaterThanOrEqual(3);
+      expect(p.modelAnswer30s?.trim().length ?? 0).toBeGreaterThanOrEqual(40);
+      expect(p.modelAnswer30s ?? "").not.toMatch(/Structure your 30-second answer around/i);
       const path = buildSafeLessonPath(p.linkedTrackId, p.linkedLessonSlug);
       expect(path).toContain(`/learn?track=${p.linkedTrackId}`);
     }
+  });
+
+  it("strictly prioritizes student focusTopics and difficulty without duplicates", () => {
+    const first = pickNextDistinctPrompt({
+      mode: "tech_interview",
+      askedPromptIds: [],
+      focusTopics: ["python"],
+      difficulty: "beginner",
+    });
+    expect(first.domain).toBe("python");
+    expect(first.difficulty).toBe("beginner");
+
+    const second = pickNextDistinctPrompt({
+      mode: "tech_interview",
+      askedPromptIds: [first.id],
+      focusTopics: ["python"],
+      difficulty: "beginner",
+    });
+    expect(second.domain).toBe("python");
+    expect(second.id).not.toBe(first.id);
+  });
+
+  it("never grades Turn 1 Self Intro against Java try/catch/finally even on older records without promptId", () => {
+    const javaPrompt = SEEDED_CAMERA_PROMPTS.find((p) => p.id === "tech-java-exception-04")!;
+    const { rubric, fixItCards } = buildDeterministicRubricAndFixIts({
+      personaId: "arjun",
+      prompt: javaPrompt,
+      turns: [
+        {
+          id: "t1",
+          submissionId: "s1",
+          nonceId: "n1",
+          turnNumber: 1,
+          questionText: "Hi! Welcome to your technical round. First, please introduce yourself briefly.",
+          answerText: "",
+          evaluation: null,
+          durationSec: 5,
+          timestampSec: 0,
+          createdAt: new Date().toISOString(),
+        },
+        {
+          id: "t2",
+          submissionId: "s1",
+          nonceId: "n1",
+          turnNumber: 2,
+          questionText: "How do try, catch, and finally work in Java? Does the finally block run even if there is an error?",
+          answerText: "Try holds risky code, catch handles the exception, and finally always runs for cleanup.",
+          evaluation: null,
+          durationSec: 20,
+          timestampSec: 10,
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    });
+    const introCard = fixItCards.find((c) => c.turnNumber === 1);
+    expect(introCard).toBeDefined();
+    expect(introCard!.whatWasMissing.toLowerCase()).toContain("self intro");
+    expect(introCard!.whatWasMissing.toLowerCase()).not.toContain("try, catch");
+    expect(rubric.strengths?.length ?? 0).toBeGreaterThanOrEqual(1);
+    expect(rubric.missingAreas?.length ?? 0).toBeGreaterThanOrEqual(1);
+    expect(rubric.improvementPlan?.length ?? 0).toBeGreaterThanOrEqual(1);
   });
 
   it("personalizes opening questions from resume/portfolio MongoDB & project text", () => {

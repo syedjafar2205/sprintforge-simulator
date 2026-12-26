@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { getCameraPromptById } from "../../../../domain/camera-prompts";
+import {
+  getCameraPromptById,
+  pickNextDistinctPrompt,
+} from "../../../../domain/camera-prompts";
 import { CAMERA_LIMITS, INTERVIEW_PERSONAS } from "../../../../domain/camera-types";
 import {
   readVerifiedSessionFromRequest,
@@ -123,7 +126,25 @@ export async function POST(request: Request) {
 
   const existingTurns = await listTurnsByNonce(nonceId);
   const currentTurn = existingTurns.find((t) => t.turnNumber === turnNumber);
-  const currentQuestion = currentTurn?.questionText ?? prompt.promptText;
+  const currentPrompt =
+    (currentTurn?.promptId && getCameraPromptById(currentTurn.promptId)) || prompt;
+  const currentQuestion = currentTurn?.questionText ?? currentPrompt.promptText;
+
+  // Pick a fresh, unasked prompt for the NEXT question so all 10 turns feel like a real interview!
+  const askedIds = existingTurns
+    .map((t) => t.promptId)
+    .filter((id): id is string => Boolean(id));
+  if (turnNumber === 1) {
+    // Allow Turn 2 to use the personalized resume topic OR the first fresher Java OOPs question
+    askedIds.push("self-intro");
+  }
+  const nextPromptObj = pickNextDistinctPrompt({
+    mode: nonce.mode,
+    askedPromptIds: askedIds,
+    preferredDomain: currentPrompt.domain,
+    focusTopics: nonce.focusTopics,
+    difficulty: nonce.difficulty,
+  });
 
   const aiAccess = await resolveUserAiAccess(session);
   const isFinalTurn = turnNumber >= nonce.maxTurns;
@@ -131,7 +152,14 @@ export async function POST(request: Request) {
 
   const { evaluation, nextQuestion, usedLlm } = await generateTurnReactionAndFollowUp({
     personaId: nonce.personaId,
-    prompt,
+    prompt: currentPrompt,
+    nextPrompt: nextPromptObj,
+    resumeContext: nonce.resumeContext,
+    focusTopics: nonce.focusTopics,
+    difficulty: nonce.difficulty,
+    targetRole: nonce.targetRole,
+    maxTurns: nonce.maxTurns,
+    completedTurnNumber: turnNumber,
     previousTurns: [
       ...existingTurns.filter((t) => t.turnNumber !== turnNumber),
       {
@@ -139,6 +167,7 @@ export async function POST(request: Request) {
         submissionId: null,
         nonceId,
         turnNumber,
+        promptId: currentTurn?.promptId,
         questionText: currentQuestion,
         answerText: cleanAnswer,
         evaluation: null,
@@ -171,6 +200,7 @@ export async function POST(request: Request) {
     submissionId: currentTurn?.submissionId ?? null,
     nonceId,
     turnNumber,
+    promptId: currentTurn?.promptId,
     questionText: currentQuestion,
     answerText: cleanAnswer,
     evaluation,
@@ -195,6 +225,7 @@ export async function POST(request: Request) {
     submissionId: null,
     nonceId,
     turnNumber: nextTurnNumber,
+    promptId: nextPromptObj.id,
     questionText: nextQuestion,
     answerText: "",
     evaluation: null,

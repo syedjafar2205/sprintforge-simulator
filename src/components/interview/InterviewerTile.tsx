@@ -7,6 +7,8 @@ import { INTERVIEW_PERSONAS, type InterviewPersonaId } from "../../domain/camera
 export type MouthFrame = "closed" | "half_open" | "open";
 export type InterviewerState = "idle" | "speaking" | "listening" | "thinking";
 
+const PORTRAIT_VER = "v3";
+
 export function InterviewerTile({
   personaId,
   state,
@@ -25,7 +27,7 @@ export function InterviewerTile({
   compact?: boolean;
 }) {
   const persona = INTERVIEW_PERSONAS[personaId];
-  const frameSrc = `${persona.portraitDir}/${state === "speaking" ? mouthFrame : "closed"}.png`;
+  const frameSrc = `${persona.portraitDir}/${state === "speaking" ? mouthFrame : "closed"}.png?${PORTRAIT_VER}`;
 
   const badgeStyles =
     state === "speaking"
@@ -97,9 +99,9 @@ export function InterviewerTile({
             height={176}
           />
           {/* Hidden preload of the other 2 frames so mouth movement never flickers */}
-          <img src={`${persona.portraitDir}/closed.png`} alt="" aria-hidden="true" className="hidden" />
-          <img src={`${persona.portraitDir}/half_open.png`} alt="" aria-hidden="true" className="hidden" />
-          <img src={`${persona.portraitDir}/open.png`} alt="" aria-hidden="true" className="hidden" />
+          <img src={`${persona.portraitDir}/closed.png?${PORTRAIT_VER}`} alt="" aria-hidden="true" className="hidden" />
+          <img src={`${persona.portraitDir}/half_open.png?${PORTRAIT_VER}`} alt="" aria-hidden="true" className="hidden" />
+          <img src={`${persona.portraitDir}/open.png?${PORTRAIT_VER}`} alt="" aria-hidden="true" className="hidden" />
         </div>
       </div>
 

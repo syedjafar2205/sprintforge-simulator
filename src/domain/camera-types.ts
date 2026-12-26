@@ -19,6 +19,70 @@ export type CameraSubmissionStatus =
 
 export type InterviewPersonaId = "arjun" | "meera";
 
+export type InterviewDifficulty = "beginner" | "placement_ready" | "project_deep_dive";
+
+export interface FocusTopicOption {
+  id: string;
+  label: string;
+  mode: "tech_interview" | "hr_interview";
+  trackId: string;
+}
+
+export const TECH_FOCUS_TOPICS: FocusTopicOption[] = [
+  { id: "java", label: "Java & OOPs", mode: "tech_interview", trackId: "java" },
+  { id: "sql", label: "SQL & DBMS", mode: "tech_interview", trackId: "sql" },
+  { id: "python", label: "Python", mode: "tech_interview", trackId: "python" },
+  { id: "js_react", label: "JS & React", mode: "tech_interview", trackId: "js_react" },
+  { id: "backend", label: "Backend & APIs", mode: "tech_interview", trackId: "backend" },
+  { id: "core_cs", label: "Core CS (OS/CN)", mode: "tech_interview", trackId: "core_cs" },
+  { id: "sysdesign", label: "System Design", mode: "tech_interview", trackId: "sysdesign" },
+  { id: "qa_security", label: "Security & QA", mode: "tech_interview", trackId: "qa_security" },
+  { id: "git", label: "Git & PRs", mode: "tech_interview", trackId: "git" },
+  { id: "devops", label: "Docker & CI/CD", mode: "tech_interview", trackId: "devops" },
+  { id: "cloud", label: "Cloud Basics", mode: "tech_interview", trackId: "cloud" },
+  { id: "ml", label: "ML & Data", mode: "tech_interview", trackId: "ml" },
+  { id: "llm", label: "AI & RAG", mode: "tech_interview", trackId: "llm" },
+  { id: "data_eng", label: "Data Engineering", mode: "tech_interview", trackId: "data_eng" },
+];
+
+export const HR_FOCUS_TOPICS: FocusTopicOption[] = [
+  { id: "hr_intro", label: "Intro & Role Fit", mode: "hr_interview", trackId: "sdlc_adlc" },
+  { id: "hr_teamwork", label: "Teamwork & Conflict", mode: "hr_interview", trackId: "pm" },
+  { id: "hr_ownership", label: "Mistakes & Ownership", mode: "hr_interview", trackId: "qa_security" },
+  { id: "hr_growth", label: "Strengths & Growth", mode: "hr_interview", trackId: "pm" },
+  { id: "hr_pressure", label: "Deadlines & Pressure", mode: "hr_interview", trackId: "pm" },
+];
+
+export const TARGET_ROLE_PRESETS = [
+  "Java Backend Fresher",
+  "Full-Stack Developer",
+  "Python / AI Engineer",
+  "Data & SQL Analyst",
+  "QA / DevOps Fresher",
+] as const;
+
+export const INTERVIEW_DIFFICULTY_OPTIONS: Array<{
+  id: InterviewDifficulty;
+  label: string;
+  desc: string;
+}> = [
+  {
+    id: "beginner",
+    label: "Beginner Fresher",
+    desc: "Core basics & simple everyday explanations",
+  },
+  {
+    id: "placement_ready",
+    label: "Placement Ready",
+    desc: "Real company scenarios, trade-offs & follow-ups",
+  },
+  {
+    id: "project_deep_dive",
+    label: "Project Deep-Dive",
+    desc: "Probes your resume, projects & design choices",
+  },
+];
+
 export interface InterviewPersonaMeta {
   id: InterviewPersonaId;
   name: string;
@@ -57,8 +121,11 @@ export interface VideoPromptRecord {
   id: string;
   mode: CameraMode;
   domain: string;
+  difficulty?: "beginner" | "placement_ready";
+  subtopic?: string;
   promptText: string;
   expectedConcepts: string[];
+  modelAnswer30s?: string;
   linkedTrackId: string;
   linkedLessonSlug: string;
   prepSeconds: number;
@@ -81,6 +148,9 @@ export interface CameraNonceRecord {
   confidenceLevel: ConfidenceLevel;
   personaId: InterviewPersonaId;
   maxTurns: number;
+  focusTopics?: string[];
+  difficulty?: InterviewDifficulty;
+  targetRole?: string;
   resumeContext: ResumeContext | null;
   issuedAt: string;
   expiresAt: string;
@@ -100,13 +170,21 @@ export interface InterviewTurnRecord {
   id: string;
   submissionId: string | null;
   nonceId: string;
-  turnNumber: number; // 1, 2, or 3
+  turnNumber: number; // 1..10
+  promptId?: string;
   questionText: string;
   answerText: string;
   evaluation: TurnEvaluation | null;
   durationSec: number;
   timestampSec: number;
   createdAt: string;
+}
+
+export interface ImprovementStep {
+  title: string;
+  action: string;
+  lessonPath?: string;
+  lessonLabel?: string;
 }
 
 export interface CameraRubric {
@@ -118,6 +196,9 @@ export interface CameraRubric {
   overall: number;
   summary: string;
   coachingTips: string[];
+  strengths?: string[];
+  missingAreas?: string[];
+  improvementPlan?: ImprovementStep[];
   gradedBy: "llm" | "builtin";
   fairnessNote: string;
 }
@@ -150,6 +231,9 @@ export interface VideoSubmissionRecord {
   confidenceLevel: ConfidenceLevel;
   personaId: InterviewPersonaId;
   domain: string;
+  focusTopics?: string[];
+  difficulty?: InterviewDifficulty;
+  targetRole?: string;
   r2Key: string;
   mimeType: string;
   sizeBytes: number;
@@ -176,8 +260,10 @@ export interface CameraQuotaInfo {
 }
 
 export const CAMERA_LIMITS = {
-  MAX_TURNS: 3,
-  NONCE_EXPIRY_MS: 8 * 60 * 1000,
+  MAX_TURNS: 10,
+  PREP_SECONDS: 5,
+  SILENCE_AUTO_STOP_MS: 4_500,
+  NONCE_EXPIRY_MS: 20 * 60 * 1000,
   MAX_UPLOAD_BYTES: 20 * 1024 * 1024, // 20 MB hard cap
   MAX_PINNED_VIDEOS: 5,
   PRACTICE_RETENTION_DAYS: 7,
@@ -214,6 +300,10 @@ export const CameraPromptRequestSchema = z.object({
   mode: z.enum(["tech_interview", "hr_interview"]).default("tech_interview"),
   confidenceLevel: z.enum(["audio_only", "camera_verified"]).default("audio_only"),
   domain: z.string().trim().max(40).optional(),
+  focusTopics: z.array(z.string().trim().min(2).max(32)).max(6).optional(),
+  difficulty: z.enum(["beginner", "placement_ready", "project_deep_dive"]).optional(),
+  targetRole: z.string().trim().max(80).optional(),
+  questionCount: z.number().int().min(3).max(CAMERA_LIMITS.MAX_TURNS).optional(),
   projectRef: z.string().trim().max(80).optional(),
   resumeText: z.string().max(12_000).optional(),
   retryPromptText: z.string().trim().max(600).optional(),

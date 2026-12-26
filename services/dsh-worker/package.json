@@ -1,0 +1,13 @@
+{
+  "name": "@roleloop/dsh-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Isolated DeepSeek Harness (dsh --profile sdk) SSE runner service for RoleLoop AI Agent Studio & Live Interview.",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.mjs"
+  }
+}

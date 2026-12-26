@@ -91,6 +91,7 @@ import { StickyCanvasNode } from "./StickyCanvasNode";
 import { WorkflowCanvasNode, type CanvasNodeData } from "./WorkflowCanvasNode";
 import { WorkflowNodeLogo } from "./WorkflowNodeLogo";
 import { WorkflowVaultModal } from "./WorkflowVaultModal";
+import { DshHarnessLabPanel } from "../harness/DshHarnessLabPanel";
 
 const NODE_TYPES: NodeTypes = {
   wfNode: WorkflowCanvasNode,
@@ -166,7 +167,7 @@ export function WorkflowBuilderShell() {
   const [addingTag, setAddingTag] = useState(false);
   const [newTagInput, setNewTagInput] = useState("");
 
-  const [viewTab, setViewTab] = useState<"editor" | "executions" | "evaluations" | "agents">("editor");
+  const [viewTab, setViewTab] = useState<"editor" | "executions" | "evaluations" | "agents" | "harness">("editor");
   const [evalCases, setEvalCases] = useState<WorkflowEvalCase[]>([
     {
       id: "ev_1",
@@ -1680,6 +1681,18 @@ export function WorkflowBuilderShell() {
             <RoleLoopIsoIcon name="wf_live" size={14} />
             Published Agents
           </button>
+          <button
+            type="button"
+            onClick={() => setViewTab("harness")}
+            className={`rounded-md px-2 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+              viewTab === "harness"
+                ? "bg-[var(--surface)] text-[#4F46E5] shadow-xs"
+                : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Harness Lab
+          </button>
         </div>
 
         {/* Right: Primary Studio Actions */}
@@ -1922,7 +1935,9 @@ export function WorkflowBuilderShell() {
         </div>
       )}
 
-      {viewTab === "agents" ? (
+      {viewTab === "harness" ? (
+        <DshHarnessLabPanel context="studio" />
+      ) : viewTab === "agents" ? (
         /* PUBLISHED AGENTS CONTROL CENTER VIEW */
         <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-4 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line-soft)]">

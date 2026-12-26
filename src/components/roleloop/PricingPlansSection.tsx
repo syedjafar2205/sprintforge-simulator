@@ -516,7 +516,7 @@ export function PricingPlansSection({
                         onClick={() => setShowCampusCodeInput(true)}
                         className="text-[11px] font-bold underline text-[var(--ink-3)] hover:text-[var(--ink)]"
                       >
-                        In a college workshop? Enter Campus Event Code
+                        Have a college code?
                       </button>
                     ) : (
                       <div className="flex items-center gap-1.5 pt-1">
@@ -524,8 +524,8 @@ export function PricingPlansSection({
                           type="text"
                           value={campusEventCode}
                           onChange={(e) => setCampusEventCode(e.target.value.toUpperCase())}
-                          placeholder="Campus Event Code (e.g. VIT-2026)"
-                          aria-label="Campus Event Code"
+                          placeholder="College code (e.g. VIT-2026)"
+                          aria-label="College code"
                           className="flex-1 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--canvas)] px-2.5 py-1.5 text-xs font-mono font-bold uppercase"
                         />
                         <button

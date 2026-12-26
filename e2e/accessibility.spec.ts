@@ -60,11 +60,13 @@ test("Keyboard accessibility, screen-reader labels & X-Request-Id health check",
   await page.getByRole("button", { name: /Verify & Continue/i }).click();
   await page.waitForURL(/\/onboarding/);
 
-  // Option A defaults & aria-expanded toggle are screen-reader friendly
-  const soloBtn = page.getByRole("button", { name: /Individual \/ Solo/i });
-  await expect(soloBtn).toHaveAttribute("aria-pressed", "true");
-  const campusBtn = page.getByRole("button", { name: /Campus Student \(Code\)/i });
-  await expect(campusBtn).toHaveAttribute("aria-pressed", "false");
+  // Optional college code link starts collapsed so solo students are never confused
+  const collegeCodeBtn = page.getByRole("button", { name: /Have a college code\?/i });
+  await expect(collegeCodeBtn).toHaveAttribute("aria-expanded", "false");
+  await collegeCodeBtn.click();
+  await expect(page.getByLabel(/College Code \(optional\)/i)).toBeVisible();
+  await page.getByRole("button", { name: /No college code\?/i }).click();
+  await expect(collegeCodeBtn).toHaveAttribute("aria-expanded", "false");
 
   const customizeBtn = page.getByRole("button", {
     name: /Customize branch & role/i,

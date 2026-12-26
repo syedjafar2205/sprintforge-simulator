@@ -165,7 +165,7 @@ export function MandatoryPlanOverlay({
                 {isExpired
                   ? "5-Day Trial Ended · Pro Plan Required"
                   : isIpBlocked
-                    ? "Shared Wi-Fi Detected · Enter Campus Code or Upgrade"
+                    ? "Free trial limit reached on this Wi-Fi · Have a college code? Enter it below or upgrade"
                     : "Start Day 1 Free (or Unlock All 125 Projects)"}
               </Mark>
               {user?.name && (

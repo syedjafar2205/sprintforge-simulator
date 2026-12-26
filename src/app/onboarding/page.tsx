@@ -12,7 +12,6 @@ import {
   LogOut,
   SlidersHorizontal,
   Sparkles,
-  UserCheck,
 } from "lucide-react";
 import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
 import { RoleLoopSticker } from "../../components/roleloop/RoleLoopSticker";
@@ -48,6 +47,7 @@ export default function OnboardingPage() {
   const [needsPassword, setNeedsPassword] = useState(false);
   const [roleloopPassword, setRoleloopPassword] = useState("");
   const [showMoreOptions, setShowMoreOptions] = useState(false);
+  const [showCollegeCode, setShowCollegeCode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -104,8 +104,21 @@ export default function OnboardingPage() {
           setUserEmail(user.email);
           setNeedsPassword(authData.hasPassword === false);
           const emailLocal = user.email.split("@")[0] ?? "";
-          setName(user.name && user.name !== emailLocal ? user.name : "");
+          const fallbackName = emailLocal
+            .replace(/[._-]+/g, " ")
+            .replace(/\b\w/g, (ch) => ch.toUpperCase())
+            .trim();
+          setName(user.name && user.name !== emailLocal ? user.name : fallbackName);
           setGithubUsername(user.githubUsername ?? emailLocal);
+          if (typeof window !== "undefined") {
+            const params = new URLSearchParams(window.location.search);
+            const urlCode = (params.get("campus") ?? params.get("code") ?? "").trim().toUpperCase();
+            if (urlCode) {
+              setInstitutionCode(urlCode);
+              setJoiningMode("campus");
+              setShowCollegeCode(true);
+            }
+          }
           if (user.department) {
             if ((DEGREE_DEPT_OPTIONS as readonly string[]).includes(user.department)) {
               setProgramTrack("degree");
@@ -151,8 +164,9 @@ export default function OnboardingPage() {
       setError("Please enter your full name.");
       return;
     }
+    const effectiveJoiningMode = institutionCode.trim() ? "campus" : joiningMode;
     if (joiningMode === "campus" && !institutionCode.trim()) {
-      setError("Enter your Campus Code, or switch to Individual / Solo.");
+      setError("Enter your college code, or close the code box to continue free.");
       return;
     }
 
@@ -165,9 +179,9 @@ export default function OnboardingPage() {
           action: "complete_onboarding",
           name: name.trim(),
           skillLevel,
-          joiningMode,
-          institutionCode: joiningMode === "campus" ? institutionCode.trim() : undefined,
-          college: joiningMode === "solo" ? college.trim() : undefined,
+          joiningMode: effectiveJoiningMode,
+          institutionCode: effectiveJoiningMode === "campus" ? institutionCode.trim() : undefined,
+          college: effectiveJoiningMode === "solo" ? college.trim() : undefined,
           department: effectiveDepartment,
           graduationYear,
           careerTrack,
@@ -218,7 +232,7 @@ export default function OnboardingPage() {
               }
               window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
             }
-            nextTarget = skillLevel === "zero" ? "/home" : trialJson.redirectTo ?? "/home";
+            nextTarget = "/home";
           }
         } catch {
           // Fall back to /pricing if network or IP trial limit applies
@@ -289,10 +303,10 @@ export default function OnboardingPage() {
                 )}
               </div>
               <h1 className="headline text-xl sm:text-2xl tracking-tight text-[var(--ink)]">
-                Almost ready to start
+                One quick step to start
               </h1>
               <p className="text-xs font-medium text-[var(--ink-2)]">
-                Just 3 quick taps — you can change everything anytime.
+                Confirm your name and jump straight in — no extra setup needed.
               </p>
             </div>
             <RoleLoopSticker
@@ -304,187 +318,58 @@ export default function OnboardingPage() {
           </div>
 
           <form id="onboarding-form" onSubmit={handleSubmit} className="space-y-3.5">
-            {/* 1. Joining Mode (defaults to Solo so students without a code aren't confused) */}
-            <div className="space-y-1.5">
-              <Label>How are you joining?</Label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  aria-pressed={joiningMode === "solo"}
-                  onClick={() => {
-                    setJoiningMode("solo");
-                    setError(null);
-                  }}
-                  className={`relative p-2.5 sm:p-3 rounded-[var(--r)] border-2 text-left transition-[background-color,border-color,color,box-shadow] cursor-pointer min-h-[56px] ${
-                    joiningMode === "solo"
-                      ? "border-[var(--accent)] bg-[var(--accent-soft)] shadow-[var(--sh-sm)]"
-                      : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
-                  }`}
-                >
-                  <span className="flex items-center justify-between gap-1">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--ink)]">
-                      <UserCheck className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
-                      <span className="truncate">Individual / Solo</span>
-                    </span>
-                    {joiningMode === "solo" && (
-                      <Check className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                    )}
-                  </span>
-                  <span className="block text-[10.5px] font-semibold text-[var(--ink-2)] mt-0.5 leading-tight">
-                    5-day Free Starter
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  aria-pressed={joiningMode === "campus"}
-                  onClick={() => {
-                    setJoiningMode("campus");
-                    setError(null);
-                  }}
-                  className={`relative p-2.5 sm:p-3 rounded-[var(--r)] border-2 text-left transition-[background-color,border-color,color,box-shadow] cursor-pointer min-h-[56px] ${
-                    joiningMode === "campus"
-                      ? "border-[var(--ink)] bg-[var(--mint)]/45 shadow-[var(--sh-sm)]"
-                      : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
-                  }`}
-                >
-                  <span className="flex items-center justify-between gap-1">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-black text-[var(--ink)]">
-                      <Building2 className="h-3.5 w-3.5 shrink-0" />
-                      <span className="truncate">Campus Student (Code)</span>
-                    </span>
-                    {joiningMode === "campus" && (
-                      <Check className="h-3.5 w-3.5 shrink-0 text-[var(--ink)]" aria-hidden="true" />
-                    )}
-                  </span>
-                  <span className="block text-[10.5px] font-semibold text-[var(--ink-2)] mt-0.5 leading-tight">
-                    College license
-                  </span>
-                </button>
-              </div>
+            {/* 1. Single required field: Full Name (auto-filled when available) */}
+            <div className="space-y-1">
+              <Label htmlFor="onb-name">Full Name</Label>
+              <Input
+                id="onb-name"
+                placeholder="Priya Sharma"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                className="!h-11 !text-sm"
+                required
+              />
             </div>
 
-            {/* Side-by-side compact Name + College/Code */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="space-y-1">
-                <Label htmlFor="onb-name">Full Name</Label>
-                <Input
-                  id="onb-name"
-                  placeholder="Priya Sharma"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="!h-10 !text-sm"
-                  required
-                />
-              </div>
+            {/* Optional college code link (hidden by default so solo students are never confused) */}
+            <div className="space-y-2">
+              <button
+                type="button"
+                aria-expanded={showCollegeCode}
+                onClick={() => {
+                  const next = !showCollegeCode;
+                  setShowCollegeCode(next);
+                  setError(null);
+                  if (!next) {
+                    setInstitutionCode("");
+                    setJoiningMode("solo");
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink-2)] hover:text-[var(--ink)] underline underline-offset-2 cursor-pointer"
+              >
+                <Building2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+                <span>{showCollegeCode ? "No college code? Continue without one" : "Have a college code?"}</span>
+              </button>
 
-              {joiningMode === "campus" ? (
+              {showCollegeCode && (
                 <div className="space-y-1">
-                  <Label htmlFor="onb-campus-code">Campus Code</Label>
+                  <Label htmlFor="onb-campus-code">College Code (optional)</Label>
                   <Input
                     id="onb-campus-code"
                     placeholder="e.g. VIT-2026"
                     value={institutionCode}
-                    onChange={(e) => setInstitutionCode(e.target.value.toUpperCase())}
+                    onChange={(e) => {
+                      const val = e.target.value.toUpperCase();
+                      setInstitutionCode(val);
+                      setJoiningMode(val.trim() ? "campus" : "solo");
+                    }}
                     className="!h-10 !text-sm font-mono tracking-wide"
-                    required
                   />
-                </div>
-              ) : (
-                <div className="space-y-1">
-                  <Label htmlFor="onb-college">College / University Name</Label>
-                  <Input
-                    id="onb-college"
-                    placeholder="Optional (e.g. BMSCE)"
-                    value={college}
-                    onChange={(e) => setCollege(e.target.value)}
-                    className="!h-10 !text-sm"
-                  />
+                  <p className="text-[11px] font-medium text-[var(--ink-3)]">
+                    Only enter this if your college gave you a code. Covered students skip trial limits automatically.
+                  </p>
                 </div>
               )}
-            </div>
-
-            {joiningMode === "campus" && (
-              <p className="-mt-1.5 text-[11px] font-semibold text-[var(--ink-2)]">
-                Covered by your college license — skips pricing and opens Workspace directly.
-              </p>
-            )}
-
-            {/* 2. Graduation Year — single crisp 5-pill row on both 360px mobile & desktop */}
-            <div className="space-y-1.5">
-              <Label>Graduation Year</Label>
-              <div className="grid grid-cols-5 gap-1.5">
-                {GRADUATION_YEARS.map((yr) => {
-                  const active = graduationYear === yr;
-                  return (
-                    <button
-                      key={yr}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setGraduationYear(yr)}
-                      className={`h-10 rounded-[var(--r-sm)] border-2 text-xs font-extrabold transition-colors cursor-pointer ${
-                        active
-                          ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)] shadow-[var(--sh-sm)]"
-                          : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[var(--ink)]"
-                      }`}
-                    >
-                      {yr}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* 3. Experience Level — 2 crisp compact cards */}
-            <div className="space-y-1.5">
-              <Label>Where are you starting?</Label>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  aria-pressed={skillLevel === "zero"}
-                  onClick={() => setSkillLevel("zero")}
-                  className={`p-2.5 sm:p-3 rounded-[var(--r)] border-2 text-left transition-[background-color,border-color,color,box-shadow] cursor-pointer min-h-[58px] ${
-                    skillLevel === "zero"
-                      ? "border-[var(--ink)] bg-[var(--acid)]/50 shadow-[var(--sh-sm)]"
-                      : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
-                  }`}
-                >
-                  <span className="flex items-center justify-between gap-1">
-                    <span className="text-xs font-black text-[var(--ink)] leading-tight">
-                      Starting from Zero
-                    </span>
-                    {skillLevel === "zero" && (
-                      <Check className="h-3.5 w-3.5 shrink-0 text-[var(--ink)]" aria-hidden="true" />
-                    )}
-                  </span>
-                  <span className="block text-[10.5px] font-semibold text-[var(--ink-2)] mt-0.5 leading-tight">
-                    Visual lessons from scratch
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  aria-pressed={skillLevel === "basics"}
-                  onClick={() => setSkillLevel("basics")}
-                  className={`p-2.5 sm:p-3 rounded-[var(--r)] border-2 text-left transition-[background-color,border-color,color,box-shadow] cursor-pointer min-h-[58px] ${
-                    skillLevel === "basics"
-                      ? "border-[var(--accent)] bg-[var(--accent-soft)] shadow-[var(--sh-sm)]"
-                      : "border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
-                  }`}
-                >
-                  <span className="flex items-center justify-between gap-1">
-                    <span className="text-xs font-black text-[var(--ink)] leading-tight">
-                      Know Basics
-                    </span>
-                    {skillLevel === "basics" && (
-                      <Check className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
-                    )}
-                  </span>
-                  <span className="block text-[10.5px] font-semibold text-[var(--ink-2)] mt-0.5 leading-tight">
-                    Projects &amp; placement prep
-                  </span>
-                </button>
-              </div>
             </div>
 
             {/* Optional separate RoleLoop password for OAuth users (shown directly outside customizer) */}
@@ -535,6 +420,74 @@ export default function OnboardingPage() {
 
               {showMoreOptions && (
                 <div className="px-3 pb-3 pt-2 border-t border-[var(--line-mid)] space-y-3">
+                  {/* Optional College, Graduation Year & Starting Level */}
+                  {joiningMode === "solo" && (
+                    <div className="space-y-1">
+                      <Label htmlFor="onb-college">College / University Name (optional)</Label>
+                      <Input
+                        id="onb-college"
+                        placeholder="e.g. BMSCE"
+                        value={college}
+                        onChange={(e) => setCollege(e.target.value)}
+                        className="!h-9 !text-xs"
+                      />
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <Label>Graduation Year</Label>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {GRADUATION_YEARS.map((yr) => {
+                        const active = graduationYear === yr;
+                        return (
+                          <button
+                            key={yr}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => setGraduationYear(yr)}
+                            className={`h-9 rounded-[var(--r-sm)] border text-xs font-bold transition-colors cursor-pointer ${
+                              active
+                                ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
+                                : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)]"
+                            }`}
+                          >
+                            {yr}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <Label>Where are you starting?</Label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        aria-pressed={skillLevel === "zero"}
+                        onClick={() => setSkillLevel("zero")}
+                        className={`p-2 rounded-[var(--r-sm)] border text-left transition-colors cursor-pointer ${
+                          skillLevel === "zero"
+                            ? "border-[var(--ink)] bg-[var(--acid)]/45"
+                            : "border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--ink)]"
+                        }`}
+                      >
+                        <span className="text-xs font-bold text-[var(--ink)]">Starting from Zero</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={skillLevel === "basics"}
+                        onClick={() => setSkillLevel("basics")}
+                        className={`p-2 rounded-[var(--r-sm)] border text-left transition-colors cursor-pointer ${
+                          skillLevel === "basics"
+                            ? "border-[var(--accent)] bg-[var(--accent-soft)]"
+                            : "border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--ink)]"
+                        }`}
+                      >
+                        <span className="text-xs font-bold text-[var(--ink)]">Know Basics</span>
+                      </button>
+                    </div>
+                  </div>
+
                   {/* Program & Branch */}
                   <div className="space-y-1.5">
                     <Label>Program &amp; Branch</Label>

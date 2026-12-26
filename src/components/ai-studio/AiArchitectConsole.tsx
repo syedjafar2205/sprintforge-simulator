@@ -1886,28 +1886,12 @@ export function AiArchitectConsole() {
               setArtifactOpen(false);
             }}
             className={`gi-press rounded-full px-3 py-1 text-[11px] font-bold cursor-pointer ${
-              !artifactExpanded && !harnessOpen
+              !harnessOpen
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-sm)]"
                 : "text-[var(--ink-3)] hover:text-[var(--ink)]"
             }`}
           >
             Chat
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setHarnessOpen(false);
-              setArtifactOpen(true);
-              setArtifactExpanded(true);
-            }}
-            className={`gi-press rounded-full px-3 py-1 text-[11px] font-bold cursor-pointer ${
-              artifactExpanded && !harnessOpen
-                ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-sm)]"
-                : "text-[var(--ink-3)] hover:text-[var(--ink)]"
-            }`}
-          >
-            Full Blueprint
-            {parsedBlueprint.sectionCount > 0 ? ` · ${parsedBlueprint.sectionCount}/8` : ""}
           </button>
           <button
             type="button"

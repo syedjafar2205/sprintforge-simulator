@@ -83,6 +83,109 @@ function resolveTurnPrompt(
   return fallbackPrompt;
 }
 
+const INTERVIEW_STOP_WORDS = new Set([
+  "what", "when", "where", "which", "would", "could", "should", "about", "there", "their",
+  "have", "that", "this", "with", "from", "your", "into", "then", "than", "also", "just",
+  "tell", "explain", "describe", "please", "great", "good", "nice", "thanks", "thank",
+  "question", "next", "answer", "project", "using", "like", "very", "more", "some", "give",
+]);
+
+function questionTokenSet(text: string): Set<string> {
+  const words = (text || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9+#\s]/g, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !INTERVIEW_STOP_WORDS.has(w));
+  return new Set(words);
+}
+
+/** Harness guard: detect whether a newly generated question repeats an earlier turn. */
+export function isDuplicateQuestion(
+  candidate: string,
+  previousTurns: Array<{ questionText: string }>
+): boolean {
+  const candTokens = questionTokenSet(candidate);
+  if (candTokens.size < 3) return false;
+  for (const prev of previousTurns) {
+    const prevTokens = questionTokenSet(prev.questionText);
+    if (prevTokens.size < 3) continue;
+    let overlap = 0;
+    for (const tok of candTokens) {
+      if (prevTokens.has(tok)) overlap += 1;
+    }
+    const union = candTokens.size + prevTokens.size - overlap;
+    if (union > 0 && overlap / union >= 0.52) return true;
+  }
+  return false;
+}
+
+/** Harness adaptive loop: picks the smartest coaching strategy from resume + live answer quality. */
+export function computeAdaptiveHarnessDirective(options: {
+  previousTurns: Array<{ questionText: string; answerText: string; evaluation?: TurnEvaluation | null }>;
+  latestScore: number;
+  latestAnswer: string;
+  missingConcepts: string[];
+  resumeContext?: ResumeContext | null;
+  nextTurnNumber: number;
+  personaId: InterviewPersonaId;
+}): { mode: "resume_deep_dive" | "probe_deeper" | "step_down_hint" | "followup_gap"; instruction: string } {
+  const askedText = options.previousTurns.map((t) => t.questionText.toLowerCase()).join(" ");
+  const projects = (options.resumeContext?.projects ?? []).filter(Boolean);
+  const skills = (options.resumeContext?.skills ?? []).filter(Boolean);
+  const unprobedProject = projects.find(
+    (p) => !askedText.includes(p.toLowerCase().slice(0, 12))
+  );
+  const unprobedSkill = skills.find((s) => !askedText.includes(s.toLowerCase()));
+
+  const latestWordCount = (options.latestAnswer || "").trim().split(/\s+/).filter(Boolean).length;
+  const lastPrevScore = options.previousTurns.at(-1)?.evaluation?.scoreEstimate ?? null;
+
+  // 1. Resume-grounded probing on early/alternating turns when unprobed items exist
+  if (
+    (options.nextTurnNumber === 2 || options.nextTurnNumber === 4 || options.nextTurnNumber === 6) &&
+    (unprobedProject || unprobedSkill)
+  ) {
+    const target = unprobedProject
+      ? `their resume project "${unprobedProject}" (ask about one real design choice, bug, or trade-off in it)`
+      : `their resume skill "${unprobedSkill}" (ask a practical real-world scenario using it)`;
+    return {
+      mode: "resume_deep_dive",
+      instruction: `RESUME DEEP-DIVE: Anchor the next question directly on ${target}. Make it sound like you genuinely read their resume.`,
+    };
+  }
+
+  // 2. Weak or blank answer -> compassionate step-down + foundational nudge
+  if (latestWordCount < 5 || options.latestScore < 45) {
+    return {
+      mode: "step_down_hint",
+      instruction:
+        options.personaId === "meera"
+          ? "ADAPTIVE SUPPORT: Student struggled or stayed brief. Warmly reassure them in 1 line and ask an easier, concrete everyday scenario with a gentle prompt."
+          : "ADAPTIVE SUPPORT: Student struggled or stayed brief. Briefly give the core idea in 1 simple line, then step down to one approachable foundational question.",
+    };
+  }
+
+  // 3. Strong streak -> escalate naturally to trade-offs, failure modes, or scale
+  if (options.latestScore >= 80 || (lastPrevScore !== null && lastPrevScore >= 76 && options.latestScore >= 76)) {
+    return {
+      mode: "probe_deeper",
+      instruction:
+        options.personaId === "meera"
+          ? "ADAPTIVE ESCALATION: Student is doing great! Probe one realistic harder twist (conflict, tight deadline, or ownership trade-off) tied directly to their last answer."
+          : "ADAPTIVE ESCALATION: Student is doing great! Ask a sharper follow-up probing ONE edge case, performance bottleneck, or 'why X instead of Y?' trade-off based directly on their last answer.",
+    };
+  }
+
+  // 4. Mid answer -> follow up on exact missing point naturally
+  const gapHint = options.missingConcepts[0];
+  return {
+    mode: "followup_gap",
+    instruction: gapHint
+      ? `ADAPTIVE FOLLOW-UP: Acknowledge what was right, then ask a natural follow-up specifically checking their understanding of "${gapHint}" (or a real example of what they just mentioned).`
+      : "ADAPTIVE FOLLOW-UP: Acknowledge the strongest detail in their latest answer and ask a connected 1-step follow-up question.",
+  };
+}
+
 export function evaluateConceptsDeterministically(
   answerText: string,
   expectedConcepts: string[]
@@ -231,6 +334,17 @@ export async function generateTurnReactionAndFollowUp(options: {
     .map((t) => `- Turn ${t.turnNumber}: ${t.questionText.slice(0, 140)}`)
     .join("\n");
 
+  const hasResumeContext = hasResume || (options.resumeContext?.skills?.length ?? 0) > 0;
+  const adaptive = computeAdaptiveHarnessDirective({
+    previousTurns: options.previousTurns,
+    latestScore: detEval.scoreEstimate,
+    latestAnswer: options.latestAnswer,
+    missingConcepts: detEval.missingConcepts,
+    resumeContext: hasResumeContext ? options.resumeContext : null,
+    nextTurnNumber: options.nextTurnNumber,
+    personaId: options.personaId,
+  });
+
   const llm = await callConfiguredLlmDetailed({
     systemPrompt: `You are ${personaName}, a real, friendly, sharp Indian software interviewer running Turn ${options.nextTurnNumber} of ${totalTurns} with a college graduate.
 
@@ -239,14 +353,16 @@ Candidate setup:
 - Focus areas: ${(options.focusTopics ?? []).join(", ") || (modeForPrompt === "hr_interview" ? "HR & behavioral" : "Java, SQL & Core CS")}
 - Difficulty: ${options.difficulty || "beginner"}
 
+HARNESS DIRECTIVE FOR THIS TURN:
+${adaptive.instruction}
+
 YOUR JOB (act like a REAL human interviewer — NOT a scripted bot):
 1. Judge the student's latest answer by REAL MEANING (accept simple everyday English and synonyms; do NOT fail someone just for missing exact textbook words).
    - Strong & factually correct -> scoreEstimate 78-95, praise the exact point they nailed!
    - Partially right -> scoreEstimate 50-75, confirm what was right and mention 1 missing point politely.
    - Wrong or blank -> scoreEstimate 15-45, gently correct the mistake in 1 simple sentence (never say "WRONG!" harshly).
 2. INVENT a BRAND-NEW, natural next question dynamically (NEVER repeat any question already asked below!).
-   - If Turn ${options.nextTurnNumber} is Turn 2 and resume/project context exists, ask a real probing question about THEIR project/skill!
-   - Otherwise, either ask a realistic 1-step follow-up to their previous answer OR ask a fresh important ${options.difficulty || "beginner"}-level question inside their Focus Areas.
+   - Follow the HARNESS DIRECTIVE above so every turn feels genuinely reactive to their resume AND their previous answer.
    - Use "${nextTargetPrompt.domain}" only as a loose fallback inspiration if you need a fresh topic — DO NOT blindly copy the same textbook question every round.
 3. Keep sentences short, warm, and VERY SIMPLE everyday English (max 42 words total for nextQuestion).
 4. NEVER penalize Indian accent, small grammar slips, camera quality, or background.
@@ -279,6 +395,10 @@ Respond ONLY with valid JSON:
   }>(llm.text);
 
   if (parsed?.nextQuestion && parsed.nextQuestion.trim().length >= 12) {
+    const candidateQ = parsed.nextQuestion.trim().slice(0, 340);
+    const finalNextQuestion = isDuplicateQuestion(candidateQ, options.previousTurns)
+      ? fallbackNext
+      : candidateQ;
     return {
       evaluation: {
         coveredConcepts: detEval.coveredConcepts,
@@ -288,7 +408,7 @@ Respond ONLY with valid JSON:
         gentleNote: parsed.gentleNote?.trim() || detEval.gentleNote,
         scoreEstimate: clampScore(parsed.scoreEstimate, detEval.scoreEstimate),
       },
-      nextQuestion: parsed.nextQuestion.trim().slice(0, 340),
+      nextQuestion: finalNextQuestion,
       usedLlm: true,
       aiProvider: llm.provider,
     };

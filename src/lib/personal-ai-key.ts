@@ -18,7 +18,13 @@ import {
   type AiKeyQuotaSnapshot,
 } from "./ai-key-quota";
 
-export type PersonalAiProvider = "groq" | "gemini" | "openrouter" | "openai" | "nvidia";
+export type PersonalAiProvider =
+  | "groq"
+  | "gemini"
+  | "openrouter"
+  | "openai"
+  | "nvidia"
+  | "deepseek";
 
 export type AiResponseSource = "personal_key" | "cloud_pool" | "builtin";
 
@@ -62,6 +68,7 @@ export const PERSONAL_AI_PREF_NAME = "rl:personal-ai-pref";
 export const PERSONAL_AI_PREF_CRED_NAME = "rl:personal-ai-pref-cred";
 export const MAX_PERSONAL_AI_KEYS = 10;
 export const PERSONAL_AI_RING_ORDER: PersonalAiProvider[] = [
+  "deepseek",
   "gemini",
   "nvidia",
   "groq",
@@ -142,6 +149,16 @@ export const PERSONAL_AI_PROVIDERS: Record<PersonalAiProvider, PersonalAiProvide
     ],
     docsUrl: "https://build.nvidia.com",
   },
+  deepseek: {
+    id: "deepseek",
+    label: "DeepSeek",
+    keyPrefixHint: "sk-...",
+    endpoint: "https://api.deepseek.com/chat/completions",
+    fastModels: ["deepseek-flash"],
+    deepModels: ["deepseek-v4-pro", "deepseek-flash"],
+    architectModels: ["deepseek-v4-pro", "deepseek-flash"],
+    docsUrl: "https://platform.deepseek.com/api_keys",
+  },
 };
 
 export const VALID_PERSONAL_AI_PROVIDERS = new Set<PersonalAiProvider>([
@@ -150,6 +167,7 @@ export const VALID_PERSONAL_AI_PROVIDERS = new Set<PersonalAiProvider>([
   "openrouter",
   "openai",
   "nvidia",
+  "deepseek",
 ]);
 
 export function detectPersonalAiProvider(rawKey: string): PersonalAiProvider | null {
@@ -167,6 +185,7 @@ export function isValidPersonalAiProvider(value: unknown): value is PersonalAiPr
 }
 
 function getShortProviderTitle(provider: PersonalAiProvider): string {
+  if (provider === "deepseek") return "DeepSeek";
   if (provider === "gemini") return "Gemini";
   if (provider === "nvidia") return "NVIDIA";
   if (provider === "groq") return "Groq";
@@ -230,6 +249,7 @@ function assignFallbackLabels<
     (a.createdAt || a.updatedAt || "").localeCompare(b.createdAt || b.updatedAt || "")
   );
   const counters: Record<PersonalAiProvider, number> = {
+    deepseek: 0,
     gemini: 0,
     nvidia: 0,
     groq: 0,

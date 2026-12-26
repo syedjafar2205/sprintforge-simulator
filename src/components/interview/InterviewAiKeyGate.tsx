@@ -33,6 +33,21 @@ interface ProviderGuide {
 
 const INTERVIEW_PROVIDERS: ProviderGuide[] = [
   {
+    id: "deepseek",
+    label: "DeepSeek",
+    badge: "Harness · Low Cost",
+    prefix: "sk-",
+    placeholder: "sk-...",
+    docsUrl: "https://platform.deepseek.com/api_keys",
+    steps: [
+      "Click Open DeepSeek Key Page and sign in to your account.",
+      "Click Create new API key and name it RoleLoop Interview.",
+      "Copy the full key starting with sk-.",
+      "Select DeepSeek, paste it below, and click Verify & Unlock Interview.",
+    ],
+    note: "Great for deep technical coaching, edge-case scoring, and Harness Lab runs.",
+  },
+  {
     id: "groq",
     label: "Groq",
     badge: "Fastest · Free",

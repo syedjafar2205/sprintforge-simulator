@@ -55,6 +55,9 @@ function getReferenceBudget(provider: PersonalAiProvider, model?: string): {
   if (provider === "groq") {
     return { dailyRequests: 1000, dailyTokens: 200_000, budgetLabel: "200K tok/day ref" };
   }
+  if (provider === "deepseek") {
+    return { dailyRequests: 500, budgetLabel: "500 req/day ref" };
+  }
   if (provider === "nvidia") {
     return { dailyRequests: 500, budgetLabel: "500 req/day ref" };
   }

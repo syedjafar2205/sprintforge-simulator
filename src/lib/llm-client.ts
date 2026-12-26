@@ -81,6 +81,7 @@ const roundRobinCursor: Record<PersonalAiProvider, number> = {
   openrouter: 0,
   openai: 0,
   nvidia: 0,
+  deepseek: 0,
 };
 let inFlightLlmCalls = 0;
 
@@ -184,6 +185,7 @@ export function clearLlmCache(): void {
   roundRobinCursor.openrouter = 0;
   roundRobinCursor.openai = 0;
   roundRobinCursor.nvidia = 0;
+  roundRobinCursor.deepseek = 0;
   inFlightLlmCalls = 0;
 }
 

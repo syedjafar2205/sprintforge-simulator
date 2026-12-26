@@ -31,6 +31,7 @@ import {
 import { Button } from "../roleloop/ui";
 import { ResumeSkillMatcher } from "./ResumeSkillMatcher";
 import { TalkingCameraInterviewer } from "./TalkingCameraInterviewer";
+import { RoleLoopHarnessPanel } from "../harness/RoleLoopHarnessPanel";
 
 const PRACTICED_KEY = "roleloop_fresher_interviews_practiced_v1";
 const TECH_CATS: TechnicalCategory[] = ["All", "Java", "Python", "SQL", "JS/React", "Core CS"];
@@ -108,7 +109,7 @@ function getSpeechRecognitionConstructor(): SpeechRecognitionConstructor | null 
 }
 
 export function FresherInterviewHub() {
-  const [studioMode, setStudioMode] = useState<"camera" | "mock" | "bank" | "resume">("camera");
+  const [studioMode, setStudioMode] = useState<"camera" | "mock" | "bank" | "resume" | "harness">("camera");
   const [activeRound, setActiveRound] = useState<InterviewRoundId>("aptitude");
   const [techCategory, setTechCategory] = useState<TechnicalCategory>("All");
   const [searchQuery, setSearchQuery] = useState("");
@@ -334,6 +335,7 @@ export function FresherInterviewHub() {
                 { id: "mock", label: "Mock Room", shortLabel: "Mock", icon: Mic },
                 { id: "bank", label: "Question Bank", shortLabel: "Q Bank", icon: BookOpen },
                 { id: "resume", label: "Resume Matcher", shortLabel: "Resume", icon: FileText },
+                { id: "harness", label: "Harness Lab", shortLabel: "Harness", icon: Sparkles },
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
@@ -366,7 +368,7 @@ export function FresherInterviewHub() {
       </div>
 
       {/* Round Filter Strip (Visible in Mock Room & Question Bank) */}
-      {studioMode !== "resume" && studioMode !== "camera" && (
+      {studioMode !== "resume" && studioMode !== "camera" && studioMode !== "harness" && (
         <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3 shadow-[var(--sh-sm)] space-y-2.5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
             <div
@@ -818,6 +820,14 @@ export function FresherInterviewHub() {
       {/* MODE 3: FREE RESUME SKILL MATCHER */}
       {studioMode === "camera" && <TalkingCameraInterviewer />}
       {studioMode === "resume" && <ResumeSkillMatcher />}
+      {studioMode === "harness" && (
+        <RoleLoopHarnessPanel
+          context="interview"
+          interviewQuestion={activeQuestion?.question}
+          interviewAnswer={draftAnswer}
+          interviewCategory={activeRound}
+        />
+      )}
     </div>
   );
 }

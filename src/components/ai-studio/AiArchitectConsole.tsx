@@ -55,6 +55,7 @@ import {
 } from "../roleloop/PersonalAiKeyModal";
 import { AiStudioKeyGate } from "./AiStudioKeyGate";
 import { GlassIrisOrb } from "./GlassIrisOrb";
+import { RoleLoopHarnessPanel } from "../harness/RoleLoopHarnessPanel";
 import { SmartSearchInput } from "../roleloop/SmartSearchInput";
 import { getSmartAutocomplete, parseSmartQuery, removeSmartSpan, SMART_CHIP_KINDS } from "../../lib/smart-search";
 import "./glass-iris.css";
@@ -683,6 +684,7 @@ export function AiArchitectConsole() {
   const [mobilePane, setMobilePane] = useState<"chat" | "artifact">("chat");
   const [artifactTab, setArtifactTab] = useState<ArtifactTabId>("overview");
   const [artifactExpanded, setArtifactExpanded] = useState(false);
+  const [harnessOpen, setHarnessOpen] = useState(false);
   const [selectedCodeId, setSelectedCodeId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
@@ -1879,11 +1881,12 @@ export function AiArchitectConsole() {
           <button
             type="button"
             onClick={() => {
+              setHarnessOpen(false);
               setArtifactExpanded(false);
               setArtifactOpen(false);
             }}
             className={`gi-press rounded-full px-3 py-1 text-[11px] font-bold cursor-pointer ${
-              !artifactExpanded
+              !artifactExpanded && !harnessOpen
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-sm)]"
                 : "text-[var(--ink-3)] hover:text-[var(--ink)]"
             }`}
@@ -1893,17 +1896,33 @@ export function AiArchitectConsole() {
           <button
             type="button"
             onClick={() => {
+              setHarnessOpen(false);
               setArtifactOpen(true);
               setArtifactExpanded(true);
             }}
             className={`gi-press rounded-full px-3 py-1 text-[11px] font-bold cursor-pointer ${
-              artifactExpanded
+              artifactExpanded && !harnessOpen
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-sm)]"
                 : "text-[var(--ink-3)] hover:text-[var(--ink)]"
             }`}
           >
             Full Blueprint
             {parsedBlueprint.sectionCount > 0 ? ` · ${parsedBlueprint.sectionCount}/8` : ""}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setHarnessOpen(true);
+              setArtifactExpanded(false);
+            }}
+            className={`gi-press rounded-full px-3 py-1 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1 ${
+              harnessOpen
+                ? "bg-[var(--surface)] text-[var(--accent)] shadow-[var(--sh-sm)]"
+                : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+            }`}
+          >
+            <Sparkles className="h-3 w-3" />
+            Harness Lab
           </button>
         </div>
 
@@ -1994,11 +2013,18 @@ export function AiArchitectConsole() {
           </div>
         )}
 
-        {/* Center Glass Iris Chat Stream */}
+        {/* Center Glass Iris Chat Stream (or Harness Lab when active) */}
+        {harnessOpen && (
+          <RoleLoopHarnessPanel context="ai_studio" />
+        )}
         <section
           aria-label="AI Studio conversation"
           className={`min-h-0 min-w-0 flex-1 flex-col bg-transparent ${
-            artifactExpanded ? "hidden" : mobilePane === "chat" ? "flex" : "hidden lg:flex"
+            harnessOpen || artifactExpanded
+              ? "hidden"
+              : mobilePane === "chat"
+                ? "flex"
+                : "hidden lg:flex"
           }`}
         >
           <div
@@ -2287,7 +2313,9 @@ export function AiArchitectConsole() {
         <aside
           aria-label="Blueprint Artifact Inspector"
           className={`min-h-0 min-w-0 flex-col border-l border-[var(--line-soft)] bg-[var(--surface)]/95 ${
-            artifactExpanded
+            harnessOpen
+              ? "hidden"
+              : artifactExpanded
               ? "flex w-full"
               : mobilePane === "artifact"
                 ? artifactOpen

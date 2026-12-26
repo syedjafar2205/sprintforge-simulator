@@ -18,7 +18,13 @@ import {
 } from "lucide-react";
 import { useDialogFocusTrap } from "./useDialogFocusTrap";
 
-export type PersonalAiProviderId = "groq" | "gemini" | "openrouter" | "openai" | "nvidia";
+export type PersonalAiProviderId =
+  | "groq"
+  | "gemini"
+  | "openrouter"
+  | "openai"
+  | "nvidia"
+  | "deepseek";
 
 export interface PersonalAiKeyQuotaClient {
   remainingPct: number;
@@ -66,6 +72,14 @@ const PROVIDER_OPTIONS: Array<{
   docsUrl: string;
   freeTag?: string;
 }> = [
+  {
+    id: "deepseek",
+    label: "DeepSeek",
+    prefix: "sk-",
+    placeholder: "sk-...",
+    docsUrl: "https://platform.deepseek.com/api_keys",
+    freeTag: "Harness Ready",
+  },
   {
     id: "gemini",
     label: "Google Gemini",

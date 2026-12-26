@@ -38,6 +38,23 @@ interface GateProviderOption {
 
 const GATE_PROVIDERS: GateProviderOption[] = [
   {
+    id: "deepseek",
+    label: "DeepSeek",
+    shortLabel: "DeepSeek",
+    badge: "Best for Harness · Low Cost",
+    prefix: "sk-",
+    placeholder: "sk-...",
+    docsUrl: "https://platform.deepseek.com/api_keys",
+    modelSummary: "DeepSeek Flash / V4 Pro · Top coding & reasoning",
+    steps: [
+      "Click Open DeepSeek Key Page below and sign in.",
+      "Click Create new API key and name it RoleLoop.",
+      "Copy the full key starting with sk-.",
+      "Select DeepSeek, paste the key, and click Verify & Unlock AI Studio.",
+    ],
+    tip: "Lowest cost per coding run (~₹0.17/run on deepseek-flash) with strong architecture & debugging quality.",
+  },
+  {
     id: "gemini",
     label: "Google Gemini",
     shortLabel: "Gemini",

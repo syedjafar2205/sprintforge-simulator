@@ -152,13 +152,13 @@ export async function generateTurnReactionAndFollowUp(options: {
   userOverride?: {
     credentialId?: string;
     label?: string;
-    provider: "groq" | "gemini" | "openrouter" | "openai" | "nvidia";
+    provider: "groq" | "gemini" | "openrouter" | "openai" | "nvidia" | "deepseek";
     apiKey: string;
   };
   userKeyRing?: Array<{
     credentialId?: string;
     label?: string;
-    provider: "groq" | "gemini" | "openrouter" | "openai" | "nvidia";
+    provider: "groq" | "gemini" | "openrouter" | "openai" | "nvidia" | "deepseek";
     apiKey: string;
   }>;
 }): Promise<{
@@ -542,13 +542,13 @@ export async function gradeCompletedCameraInterview(options: {
   userOverride?: {
     credentialId?: string;
     label?: string;
-    provider: "groq" | "gemini" | "openrouter" | "openai" | "nvidia";
+    provider: "groq" | "gemini" | "openrouter" | "openai" | "nvidia" | "deepseek";
     apiKey: string;
   };
   userKeyRing?: Array<{
     credentialId?: string;
     label?: string;
-    provider: "groq" | "gemini" | "openrouter" | "openai" | "nvidia";
+    provider: "groq" | "gemini" | "openrouter" | "openai" | "nvidia" | "deepseek";
     apiKey: string;
   }>;
 }): Promise<{ rubric: CameraRubric; fixItCards: FixItCard[] }> {

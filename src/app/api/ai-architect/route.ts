@@ -13,6 +13,11 @@ import {
   sanitizeText,
 } from "../../../domain/security";
 import type { RoleId } from "../../../domain/types";
+import {
+  buildHarnessSystemPrompt,
+  selectActivePlugins,
+  verifyHarnessOutput,
+} from "../../../domain/agent-harness";
 import { streamConfiguredLlmDetailed } from "../../../lib/llm-client";
 import { resolveUserAiAccess } from "../../../lib/personal-ai-key";
 import { checkDistributedRateLimit } from "../../../repositories/auth-state";
@@ -32,6 +37,7 @@ interface ArchitectRequestBody {
   tier?: ArchitectTier;
   preferredProvider?: string;
   attachActiveProject?: boolean;
+  harnessMode?: boolean;
   history?: Array<{ role?: string; content?: string }>;
 }
 
@@ -139,7 +145,14 @@ export async function POST(request: Request) {
     tier,
   });
 
-  const systemPrompt = buildArchitectSystemPrompt(mode, grounding, tier, intent);
+  const harnessMode = Boolean(parsed.data.harnessMode);
+  const harnessPlugins = harnessMode
+    ? selectActivePlugins("ai_studio", ["plan", "overview", "clean_code", "edge_cases"])
+    : [];
+  const baseSystemPrompt = buildArchitectSystemPrompt(mode, grounding, tier, intent);
+  const systemPrompt = harnessMode
+    ? `${baseSystemPrompt}\n\n${buildHarnessSystemPrompt("ai_studio", harnessPlugins)}`
+    : baseSystemPrompt;
 
   // Scale maxTokens tightly to intent so greetings & quick questions never waste student quota
   const effectiveMaxTokens =
@@ -243,6 +256,9 @@ export async function POST(request: Request) {
         );
 
         if (result.text) {
+          const harnessChecks = harnessMode
+            ? verifyHarnessOutput(result.text, harnessPlugins)
+            : undefined;
           send({
             type: "done",
             aiSource: "personal_key",
@@ -250,6 +266,12 @@ export async function POST(request: Request) {
             credentialId: result.credentialId ?? personalKey.credentialId,
             keyLabel: result.label ?? personalKey.label,
             model: result.model ?? null,
+            ...(harnessChecks
+              ? {
+                  harnessPassed: harnessChecks.filter((c) => c.passed).length,
+                  harnessTotal: harnessChecks.length,
+                }
+              : {}),
             ...(result.failoverFrom ? { failoverFrom: result.failoverFrom } : {}),
             ...(result.failoverFromLabel ? { failoverFromLabel: result.failoverFromLabel } : {}),
             ...(result.quota ? { quota: result.quota } : {}),

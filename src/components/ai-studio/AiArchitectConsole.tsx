@@ -55,7 +55,6 @@ import {
 } from "../roleloop/PersonalAiKeyModal";
 import { AiStudioKeyGate } from "./AiStudioKeyGate";
 import { GlassIrisOrb } from "./GlassIrisOrb";
-import { RoleLoopHarnessPanel } from "../harness/RoleLoopHarnessPanel";
 import { SmartSearchInput } from "../roleloop/SmartSearchInput";
 import { getSmartAutocomplete, parseSmartQuery, removeSmartSpan, SMART_CHIP_KINDS } from "../../lib/smart-search";
 import "./glass-iris.css";
@@ -79,6 +78,8 @@ interface StudioMessage {
   personalKeyError?: { code: string; message: string } | null;
   matchedProjectName?: string | null;
   matchedProjectNumber?: number | null;
+  harnessPassed?: number | null;
+  harnessTotal?: number | null;
 }
 
 interface StudioThread {
@@ -684,7 +685,7 @@ export function AiArchitectConsole() {
   const [mobilePane, setMobilePane] = useState<"chat" | "artifact">("chat");
   const [artifactTab, setArtifactTab] = useState<ArtifactTabId>("overview");
   const [artifactExpanded, setArtifactExpanded] = useState(false);
-  const [harnessOpen, setHarnessOpen] = useState(false);
+  const [harnessMode, setHarnessMode] = useState(true);
   const [selectedCodeId, setSelectedCodeId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
@@ -1123,6 +1124,7 @@ export function AiArchitectConsole() {
             message: text,
             mode: effectiveMode,
             tier,
+            harnessMode,
             attachActiveProject: activeThread.attachActiveProject,
             history: historyPayload,
           }),
@@ -1199,6 +1201,8 @@ export function AiArchitectConsole() {
                 personalKeyError?: { code: string; message: string } | null;
                 matchedProjectName?: string | null;
                 matchedProjectNumber?: number | null;
+                harnessPassed?: number | null;
+                harnessTotal?: number | null;
               };
 
               const syncQuotaMeta = (
@@ -1248,6 +1252,12 @@ export function AiArchitectConsole() {
                   personalKeyError: payload.personalKeyError ?? null,
                   matchedProjectName: payload.matchedProjectName ?? null,
                   matchedProjectNumber: payload.matchedProjectNumber ?? null,
+                  ...(typeof payload.harnessPassed === "number"
+                    ? {
+                        harnessPassed: payload.harnessPassed,
+                        harnessTotal: payload.harnessTotal ?? null,
+                      }
+                    : {}),
                 });
                 syncQuotaMeta(payload.credentialId, payload.provider, payload.quota);
               } else if (payload.type === "error") {
@@ -1772,6 +1782,21 @@ export function AiArchitectConsole() {
           <span className="hidden items-center rounded-lg border border-[var(--accent)]/25 bg-[var(--accent)]/10 px-2 py-1 text-[10.5px] font-semibold text-[var(--accent)] sm:inline-flex">
             {ARCHITECT_TIER_CONFIGS[tier].badge}
           </span>
+
+          <button
+            type="button"
+            onClick={() => setHarnessMode((v) => !v)}
+            aria-pressed={harnessMode}
+            title="Harness Mode: adds Step Plan, Overview, Clean Code, Edge-Case Audit & verification checks"
+            className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[10.5px] font-bold transition-colors cursor-pointer ${
+              harnessMode
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                : "border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-3)] hover:text-[var(--ink)]"
+            }`}
+          >
+            <Sparkles className="h-3 w-3" />
+            Harness {harnessMode ? "On" : "Off"}
+          </button>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -1876,40 +1901,6 @@ export function AiArchitectConsole() {
           </h1>
         </div>
 
-        {/* Center Segmented View Toggle (desktop) */}
-        <div className="hidden items-center gap-0.5 rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] p-0.5 lg:flex">
-          <button
-            type="button"
-            onClick={() => {
-              setHarnessOpen(false);
-              setArtifactExpanded(false);
-              setArtifactOpen(false);
-            }}
-            className={`gi-press rounded-full px-3 py-1 text-[11px] font-bold cursor-pointer ${
-              !harnessOpen
-                ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-sm)]"
-                : "text-[var(--ink-3)] hover:text-[var(--ink)]"
-            }`}
-          >
-            Chat
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setHarnessOpen(true);
-              setArtifactExpanded(false);
-            }}
-            className={`gi-press rounded-full px-3 py-1 text-[11px] font-bold cursor-pointer inline-flex items-center gap-1 ${
-              harnessOpen
-                ? "bg-[var(--surface)] text-[var(--accent)] shadow-[var(--sh-sm)]"
-                : "text-[var(--ink-3)] hover:text-[var(--ink)]"
-            }`}
-          >
-            <Sparkles className="h-3 w-3" />
-            Harness Lab
-          </button>
-        </div>
-
         {/* Right: Single clean Blueprint panel toggle */}
         <div className="flex items-center gap-1.5">
           <button
@@ -1997,18 +1988,11 @@ export function AiArchitectConsole() {
           </div>
         )}
 
-        {/* Center Glass Iris Chat Stream (or Harness Lab when active) */}
-        {harnessOpen && (
-          <RoleLoopHarnessPanel context="ai_studio" />
-        )}
+        {/* Center Glass Iris Chat Stream */}
         <section
           aria-label="AI Studio conversation"
           className={`min-h-0 min-w-0 flex-1 flex-col bg-transparent ${
-            harnessOpen || artifactExpanded
-              ? "hidden"
-              : mobilePane === "chat"
-                ? "flex"
-                : "hidden lg:flex"
+            artifactExpanded ? "hidden" : mobilePane === "chat" ? "flex" : "hidden lg:flex"
           }`}
         >
           <div
@@ -2206,6 +2190,11 @@ export function AiArchitectConsole() {
                               Project #{msg.matchedProjectNumber}
                             </span>
                           )}
+                          {typeof msg.harnessPassed === "number" && typeof msg.harnessTotal === "number" && (
+                            <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[9.5px] font-bold text-emerald-700 dark:text-emerald-300">
+                              ✓ {msg.harnessPassed}/{msg.harnessTotal} verified
+                            </span>
+                          )}
                         </div>
 
                         {isLastAssistant && !streaming && (
@@ -2297,9 +2286,7 @@ export function AiArchitectConsole() {
         <aside
           aria-label="Blueprint Artifact Inspector"
           className={`min-h-0 min-w-0 flex-col border-l border-[var(--line-soft)] bg-[var(--surface)]/95 ${
-            harnessOpen
-              ? "hidden"
-              : artifactExpanded
+            artifactExpanded
               ? "flex w-full"
               : mobilePane === "artifact"
                 ? artifactOpen

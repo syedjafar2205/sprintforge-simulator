@@ -14,6 +14,7 @@ import {
   Clock,
   Eye,
   FileText,
+  Loader2,
   Mic,
   MicOff,
   Pause,
@@ -29,9 +30,9 @@ import {
   type TechnicalCategory,
 } from "../../domain/fresher-interviews";
 import { Button } from "../roleloop/ui";
+import { dispatchOpenAiKeyModal } from "../roleloop/PersonalAiKeyModal";
 import { ResumeSkillMatcher } from "./ResumeSkillMatcher";
 import { TalkingCameraInterviewer } from "./TalkingCameraInterviewer";
-import { RoleLoopHarnessPanel } from "../harness/RoleLoopHarnessPanel";
 
 const PRACTICED_KEY = "roleloop_fresher_interviews_practiced_v1";
 const TECH_CATS: TechnicalCategory[] = ["All", "Java", "Python", "SQL", "JS/React", "Core CS"];
@@ -109,7 +110,11 @@ function getSpeechRecognitionConstructor(): SpeechRecognitionConstructor | null 
 }
 
 export function FresherInterviewHub() {
-  const [studioMode, setStudioMode] = useState<"camera" | "mock" | "bank" | "resume" | "harness">("camera");
+  const [studioMode, setStudioMode] = useState<"camera" | "mock" | "bank" | "resume">("camera");
+  const [harnessCoachText, setHarnessCoachText] = useState("");
+  const [harnessCoachLoading, setHarnessCoachLoading] = useState(false);
+  const [harnessCoachMeta, setHarnessCoachMeta] = useState<string | null>(null);
+  const [harnessCoachError, setHarnessCoachError] = useState<string | null>(null);
   const [activeRound, setActiveRound] = useState<InterviewRoundId>("aptitude");
   const [techCategory, setTechCategory] = useState<TechnicalCategory>("All");
   const [searchQuery, setSearchQuery] = useState("");
@@ -266,6 +271,84 @@ export function FresherInterviewHub() {
     setEvaluated(false);
     setTimerRunning(false);
     setTimerSeconds(timerPreset);
+    setHarnessCoachText("");
+    setHarnessCoachMeta(null);
+    setHarnessCoachError(null);
+  }
+
+  async function runInlineHarnessCoach() {
+    if (!activeQuestion || harnessCoachLoading) return;
+    setHarnessCoachLoading(true);
+    setHarnessCoachText("");
+    setHarnessCoachMeta(null);
+    setHarnessCoachError(null);
+    try {
+      const prompt = `Interview Question (${activeRound}): ${activeQuestion.question}\n\nStudent Draft Answer:\n${
+        draftAnswer.trim() || "(No draft yet — show how to structure a standout fresher answer.)"
+      }\n\nScore Clarity, Technical Depth, and Edge Cases out of 10, note missing concepts, and write a crisp stronger 60-second model answer.`;
+      const res = await fetch("/api/harness/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          prompt,
+          context: "interview",
+          plugins: ["overview", "interview_coach", "edge_cases"],
+          tier: "eco",
+        }),
+      });
+      if (res.status === 403) {
+        dispatchOpenAiKeyModal();
+        setHarnessCoachError("Connect your personal AI key (DeepSeek, Gemini, Groq, etc.) to run Harness Coach.");
+        return;
+      }
+      if (!res.ok || !res.body) {
+        const err = (await res.json().catch(() => ({}))) as { error?: string };
+        setHarnessCoachError(err.error || `Harness Coach failed (HTTP ${res.status})`);
+        return;
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buf += decoder.decode(value, { stream: true });
+        const blocks = buf.split(/\r?\n\r?\n/);
+        buf = blocks.pop() ?? "";
+        for (const block of blocks) {
+          let ev = "";
+          let dataLine = "";
+          for (const line of block.split(/\r?\n/)) {
+            if (line.startsWith("event:")) ev = line.slice(6).trim();
+            else if (line.startsWith("data:")) dataLine = line.slice(5).trim();
+          }
+          if (!dataLine) continue;
+          try {
+            const payload = JSON.parse(dataLine) as Record<string, unknown>;
+            if (ev === "delta" && typeof payload.text === "string") {
+              setHarnessCoachText((prev) => prev + payload.text);
+            } else if (ev === "done") {
+              const label = typeof payload.providerLabel === "string" ? payload.providerLabel : "BYOK";
+              const passed = typeof payload.passedChecks === "number" ? payload.passedChecks : null;
+              const total = typeof payload.totalChecks === "number" ? payload.totalChecks : null;
+              setHarnessCoachMeta(
+                passed !== null && total !== null
+                  ? `${label} · ✓ ${passed}/${total} verified`
+                  : label
+              );
+            } else if (ev === "error") {
+              setHarnessCoachError(String(payload.message || "Coach failed"));
+            }
+          } catch {
+            // ignore partial SSE fragment
+          }
+        }
+      }
+    } catch (e) {
+      setHarnessCoachError(e instanceof Error ? e.message : "Could not reach Harness Coach");
+    } finally {
+      setHarnessCoachLoading(false);
+    }
   }
 
   const activeRoundMeta =
@@ -335,7 +418,6 @@ export function FresherInterviewHub() {
                 { id: "mock", label: "Mock Room", shortLabel: "Mock", icon: Mic },
                 { id: "bank", label: "Question Bank", shortLabel: "Q Bank", icon: BookOpen },
                 { id: "resume", label: "Resume Matcher", shortLabel: "Resume", icon: FileText },
-                { id: "harness", label: "Harness Lab", shortLabel: "Harness", icon: Sparkles },
               ] as const
             ).map((tab) => {
               const Icon = tab.icon;
@@ -368,7 +450,7 @@ export function FresherInterviewHub() {
       </div>
 
       {/* Round Filter Strip (Visible in Mock Room & Question Bank) */}
-      {studioMode !== "resume" && studioMode !== "camera" && studioMode !== "harness" && (
+      {studioMode !== "resume" && studioMode !== "camera" && (
         <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3 shadow-[var(--sh-sm)] space-y-2.5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
             <div
@@ -741,6 +823,46 @@ export function FresherInterviewHub() {
                   </p>
                 </div>
 
+                {/* Inline AI Harness Coach (reuses student BYOK Key Ring — zero extra tabs) */}
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <button
+                      type="button"
+                      disabled={harnessCoachLoading}
+                      onClick={() => void runInlineHarnessCoach()}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--accent)]/35 bg-[var(--accent)]/8 px-3 text-[11px] font-bold text-[var(--accent)] hover:bg-[var(--accent)]/15 disabled:opacity-60 cursor-pointer"
+                    >
+                      {harnessCoachLoading ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Sparkles className="h-3.5 w-3.5" />
+                      )}
+                      {harnessCoachLoading
+                        ? "Harness Coaching…"
+                        : harnessCoachText
+                          ? "Re-run Harness Coach"
+                          : "AI Harness Coach (Deep Dive)"}
+                    </button>
+                    {harnessCoachMeta && (
+                      <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[9.5px] font-bold text-emerald-700 dark:text-emerald-300">
+                        {harnessCoachMeta}
+                      </span>
+                    )}
+                  </div>
+                  {harnessCoachError && (
+                    <p className="rounded-lg border border-rose-500/30 bg-rose-500/8 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+                      {harnessCoachError}
+                    </p>
+                  )}
+                  {harnessCoachText && (
+                    <div className="max-h-72 overflow-y-auto rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-3">
+                      <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-[var(--ink)]">
+                        {harnessCoachText}
+                      </pre>
+                    </div>
+                  )}
+                </div>
+
                 <Button
                   type="button"
                   size="sm"
@@ -820,14 +942,6 @@ export function FresherInterviewHub() {
       {/* MODE 3: FREE RESUME SKILL MATCHER */}
       {studioMode === "camera" && <TalkingCameraInterviewer />}
       {studioMode === "resume" && <ResumeSkillMatcher />}
-      {studioMode === "harness" && (
-        <RoleLoopHarnessPanel
-          context="interview"
-          interviewQuestion={activeQuestion?.question}
-          interviewAnswer={draftAnswer}
-          interviewCategory={activeRound}
-        />
-      )}
     </div>
   );
 }

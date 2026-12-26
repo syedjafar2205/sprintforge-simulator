@@ -255,11 +255,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.getByLabel("6-digit verification code").fill(otpJson.devPreviewCode!);
   await page.getByRole("button", { name: /Verify & Continue/i }).click();
   await page.waitForURL(/\/onboarding/);
-  await page.getByRole("button", { name: /Starting from Zero/i }).click();
-  await page.getByRole("button", { name: /Individual \/ Solo/i }).click();
   await page.getByLabel("Full Name").fill("Aarav Mehta");
-  await page.getByLabel(/College \/ University Name/i).fill("VIT Vellore");
-  await page.getByRole("button", { name: /^2026$/i }).click();
   await page.getByRole("button", { name: /^Start Learning$/i }).click();
   await page.waitForURL(/\/home/);
   await page.goto("/workspace");
@@ -899,12 +895,11 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /Verify & Continue/i }).click();
   await page.waitForURL(/\/onboarding/);
 
-  // Complete 10-second Individual / Solo onboarding -> auto-activates 5-day Free Starter & lands straight on /workspace
-  await page.getByRole("button", { name: /Starting from Zero/i }).click();
-  await page.getByRole("button", { name: /Individual \/ Solo/i }).click();
+  // Complete 10-second onboarding with optional customizer expanded -> auto-activates 5-day Free Starter & lands straight on /home
   await page.getByLabel("Full Name").fill("Riya Nair");
-  await page.getByLabel(/College \/ University Name/i).fill("VIT Vellore");
   await page.getByRole("button", { name: /Customize branch & role/i }).click();
+  await page.getByLabel(/College \/ University Name/i).fill("VIT Vellore");
+  await page.getByRole("button", { name: /Starting from Zero/i }).click();
   await page.getByRole("button", { name: /30 Days/i }).click();
   await page.getByRole("button", { name: /Fullstack \/ Backend Track/i }).click();
   await page.getByRole("button", { name: /^2026$/i }).click();
@@ -1103,9 +1098,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByLabel("6-digit verification code").fill(otp2Json.devPreviewCode!);
   await page.getByRole("button", { name: /Verify & Continue/i }).click();
   await page.waitForURL(/\/onboarding/);
-  await page.getByRole("button", { name: /Individual \/ Solo/i }).click();
   await page.getByLabel("Full Name").fill("Neha Sharma");
-  await page.getByLabel(/College \/ University Name/i).fill("SRM Institute");
   await page.getByRole("button", { name: /^Start Learning$/i }).click();
   await page.waitForURL(/\/home/);
   await expect(page.locator("body")).not.toContainText(/Shared Wi-Fi Limit Reached on This IP|Free Limit Exceeded/i);

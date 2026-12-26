@@ -61,11 +61,7 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
   await page.waitForURL(/\/onboarding/);
   await assertZeroHorizontalOverflow(page, "360px /onboarding");
 
-  await page.getByRole("button", { name: /Starting from Zero/i }).click();
-  await page.getByRole("button", { name: /Individual \/ Solo/i }).click();
   await page.getByLabel("Full Name").fill("Meera Nair");
-  await page.getByLabel(/College \/ University Name/i).fill("NIT Calicut");
-  await page.getByRole("button", { name: /^2026$/i }).click();
   await page.getByRole("button", { name: /^Start Learning$/i }).click();
   await page.waitForURL(/\/home/);
 

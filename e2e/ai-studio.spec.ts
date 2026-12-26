@@ -89,11 +89,7 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await page.getByRole("button", { name: /Verify & Continue/i }).click();
   await page.waitForURL(/\/onboarding/);
 
-  await page.getByRole("button", { name: /Starting from Zero/i }).click();
-  await page.getByRole("button", { name: /Individual \/ Solo/i }).click();
   await page.getByLabel("Full Name").fill("Aarav Mehta");
-  await page.getByLabel(/College \/ University Name/i).fill("VIT Vellore");
-  await page.getByRole("button", { name: /^2026$/i }).click();
   await page.getByRole("button", { name: /^Start Learning$/i }).click();
   await page.waitForURL(/\/home/);
 

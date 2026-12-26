@@ -187,11 +187,7 @@ test("Indian English Audio Teacher loads voices asynchronously, prevents stutter
   await page.getByRole("button", { name: /Verify & Continue/i }).click();
   await page.waitForURL(/\/onboarding/);
 
-  await page.getByRole("button", { name: /Starting from Zero/i }).click();
-  await page.getByRole("button", { name: /Individual \/ Solo/i }).click();
   await page.getByLabel("Full Name").fill("Aarav Sharma");
-  await page.getByLabel(/College \/ University Name/i).fill("NIT Trichy");
-  await page.getByRole("button", { name: /^2026$/i }).click();
   await page.getByRole("button", { name: /^Start Learning$/i }).click();
   await page.waitForURL(/\/home/);
   await page.goto("/learn?track=sql");

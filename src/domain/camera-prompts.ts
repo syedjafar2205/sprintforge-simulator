@@ -961,60 +961,40 @@ export function pickNextDistinctPrompt(options: {
         ? "placement_ready"
         : null;
 
+  // Helper to pick randomly among unasked candidates (keeps rounds fresh every time)
+  const pickRandom = (list: VideoPromptRecord[]) =>
+    list[Math.floor(Math.random() * list.length)];
+
   // 1. Strict focus + exact difficulty match
   if (focusSet.size > 0 && wantDiff) {
-    const exact = candidates.find(
+    const exact = candidates.filter(
       (p) => matchesFocus(p) && (p.difficulty ?? "placement_ready") === wantDiff
     );
-    if (exact) return exact;
+    if (exact.length > 0) return pickRandom(exact);
   }
 
   // 2. Focus match (any difficulty)
   if (focusSet.size > 0) {
-    const focusMatch = candidates.find(matchesFocus);
-    if (focusMatch) return focusMatch;
+    const focusMatch = candidates.filter(matchesFocus);
+    if (focusMatch.length > 0) return pickRandom(focusMatch);
   }
 
-  // 3. Fresher core priority order when running beginner / general tech round
-  const fresherPriorityIds = [
-    "tech-java-oops-01",
-    "tech-java-equals-09",
-    "tech-java-string-02",
-    "tech-java-arraylist-03",
-    "tech-java-exception-04",
-    "tech-sql-pk-fk-05",
-    "tech-sql-where-having-06",
-    "tech-sql-join-03",
-    "tech-core-stack-heap-07",
-    "tech-core-get-post-08",
-    "tech-java-overload-05",
-    "tech-py-basics-01",
-    "tech-js-varletconst-01",
-    "tech-dsa-hashmap-07",
-    "tech-os-deadlock-05",
-  ];
-  if (options.mode === "tech_interview" && options.difficulty !== "placement_ready") {
-    for (const fid of fresherPriorityIds) {
-      if (asked.has(fid)) continue;
-      const found = candidates.find((p) => p.id === fid);
-      if (found) return found;
-    }
-  }
-
-  // 4. Difficulty match across mode
+  // 3. Difficulty match across mode
   if (wantDiff) {
-    const diffMatch = candidates.find((p) => (p.difficulty ?? "placement_ready") === wantDiff);
-    if (diffMatch) return diffMatch;
+    const diffMatch = candidates.filter(
+      (p) => (p.difficulty ?? "placement_ready") === wantDiff
+    );
+    if (diffMatch.length > 0) return pickRandom(diffMatch);
   }
 
-  // 5. Preferred domain fallback
+  // 4. Preferred domain fallback
   if (options.preferredDomain) {
-    const dom = candidates.find(
+    const dom = candidates.filter(
       (p) => p.domain.toLowerCase() === options.preferredDomain!.toLowerCase()
     );
-    if (dom) return dom;
+    if (dom.length > 0) return pickRandom(dom);
   }
-  return candidates[0] ?? SEEDED_CAMERA_PROMPTS[0];
+  return pickRandom(candidates) ?? SEEDED_CAMERA_PROMPTS[0];
 }
 
 const KNOWN_SKILLS = [

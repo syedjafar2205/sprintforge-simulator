@@ -8,13 +8,20 @@ import {
   CheckCircle2,
   Clock,
   FileText,
+  KeyRound,
   Loader2,
   Mic,
   Pin,
+  Sparkles,
   Square,
   Upload,
   Video,
 } from "lucide-react";
+import {
+  AI_KEY_UPDATED_EVENT,
+  type PersonalAiKeyMetaClient,
+} from "../roleloop/PersonalAiKeyModal";
+import { InterviewAiKeyGate } from "./InterviewAiKeyGate";
 import {
   CAMERA_LIMITS,
   HR_FOCUS_TOPICS,
@@ -106,6 +113,12 @@ function pickSupportedRecorderMime(cameraOn: boolean): string {
 }
 
 export function TalkingCameraInterviewer() {
+  // Mandatory BYOK AI Key Gate state (ensures real-time dynamic AI interviews at ₹0 server cost)
+  const [aiKeyChecked, setAiKeyChecked] = useState(false);
+  const [aiKeyMeta, setAiKeyMeta] = useState<PersonalAiKeyMetaClient | null>(null);
+  const [showKeyEditor, setShowKeyEditor] = useState(false);
+  const [activeAiLabel, setActiveAiLabel] = useState<string | null>(null);
+
   const [personaId, setPersonaId] = useState<InterviewPersonaId>("arjun");
   const [confidenceLevel, setConfidenceLevel] = useState<ConfidenceLevel>("audio_only");
   const [focusTopics, setFocusTopics] = useState<string[]>(["java", "sql"]);
@@ -271,6 +284,35 @@ export function TalkingCameraInterviewer() {
 
   useEffect(() => {
     void loadMyInterviews();
+    let mounted = true;
+    fetch("/api/ai-key", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((meta: PersonalAiKeyMetaClient | null) => {
+        if (!mounted) return;
+        setAiKeyMeta(meta);
+        setAiKeyChecked(true);
+      })
+      .catch(() => {
+        if (!mounted) return;
+        setAiKeyChecked(true);
+      });
+
+    const onKeyUpdated = (ev: Event) => {
+      const custom = ev as CustomEvent<PersonalAiKeyMetaClient>;
+      if (custom.detail) {
+        setAiKeyMeta(custom.detail);
+        setShowKeyEditor(false);
+      } else {
+        void fetch("/api/ai-key", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((m: PersonalAiKeyMetaClient | null) => {
+            if (m) setAiKeyMeta(m);
+          })
+          .catch(() => null);
+      }
+    };
+    window.addEventListener(AI_KEY_UPDATED_EVENT, onKeyUpdated);
+
     // Pick up any Retry This Question action triggered from /interviews/[id]
     try {
       const raw = sessionStorage.getItem(RETRY_CARD_STORAGE_KEY);
@@ -290,6 +332,11 @@ export function TalkingCameraInterviewer() {
     } catch {
       // ignore storage errors
     }
+
+    return () => {
+      mounted = false;
+      window.removeEventListener(AI_KEY_UPDATED_EVENT, onKeyUpdated);
+    };
   }, [loadMyInterviews]);
 
   function handleSelectPersona(nextId: InterviewPersonaId) {
@@ -858,10 +905,17 @@ export function TalkingCameraInterviewer() {
         done?: boolean;
         nextTurnNumber?: number;
         nextQuestionText?: string;
+        usedLlm?: boolean;
+        aiProvider?: string | null;
         evaluation?: { needsHint?: boolean; gentleNote?: string };
         tts?: { audioUrl?: string | null; audioDataUrl?: string | null; provider?: string };
         error?: string;
       };
+      if (data.usedLlm && data.aiProvider) {
+        setActiveAiLabel(`Live AI · ${data.aiProvider.toUpperCase()}`);
+      } else if (data.usedLlm === false) {
+        setActiveAiLabel("Backup Mode · Check Key Quota");
+      }
       if (!res.ok) {
         finishingTurnRef.current = false;
         setError(data.error ?? "Could not process your answer.");
@@ -1023,6 +1077,34 @@ export function TalkingCameraInterviewer() {
     }
   }
 
+  const hasSavedKey = Boolean(aiKeyMeta?.configured);
+
+  if (!aiKeyChecked) {
+    return (
+      <Card className="p-8 bg-[var(--surface)] border border-[var(--line-mid)] flex items-center justify-center gap-2 text-xs font-semibold text-[var(--ink-2)]">
+        <Loader2 className="h-4 w-4 animate-spin text-[var(--accent)]" />
+        Checking your AI key status...
+      </Card>
+    );
+  }
+
+  if (!hasSavedKey || (showKeyEditor && phase === "setup")) {
+    return (
+      <InterviewAiKeyGate
+        isEditingExisting={hasSavedKey}
+        onCancel={hasSavedKey ? () => setShowKeyEditor(false) : undefined}
+        onUnlocked={(meta) => {
+          setAiKeyMeta(meta);
+          setShowKeyEditor(false);
+        }}
+      />
+    );
+  }
+
+  const providerBadgeText =
+    activeAiLabel ??
+    (aiKeyMeta?.provider ? `Live AI · ${aiKeyMeta.provider.toUpperCase()}` : "Live AI Ready");
+
   return (
     <div className="space-y-4">
       {/* Compact Header Bar */}
@@ -1035,12 +1117,28 @@ export function TalkingCameraInterviewer() {
           <h2 className="headline text-base sm:text-lg text-[var(--ink)]">
             Live Interview Studio
           </h2>
-        </div>
-        {quota && (
-          <span className="font-mono text-[11px] font-semibold text-[var(--ink-3)]">
-            Verified left: {quota.remaining}/{quota.monthlyLimit} · Pinned: {quota.pinnedCount}/{quota.maxPinned}
+          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-600/30 bg-emerald-500/12 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
+            <Sparkles className="h-3 w-3" />
+            {providerBadgeText}
           </span>
-        )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {quota && (
+            <span className="font-mono text-[11px] font-semibold text-[var(--ink-3)]">
+              Verified: {quota.remaining}/{quota.monthlyLimit} · Pinned: {quota.pinnedCount}/{quota.maxPinned}
+            </span>
+          )}
+          {phase === "setup" && (
+            <button
+              type="button"
+              onClick={() => setShowKeyEditor(true)}
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--ink)] cursor-pointer transition-colors"
+            >
+              <KeyRound className="h-3 w-3 text-[var(--accent)]" />
+              Change AI Key
+            </button>
+          )}
+        </div>
       </div>
 
       {pendingRetryCard && phase === "setup" && (

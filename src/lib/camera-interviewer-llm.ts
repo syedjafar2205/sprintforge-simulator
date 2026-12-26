@@ -161,7 +161,12 @@ export async function generateTurnReactionAndFollowUp(options: {
     provider: "groq" | "gemini" | "openrouter" | "openai" | "nvidia";
     apiKey: string;
   }>;
-}): Promise<{ evaluation: TurnEvaluation; nextQuestion: string; usedLlm: boolean }> {
+}): Promise<{
+  evaluation: TurnEvaluation;
+  nextQuestion: string;
+  usedLlm: boolean;
+  aiProvider?: string;
+}> {
   const isIntro = options.completedTurnNumber === 1;
   const expectedForEval = isIntro
     ? ["name", "branch", "year", "skill", "project"]
@@ -222,34 +227,44 @@ export async function generateTurnReactionAndFollowUp(options: {
     )
     .join("\n\n");
 
+  const alreadyAskedQuestions = options.previousTurns
+    .map((t) => `- Turn ${t.turnNumber}: ${t.questionText.slice(0, 140)}`)
+    .join("\n");
+
   const llm = await callConfiguredLlmDetailed({
-    systemPrompt: `You are ${personaName}, a warm, sharp, realistic Indian interviewer running Turn ${options.nextTurnNumber} of ${totalTurns} with a college graduate.
-Student goal:
+    systemPrompt: `You are ${personaName}, a real, friendly, sharp Indian software interviewer running Turn ${options.nextTurnNumber} of ${totalTurns} with a college graduate.
+
+Candidate setup:
 - Target role: ${options.targetRole || "Software Engineer Fresher"}
 - Focus areas: ${(options.focusTopics ?? []).join(", ") || (modeForPrompt === "hr_interview" ? "HR & behavioral" : "Java, SQL & Core CS")}
-- Level: ${options.difficulty || "beginner"}
+- Difficulty: ${options.difficulty || "beginner"}
 
-How to sound like a REAL human interviewer:
-1. React directly to ONE real phrase or idea the student just said (if they answered).
-2. If they missed a key fact or made a mistake, politely give a 1-sentence plain-English correction (never mock or say "WRONG!" harshly).
-3. If they gave a strong answer, praise the exact point they nailed, then smoothly move into the next question.
-4. Ask this NEXT question naturally in VERY SIMPLE, clear everyday English (short sentences): "${nextTargetPrompt.promptText}"
-5. NEVER penalize Indian accent, small grammar slips, camera quality, or background.
+YOUR JOB (act like a REAL human interviewer — NOT a scripted bot):
+1. Judge the student's latest answer by REAL MEANING (accept simple everyday English and synonyms; do NOT fail someone just for missing exact textbook words).
+   - Strong & factually correct -> scoreEstimate 78-95, praise the exact point they nailed!
+   - Partially right -> scoreEstimate 50-75, confirm what was right and mention 1 missing point politely.
+   - Wrong or blank -> scoreEstimate 15-45, gently correct the mistake in 1 simple sentence (never say "WRONG!" harshly).
+2. INVENT a BRAND-NEW, natural next question dynamically (NEVER repeat any question already asked below!).
+   - If Turn ${options.nextTurnNumber} is Turn 2 and resume/project context exists, ask a real probing question about THEIR project/skill!
+   - Otherwise, either ask a realistic 1-step follow-up to their previous answer OR ask a fresh important ${options.difficulty || "beginner"}-level question inside their Focus Areas.
+   - Use "${nextTargetPrompt.domain}" only as a loose fallback inspiration if you need a fresh topic — DO NOT blindly copy the same textbook question every round.
+3. Keep sentences short, warm, and VERY SIMPLE everyday English (max 42 words total for nextQuestion).
+4. NEVER penalize Indian accent, small grammar slips, camera quality, or background.
 
 Respond ONLY with valid JSON:
 {
-  "strengthNote": "1 short encouraging sentence referencing what they got right",
-  "gentleNote": "1 short clear sentence noting what was wrong/missing or how to tighten it",
+  "strengthNote": "1 short honest sentence referencing what they actually said",
+  "gentleNote": "1 short plain-English correction or next improvement tip",
   "needsHint": boolean,
   "scoreEstimate": number (0-100),
-  "nextQuestion": "1 natural human reaction + the next question in simple English (max 45 words)"
+  "nextQuestion": "1 short natural reaction + 1 fresh dynamic question in simple English (max 42 words)"
 }`,
-    userPrompt: `Has resume/project context: ${hasResume ? "YES" : "NO"}\nSkills: ${(options.resumeContext?.skills ?? []).join(", ") || "none shared"}\nProjects: ${(options.resumeContext?.projects ?? []).join(" | ") || "none shared"}\nCurrent question expected concepts: ${expectedForEval.join(", ")}\n\nRecent transcript:\n${historyLines}\n\nLatest answer: ${options.latestAnswer || "(blank)"}`,
+    userPrompt: `Resume/portfolio skills: ${(options.resumeContext?.skills ?? []).join(", ") || "none shared"}\nProjects: ${(options.resumeContext?.projects ?? []).join(" | ") || "none shared"}\n\nAlready asked (DO NOT REPEAT):\n${alreadyAskedQuestions || "(none yet)"}\n\nRecent conversation:\n${historyLines}\n\nLatest answer to judge now: ${options.latestAnswer || "(blank / silent)"}`,
     jsonMode: true,
     tier: "fast",
     preferGroq: true,
-    timeoutMs: 5_500,
-    maxTokens: 220,
+    timeoutMs: 6_500,
+    maxTokens: 240,
     allowSharedCloudPool: options.allowSharedCloudPool,
     userOverride: options.userOverride,
     userKeyRing: options.userKeyRing,
@@ -275,6 +290,7 @@ Respond ONLY with valid JSON:
       },
       nextQuestion: parsed.nextQuestion.trim().slice(0, 340),
       usedLlm: true,
+      aiProvider: llm.provider,
     };
   }
 

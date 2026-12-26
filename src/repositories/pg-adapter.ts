@@ -443,6 +443,51 @@ async function ensureTables(pool: Pool): Promise<void> {
           next_run_at TIMESTAMPTZ NOT NULL,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+        CREATE TABLE IF NOT EXISTS sf_video_prompts (
+          id TEXT PRIMARY KEY,
+          mode TEXT NOT NULL,
+          domain TEXT NOT NULL,
+          data JSONB NOT NULL,
+          is_active BOOLEAN NOT NULL DEFAULT TRUE,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_camera_nonces (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          prompt_id TEXT NOT NULL,
+          mode TEXT NOT NULL,
+          expires_at TIMESTAMPTZ NOT NULL,
+          consumed_at TIMESTAMPTZ,
+          data JSONB NOT NULL,
+          issued_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_video_submissions (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          prompt_id TEXT NOT NULL,
+          mode TEXT NOT NULL,
+          domain TEXT NOT NULL,
+          visibility TEXT NOT NULL DEFAULT 'private',
+          is_pinned BOOLEAN NOT NULL DEFAULT FALSE,
+          status TEXT NOT NULL DEFAULT 'uploading',
+          data JSONB NOT NULL,
+          expires_at TIMESTAMPTZ,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_interview_turns (
+          id TEXT PRIMARY KEY,
+          submission_id TEXT,
+          nonce_id TEXT NOT NULL,
+          turn_number INT NOT NULL,
+          data JSONB NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_sf_camera_nonces_user ON sf_camera_nonces(user_id, issued_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_sf_video_submissions_user_pinned ON sf_video_submissions(user_id, is_pinned) WHERE status <> 'deleted';
+        CREATE INDEX IF NOT EXISTS idx_sf_video_submissions_domain_vis ON sf_video_submissions(domain, status, visibility);
+        CREATE INDEX IF NOT EXISTS idx_sf_interview_turns_nonce ON sf_interview_turns(nonce_id, turn_number ASC);
+        CREATE INDEX IF NOT EXISTS idx_sf_interview_turns_sub ON sf_interview_turns(submission_id, turn_number ASC);
         CREATE INDEX IF NOT EXISTS idx_sf_wf_agent_memory_tenant ON sf_wf_agent_memory(tenant_id, updated_at DESC);
         CREATE INDEX IF NOT EXISTS idx_sf_wf_cron_tenant ON sf_wf_cron_state(tenant_id, next_run_at ASC);
         CREATE INDEX IF NOT EXISTS idx_sf_wf_workflows_tenant ON sf_wf_workflows(tenant_id, updated_at DESC);

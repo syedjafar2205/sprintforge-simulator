@@ -7,6 +7,7 @@ import {
   Award,
   BookOpen,
   Briefcase,
+  Camera,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -29,6 +30,7 @@ import {
 } from "../../domain/fresher-interviews";
 import { Button } from "../roleloop/ui";
 import { ResumeSkillMatcher } from "./ResumeSkillMatcher";
+import { TalkingCameraInterviewer } from "./TalkingCameraInterviewer";
 
 const PRACTICED_KEY = "roleloop_fresher_interviews_practiced_v1";
 const TECH_CATS: TechnicalCategory[] = ["All", "Java", "Python", "SQL", "JS/React", "Core CS"];
@@ -106,7 +108,7 @@ function getSpeechRecognitionConstructor(): SpeechRecognitionConstructor | null 
 }
 
 export function FresherInterviewHub() {
-  const [studioMode, setStudioMode] = useState<"mock" | "bank" | "resume">("mock");
+  const [studioMode, setStudioMode] = useState<"camera" | "mock" | "bank" | "resume">("camera");
   const [activeRound, setActiveRound] = useState<InterviewRoundId>("aptitude");
   const [techCategory, setTechCategory] = useState<TechnicalCategory>("All");
   const [searchQuery, setSearchQuery] = useState("");
@@ -324,10 +326,11 @@ export function FresherInterviewHub() {
           <div
             role="tablist"
             aria-label="Interview studio mode"
-            className="grid grid-cols-3 sm:inline-flex gap-1 rounded-lg bg-[var(--paper-2)] border border-[var(--line-mid)] p-0.5 w-full sm:w-auto"
+            className="grid grid-cols-2 sm:inline-flex gap-1 rounded-lg bg-[var(--paper-2)] border border-[var(--line-mid)] p-0.5 w-full sm:w-auto"
           >
             {(
               [
+                { id: "camera", label: "Camera Proof", shortLabel: "Camera", icon: Camera },
                 { id: "mock", label: "Mock Room", shortLabel: "Mock", icon: Mic },
                 { id: "bank", label: "Question Bank", shortLabel: "Q Bank", icon: BookOpen },
                 { id: "resume", label: "Resume Matcher", shortLabel: "Resume", icon: FileText },
@@ -363,7 +366,7 @@ export function FresherInterviewHub() {
       </div>
 
       {/* Round Filter Strip (Visible in Mock Room & Question Bank) */}
-      {studioMode !== "resume" && (
+      {studioMode !== "resume" && studioMode !== "camera" && (
         <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3 shadow-[var(--sh-sm)] space-y-2.5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
             <div
@@ -813,6 +816,7 @@ export function FresherInterviewHub() {
       )}
 
       {/* MODE 3: FREE RESUME SKILL MATCHER */}
+      {studioMode === "camera" && <TalkingCameraInterviewer />}
       {studioMode === "resume" && <ResumeSkillMatcher />}
     </div>
   );

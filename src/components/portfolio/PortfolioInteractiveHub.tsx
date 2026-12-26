@@ -27,6 +27,7 @@ import {
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { AtsScoreBreakdown } from "../../domain/portfolio-export";
 import type { RoleId } from "../../domain/types";
+import { PortfolioCameraVideos } from "./PortfolioCameraVideos";
 
 export interface PortfolioDeliverableItem {
   id: string;
@@ -1058,6 +1059,8 @@ export function PortfolioInteractiveHub({
               ))}
             </div>
           )}
+
+          <PortfolioCameraVideos username={githubUsername} />
         </section>
       )}
     </div>

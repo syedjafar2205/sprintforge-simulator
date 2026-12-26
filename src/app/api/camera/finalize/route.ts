@@ -1,0 +1,147 @@
+import { NextResponse } from "next/server";
+import { getCameraPromptById } from "../../../../domain/camera-prompts";
+import { CameraFinalizeSchema } from "../../../../domain/camera-types";
+import {
+  parseBoundedJson,
+  readVerifiedSessionFromRequest,
+  sanitizeText,
+} from "../../../../domain/security";
+import { gradeCompletedCameraInterview } from "../../../../lib/camera-interviewer-llm";
+import { resolveUserAiAccess } from "../../../../lib/personal-ai-key";
+import {
+  createR2PlaybackUrl,
+  headR2Object,
+  isR2Configured,
+} from "../../../../lib/r2-storage";
+import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
+import {
+  attachTurnsToSubmission,
+  consumeCameraNonceAtomically,
+  finalizeVideoSubmission,
+  getVideoSubmissionById,
+  listTurnsByNonce,
+} from "../../../../repositories/camera-store";
+import {
+  ensurePostgresSeededOnce,
+  hydrateStudentWorkspaceFromPostgres,
+} from "../../../../repositories/store";
+
+export async function POST(request: Request) {
+  const session = readVerifiedSessionFromRequest(request);
+  if (!session || session.type !== "student") {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+
+  const allowed = await checkDistributedRateLimit(`cam-fin:${session.id}`, 20, 60_000);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Rate limit exceeded. Please wait a minute." },
+      { status: 429 }
+    );
+  }
+
+  const parsedReq = await parseBoundedJson<unknown>(request, 16_384);
+  if (!parsedReq.ok) {
+    return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
+  }
+  const parsed = CameraFinalizeSchema.safeParse(parsedReq.data);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid finalize payload" }, { status: 400 });
+  }
+  const input = parsed.data;
+
+  const submission = await getVideoSubmissionById(input.submissionId);
+  if (!submission || submission.userId !== session.id || submission.status === "deleted") {
+    return NextResponse.json({ error: "Recording not found" }, { status: 404 });
+  }
+
+  // Single-use nonce check & atomic consume (blocks replay attacks)
+  const consumed = await consumeCameraNonceAtomically(input.nonceId, session.id);
+  if (!consumed || consumed.promptId !== submission.promptId) {
+    return NextResponse.json(
+      { error: "Interview nonce is expired, invalid, or already used." },
+      { status: 409 }
+    );
+  }
+
+  // Verify uploaded object exists in Cloudflare R2 when R2 is configured
+  let verifiedSize = submission.sizeBytes;
+  if (isR2Configured() && !submission.r2Key.startsWith("local://")) {
+    const head = await headR2Object(submission.r2Key);
+    if (!head.exists) {
+      return NextResponse.json(
+        { error: "Uploaded recording was not found in storage. Please retry upload." },
+        { status: 400 }
+      );
+    }
+    verifiedSize = head.contentLength || submission.sizeBytes;
+  }
+
+  await attachTurnsToSubmission(consumed.id, submission.id);
+  const turns = await listTurnsByNonce(consumed.id);
+  const prompt = getCameraPromptById(submission.promptId);
+  if (!prompt) {
+    return NextResponse.json({ error: "Prompt metadata missing" }, { status: 404 });
+  }
+
+  const ok = await hydrateStudentWorkspaceFromPostgres(session.id);
+  if (!ok) await ensurePostgresSeededOnce();
+  const aiAccess = await resolveUserAiAccess(session);
+
+  const combinedTranscript = turns
+    .map(
+      (t) =>
+        `Turn ${t.turnNumber} (${t.timestampSec}s)\nQ: ${t.questionText}\nA: ${t.answerText || "(no spoken answer)"}`
+    )
+    .join("\n\n") || sanitizeText(input.localTranscriptFallback ?? "", 6000);
+
+  const { rubric, fixItCards } = await gradeCompletedCameraInterview({
+    personaId: submission.personaId,
+    prompt,
+    turns,
+    allowSharedCloudPool: aiAccess.isPro,
+    userOverride: aiAccess.personalKey
+      ? {
+          credentialId: aiAccess.personalKey.credentialId,
+          label: aiAccess.personalKey.label,
+          provider: aiAccess.personalKey.provider,
+          apiKey: aiAccess.personalKey.apiKey,
+        }
+      : undefined,
+    userKeyRing: aiAccess.personalKeyRing?.map((k) => ({
+      credentialId: k.credentialId,
+      label: k.label,
+      provider: k.provider,
+      apiKey: k.apiKey,
+    })),
+  });
+
+  // Private admin/TPO review flags only — never auto-shame students publicly
+  const reviewFlags = {
+    tabSwitches: input.tabSwitches,
+    unusualPauses: input.unusualPauses,
+    status: (input.tabSwitches >= 3 || input.unusualPauses >= 5 ? "needs_review" : "ok") as
+      | "ok"
+      | "needs_review",
+  };
+
+  const finalized = await finalizeVideoSubmission(submission.id, session.id, {
+    durationSeconds: input.durationSeconds,
+    sizeBytes: verifiedSize,
+    transcript: combinedTranscript,
+    rubricJson: rubric,
+    fixItCards,
+    reviewFlags,
+  });
+
+  const playbackUrl = finalized
+    ? await createR2PlaybackUrl(finalized.r2Key, { isPublic: false, expiresInSec: 3600 })
+    : null;
+
+  return NextResponse.json({
+    ok: true,
+    submission: finalized,
+    turns,
+    playbackUrl,
+  });
+}

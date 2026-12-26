@@ -1,0 +1,322 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { POST as postPrompt } from "../../src/app/api/camera/prompt/route";
+import { POST as postNextTurn } from "../../src/app/api/camera/next-turn/route";
+import { POST as postUploadUrl } from "../../src/app/api/camera/upload-url/route";
+import { POST as postFinalize } from "../../src/app/api/camera/finalize/route";
+import { DELETE as deleteClip, GET as getClip, PATCH as patchClip } from "../../src/app/api/camera/[id]/route";
+import { GET as getPortfolioVideos } from "../../src/app/api/portfolio/[username]/videos/route";
+import { signSessionToken } from "../../src/domain/security";
+import { resetCameraStoreForTests } from "../../src/repositories/camera-store";
+import { resetStoreForTests, upsertOAuthStudent } from "../../src/repositories/store";
+
+function reqJson(url: string, method: string, body: unknown, cookie?: string) {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (cookie) headers.cookie = cookie;
+  return new Request(url, {
+    method,
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+describe("Camera Proof API security, nonce, quota, pin cap & privacy", () => {
+  beforeEach(() => {
+    resetStoreForTests();
+    resetCameraStoreForTests();
+  });
+
+  it("blocks unauthenticated requests (401)", async () => {
+    const res = await postPrompt(
+      reqJson("http://localhost/api/camera/prompt", "POST", { mode: "tech_interview" })
+    );
+    expect(res.status).toBe(401);
+  });
+
+  it("enforces full 3-turn cap, single-use nonce replay block, consent gate, private 403, and delete", async () => {
+    const owner = upsertOAuthStudent({
+      provider: "google",
+      oauthId: "cam-owner-1",
+      email: "owner_cam@vit.ac.in",
+      name: "Owner Cam",
+      emailVerified: true,
+    });
+    const other = upsertOAuthStudent({
+      provider: "google",
+      oauthId: "cam-other-2",
+      email: "other_cam@vit.ac.in",
+      name: "Other Student",
+      emailVerified: true,
+    });
+    const ownerCookie = `roleloop_session=${signSessionToken({ id: owner.id, type: "student" })}`;
+    const otherCookie = `roleloop_session=${signSessionToken({ id: other.id, type: "student" })}`;
+
+    // 1. Start interview -> Turn 1 question + nonce
+    const pRes = await postPrompt(
+      reqJson(
+        "http://localhost/api/camera/prompt",
+        "POST",
+        {
+          mode: "tech_interview",
+          confidenceLevel: "camera_verified",
+          resumeText: "Used MongoDB for e-commerce payments and orders.",
+        },
+        ownerCookie
+      )
+    );
+    expect(pRes.status).toBe(200);
+    const pJson = (await pRes.json()) as {
+      nonceId: string;
+      questionText: string;
+      maxTurns: number;
+    };
+    expect(pJson.maxTurns).toBe(3);
+    expect(pJson.questionText.toLowerCase()).toContain("mongodb");
+
+    // 2. Turn 1 -> references answer & produces Turn 2
+    const t1 = await postNextTurn(
+      reqJson(
+        "http://localhost/api/camera/next-turn",
+        "POST",
+        {
+          nonceId: pJson.nonceId,
+          turnNumber: 1,
+          durationSec: 20,
+          timestampSec: 0,
+          clientTranscript: "I chose MongoDB because flexible schema felt faster initially.",
+        },
+        ownerCookie
+      )
+    );
+    expect(t1.status).toBe(200);
+    const t1Json = (await t1.json()) as { done: boolean; nextTurnNumber: number; nextQuestionText: string };
+    expect(t1Json.done).toBe(false);
+    expect(t1Json.nextTurnNumber).toBe(2);
+    expect(t1Json.nextQuestionText.length).toBeGreaterThan(15);
+
+    // 3. Hard 3-turn cap rejects Turn 4
+    const t4 = await postNextTurn(
+      reqJson(
+        "http://localhost/api/camera/next-turn",
+        "POST",
+        { nonceId: pJson.nonceId, turnNumber: 4, clientTranscript: "hack" },
+        ownerCookie
+      )
+    );
+    expect(t4.status).toBe(400);
+
+    // 4. Upload URL rejects oversized file (>20MB) and invalid mime
+    const badSize = await postUploadUrl(
+      reqJson(
+        "http://localhost/api/camera/upload-url",
+        "POST",
+        {
+          nonceId: pJson.nonceId,
+          mimeType: "video/webm",
+          sizeBytes: 25 * 1024 * 1024,
+          durationSeconds: 90,
+        },
+        ownerCookie
+      )
+    );
+    expect(badSize.status).toBe(400);
+
+    const badMime = await postUploadUrl(
+      reqJson(
+        "http://localhost/api/camera/upload-url",
+        "POST",
+        {
+          nonceId: pJson.nonceId,
+          mimeType: "application/x-msdownload",
+          sizeBytes: 1024,
+          durationSeconds: 30,
+        },
+        ownerCookie
+      )
+    );
+    expect(badMime.status).toBe(400);
+
+    const upRes = await postUploadUrl(
+      reqJson(
+        "http://localhost/api/camera/upload-url",
+        "POST",
+        {
+          nonceId: pJson.nonceId,
+          mimeType: "video/webm;codecs=vp8,opus",
+          sizeBytes: 512_000,
+          durationSeconds: 60,
+        },
+        ownerCookie
+      )
+    );
+    expect(upRes.status).toBe(200);
+    const upJson = (await upRes.json()) as { submissionId: string };
+
+    // 5. Finalize succeeds once & consumes nonce
+    const fin1 = await postFinalize(
+      reqJson(
+        "http://localhost/api/camera/finalize",
+        "POST",
+        {
+          submissionId: upJson.submissionId,
+          nonceId: pJson.nonceId,
+          durationSeconds: 60,
+          tabSwitches: 3,
+        },
+        ownerCookie
+      )
+    );
+    expect(fin1.status).toBe(200);
+    const fin1Json = (await fin1.json()) as {
+      submission: { visibility: string; status: string; reviewFlags: { status: string } };
+    };
+    expect(fin1Json.submission.visibility).toBe("private");
+    expect(fin1Json.submission.status).toBe("ready");
+    expect(fin1Json.submission.reviewFlags.status).toBe("needs_review");
+
+    // 6. Replay finalize with same nonce is blocked (409)
+    const finReplay = await postFinalize(
+      reqJson(
+        "http://localhost/api/camera/finalize",
+        "POST",
+        {
+          submissionId: upJson.submissionId,
+          nonceId: pJson.nonceId,
+          durationSeconds: 60,
+        },
+        ownerCookie
+      )
+    );
+    expect(finReplay.status).toBe(409);
+
+    // 7. Private clip returns 403 to another student & hidden from public portfolio
+    const denied = await getClip(
+      new Request(`http://localhost/api/camera/${upJson.submissionId}`, {
+        headers: { cookie: otherCookie },
+      }),
+      { params: Promise.resolve({ id: upJson.submissionId }) }
+    );
+    expect(denied.status).toBe(403);
+
+    const pubVideos = await getPortfolioVideos(
+      new Request(`http://localhost/api/portfolio/${owner.githubUsername}/videos`),
+      { params: Promise.resolve({ username: owner.githubUsername }) }
+    );
+    const pubJson = (await pubVideos.json()) as { videos: unknown[] };
+    expect(pubJson.videos).toHaveLength(0);
+
+    // 8. Switching visibility without explicit consent is rejected (400)
+    const noConsent = await patchClip(
+      reqJson(
+        `http://localhost/api/camera/${upJson.submissionId}`,
+        "PATCH",
+        { visibility: "public" },
+        ownerCookie
+      ),
+      { params: Promise.resolve({ id: upJson.submissionId }) }
+    );
+    expect(noConsent.status).toBe(400);
+
+    // 9. Explicit consent + pin exposes on portfolio cleanly
+    const okPatch = await patchClip(
+      reqJson(
+        `http://localhost/api/camera/${upJson.submissionId}`,
+        "PATCH",
+        { visibility: "public", consentConfirmed: true, isPinned: true },
+        ownerCookie
+      ),
+      { params: Promise.resolve({ id: upJson.submissionId }) }
+    );
+    expect(okPatch.status).toBe(200);
+
+    const pubAfter = await getPortfolioVideos(
+      new Request(`http://localhost/api/portfolio/${owner.githubUsername}/videos`),
+      { params: Promise.resolve({ username: owner.githubUsername }) }
+    );
+    const pubAfterJson = (await pubAfter.json()) as { videos: Array<{ id: string }> };
+    expect(pubAfterJson.videos).toHaveLength(1);
+    expect(pubAfterJson.videos[0].id).toBe(upJson.submissionId);
+
+    // 10. Delete removes clip cleanly & second GET returns 404
+    const delRes = await deleteClip(
+      new Request(`http://localhost/api/camera/${upJson.submissionId}`, {
+        method: "DELETE",
+        headers: { cookie: ownerCookie },
+      }),
+      { params: Promise.resolve({ id: upJson.submissionId }) }
+    );
+    expect(delRes.status).toBe(200);
+
+    const afterDel = await getClip(
+      new Request(`http://localhost/api/camera/${upJson.submissionId}`, {
+        headers: { cookie: ownerCookie },
+      }),
+      { params: Promise.resolve({ id: upJson.submissionId }) }
+    );
+    expect(afterDel.status).toBe(404);
+  });
+
+  it("enforces free-tier monthly quota (2 verified interviews) and max-5 pin cap", async () => {
+    const user = upsertOAuthStudent({
+      provider: "google",
+      oauthId: "cam-quota-1",
+      email: "quota_cam@example.com",
+      name: "Quota User",
+      emailVerified: true,
+    });
+    const cookie = `roleloop_session=${signSessionToken({ id: user.id, type: "student" })}`;
+
+    // Create 2 verified submissions (fills Free tier monthly limit of 2)
+    for (let i = 0; i < 2; i++) {
+      const p = await postPrompt(
+        reqJson("http://localhost/api/camera/prompt", "POST", { mode: "hr_interview", confidenceLevel: "camera_verified" }, cookie)
+      );
+      expect(p.status).toBe(200);
+      const pj = (await p.json()) as { nonceId: string };
+      const u = await postUploadUrl(
+        reqJson("http://localhost/api/camera/upload-url", "POST", { nonceId: pj.nonceId, mimeType: "video/webm", sizeBytes: 1024, durationSeconds: 20 }, cookie)
+      );
+      expect(u.status).toBe(200);
+      const uj = (await u.json()) as { submissionId: string };
+      const f = await postFinalize(
+        reqJson("http://localhost/api/camera/finalize", "POST", { submissionId: uj.submissionId, nonceId: pj.nonceId, durationSeconds: 20 }, cookie)
+      );
+      expect(f.status).toBe(200);
+    }
+
+    // 3rd verified camera prompt must be blocked (429)
+    const p3 = await postPrompt(
+      reqJson("http://localhost/api/camera/prompt", "POST", { mode: "hr_interview", confidenceLevel: "camera_verified" }, cookie)
+    );
+    expect(p3.status).toBe(429);
+
+    // Pin 5 audio practice clips cleanly -> 6th pin must fail with 409 PIN_CAP_REACHED
+    const ids: string[] = [];
+    for (let i = 0; i < 6; i++) {
+      const p = await postPrompt(
+        reqJson("http://localhost/api/camera/prompt", "POST", { mode: "tech_interview", confidenceLevel: "audio_only" }, cookie)
+      );
+      expect(p.status).toBe(200);
+      const pj = (await p.json()) as { nonceId: string };
+      const u = await postUploadUrl(
+        reqJson("http://localhost/api/camera/upload-url", "POST", { nonceId: pj.nonceId, mimeType: "audio/webm", sizeBytes: 1024, durationSeconds: 20 }, cookie)
+      );
+      const uj = (await u.json()) as { submissionId: string };
+      ids.push(uj.submissionId);
+      await postFinalize(
+        reqJson("http://localhost/api/camera/finalize", "POST", { submissionId: uj.submissionId, nonceId: pj.nonceId, durationSeconds: 20 }, cookie)
+      );
+    }
+    for (let i = 0; i < 5; i++) {
+      const r = await patchClip(
+        reqJson(`http://localhost/api/camera/${ids[i]}`, "PATCH", { isPinned: true }, cookie),
+        { params: Promise.resolve({ id: ids[i] }) }
+      );
+      expect(r.status).toBe(200);
+    }
+    const pin6 = await patchClip(
+      reqJson(`http://localhost/api/camera/${ids[5]}`, "PATCH", { isPinned: true }, cookie),
+      { params: Promise.resolve({ id: ids[5] }) }
+    );
+    expect(pin6.status).toBe(409);
+  });
+});

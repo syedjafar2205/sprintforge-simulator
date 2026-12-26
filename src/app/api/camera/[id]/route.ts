@@ -1,0 +1,135 @@
+import { NextResponse } from "next/server";
+import { CameraPatchSchema } from "../../../../domain/camera-types";
+import {
+  parseBoundedJson,
+  readVerifiedSessionFromRequest,
+} from "../../../../domain/security";
+import {
+  createR2PlaybackUrl,
+  deleteR2Object,
+} from "../../../../lib/r2-storage";
+import {
+  deleteVideoSubmissionRecord,
+  getVideoSubmissionById,
+  listTurnsBySubmission,
+  patchVideoSubmission,
+} from "../../../../repositories/camera-store";
+import {
+  ensurePostgresSeededOnce,
+  hydrateStudentWorkspaceFromPostgres,
+  listUsers,
+} from "../../../../repositories/store";
+
+export async function GET(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+  const session = readVerifiedSessionFromRequest(request);
+  const sub = await getVideoSubmissionById(id);
+  if (!sub || sub.status === "deleted") {
+    return NextResponse.json({ error: "Recording not found" }, { status: 404 });
+  }
+
+  const isOwner = session?.type === "student" && session.id === sub.userId;
+  const isAdmin = session?.type === "superadmin";
+  let isInstitute = false;
+  if (session?.type === "institute") {
+    await ensurePostgresSeededOnce();
+    const owner = listUsers().find((u) => u.id === sub.userId);
+    isInstitute = Boolean(owner?.institutionId && owner.institutionId === session.id);
+  }
+
+  if (sub.visibility === "private" && !isOwner && !isAdmin) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+  if (sub.visibility === "recruiter" && !isOwner && !isAdmin && !isInstitute) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  const turns = await listTurnsBySubmission(sub.id);
+  const playbackUrl = await createR2PlaybackUrl(sub.r2Key, {
+    isPublic: sub.visibility === "public",
+    expiresInSec: 1800,
+  });
+
+  // Never expose private tab-switch reviewFlags outside owner/admin/institute
+  const safeSub =
+    isOwner || isAdmin || isInstitute
+      ? sub
+      : { ...sub, reviewFlags: { tabSwitches: 0, unusualPauses: 0, status: "ok" as const } };
+
+  return NextResponse.json({
+    ok: true,
+    submission: safeSub,
+    turns,
+    playbackUrl,
+  });
+}
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+  const session = readVerifiedSessionFromRequest(request);
+  if (!session || session.type !== "student") {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+
+  const parsedReq = await parseBoundedJson<unknown>(request, 4_096);
+  if (!parsedReq.ok) {
+    return NextResponse.json({ error: parsedReq.error }, { status: parsedReq.status });
+  }
+  const parsed = CameraPatchSchema.safeParse(parsedReq.data);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid update payload" }, { status: 400 });
+  }
+  const input = parsed.data;
+
+  // Require explicit consent before moving a recording out of 'private'
+  if (
+    (input.visibility === "recruiter" || input.visibility === "public") &&
+    input.consentConfirmed !== true
+  ) {
+    return NextResponse.json(
+      { error: "Explicit consent is required before sharing a recording." },
+      { status: 400 }
+    );
+  }
+
+  const res = await patchVideoSubmission(id, session.id, {
+    visibility: input.visibility,
+    isPinned: input.isPinned,
+  });
+  if (!res.ok) {
+    return NextResponse.json({ error: res.error, code: res.code }, { status: res.status });
+  }
+  return NextResponse.json({ ok: true, submission: res.submission });
+}
+
+export async function DELETE(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const { id } = await context.params;
+  const session = readVerifiedSessionFromRequest(request);
+  if (!session || (session.type !== "student" && session.type !== "superadmin")) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+
+  const ok = session.type === "student" ? await hydrateStudentWorkspaceFromPostgres(session.id) : false;
+  if (!ok) await ensurePostgresSeededOnce();
+
+  const deleted = await deleteVideoSubmissionRecord(
+    id,
+    session.id,
+    session.type === "superadmin"
+  );
+  if (!deleted) {
+    return NextResponse.json({ error: "Recording not found" }, { status: 404 });
+  }
+
+  await deleteR2Object(deleted.r2Key);
+  return NextResponse.json({ ok: true, deletedId: deleted.id });
+}

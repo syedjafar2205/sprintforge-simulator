@@ -1,0 +1,250 @@
+import { NextResponse } from "next/server";
+import {
+  buildPersonalizedOpeningQuestion,
+  extractSkillsAndProjectsFromText,
+  pickCameraPrompt,
+} from "../../../../domain/camera-prompts";
+import {
+  CAMERA_LIMITS,
+  CameraPromptRequestSchema,
+  INTERVIEW_PERSONAS,
+  type ResumeContext,
+} from "../../../../domain/camera-types";
+import { getUserPlanStatus } from "../../../../domain/plans";
+import {
+  readVerifiedSessionFromRequest,
+  sanitizeText,
+} from "../../../../domain/security";
+import { extractPdfResumeText } from "../../../../lib/pdf-text";
+import { isR2Configured } from "../../../../lib/r2-storage";
+import {
+  isDeepgramConfigured,
+  synthesizeInterviewerSpeech,
+} from "../../../../lib/speech-providers";
+import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
+import {
+  createCameraNonce,
+  getCameraQuotaInfo,
+  getCameraTierForUser,
+  upsertInterviewTurn,
+} from "../../../../repositories/camera-store";
+import {
+  ensurePostgresSeededOnce,
+  getPortfolioByUsername,
+  hydrateStudentWorkspaceFromPostgres,
+  listUsers,
+} from "../../../../repositories/store";
+
+export async function POST(request: Request) {
+  const session = readVerifiedSessionFromRequest(request);
+  if (!session || session.type !== "student") {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+
+  const allowed = await checkDistributedRateLimit(`cam-prompt:${session.id}`, 30, 60_000);
+  if (!allowed) {
+    return NextResponse.json(
+      { error: "Too many interview starts. Please wait a minute." },
+      { status: 429 }
+    );
+  }
+
+  const ok = await hydrateStudentWorkspaceFromPostgres(session.id);
+  if (!ok) await ensurePostgresSeededOnce();
+
+  const user = listUsers().find((u) => u.id === session.id);
+  if (!user) {
+    return NextResponse.json({ error: "Account not found" }, { status: 404 });
+  }
+
+  const plan = getUserPlanStatus(user);
+  const tier = getCameraTierForUser({
+    hasProAccess: plan.hasProAccess,
+    hasInstitutionLicense: plan.hasProAccess && plan.badgeLabel === "Campus License",
+  });
+  const quota = await getCameraQuotaInfo(session.id, tier);
+
+  // Support both JSON and multipart/form-data (optional PDF resume upload)
+  let rawBody: Record<string, unknown> = {};
+  let uploadedResumeText = "";
+  const contentType = request.headers.get("content-type") ?? "";
+
+  try {
+    if (contentType.includes("multipart/form-data")) {
+      const form = await request.formData();
+      rawBody = {
+        mode: String(form.get("mode") ?? "tech_interview"),
+        confidenceLevel: String(form.get("confidenceLevel") ?? "audio_only"),
+        domain: form.get("domain") ? String(form.get("domain")) : undefined,
+        projectRef: form.get("projectRef") ? String(form.get("projectRef")) : undefined,
+        resumeText: form.get("resumeText") ? String(form.get("resumeText")) : undefined,
+        retryPromptText: form.get("retryPromptText") ? String(form.get("retryPromptText")) : undefined,
+        retryTrackId: form.get("retryTrackId") ? String(form.get("retryTrackId")) : undefined,
+        retryLessonSlug: form.get("retryLessonSlug") ? String(form.get("retryLessonSlug")) : undefined,
+      };
+      const file = form.get("resumeFile");
+      if (file instanceof File && file.size > 0) {
+        if (file.size > 4 * 1024 * 1024) {
+          return NextResponse.json(
+            { error: "Resume file must be 4 MB or smaller." },
+            { status: 400 }
+          );
+        }
+        const lowerName = file.name.toLowerCase();
+        if (file.type === "application/pdf" || lowerName.endsWith(".pdf")) {
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          uploadedResumeText = await extractPdfResumeText(bytes);
+        } else if (
+          file.type.startsWith("text/") ||
+          lowerName.endsWith(".txt") ||
+          lowerName.endsWith(".md")
+        ) {
+          uploadedResumeText = (await file.text()).slice(0, 12_000);
+        } else {
+          return NextResponse.json(
+            { error: "Upload a PDF, .txt, or .md resume file." },
+            { status: 400 }
+          );
+        }
+      }
+    } else {
+      rawBody = (await request.json()) as Record<string, unknown>;
+    }
+  } catch {
+    return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });
+  }
+
+  const parsed = CameraPromptRequestSchema.safeParse(rawBody);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Invalid interview setup options" },
+      { status: 400 }
+    );
+  }
+  const input = parsed.data;
+
+  // Enforce monthly ranked camera interview quota for Free users
+  if (input.confidenceLevel === "camera_verified" && quota.remaining <= 0) {
+    return NextResponse.json(
+      {
+        error: `Free tier limit reached (${quota.monthlyLimit} verified camera interviews/month). Try Audio-Only Practice or upgrade to RoleLoop Pro.`,
+        code: "CAMERA_QUOTA_REACHED",
+        quota,
+      },
+      { status: 429 }
+    );
+  }
+
+  const personaId = input.mode === "hr_interview" ? "meera" : "arjun";
+  const persona = INTERVIEW_PERSONAS[personaId];
+
+  // Pull personalized context from RoleLoop Portfolio + optional uploaded resume
+  const portfolio = user.githubUsername ? getPortfolioByUsername(user.githubUsername) : null;
+  const portfolioProjects = (portfolio?.dailyDeliverables ?? [])
+    .slice(0, 4)
+    .map((d) => `${d.title} (${d.roleName})`)
+    .filter(Boolean);
+  const combinedText = [
+    uploadedResumeText,
+    input.resumeText ?? "",
+    portfolioProjects.join("\n"),
+    user.department ?? "",
+  ]
+    .filter(Boolean)
+    .join("\n")
+    .slice(0, 12_000);
+
+  const extracted = extractSkillsAndProjectsFromText(combinedText);
+  const allProjects = [
+    ...extracted.projects,
+    ...portfolioProjects.filter((p) => !extracted.projects.includes(p)),
+  ].slice(0, 5);
+
+  const hasResume = Boolean(uploadedResumeText.trim() || input.resumeText?.trim());
+  const resumeContext: ResumeContext | null =
+    extracted.skills.length > 0 || allProjects.length > 0
+      ? {
+          source: hasResume && portfolioProjects.length > 0
+            ? "combined"
+            : hasResume
+              ? "resume_upload"
+              : "portfolio",
+          skills: extracted.skills,
+          projects: allProjects,
+          rawSummary: sanitizeText(combinedText, 600),
+        }
+      : null;
+
+  const basePrompt = pickCameraPrompt({
+    mode: input.mode,
+    domain: input.domain,
+  });
+
+  const openingQuestion = input.retryPromptText
+    ? sanitizeText(input.retryPromptText, 400)
+    : buildPersonalizedOpeningQuestion({
+        mode: input.mode,
+        basePrompt,
+        skills: extracted.skills,
+        projects: allProjects,
+      });
+
+  const nonce = await createCameraNonce({
+    userId: session.id,
+    promptId: basePrompt.id,
+    mode: input.mode,
+    confidenceLevel: input.confidenceLevel,
+    personaId,
+    maxTurns: CAMERA_LIMITS.MAX_TURNS,
+    resumeContext,
+  });
+
+  await upsertInterviewTurn({
+    submissionId: null,
+    nonceId: nonce.id,
+    turnNumber: 1,
+    questionText: openingQuestion,
+    answerText: "",
+    evaluation: null,
+    durationSec: 0,
+    timestampSec: 0,
+  });
+
+  const tts = await synthesizeInterviewerSpeech({
+    text: openingQuestion,
+    voice: persona.ttsVoice,
+    cacheable: !input.retryPromptText && !hasResume,
+  });
+
+  return NextResponse.json({
+    ok: true,
+    nonceId: nonce.id,
+    expiresAt: nonce.expiresAt,
+    maxTurns: nonce.maxTurns,
+    persona,
+    prompt: {
+      id: basePrompt.id,
+      domain: basePrompt.domain,
+      prepSeconds: basePrompt.prepSeconds,
+      maxSeconds: basePrompt.maxSeconds,
+      linkedTrackId: input.retryTrackId || basePrompt.linkedTrackId,
+      linkedLessonSlug: input.retryLessonSlug || basePrompt.linkedLessonSlug,
+    },
+    turnNumber: 1,
+    questionText: openingQuestion,
+    tts,
+    resumeDetected: resumeContext
+      ? {
+          source: resumeContext.source,
+          skillsCount: resumeContext.skills.length,
+          projectsCount: resumeContext.projects.length,
+          skills: resumeContext.skills.slice(0, 6),
+        }
+      : null,
+    quota,
+    capabilities: {
+      deepgramConfigured: isDeepgramConfigured(),
+      r2Configured: isR2Configured(),
+    },
+  });
+}

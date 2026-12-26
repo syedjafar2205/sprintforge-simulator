@@ -738,7 +738,7 @@ export function TalkingCameraInterviewer() {
       }
 
       const res = await fetch("/api/camera/prompt", { method: "POST", body: form });
-      const data = (await res.json()) as {
+      const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         nonceId?: string;
         maxTurns?: number;
@@ -750,7 +750,10 @@ export function TalkingCameraInterviewer() {
       };
       if (!res.ok || !data.nonceId || !data.questionText) {
         stopAllMedia();
-        setError(data.error ?? "Could not start interview session.");
+        setError(
+          data.error ??
+            `Could not start interview session (server returned HTTP ${res.status}).`
+        );
         setPhase("setup");
         setInterviewerState("idle");
         return;

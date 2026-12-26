@@ -209,7 +209,7 @@ function getPool(): Pool | null {
   return globalForPg.__roleloopPgPool;
 }
 
-const SCHEMA_MIGRATION_VERSION = "v6_workflows_p2_p3";
+const SCHEMA_MIGRATION_VERSION = "v7_camera_proof_p1";
 
 async function ensureTables(pool: Pool): Promise<void> {
   if (!globalForPg.__roleloopPgInit) {

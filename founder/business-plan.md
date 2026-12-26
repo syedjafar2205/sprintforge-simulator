@@ -1,4 +1,4 @@
-# RoleLoop (formerly SprintForge Simulator) · Business plan
+# RoleLoop · Business plan
 
 **Verdict: Not yet**
 

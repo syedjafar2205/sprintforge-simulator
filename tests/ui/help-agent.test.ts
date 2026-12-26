@@ -155,5 +155,22 @@ describe("RoleLoop conversational Help Agent engine & API", () => {
       expect(reply.title.toLowerCase()).toContain("roleloop");
       expect(reply.steps.length).toBeGreaterThanOrEqual(2);
     }
+
+    // Typo tolerance & upgraded product knowledge checks
+    expect(answerHelpQuestion("what is compnay tools", "/").title).toContain("Company Tools");
+    expect(answerHelpQuestion("open codng arenna", "/challenges", { isPro: true }).title).toContain("Coding Arena");
+
+    // Pro users must never see "Unlock Pro" pricing upsells in Coding Arena, AI Academy, or Greeting
+    const proArena = answerHelpQuestion("what is coding arena?", "/challenges", { isPro: true });
+    expect(proArena.steps.join(" ")).not.toContain("₹199/mo");
+    expect(proArena.actions?.some((a) => a.action === "open_pricing" || a.href === "/pricing")).toBe(false);
+    const proGreet = answerHelpQuestion("hi", "/", { studentName: "Priya", isPro: true });
+    expect(proGreet.steps.join(" ")).not.toContain("₹199 Pro");
+    expect(getQuickHelpChipsForPath("/challenges", true).map((c) => c.label)).not.toContain("Free vs Pro challenges");
+    expect(answerHelpQuestion("digital certficate unlock", "/portfolio/priya_strict").title).toContain(
+      "Digital Certificate"
+    );
+    expect(answerHelpQuestion("where is core cs dbms", "/learn").title).toContain("Core CS");
+    expect(answerHelpQuestion("how xp leaderboard rank works", "/").title).toContain("Leaderboard");
   });
 });

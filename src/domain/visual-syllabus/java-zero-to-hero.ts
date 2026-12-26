@@ -27,15 +27,15 @@ export const JAVA_FOUNDATION_MODULES: VisualModule<AlgoVisualLesson>[] = [
       jLesson(
         "java-01-hello-variables",
         1,
-        "First Java Program & Variables",
+        "What is Java? First Program & Variables",
         "hash_buckets",
         [
           {
             tag: "CONCEPT",
-            title: "1. Variables Are Labeled Storage Boxes",
+            title: "1. What Is Java & How Does a Java Program Run?",
             explanation:
-              "Every piece of information in Java lives inside a labeled box with a fixed kind (like a whole number or text). You name the box once, put a value inside, and Java keeps track of it safely.",
-            notice: "Java checks every box type before your code runs, catching typo bugs early.",
+              "Java is a strongly-typed language used in banking, e-commerce, and Android backends. You write code in a .java file, compile it once into bytecode, and the JVM (Java Virtual Machine) runs it anywhere starting from main(). Inside main(), variables are labeled boxes with fixed types.",
+            notice: "Write Once, Run Anywhere: Java compiles to bytecode and checks every variable type before running.",
             readoutLabel: "Stored Values",
             readoutValue: "age = 21 | price = 149.50 | active = true",
             javaCode: `String student = "Aarav";

@@ -31,7 +31,7 @@ const HELP_ITEMS: HelpItem[] = [
     category: "Billing & Plans",
     question: "What is included in the 5-Day Free Trial vs RoleLoop Pro?",
     answer:
-      "The 5-Day Free Starter unlocks Project 1 inside your workspace and the basic Browser IDE (Java, Python, JS/TS, SQL, HTML). RoleLoop Pro unlocks all 100 projects, full 14-role rotation, all 414 Visual Learning lessons across 12 tracks, 120 Coding Qs, 40 timed exams, Company Tools Lab, mock interviews, and public recruiter portfolio proof.",
+      "The 5-Day Free Starter unlocks Project 1, Track 1 Visual SQL (57 lessons), 4 AI Academy lessons, 15 Easy Coding Arena challenges, and the Browser IDE. RoleLoop Pro unlocks all 125 projects & AI labs, full 14-role rotation, 454 Visual Lessons, all 360 Coding Arena Qs, 40 timed exams, 10 Qualifier Mocks, Company Tools Lab, mock interviews, and public recruiter portfolio proof.",
   },
   {
     id: "trial-expired",
@@ -106,7 +106,7 @@ export function HelpCenterClient() {
               onClick={() => setActiveCategory(cat)}
               className={`rounded-full border px-3 py-1 text-xs font-extrabold transition-colors ${
                 activeCategory === cat
-                  ? "border-[var(--ink)] bg-[var(--yellow)] text-[var(--ink)]"
+                  ? "border-[var(--ink)] bg-[var(--accent)] text-white"
                   : "border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink-2)] hover:text-[var(--ink)]"
               }`}
             >

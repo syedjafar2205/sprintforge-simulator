@@ -3,14 +3,37 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
+  Atom,
+  Award,
+  Brain,
+  Check,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ClipboardCheck,
+  Cloud,
+  Code2,
+  Coffee,
+  Container,
+  Cpu,
+  Database,
+  Flame,
+  GitBranch,
+  Kanban,
   Layers,
   Loader2,
   Lock,
+  Network,
   Play,
   Search,
+  Server,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+  Workflow,
   X,
 } from "lucide-react";
 import {
@@ -32,11 +55,23 @@ import {
   LEARN_WALKTHROUGH_STEPS,
   LobbyTourButton,
   LobbyWalkthrough,
+  useFirstTimeScreenTour,
 } from "../roleloop/LobbyWalkthrough";
 import { useScreenReady } from "../roleloop/ScreenLoader";
 import { Button, Mark } from "../roleloop/ui";
+import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
+import { RoleLoopSticker } from "../roleloop/RoleLoopSticker";
 import { CourseDrawer } from "./CourseDrawer";
+import { CoreCsRapidFireQuiz } from "./CoreCsRapidFireQuiz";
+import { DailyWarmupModal } from "./DailyWarmupModal";
 import { LiveSandboxDrawer, type SandboxLang } from "./LiveSandboxDrawer";
+import { TopicMasteryQuiz } from "./TopicMasteryQuiz";
+import {
+  TARGET_ROLE_PACKS,
+  buildDailyStudyPlan,
+  type TargetRolePackId,
+} from "../../domain/student-cockpit";
+import { TrackCertificateModal } from "./TrackCertificateModal";
 import { AlgoCanvasEngine } from "./engines/AlgoCanvasEngine";
 import { AppliedTechCanvasEngine } from "./engines/AppliedTechCanvasEngine";
 import { SqlCanvasEngine } from "./engines/SqlCanvasEngine";
@@ -48,18 +83,66 @@ export interface VisualStudioShellProps {
 }
 
 const TRACK_SHORT_LABELS: Record<VisualTrackId, string> = {
-  sql: "SQL DB",
+  sql: "SQL",
   java: "Java",
   python: "Python",
-  sysdesign: "System Design",
-  web: "HTML & CSS",
-  backend: "Backend APIs",
-  js_react: "JS & React",
-  git: "Git & Team Repo",
-  qa_security: "QA & Security",
+  sysdesign: "Sys Design",
+  web: "HTML/CSS",
+  backend: "Backend",
+  js_react: "JS/React",
+  git: "Git",
+  qa_security: "QA & Sec",
   devops: "DevOps",
   ml: "ML",
   llm: "LLMs",
+  core_cs: "Core CS",
+  data_eng: "Data Eng",
+  cloud: "Cloud",
+  cybersec: "CyberSec",
+  pm: "PM",
+  sdlc_adlc: "SDLC / ADLC",
+};
+
+const TRACK_BADGE_COLORS: Record<VisualTrackId, string> = {
+  java: "bg-[#EA580C] text-white",
+  python: "bg-[#3776AB] text-white",
+  sql: "bg-[#0F766E] text-white",
+  web: "bg-[#4F46E5] text-white",
+  js_react: "bg-[#0284C7] text-white",
+  backend: "bg-[#1E293B] text-white",
+  git: "bg-[#DC2626] text-white",
+  sysdesign: "bg-[#7C3AED] text-white",
+  core_cs: "bg-[#2563EB] text-white",
+  data_eng: "bg-[#059669] text-white",
+  cloud: "bg-[#0EA5E9] text-white",
+  devops: "bg-[#4338CA] text-white",
+  cybersec: "bg-[#BE123C] text-white",
+  qa_security: "bg-[#D97706] text-white",
+  ml: "bg-[#9333EA] text-white",
+  llm: "bg-[#6D28D9] text-white",
+  pm: "bg-[#4F46E5] text-white",
+  sdlc_adlc: "bg-[#0284C7] text-white",
+};
+
+const TRACK_ICONS: Record<VisualTrackId, React.ComponentType<{ className?: string }>> = {
+  sql: Database,
+  java: Coffee,
+  python: Terminal,
+  sysdesign: Network,
+  web: Code2,
+  backend: Server,
+  js_react: Atom,
+  git: GitBranch,
+  qa_security: ShieldCheck,
+  devops: Container,
+  ml: Brain,
+  llm: Sparkles,
+  core_cs: Cpu,
+  data_eng: Layers,
+  cloud: Cloud,
+  cybersec: ShieldAlert,
+  pm: Kanban,
+  sdlc_adlc: Workflow,
 };
 
 function buildJavaConsoleStarter(snippet: string, title?: string): string {
@@ -110,9 +193,18 @@ export function VisualStudioShell({
   const [playCompleted, setPlayCompleted] = useState(false);
   const [paused, setPaused] = useState(false);
   const [replayNonce, setReplayNonce] = useState(0);
+  const [playbackSpeed, setPlaybackSpeed] = useState(1);
 
+  const [userScope, setUserScope] = useState("anon");
+  const [studentName, setStudentName] = useState("RoleLoop Learner");
   const [courseDrawerOpen, setCourseDrawerOpen] = useState(false);
-  const [learnTourOpen, setLearnTourOpen] = useState(false);
+  const [warmupOpen, setWarmupOpen] = useState(false);
+  const [certOpen, setCertOpen] = useState(false);
+  const [learnTourOpen, setLearnTourOpen, closeLearnTour] = useFirstTimeScreenTour(
+    "learn",
+    true,
+    userScope
+  );
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [loadingAllTracks, setLoadingAllTracks] = useState(false);
@@ -121,16 +213,85 @@ export function VisualStudioShell({
   const [sandboxLang, setSandboxLang] = useState<SandboxLang>("sql");
   const [sandboxCode, setSandboxCode] = useState("");
   const [sandboxDefaultCode, setSandboxDefaultCode] = useState("");
-
-  const [userScope, setUserScope] = useState("anon");
   const [planAllowed, setPlanAllowed] = useState(true);
   const [fullHubAllowed, setFullHubAllowed] = useState(true);
   const [completedIds, setCompletedIds] = useState<string[]>([]);
   const [learnReady, setLearnReady] = useState(false);
+  const [learnPageMode, setLearnPageMode] = useState<"lesson" | "quiz">("lesson");
+  const [dailyPlanExpanded, setDailyPlanExpanded] = useState(false);
+  const [rolePackId, setRolePackId] = useState<TargetRolePackId>("fullstack_js");
+  const [dailyDoneMap, setDailyDoneMap] = useState<Record<string, boolean>>({});
+  const [dueReviewCount, setDueReviewCount] = useState(0);
+
+  const todayPlanDateKey = useMemo(() => new Date().toISOString().slice(0, 10), []);
+  const dailyPlan = useMemo(
+    () =>
+      buildDailyStudyPlan({
+        packId: rolePackId,
+        dueReviewCount,
+      }),
+    [rolePackId, dueReviewCount]
+  );
+  const dailyDoneCount = useMemo(
+    () => dailyPlan.tasks.filter((t) => Boolean(dailyDoneMap[t.id])).length,
+    [dailyPlan.tasks, dailyDoneMap]
+  );
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const rawUser = localStorage.getItem("roleloop_user");
+      const u = rawUser ? (JSON.parse(rawUser) as User) : null;
+      const uid = u?.id || "anon";
+      setUserScope(uid);
+      if (u) {
+        if (u.name) setStudentName(u.name);
+        const ps = getUserPlanStatus(u);
+        setPlanAllowed(ps.canUseVisualHub || ps.canUseStarterVisualTrack);
+        setFullHubAllowed(ps.canUseVisualHub);
+        setLearnReady(true);
+      }
+      const rawDone = localStorage.getItem(`roleloop_learn_done_${uid}`);
+      const parsedDone = rawDone ? (JSON.parse(rawDone) as unknown) : null;
+      const doneArr = Array.isArray(parsedDone)
+        ? parsedDone.filter((x): x is string => typeof x === "string")
+        : [];
+      if (doneArr.length > 0) setCompletedIds(doneArr);
+
+      const savedPack = localStorage.getItem(`roleloop_role_pack_${uid}`) as TargetRolePackId | null;
+      if (savedPack && TARGET_ROLE_PACKS.some((p) => p.id === savedPack)) {
+        setRolePackId(savedPack);
+      }
+      const rawPlanDone = localStorage.getItem(`roleloop_daily_plan_${uid}_${todayPlanDateKey}`);
+      if (rawPlanDone) {
+        const parsedPlan = JSON.parse(rawPlanDone) as Record<string, boolean>;
+        if (parsedPlan && typeof parsedPlan === "object") setDailyDoneMap(parsedPlan);
+      }
+      const rawQ = localStorage.getItem(`roleloop_wrong_queue_${uid}`);
+      if (rawQ) {
+        const qArr = JSON.parse(rawQ) as Array<{ resolved?: boolean; nextReviewAt?: string }>;
+        if (Array.isArray(qArr)) {
+          const now = Date.now();
+          setDueReviewCount(
+            qArr.filter(
+              (item) =>
+                !item.resolved &&
+                (!item.nextReviewAt || Date.parse(item.nextReviewAt) <= now)
+            ).length
+          );
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [todayPlanDateKey]);
 
   const completedIdsRef = useRef<string[]>([]);
   const postedInFlightRef = useRef<Set<string>>(new Set());
+  const searchDialogRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useDialogFocusTrap(searchOpen, searchDialogRef, searchInputRef, () => setSearchOpen(false));
 
   useEffect(() => {
     completedIdsRef.current = completedIds;
@@ -146,6 +307,11 @@ export function VisualStudioShell({
 
   const totalSteps = activeLesson?.steps.length ?? 0;
   const clampedStepIdx = Math.max(0, Math.min(stepIdx, Math.max(0, totalSteps - 1)));
+
+  // Reset to Lesson view whenever user switches track or lesson
+  useEffect(() => {
+    setLearnPageMode("lesson");
+  }, [trackId, activeLesson?.id]);
 
   // Hydrate user scope and persisted completion state
   useEffect(() => {
@@ -177,6 +343,7 @@ export function VisualStudioShell({
           const uid = dailyData?.user?.id || "anon";
           setUserScope(uid);
           if (dailyData?.user) {
+            if (dailyData.user.name) setStudentName(dailyData.user.name);
             const ps = getUserPlanStatus(dailyData.user);
             setPlanAllowed(ps.canUseVisualHub || ps.canUseStarterVisualTrack);
             setFullHubAllowed(ps.canUseVisualHub);
@@ -302,13 +469,8 @@ export function VisualStudioShell({
     "Loading Visual Learning Studio..."
   );
 
-  // Auto-completion persistence on final step without duplicate POST loops
-  useEffect(() => {
-    if (!learnReady || !activeLesson) return;
-    if (activeLesson.steps.length === 0) return;
-    if (clampedStepIdx !== activeLesson.steps.length - 1) return;
-
-    const lessonId = activeLesson.id;
+  // Explicit quiz-verified mastery persistence (opening/closing a lesson awards 0 points)
+  function handleMarkLessonMastered(lessonId: string) {
     if (
       completedIdsRef.current.includes(lessonId) ||
       postedInFlightRef.current.has(lessonId)
@@ -335,7 +497,7 @@ export function VisualStudioShell({
         patch: { masteredTopicIds: next },
       }),
     }).catch(() => {});
-  }, [learnReady, activeLesson, clampedStepIdx, userScope]);
+  }
 
   // Play-once timer: steps through the lesson from current step to the end and stops cleanly showing Replay
   useEffect(() => {
@@ -356,9 +518,9 @@ export function VisualStudioShell({
         }
         return prev + 1;
       });
-    }, 1800);
+    }, Math.round(1800 / Math.max(0.5, playbackSpeed)));
     return () => window.clearInterval(timer);
-  }, [autoplay, paused, totalSteps]);
+  }, [autoplay, paused, totalSteps, playbackSpeed]);
 
   // Load all tracks when Search modal opens
   useEffect(() => {
@@ -491,7 +653,14 @@ export function VisualStudioShell({
         return;
       }
 
-      if (searchOpen || courseDrawerOpen || sandboxOpen || learnTourOpen) {
+      if (
+        searchOpen ||
+        courseDrawerOpen ||
+        sandboxOpen ||
+        learnTourOpen ||
+        warmupOpen ||
+        certOpen
+      ) {
         return;
       }
 
@@ -633,6 +802,16 @@ export function VisualStudioShell({
   const activeMeta =
     VISUAL_TRACK_CATALOG.find((t) => t.id === trackId) ?? VISUAL_TRACK_CATALOG[0];
 
+  const trackTotalLessons = activeTrack
+    ? activeTrack.modules.reduce((acc, m) => acc + m.lessons.length, 0)
+    : activeMeta.lessonCount;
+  const trackCompletedLessons = activeTrack
+    ? activeTrack.modules.reduce(
+        (acc, m) => acc + m.lessons.filter((l) => completedIds.includes(l.id)).length,
+        0
+      )
+    : 0;
+
   const isJavaAlgoContext =
     activeLesson?.kind === "algo" && (trackId === "java" || algoLang === "java");
   const pythonEquivalentCode =
@@ -702,13 +881,13 @@ export function VisualStudioShell({
               </Mark>
             </div>
             <h1 className="headline text-2xl sm:text-3xl text-[var(--ink)]">
-              Unlock All 414 Visual Learning Lessons Across 12 Tech Tracks
+              Unlock All {TOTAL_VISUAL_LESSONS} Visual Learning Lessons Across {VISUAL_TRACK_CATALOG.length} Tech Tracks
             </h1>
             <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
               Your 5-Day Free Starter account includes Project 1 Sprint Simulator
-              plus the Browser IDE (`Java, Python, JS/TS, SQL, HTML`). Upgrade to
-              RoleLoop Pro for <strong>₹199/mo</strong> to unlock all interactive
-              visual lessons, 120 interview questions, 40 coding exams &amp; 100
+              plus Track 1 Visual SQL (57 lessons) and the Browser IDE (`Java, Python, JS/TS, SQL, HTML`). Upgrade to
+              RoleLoop Pro from <strong>₹199/mo</strong> to unlock all {TOTAL_VISUAL_LESSONS + 40} visual lessons
+              (including 40 AI &amp; Agentic AI + 16 Core CS OS/DBMS/CN/OOPs), 360 Coding Arena challenges, 40 exams &amp; 125
               projects.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
@@ -731,209 +910,345 @@ export function VisualStudioShell({
       phaseNumber={activeModule?.moduleNumber ?? 1}
       sprintNumber={1}
     >
-      <div className="space-y-3.5 min-w-0 pb-6 sm:pb-2">
-        {/* Tier 1: Streamlined Header with Highlighted Topics CTA & Tour */}
-        <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex items-center rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--yellow)] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider text-[#111]">
-                {fullHubAllowed
-                  ? `Visual Learning · ${TRACK_SHORT_LABELS[trackId]}`
-                  : trackId === "sql"
-                    ? "Track 1 Free · SQL DB"
-                    : "Locked Pro Track · Preview"}
-              </span>
+      <div className="space-y-3 min-w-0 pb-6 sm:pb-2">
+        {/* Sleek Top Track Icon Bar + Explore Topics */}
+        <div
+          data-tour="learn-selectors"
+          className="md:sticky md:top-[56px] z-30 rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-sm px-3 py-2 shadow-[var(--sh-sm)] flex flex-col gap-2"
+        >
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div
+              role="tablist"
+              aria-label="Select tech track"
+              className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1"
+            >
+              {VISUAL_TRACK_CATALOG.filter((m) => m.id !== "ml" && m.id !== "llm").map((meta) => {
+                const Icon = TRACK_ICONS[meta.id];
+                const isActive = meta.id === trackId;
+                const isLocked = !fullHubAllowed && meta.id !== "sql";
+                return (
+                  <button
+                    key={meta.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-label={`${TRACK_SHORT_LABELS[meta.id]} (${meta.lessonCount} lessons)`}
+                    onClick={() => handleSelectTrack(meta.id)}
+                    className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:!h-8 px-2.5 rounded-xl border text-xs whitespace-nowrap transition-all shrink-0 cursor-pointer ${
+                      isActive
+                        ? "border-[#4F46E5] bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold shadow-xs"
+                        : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[#4F46E5]/40 hover:text-[var(--ink)] font-semibold"
+                    }`}
+                  >
+                    <span className={`inline-flex h-5 w-5 items-center justify-center rounded-md shrink-0 shadow-2xs ${TRACK_BADGE_COLORS[meta.id]}`}>
+                      <Icon className="h-3 w-3" />
+                    </span>
+                    <span>{TRACK_SHORT_LABELS[meta.id]}</span>
+                    {isLocked && <Lock className="h-2.5 w-2.5 opacity-75 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0 pl-1 border-l border-[var(--line-soft)]">
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                data-tour="learn-topics"
+                aria-label="Explore Topics"
+                onClick={() => setCourseDrawerOpen(true)}
+                className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-3 text-xs font-extrabold whitespace-nowrap"
+              >
+                <Layers className="h-3.5 w-3.5 shrink-0" />
+                <span className="sm:hidden">Topics</span>
+                <span className="hidden sm:inline">Explore Topics</span>
+              </Button>
+            </div>
+          </div>
+
+          {/* Crisp Lesson Bar (Full readable title on mobile + inline mode/controls) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--line-soft)]">
+            <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto sm:flex-1">
               {activeModule && (
-                <span className="font-mono text-[10.5px] font-black uppercase tracking-wider text-[var(--ink-3)] tabular-nums">
-                  M{activeModule.moduleNumber} · Lesson {Math.min(lessonIdx + 1, activeModule.lessons.length)}/{activeModule.lessons.length}
+                <span className="inline-flex items-center rounded-md bg-[var(--paper-2)] border border-[var(--line-mid)] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[var(--ink-2)] shrink-0 tabular-nums">
+                  M{activeModule.moduleNumber} · {Math.min(lessonIdx + 1, activeModule.lessons.length)}/{activeModule.lessons.length}
                 </span>
               )}
+              <h1 className="headline text-sm sm:text-base text-[var(--ink)] truncate">
+                {activeLesson ? activeLesson.title : `${TRACK_SHORT_LABELS[trackId]} Visual Course`}
+              </h1>
               {activeLesson && completedIds.includes(activeLesson.id) && (
-                <Mark color="acid" className="!text-[10px]">
+                <Mark color="acid" className="!text-[10px] shrink-0">
                   <CheckCircle2 className="h-3 w-3" />
                   Done
                 </Mark>
               )}
               {loadingTrackId && (
-                <span className="font-mono text-[11px] font-bold text-[var(--ink-3)]">
-                  Loading track…
+                <span className="font-mono text-[10.5px] font-bold text-[var(--ink-3)] shrink-0">
+                  Loading…
                 </span>
               )}
             </div>
-            <h1 className="headline text-lg sm:text-2xl text-[var(--ink)] break-words">
-              {activeLesson ? activeLesson.title : `${TRACK_SHORT_LABELS[trackId]} Visual Course`}
-            </h1>
-          </div>
 
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto max-w-full">
-            <Button
-              type="button"
-              size="sm"
-              variant="accent"
-              accentColor="yellow"
-              data-tour="learn-topics"
-              onClick={() => setCourseDrawerOpen(true)}
-              className="!h-9 !px-3.5 text-xs font-extrabold border-2 border-[var(--ink)] shadow-[var(--sh-sm)] whitespace-nowrap"
-            >
-              <Layers className="h-3.5 w-3.5 shrink-0" />
-              <span>
-                Browse Topics{activeTrack ? ` (${activeMeta.lessonCount})` : ""}
-              </span>
-            </Button>
-            <LobbyTourButton
-              onClick={() => setLearnTourOpen(true)}
-              ariaLabel="Start Visual Learning Tour"
-              className="!h-9"
-            />
-            <Link
-              href={`/playground?lang=${practiceHandoff.lang}&from=learn`}
-              data-tour="learn-practice"
-              onClick={() => {
-                if (practiceHandoff.code.trim()) {
-                  try {
-                    window.sessionStorage.setItem(
-                      "roleloop_pg_handoff",
-                      JSON.stringify(practiceHandoff)
-                    );
-                  } catch {
-                    // ignore storage errors
+            <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto justify-between sm:justify-end">
+              {activeLesson && (fullHubAllowed || trackId === "sql") && (
+                <div className="inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setLearnPageMode("lesson")}
+                    className={`min-h-[38px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
+                      learnPageMode === "lesson"
+                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                        : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    1. Lesson
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLearnPageMode("quiz")}
+                    className={`min-h-[38px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
+                      learnPageMode === "quiz"
+                        ? "bg-[var(--accent)] text-white shadow-xs"
+                        : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    2. Quiz
+                  </button>
+                </div>
+              )}
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setWarmupOpen(true)}
+                className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
+              >
+                <Flame className="h-3.5 w-3.5 text-[#EA580C] shrink-0" />
+                <span>Daily 5m Warmup</span>
+              </Button>
+
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setCertOpen(true)}
+                className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
+              >
+                <Award className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+                <span>Track Certificate</span>
+              </Button>
+
+              <Link
+                href={`/playground?lang=${practiceHandoff.lang}&from=learn`}
+                data-tour="learn-practice"
+                onClick={() => {
+                  if (practiceHandoff.code.trim()) {
+                    try {
+                      window.sessionStorage.setItem(
+                        "roleloop_pg_handoff",
+                        JSON.stringify(practiceHandoff)
+                      );
+                    } catch {
+                      // ignore storage errors
+                    }
                   }
+                }}
+                className="btn press min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs whitespace-nowrap"
+              >
+                <Play className="h-3 w-3 shrink-0" />
+                <span className="hidden sm:inline">Practice Coding</span>
+                <span className="sm:hidden">Code</span>
+              </Link>
+
+              <Button
+                type="button"
+                size="sm"
+                disabled={!prevLessonItem}
+                onClick={() =>
+                  prevLessonItem &&
+                  handleSelectLesson(prevLessonItem.mIdx, prevLessonItem.lIdx)
                 }
-              }}
-              className="btn press !h-9 !px-3 text-xs whitespace-nowrap"
-            >
-              <Play className="h-3.5 w-3.5 shrink-0" />
-              <span className="hidden min-[400px]:inline">Practice Coding</span>
-              <span className="min-[400px]:hidden">Code</span>
-            </Link>
+                className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
+                title={prevLessonItem?.title}
+                aria-label="Prev Lesson"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={!nextLessonItem}
+                onClick={() =>
+                  nextLessonItem &&
+                  handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
+                }
+                className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
+                title={nextLessonItem?.title}
+                aria-label="Next Lesson"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
           </div>
         </div>
 
-        {/* Tier 2: Muted Sub-Heading Selection & Lesson Stepper Bar */}
-        <div
-          data-tour="learn-selectors"
-          className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2.5 grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end"
-        >
-          <div className="md:col-span-3 min-w-0 space-y-1">
-            <span className="block font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
-              Tech Track ({VISUAL_TRACK_CATALOG.length})
-            </span>
-            <select
-              aria-label="Select tech to learn"
-              value={trackId}
-              onChange={(e) =>
-                handleSelectTrack(e.target.value as VisualTrackId)
-              }
-              className="h-8 w-full min-w-0 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--canvas)] px-2 text-xs font-extrabold text-[var(--ink)]"
-            >
-              {VISUAL_TRACK_CATALOG.map((meta) => (
-                <option key={meta.id} value={meta.id}>
-                  {TRACK_SHORT_LABELS[meta.id]} ({meta.lessonCount} lessons)
-                  {!fullHubAllowed ? (meta.id === "sql" ? " · FREE" : " · 🔒 Pro") : ""}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="md:col-span-3 min-w-0 space-y-1">
-            <span className="block font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
-              Module
-            </span>
-            <select
-              aria-label="Select module"
-              value={activeModule ? activeTrack?.modules.indexOf(activeModule) ?? 0 : 0}
-              disabled={!activeTrack}
-              onChange={(e) => handleSelectModule(Number(e.target.value))}
-              className="h-8 w-full min-w-0 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--canvas)] px-2 text-xs font-extrabold text-[var(--ink)] disabled:opacity-60"
-            >
-              {(activeTrack?.modules ?? []).map((mod, mIdx) => (
-                <option key={mod.moduleNumber} value={mIdx}>
-                  M{mod.moduleNumber} · {mod.title} ({mod.lessons.length})
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="md:col-span-4 min-w-0 space-y-1">
-            <span className="block font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
-              Lesson
-            </span>
-            <select
-              aria-label="Select topic"
-              value={activeLesson ? activeModule?.lessons.indexOf(activeLesson) ?? 0 : 0}
-              disabled={!activeModule}
-              onChange={(e) => {
-                const mIdx = activeTrack && activeModule ? activeTrack.modules.indexOf(activeModule) : moduleIdx;
-                handleSelectLesson(Math.max(0, mIdx), Number(e.target.value));
-              }}
-              className="h-8 w-full min-w-0 rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--canvas)] px-2 text-xs font-extrabold text-[var(--ink)] disabled:opacity-60"
-            >
-              {(activeModule?.lessons ?? []).map((les, lIdx) => (
-                <option key={les.id} value={lIdx}>
-                  {lIdx + 1}. {les.title}
-                  {completedIds.includes(les.id) ? " ✓" : ""}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="md:col-span-2 flex items-center justify-end gap-1.5">
-            <Button
+        {/* Slim Collapsible Today's 45-Min Study Plan + Target Role Pack (Zero Clutter) */}
+        <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)]">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#4F46E5]/12 text-[#4F46E5] dark:text-[#A5B4FC] px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider shrink-0">
+                Today&apos;s {dailyPlan.totalMinutes}m Plan
+              </span>
+              <span className="text-xs font-extrabold text-[var(--ink)] truncate">
+                {dailyDoneCount}/{dailyPlan.tasks.length} Done
+              </span>
+              <span className="hidden sm:inline text-[11px] font-semibold text-[var(--ink-2)] truncate">
+                · Target: {dailyPlan.pack.shortLabel} ({dailyPlan.pack.dailyFocusLabel})
+              </span>
+              {dueReviewCount > 0 && (
+                <Link
+                  href="/challenges?tab=notebook"
+                  className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10.5px] font-extrabold text-amber-800 dark:text-amber-300 no-underline hover:bg-amber-500/20"
+                >
+                  {dueReviewCount} Due Flashcard{dueReviewCount === 1 ? "" : "s"} →
+                </Link>
+              )}
+            </div>
+            <button
               type="button"
-              size="sm"
-              disabled={!prevLessonItem}
-              onClick={() =>
-                prevLessonItem &&
-                handleSelectLesson(prevLessonItem.mIdx, prevLessonItem.lIdx)
-              }
-              className="!h-8 !px-2 text-xs"
-              title={prevLessonItem?.title}
-              aria-label="Prev Lesson"
+              onClick={() => setDailyPlanExpanded((v) => !v)}
+              aria-expanded={dailyPlanExpanded}
+              className="inline-flex items-center gap-1 min-h-[38px] rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[#4F46E5]/40 px-2.5 py-1 text-[11px] font-extrabold text-[var(--ink)] cursor-pointer shrink-0 transition-colors"
             >
-              <ChevronLeft className="h-3.5 w-3.5" />
-              <span className="hidden xl:inline">Prev</span>
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={!nextLessonItem}
-              onClick={() =>
-                nextLessonItem &&
-                handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
-              }
-              className="!h-8 !px-2 text-xs"
-              title={nextLessonItem?.title}
-              aria-label="Next Lesson"
-            >
-              <span className="hidden xl:inline">Next</span>
-              <ChevronRight className="h-3.5 w-3.5" />
-            </Button>
+              <span>{dailyPlanExpanded ? "Hide Plan" : "Open Daily Plan"}</span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${dailyPlanExpanded ? "rotate-180" : ""}`}
+              />
+            </button>
           </div>
+
+          {dailyPlanExpanded && (
+            <div className="mt-2.5 pt-2.5 border-t border-[var(--line-soft)] space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-extrabold text-[var(--ink-2)] uppercase tracking-wider font-mono">
+                  Pick Target Role Pack
+                </span>
+                <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5 w-full sm:w-auto">
+                  {TARGET_ROLE_PACKS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setRolePackId(p.id);
+                        try {
+                          localStorage.setItem(`roleloop_role_pack_${userScope}`, p.id);
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      className={`shrink-0 whitespace-nowrap min-h-[38px] rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+                        rolePackId === p.id
+                          ? "border-[#4F46E5] bg-[#4F46E5] text-white"
+                          : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {p.shortLabel}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                {dailyPlan.tasks.map((task) => {
+                  const checked = Boolean(dailyDoneMap[task.id]);
+                  return (
+                    <div
+                      key={task.id}
+                      className={`rounded-xl border p-2.5 flex flex-col justify-between gap-2 transition-colors ${
+                        checked
+                          ? "border-emerald-500/40 bg-emerald-500/[0.06]"
+                          : "border-[var(--line-soft)] bg-[var(--paper-2)]/70"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = { ...dailyDoneMap, [task.id]: !checked };
+                          setDailyDoneMap(next);
+                          try {
+                            localStorage.setItem(
+                              `roleloop_daily_plan_${userScope}_${todayPlanDateKey}`,
+                              JSON.stringify(next)
+                            );
+                          } catch {
+                            // ignore
+                          }
+                        }}
+                        className="text-left flex items-start gap-2 cursor-pointer"
+                      >
+                        <span
+                          className={`mt-0.5 inline-flex h-4 w-4 items-center justify-center rounded border shrink-0 ${
+                            checked
+                              ? "border-emerald-600 bg-emerald-600 text-white"
+                              : "border-[var(--ink-3)] bg-[var(--surface)]"
+                          }`}
+                        >
+                          {checked && <Check className="h-3 w-3" />}
+                        </span>
+                        <span className="min-w-0">
+                          <span
+                            className={`block text-xs font-extrabold leading-snug ${
+                              checked ? "line-through text-[var(--ink-3)]" : "text-[var(--ink)]"
+                            }`}
+                          >
+                            {task.label}
+                          </span>
+                          <span className="block text-[10.5px] text-[var(--ink-2)] mt-0.5">
+                            {task.minutes}m · {task.detail}
+                          </span>
+                        </span>
+                      </button>
+                      <Link
+                        href={task.href}
+                        className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] hover:underline no-underline self-start pl-6"
+                      >
+                        <span>{task.ctaLabel}</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Tier 3: Elevated High-Contrast Visual Learning Canvas */}
         {!fullHubAllowed && trackId !== "sql" ? (
           <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-6 sm:p-8 shadow-[var(--sh-md)] space-y-4">
             <div className="flex flex-wrap items-center gap-2">
-              <Mark color="yellow">Track 1 (SQL DB) is Free · Tracks 2–12 are Pro</Mark>
-              <Mark color="coral">₹199/mo · Save ₹101</Mark>
+              <Mark color="surface">Track 1 (SQL DB) Starter · Tracks 2–13 are Pro</Mark>
+              <span className="inline-flex items-center rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[10px] font-black text-[var(--ink-2)]">
+                ₹199/mo
+              </span>
             </div>
             <h2 className="headline text-xl sm:text-2xl text-[var(--ink)]">
               Unlock {activeMeta.name} ({activeMeta.lessonCount} Visual Lessons) with RoleLoop Pro
             </h2>
             <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed">
-              Your 5-Day Free Starter includes all <strong>57 lessons of Track 1 (SQL &amp; Databases)</strong> so beginners learn visually from Day 1. Upgrade to RoleLoop Pro for <strong>₹199/mo</strong> to unlock Java, Python, System Design &amp; all 12 Visual Tracks.
+              Upgrade to RoleLoop Pro for <strong>₹199/mo</strong> to unlock Java, Python, System Design, Core CS (OS/DBMS/CN/OOPs) &amp; all 13 Visual Tracks.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <a href="/pricing?upgrade=pro" className="btn btn-primary press">
-                Unlock All 12 Tracks for ₹199/mo →
+                Unlock All 13 Tracks for ₹199/mo →
               </a>
               <Button
                 type="button"
                 variant="default"
                 onClick={() => handleSelectTrack("sql")}
               >
-                Back to Free Track 1 (SQL DB)
+                Back to Track 1 (SQL DB)
               </Button>
             </div>
 
@@ -942,7 +1257,7 @@ export function VisualStudioShell({
                 <p className="font-mono text-[10.5px] font-black uppercase tracking-wider text-[var(--ink-3)]">
                   Course Syllabus Preview ({activeTrack.modules.length} Modules · {activeMeta.lessonCount} Lessons — Locked on Free)
                 </p>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[380px] overflow-y-auto pr-1 pb-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                   {activeTrack.modules.map((mod) => (
                     <a
                       key={mod.moduleNumber}
@@ -969,19 +1284,13 @@ export function VisualStudioShell({
           </div>
         ) : activeTrack && activeModule && activeLesson ? (
           <div data-tour="learn-canvas">
-
-            {/* Active Visual Canvas Engine */}
-            {activeLesson.kind === "sql" && (
-              <SqlCanvasEngine
+            {learnPageMode === "quiz" ? (
+              <TopicMasteryQuiz
                 lesson={activeLesson}
-                stepIdx={clampedStepIdx}
-                onStepChange={handleStepChange}
-                autoplay={autoplay}
-                playCompleted={playCompleted}
-                onToggleAutoplay={handleToggleAutoplay}
-                onReplay={handleReplayStep}
-                replayNonce={replayNonce}
-                onOpenSqlSandbox={(sql) => openSandboxWithPayload("sql", sql)}
+                trackTitle={activeMeta.name}
+                alreadyMastered={completedIds.includes(activeLesson.id)}
+                onPassQuiz={handleMarkLessonMastered}
+                onBackToLesson={() => setLearnPageMode("lesson")}
                 nextLessonTitle={nextLessonItem?.title}
                 onNextLesson={
                   nextLessonItem
@@ -990,88 +1299,139 @@ export function VisualStudioShell({
                     : undefined
                 }
               />
-            )}
+            ) : (
+              <>
+                {/* Active Visual Canvas Engine */}
+                {activeLesson.kind === "sql" && (
+                  <SqlCanvasEngine
+                    lesson={activeLesson}
+                    stepIdx={clampedStepIdx}
+                    onStepChange={handleStepChange}
+                    autoplay={autoplay}
+                    playCompleted={playCompleted}
+                    onToggleAutoplay={handleToggleAutoplay}
+                    onReplay={handleReplayStep}
+                    replayNonce={replayNonce}
+                    onOpenSqlSandbox={(sql) => openSandboxWithPayload("sql", sql)}
+                    nextLessonTitle={nextLessonItem?.title}
+                    onNextLesson={() => setLearnPageMode("quiz")}
+                  />
+                )}
 
-            {activeLesson.kind === "algo" && (
-              <AlgoCanvasEngine
-                lesson={activeLesson}
-                stepIdx={clampedStepIdx}
-                onStepChange={handleStepChange}
-                algoLang={algoLang}
-                onAlgoLangChange={setAlgoLang}
-                lockedLang={trackId === "python" ? "python" : "java"}
-                autoplay={autoplay}
-                playCompleted={playCompleted}
-                onToggleAutoplay={handleToggleAutoplay}
-                onReplay={handleReplayStep}
-                replayNonce={replayNonce}
-                onOpenJavaSandbox={(code) =>
-                  openSandboxWithPayload(
-                    "java",
-                    buildJavaConsoleStarter(code, activeLesson.title)
-                  )
-                }
-                onOpenPythonSandbox={(code) =>
-                  openSandboxWithPayload("python", code)
-                }
-                nextLessonTitle={nextLessonItem?.title}
-                onNextLesson={
-                  nextLessonItem
-                    ? () =>
-                        handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
-                    : undefined
-                }
-              />
-            )}
+                {activeLesson.kind === "algo" && (
+                  <AlgoCanvasEngine
+                    lesson={activeLesson}
+                    stepIdx={clampedStepIdx}
+                    onStepChange={handleStepChange}
+                    algoLang={algoLang}
+                    onAlgoLangChange={setAlgoLang}
+                    lockedLang={trackId === "python" ? "python" : "java"}
+                    autoplay={autoplay}
+                    playCompleted={playCompleted}
+                    onToggleAutoplay={handleToggleAutoplay}
+                    onReplay={handleReplayStep}
+                    replayNonce={replayNonce}
+                    onOpenJavaSandbox={(code) =>
+                      openSandboxWithPayload(
+                        "java",
+                        buildJavaConsoleStarter(code, activeLesson.title)
+                      )
+                    }
+                    onOpenPythonSandbox={(code) =>
+                      openSandboxWithPayload("python", code)
+                    }
+                    nextLessonTitle={nextLessonItem?.title}
+                    onNextLesson={() => setLearnPageMode("quiz")}
+                  />
+                )}
 
-            {activeLesson.kind === "sysdesign" && (
-              <SystemDesignCanvasEngine
-                lesson={activeLesson}
-                stepIdx={clampedStepIdx}
-                onStepChange={handleStepChange}
-                autoplay={autoplay}
-                playCompleted={playCompleted}
-                onToggleAutoplay={handleToggleAutoplay}
-                paused={paused}
-                onTogglePaused={() => setPaused((p) => !p)}
-                onReplay={() => {
-                  setPaused(false);
-                  setReplayNonce((n) => n + 1);
-                }}
-                replayNonce={replayNonce}
-                nextLessonTitle={nextLessonItem?.title}
-                onNextLesson={
-                  nextLessonItem
-                    ? () =>
-                        handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
-                    : undefined
-                }
-              />
-            )}
+                {activeLesson.kind === "sysdesign" && (
+                  <SystemDesignCanvasEngine
+                    lesson={activeLesson}
+                    stepIdx={clampedStepIdx}
+                    onStepChange={handleStepChange}
+                    autoplay={autoplay}
+                    playCompleted={playCompleted}
+                    onToggleAutoplay={handleToggleAutoplay}
+                    paused={paused}
+                    onTogglePaused={() => setPaused((p) => !p)}
+                    onReplay={() => {
+                      setPaused(false);
+                      setReplayNonce((n) => n + 1);
+                    }}
+                    replayNonce={replayNonce}
+                    nextLessonTitle={nextLessonItem?.title}
+                    onNextLesson={() => setLearnPageMode("quiz")}
+                  />
+                )}
 
-            {activeLesson.kind === "applied" && (
-              <AppliedTechCanvasEngine
-                lesson={activeLesson}
-                stepIdx={clampedStepIdx}
-                onStepChange={handleStepChange}
-                autoplay={autoplay}
-                playCompleted={playCompleted}
-                onToggleAutoplay={handleToggleAutoplay}
-                paused={paused}
-                onTogglePaused={() => setPaused((p) => !p)}
-                onReplay={handleReplayStep}
-                replayNonce={replayNonce}
-                onOpenRunnableSandbox={(code, lang) =>
-                  openSandboxWithPayload(lang, code)
-                }
-                nextLessonTitle={nextLessonItem?.title}
-                onNextLesson={
-                  nextLessonItem
-                    ? () =>
-                        handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
-                    : undefined
-                }
-              />
+                {activeLesson.kind === "applied" && (
+                  <AppliedTechCanvasEngine
+                    lesson={activeLesson}
+                    stepIdx={clampedStepIdx}
+                    onStepChange={handleStepChange}
+                    autoplay={autoplay}
+                    playCompleted={playCompleted}
+                    onToggleAutoplay={handleToggleAutoplay}
+                    paused={paused}
+                    onTogglePaused={() => setPaused((p) => !p)}
+                    onReplay={handleReplayStep}
+                    replayNonce={replayNonce}
+                    onOpenRunnableSandbox={(code, lang) =>
+                      openSandboxWithPayload(lang, code)
+                    }
+                    nextLessonTitle={nextLessonItem?.title}
+                    onNextLesson={() => setLearnPageMode("quiz")}
+                    speedMultiplier={playbackSpeed}
+                    onSpeedChange={setPlaybackSpeed}
+                  />
+                )}
+
+                {/* Page-Wise Next Step: Lesson -> Topic Quiz -> Next Topic */}
+                <div className="mt-4 rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[var(--sh-sm)]">
+                  <div className="min-w-0">
+                    <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)]">
+                      {completedIds.includes(activeLesson.id)
+                        ? "Topic mastered! Review the quiz or move to the next topic."
+                        : "Finished reading this topic? Take the quick 3-question quiz to earn points."}
+                    </p>
+                    <p className="text-[11px] text-[var(--ink-3)]">
+                      Page-wise mastery: Lesson → 3-Question Topic Quiz → Next Topic
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="primary"
+                      onClick={() => setLearnPageMode("quiz")}
+                      className="flex-1 sm:flex-none min-h-[40px] sm:min-h-0 sm:!h-9 !px-4 text-xs font-extrabold"
+                    >
+                      <ClipboardCheck className="h-3.5 w-3.5" />
+                      {completedIds.includes(activeLesson.id) ? "Retake Topic Quiz" : "Take Topic Quiz →"}
+                    </Button>
+                    {completedIds.includes(activeLesson.id) && nextLessonItem && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() =>
+                          handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
+                        }
+                        className="flex-1 sm:flex-none min-h-[40px] sm:min-h-0 sm:!h-9 !px-3.5 text-xs font-extrabold"
+                      >
+                        Next Topic
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                {trackId === "core_cs" && fullHubAllowed && (
+                  <div className="mt-4">
+                    <CoreCsRapidFireQuiz compact />
+                  </div>
+                )}
+              </>
             )}
           </div>
         ) : loadError ? (
@@ -1099,6 +1459,24 @@ export function VisualStudioShell({
         )}
       </div>
 
+      {/* Daily 5-Minute Warmup Modal */}
+      <DailyWarmupModal
+        open={warmupOpen}
+        onClose={() => setWarmupOpen(false)}
+        contextLabel="Visual Learning Hub"
+      />
+
+      {/* Verified Track Micro-Certificate Modal */}
+      <TrackCertificateModal
+        open={certOpen}
+        onClose={() => setCertOpen(false)}
+        studentName={studentName}
+        trackName={activeMeta.name}
+        trackSubtitle={activeMeta.tagline}
+        completedLessons={trackCompletedLessons}
+        totalLessons={trackTotalLessons}
+      />
+
       {/* Course Modules Accordion Drawer */}
       <CourseDrawer
         open={courseDrawerOpen}
@@ -1118,7 +1496,7 @@ export function VisualStudioShell({
         open={learnTourOpen}
         steps={LEARN_WALKTHROUGH_STEPS}
         dialogLabel="Visual Learning Hub Walkthrough"
-        onClose={() => setLearnTourOpen(false)}
+        onClose={() => closeLearnTour()}
       />
 
       {/* Live Browser Execution Drawer */}
@@ -1138,6 +1516,8 @@ export function VisualStudioShell({
       {/* Search All Visual Lessons Modal (Ctrl+K) */}
       {searchOpen && (
         <div
+          ref={searchDialogRef}
+          tabIndex={-1}
           className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-6 pt-12 sm:pt-20"
           role="dialog"
           aria-modal="true"
@@ -1154,10 +1534,12 @@ export function VisualStudioShell({
               <input
                 ref={searchInputRef}
                 type="search"
+                enterKeyHint="search"
+                autoComplete="off"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={`Search all ${TOTAL_VISUAL_LESSONS} visual lessons (JOIN, Binary Search, B-Tree, RAG, Redis...)`}
-                className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-bold text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none"
+                className="flex-1 min-w-0 bg-transparent text-base sm:text-sm font-bold text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none"
                 aria-label="Search lessons"
               />
               {loadingAllTracks && (
@@ -1168,7 +1550,7 @@ export function VisualStudioShell({
                 size="sm"
                 onClick={() => setSearchOpen(false)}
                 aria-label="Close search"
-                className="!h-7 !w-7 !p-0 shrink-0"
+                className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 sm:!w-8 !p-0 shrink-0"
               >
                 <X className="h-3.5 w-3.5" />
               </Button>
@@ -1176,11 +1558,14 @@ export function VisualStudioShell({
 
             <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-1.5">
               {searchResults.length === 0 ? (
-                <p className="p-4 text-center text-xs font-bold text-[var(--ink-2)]">
-                  {loadingAllTracks
-                    ? "Indexing visual lessons..."
-                    : `No visual lessons matched "${searchQuery}".`}
-                </p>
+                <div className="p-5 flex flex-col items-center gap-2.5 text-center">
+                  {!loadingAllTracks && <RoleLoopSticker name="no-results" size={56} />}
+                  <p className="text-xs font-bold text-[var(--ink-2)]">
+                    {loadingAllTracks
+                      ? "Indexing visual lessons..."
+                      : `No visual lessons matched "${searchQuery}".`}
+                  </p>
+                </div>
               ) : (
                 searchResults.map((hit) => {
                   const done = completedIds.includes(hit.lessonId);

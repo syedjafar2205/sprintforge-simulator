@@ -48,6 +48,7 @@ import {
 import {
   computeVerifiedAtsScore,
 } from "../domain/portfolio-export";
+import { computeStudentStreakAndXp } from "../domain/gamification";
 import {
   clearFailedLogins,
   decryptAtRest,
@@ -94,6 +95,7 @@ import {
   buildSprintDailyTasks,
   canSwitchRoleInWorkspace,
   chooseRoleWithHybridAccess,
+  getTasksForRoleInActiveSprint,
   createInitialStudentProgress,
   getCrossFunctionalStatus,
   getEffectivePaceMode,
@@ -129,6 +131,7 @@ import type {
   InterviewScoreRecord,
   MentorFeedback,
   PaceMode,
+  PreferredProjectLanguage,
   ProcessAuditEntry,
   ProcessStageState,
   ProjectRepoFile,
@@ -155,6 +158,13 @@ import {
   reportBugOnStory,
   triggerFallbackUnblock,
 } from "../domain/workflow";
+
+let entityIdCounter = 0;
+
+function makeUniqueEntityId(prefix: string): string {
+  entityIdCounter += 1;
+  return `${prefix}-${Date.now()}-${entityIdCounter.toString(36)}-${crypto.randomBytes(4).toString("hex")}`;
+}
 
 interface StoreState {
   dbEpoch?: string;
@@ -929,7 +939,7 @@ export async function resetUsersProgressToDay1(targetEmail?: string): Promise<{
     pushNotification(
       user.id,
       "Account Progress Reset to Day 1",
-      "Your RoleLoop account, login & plan remain intact. Select your live project and role in the Lobby to start Day 1."
+      "Your RoleLoop account, login & plan remain intact. Select your live project and role in My Role Workspace to start Day 1."
     );
   }
 
@@ -957,7 +967,7 @@ export function pushNotification(
 ): AppNotification {
   const state = getState();
   const notif: AppNotification = {
-    id: `notif-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("notif"),
     userId,
     title,
     message,
@@ -1229,7 +1239,9 @@ export function getStudentDailyWorkspace(userId: string) {
     planStatus: getUserPlanStatus(user),
     progress: {
       ...progress,
-      tasks: progress.tasks.map(hydrateDailyTaskForDisplay),
+      tasks: progress.tasks.map((t) =>
+        hydrateDailyTaskForDisplay(t, progress.preferredLanguage)
+      ),
     },
     projectTrack,
     roleDef,
@@ -1279,7 +1291,7 @@ export function submitStudentDailyTask(
     }
     if (plan.trialExpired) {
       throw new Error(
-        "Your 5-day Free Starter trial has ended. Upgrade to RoleLoop Pro (₹199/mo) at /pricing to unlock all 100 projects, 414 Visual Lessons & 40 Exams."
+        "Your 5-day Free Starter trial has ended. Upgrade to RoleLoop Pro (₹199/mo) at /pricing to unlock all 125 projects, 454 Visual Lessons, 360 Coding Arena Qs & 40 Exams."
       );
     }
   }
@@ -1400,7 +1412,13 @@ export function setStudentPaceModeInStore(userId: string, paceMode: PaceMode) {
   const anyDone = progress.tasks.some((t) => !t.isWeekend && t.status === "completed");
   const nextTasks = anyDone
     ? progress.tasks
-    : buildSprintDailyTasks(progress.projectNumber, progress.sprintNumber, progress.roleId, resolvedPace);
+    : buildSprintDailyTasks(
+        progress.projectNumber,
+        progress.sprintNumber,
+        progress.roleId,
+        resolvedPace,
+        progress.preferredLanguage
+      );
   state.studentProgress[userId] = {
     ...progress,
     paceMode: resolvedPace,
@@ -1430,35 +1448,121 @@ export function advanceStudentDemoDay(userId: string) {
   return getStudentDailyWorkspace(userId);
 }
 
-export function switchSandboxRole(userId: string, roleId: RoleId) {
+export function setStudentPreferredLanguage(
+  userId: string,
+  preferredLanguage: PreferredProjectLanguage
+) {
   const state = getState();
   const user = state.users.find((u) => u.id === userId);
   if (!user) throw new Error(`User ${userId} not found`);
   const progress = getOrCreateStudentProgress(userId);
-  if (!canSwitchRoleInWorkspace(progress, user)) {
-    throw new Error(
-      "Complete Sprint 1 or upgrade to RoleLoop Pro (₹199/mo) to unlock flexible 14-role switching."
-    );
+
+  const hydratedCurrentTasks = progress.tasks.map((t) =>
+    hydrateDailyTaskForDisplay(t, preferredLanguage)
+  );
+  const nextTasksByRole: Partial<Record<RoleId, typeof progress.tasks>> = {};
+  for (const [rKey, rTasks] of Object.entries(progress.tasksByRole ?? {})) {
+    if (Array.isArray(rTasks)) {
+      nextTasksByRole[rKey as RoleId] = rTasks.map((t) =>
+        hydrateDailyTaskForDisplay(t, preferredLanguage)
+      );
+    }
   }
+  nextTasksByRole[progress.roleId] = hydratedCurrentTasks;
 
-  state.studentProgress[userId] = chooseRoleWithHybridAccess(progress, user, roleId);
+  state.studentProgress[userId] = {
+    ...progress,
+    preferredLanguage,
+    tasks: hydratedCurrentTasks,
+    tasksByRole: nextTasksByRole,
+  };
+  user.preferredLanguage = preferredLanguage;
 
+  persistSingleUser(user);
   persistSingleStudentProgress(userId);
   persistStateIfLocal(state);
   return getStudentDailyWorkspace(userId);
 }
 
-export function selectStudentProject(userId: string, projectNumber: number) {
+export function switchSandboxRole(
+  userId: string,
+  roleId: RoleId,
+  preferredLanguage?: PreferredProjectLanguage
+) {
+  const state = getState();
+  const user = state.users.find((u) => u.id === userId);
+  if (!user) throw new Error(`User ${userId} not found`);
+  const progress = getOrCreateStudentProgress(userId);
+  const effectiveLang = preferredLanguage ?? progress.preferredLanguage;
+  const progressWithLang: StudentProgress = effectiveLang
+    ? { ...progress, preferredLanguage: effectiveLang }
+    : progress;
+
+  // Unrestricted 14-role switching: preserve role progress & sync unlocked days on the same project
+  const currentRoleTasks = progressWithLang.tasks;
+  const nextTasksByRole: Partial<Record<RoleId, typeof progress.tasks>> = {
+    ...(progressWithLang.tasksByRole ?? {}),
+    [progressWithLang.roleId]: currentRoleTasks,
+  };
+  const targetTasks = getTasksForRoleInActiveSprint(
+    { ...progressWithLang, tasksByRole: nextTasksByRole },
+    roleId
+  );
+  nextTasksByRole[roleId] = targetTasks;
+  const covered = Array.from(
+    new Set<RoleId>([...(progressWithLang.rolesExperienced ?? [progressWithLang.roleId]), roleId])
+  );
+
+  let maxCompletedWorkingDay = 1;
+  for (const roleTaskList of Object.values(nextTasksByRole)) {
+    if (!Array.isArray(roleTaskList)) continue;
+    for (const t of roleTaskList) {
+      if (t.status === "completed") {
+        const dNum = t.workingDayNumber ?? t.calendarDay ?? 1;
+        if (dNum > maxCompletedWorkingDay) maxCompletedWorkingDay = dNum;
+      }
+    }
+  }
+  const syncedDemoDayOffset = Math.max(
+    progressWithLang.demoDayOffset ?? 0,
+    Math.max(0, maxCompletedWorkingDay - 1)
+  );
+
+  state.studentProgress[userId] = {
+    ...progressWithLang,
+    roleId,
+    demoDayOffset: syncedDemoDayOffset,
+    rolesExperienced: covered,
+    tasks: targetTasks,
+    tasksByRole: nextTasksByRole,
+  };
+  user.roleSelected = true;
+  if (effectiveLang) {
+    user.preferredLanguage = effectiveLang;
+  }
+
+  persistSingleUser(user);
+  persistSingleStudentProgress(userId);
+  persistStateIfLocal(state);
+  return getStudentDailyWorkspace(userId);
+}
+
+export function selectStudentProject(
+  userId: string,
+  projectNumber: number,
+  preferredLanguage?: PreferredProjectLanguage
+) {
   const state = getState();
   const user = state.users.find((u) => u.id === userId);
   if (!user) throw new Error(`User ${userId} not found`);
   const safeProject = Math.max(1, Math.min(MAX_PROJECTS, Math.floor(Number(projectNumber) || 1)));
   if (safeProject > 1 && !getUserPlanStatus(user).canAccessAllProjects) {
     throw new Error(
-      "RoleLoop Pro (₹199/mo) is required to open Projects 2–100 and AI Live Labs (101–110) from the roadmap."
+      "RoleLoop Pro (₹199/mo) is required to open Projects 2–100 and AI Live Labs (101–125) from the roadmap."
     );
   }
   const progress = getOrCreateStudentProgress(userId);
+  const effectiveLang = preferredLanguage ?? progress.preferredLanguage;
   const covered = Array.from(
     new Set<RoleId>([...(progress.rolesExperienced ?? []), progress.roleId])
   );
@@ -1466,13 +1570,16 @@ export function selectStudentProject(userId: string, projectNumber: number) {
     safeProject,
     1,
     progress.roleId,
-    safeProject <= FOUNDATION_EXPRESS_PROJECTS ? "express_5d" : progress.paceMode
+    safeProject <= FOUNDATION_EXPRESS_PROJECTS ? "express_5d" : progress.paceMode,
+    effectiveLang
   );
   state.studentProgress[userId] = {
     ...progress,
     projectNumber: safeProject,
     sprintNumber: 1,
+    sprintStartDate: new Date().toISOString().slice(0, 10),
     demoDayOffset: 0,
+    preferredLanguage: effectiveLang,
     paceMode:
       safeProject <= FOUNDATION_EXPRESS_PROJECTS ? "express_5d" : progress.paceMode,
     rolesExperienced: covered,
@@ -1480,6 +1587,9 @@ export function selectStudentProject(userId: string, projectNumber: number) {
     tasksByRole: { [progress.roleId]: nextProjTasks },
   };
   user.projectSelected = true;
+  if (effectiveLang) {
+    user.preferredLanguage = effectiveLang;
+  }
   persistSingleUser(user);
   persistSingleStudentProgress(userId);
   persistStateIfLocal(state);
@@ -1793,7 +1903,7 @@ export function registerStudent(input: RegisterStudentInput): {
       ? new Date(Date.now() + FREE_STARTER_TRIAL_DAYS * 86_400_000).toISOString()
       : undefined;
   const user: User = {
-    id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("u"),
     name: cleanName,
     email: cleanEmail,
     userType: "student",
@@ -2304,7 +2414,7 @@ export function loginOrRegisterUser(input: {
   if (existing) return existing;
 
   const user: User = {
-    id: `u-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("u"),
     name: input.name,
     email: input.email,
     userType: input.userType,
@@ -2878,8 +2988,8 @@ export function createGroup(input: {
   projectNumber?: number;
 }): { group: Group; activeSprint: Sprint } {
   const state = getState();
-  const id = `group-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-  const inviteCode = `SQD-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+  const id = makeUniqueEntityId("group");
+  const inviteCode = `SQD-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
 
   const squadIndex = state.groups.length;
   const track = PROJECT_TRACKS[squadIndex % PROJECT_TRACKS.length];
@@ -3033,7 +3143,8 @@ export function selectStudentRoleAndJoinRoom(
       progress.projectNumber,
       progress.sprintNumber,
       roleId,
-      resolvedPace
+      resolvedPace,
+      progress.preferredLanguage
     );
     state.studentProgress[userId] = {
       ...progress,
@@ -3312,7 +3423,7 @@ export function addStandup(input: Omit<Standup, "id" | "createdAt">): Standup {
   const state = getState();
   const standup: Standup = {
     ...input,
-    id: `std-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: makeUniqueEntityId("std"),
     createdAt: new Date().toISOString(),
   };
   state.standups.push(standup);
@@ -3362,7 +3473,7 @@ export function addMentorFeedback(input: {
   const state = getState();
   const mentor = state.users.find((u) => u.id === input.mentorId);
   const feedback: MentorFeedback = {
-    id: `fb-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("fb"),
     subtaskId: input.subtaskId,
     mentorId: input.mentorId,
     mentorName: mentor?.name ?? "Squad Mentor",
@@ -3912,6 +4023,44 @@ export function flagPasswordResetRequest(
   }
 }
 
+function computeStudentActivityStats(
+  prog: StudentProgress | undefined,
+  ws: StudentToolWorkspace | undefined
+) {
+  const shippedDaysCount = prog
+    ? prog.tasks.filter((t) => t.status === "completed").length
+    : 0;
+  const codingSolvedCount = ws
+    ? Object.values(ws.interviewBankAttempts ?? {}).filter(
+        (a) => a?.solvedIndependently || (a?.solutionViewed && (a?.attemptsRun ?? 0) > 0)
+      ).length
+    : 0;
+  const examsPassedCount = ws
+    ? Object.values(ws.oaResults ?? {}).filter((o) => o?.passed).length
+    : 0;
+  const mocksQualifiedCount = ws
+    ? Object.values(ws.qualifierAttempts ?? {}).filter((q) => q?.qualified).length
+    : 0;
+  const visualLessonsDone = ws && Array.isArray(ws.masteredTopicIds)
+    ? ws.masteredTopicIds.length
+    : 0;
+  const rolesCoveredCount =
+    prog && Array.isArray(prog.rolesExperienced) && prog.rolesExperienced.length > 0
+      ? prog.rolesExperienced.length
+      : 1;
+
+  const stats = computeStudentStreakAndXp({
+    shippedDaysCount,
+    codingSolvedCount,
+    examsPassedCount,
+    mocksQualifiedCount,
+    visualLessonsDone,
+    rolesCoveredCount,
+  });
+
+  return { shippedDaysCount, stats };
+}
+
 export function getSuperAdminOverview() {
   const state = getState();
   const institutions = state.institutions.map((inst) => {
@@ -3946,11 +4095,72 @@ export function getSuperAdminOverview() {
     createdAt: app.createdAt,
   }));
 
+  const customers = state.users
+    .filter((u) => u.userType === "student")
+    .map((u) => {
+      const plan = getUserPlanStatus(u);
+      const planCategory: "pro_active" | "free_trial" | "registered_pending" | "expired" =
+        plan.hasProAccess
+          ? "pro_active"
+          : plan.planSelectionPending
+            ? "registered_pending"
+            : plan.proExpired || plan.trialExpired
+              ? "expired"
+              : "free_trial";
+      const progress = state.studentProgress[u.id];
+      const paymentSource: "Razorpay" | "Admin Grant" | "Campus" | "Free" =
+        u.razorpayPaymentId && !u.razorpayPaymentId.startsWith("pay_admin")
+          ? "Razorpay"
+          : u.razorpayPaymentId?.startsWith("pay_admin")
+            ? "Admin Grant"
+            : u.institutionId &&
+                u.institutionId !== "inst-open-cohort" &&
+                u.institutionId !== "inst-ind"
+              ? "Campus"
+              : "Free";
+      return {
+        id: u.id,
+        name: u.name,
+        email: u.email,
+        githubUsername: u.githubUsername,
+        planCategory,
+        badgeLabel: plan.badgeLabel,
+        hasProAccess: plan.hasProAccess,
+        planTier: u.planTier ?? "free_trial",
+        daysLeft: plan.proDaysLeft ?? (plan.hasProAccess ? undefined : plan.trialDaysLeft),
+        proActivatedAt: u.proActivatedAt,
+        proExpiresAt: plan.proExpiresAt ?? u.proExpiresAt,
+        trialStartedAt: u.trialStartedAt,
+        trialEndsAt: plan.trialEndsAt ?? u.trialEndsAt,
+        emailVerified: Boolean(u.emailVerified),
+        paymentSource,
+        razorpayOrderId: u.razorpayOrderId,
+        xp: computeStudentActivityStats(progress, state.toolWorkspaces?.[u.id]).stats.xp,
+        completedDays: progress ? progress.tasks.filter((t) => t.status === "completed").length : 0,
+        isDemoAccount: isReservedDemoEmail(u.email),
+      };
+    })
+    .sort((a, b) => {
+      const dateA = Date.parse(a.proActivatedAt || a.trialStartedAt || "") || 0;
+      const dateB = Date.parse(b.proActivatedAt || b.trialStartedAt || "") || 0;
+      return dateB - dateA;
+    });
+
+  const customerCounts = {
+    total: customers.length,
+    proActive: customers.filter((c) => c.planCategory === "pro_active").length,
+    freeTrial: customers.filter((c) => c.planCategory === "free_trial").length,
+    registeredPending: customers.filter((c) => c.planCategory === "registered_pending").length,
+    expired: customers.filter((c) => c.planCategory === "expired").length,
+  };
+
   return {
     totalInstitutions: institutions.length,
-    totalStudents: state.users.filter((u) => u.userType === "student").length,
+    totalStudents: customers.length,
     totalSquads: state.groups.length,
     pendingApplicationsCount: applications.filter((a) => a.status === "pending").length,
+    customerCounts,
+    customers,
     applications,
     institutions,
   };
@@ -4094,6 +4304,7 @@ export function activateStudentProSubscription(input: {
   email?: string;
   razorpayOrderId: string;
   razorpayPaymentId: string;
+  durationDays?: number;
 }): User {
   const state = getState();
   const cleanEmail = (input.email ?? "").trim().toLowerCase();
@@ -4140,8 +4351,10 @@ export function activateStudentProSubscription(input: {
   const nowIso = new Date(nowMs).toISOString();
   const prevEndMs = user.proExpiresAt ? Date.parse(user.proExpiresAt) : NaN;
   const baseMs = Number.isFinite(prevEndMs) && prevEndMs > nowMs ? prevEndMs : nowMs;
+  const safeDurationDays =
+    input.durationDays === 365 ? 365 : input.durationDays === 90 ? 90 : PRO_MONTHLY_DURATION_DAYS;
   const nextExpiresIso = new Date(
-    baseMs + PRO_MONTHLY_DURATION_DAYS * 86_400_000
+    baseMs + safeDurationDays * 86_400_000
   ).toISOString();
 
   user.planTier = "pro";
@@ -4156,8 +4369,12 @@ export function activateStudentProSubscription(input: {
   }
   pushNotification(
     user.id,
-    "RoleLoop Pro Activated (₹199/mo) ✓",
-    "All 100 Projects, 14 Roles, 414 Visual Lessons, 120 Interview Qs, Company Tools Lab & 40 Coding Exams are now unlocked!"
+    safeDurationDays >= 365
+      ? "RoleLoop 1-Year Pro Pass Activated ✓"
+      : safeDurationDays >= 90
+        ? "RoleLoop 3-Month Placement Sprint Activated ✓"
+        : "RoleLoop Pro Activated (₹199/mo) ✓",
+    "All 125 Projects & AI Live Labs, 14 Roles, 470 Visual Lessons, 360 Coding Arena Qs, Company Tools Lab & 40 Coding Exams are now unlocked!"
   );
   persistStateIfLocal(state);
   return user;
@@ -4187,7 +4404,7 @@ export function createCommercialInstitution(input: {
   }
 
   const inst: Institution = {
-    id: `inst-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("inst"),
     name: input.name.trim(),
     code: cleanCode,
     adminEmail: input.adminEmail.trim().toLowerCase(),
@@ -4232,7 +4449,7 @@ export function submitInstituteApplication(input: {
   }
 
   const app: InstituteApplication = {
-    id: `app-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("app"),
     institutionName: sanitizeText(input.institutionName, 120),
     adminEmail: cleanEmail,
     contactName: sanitizeText(input.contactName, 80) || "Placement Cell",
@@ -4273,7 +4490,7 @@ export function approveInstituteApplication(input: {
   }
 
   const inst: Institution = {
-    id: `inst-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("inst"),
     name: app.institutionName,
     code: cleanCode,
     adminEmail: app.adminEmail,
@@ -4440,7 +4657,7 @@ export function postSquadMessage(input: {
   const state = getState();
   if (!state.squadMessages) state.squadMessages = [];
   const msg: SquadMessage = {
-    id: `msg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    id: makeUniqueEntityId("msg"),
     channelKey: input.channelKey,
     userId: input.userId,
     senderName: input.senderName,
@@ -4563,7 +4780,7 @@ export function saveMockInterviewScore(input: {
   const state = getState();
   if (!state.interviewScores) state.interviewScores = [];
   const rec: InterviewScoreRecord = {
-    id: `int-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("int"),
     userId: input.userId,
     projectNumber: input.projectNumber,
     sprintNumber: input.sprintNumber,
@@ -4614,7 +4831,7 @@ export function createInterviewRequest(input: {
 
   if (!state.interviewRequests) state.interviewRequests = [];
   const reqRecord: InterviewRequest = {
-    id: `ireq-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId("ireq"),
     institutionCode: inst.code,
     studentUsername: student.githubUsername,
     studentUserId: student.id,
@@ -4763,7 +4980,7 @@ export function upsertOAuthStudent(input: {
   const idPrefix = input.provider === "google" ? "u-go" : "u-gh";
 
   const user: User = {
-    id: `${idPrefix}-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+    id: makeUniqueEntityId(idPrefix),
     name:
       sanitizeText(input.name || input.githubUsername || emailLocal, 80) ||
       "Student",
@@ -4836,6 +5053,7 @@ export function completeStudentOnboarding(
     githubUsername?: string;
     careerTrack?: CareerTrackId;
     skillLevel?: "zero" | "basics";
+    placementTimeline?: "30d" | "90d" | "6m";
     password?: string;
   }
 ): { user: User; redirectTo: string } {
@@ -4897,6 +5115,15 @@ export function completeStudentOnboarding(
     user.skillLevel = input.skillLevel;
   } else if (!user.skillLevel) {
     user.skillLevel = "zero";
+  }
+  if (
+    input.placementTimeline === "30d" ||
+    input.placementTimeline === "90d" ||
+    input.placementTimeline === "6m"
+  ) {
+    user.placementTimeline = input.placementTimeline;
+  } else if (!user.placementTimeline) {
+    user.placementTimeline = "90d";
   }
 
   if (input.password && input.password.trim() && !user.passwordHash) {
@@ -4964,7 +5191,7 @@ export function completeStudentOnboarding(
     persistSingleUser(user);
     persistSingleStudentProgress(user.id);
     persistStateIfLocal(state);
-    return { user, redirectTo: "/" };
+    return { user, redirectTo: "/workspace" };
   }
 
   const openInst = ensureOpenCohortInstitution(state);
@@ -5126,7 +5353,7 @@ export async function grantProAccessByEmail(input: {
   user.proExpiresAt = proExpiresAt;
 
   const notif: AppNotification = {
-    id: `notif-admin-pro-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
+    id: makeUniqueEntityId("notif-admin-pro"),
     userId: user.id,
     title: "RoleLoop Pro Activated",
     message: `Full Pro access has been enabled for your account (${days} days). Sign out and sign back in once if any page still shows Free Starter.`,
@@ -5192,5 +5419,102 @@ export function removeInstitutionByAdmin(institutionId: string): {
     removedName: inst.name,
     removedCode: inst.code,
     reassignedStudents,
+  };
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  displayName: string;
+  handle: string;
+  college: string;
+  xp: number;
+  streakDays: number;
+  rankLabel: string;
+  isCurrentUser: boolean;
+}
+
+export interface StudentLeaderboardSnapshot {
+  viewerCollege: string;
+  myOverallRank: number | null;
+  totalStudents: number;
+  myCollegeRank: number | null;
+  collegeStudentCount: number;
+  allCampusTop10: LeaderboardEntry[];
+  myCollegeTop10: LeaderboardEntry[];
+}
+
+function formatSafeDisplayName(name: string, githubUsername: string): string {
+  const cleaned = name.replace(/\s*\(Interactive Demo\)/gi, "").trim();
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0]} ${parts[parts.length - 1]![0]?.toUpperCase() ?? ""}.`;
+  }
+  return cleaned || githubUsername || "Learner";
+}
+
+/**
+ * Computes ₹0 privacy-safe campus & global XP leaderboard from existing student progress & tool state.
+ * Never exposes emails, phone numbers, or internal IDs.
+ */
+export function getStudentLeaderboardSnapshot(
+  viewerUserId: string
+): StudentLeaderboardSnapshot {
+  const state = getState();
+  const students = state.users.filter((u) => u.userType === "student");
+
+  const scored = students.map((u) => {
+    const prog = state.studentProgress[u.id];
+    const ws = state.toolWorkspaces?.[u.id];
+    const { stats } = computeStudentActivityStats(prog, ws);
+
+    return {
+      userId: u.id,
+      displayName: formatSafeDisplayName(u.name, u.githubUsername),
+      handle: u.githubUsername,
+      college: (u.college || "Open Cohort").trim(),
+      xp: stats.xp,
+      streakDays: stats.streakDays,
+      rankLabel: stats.rankLabel,
+    };
+  });
+
+  scored.sort((a, b) => {
+    if (b.xp !== a.xp) return b.xp - a.xp;
+    if (b.streakDays !== a.streakDays) return b.streakDays - a.streakDays;
+    return a.handle.localeCompare(b.handle);
+  });
+
+  const viewer = students.find((u) => u.id === viewerUserId);
+  const viewerCollege = (viewer?.college || "Open Cohort").trim();
+  const normalizedViewerCollege = viewerCollege.toLowerCase();
+
+  const myOverallIdx = scored.findIndex((s) => s.userId === viewerUserId);
+  const collegeEntries = scored.filter(
+    (s) => s.college.toLowerCase() === normalizedViewerCollege
+  );
+  const myCollegeIdx = collegeEntries.findIndex((s) => s.userId === viewerUserId);
+
+  const toPublicEntry = (
+    item: (typeof scored)[number],
+    idx: number
+  ): LeaderboardEntry => ({
+    rank: idx + 1,
+    displayName: item.displayName,
+    handle: item.handle,
+    college: item.college,
+    xp: item.xp,
+    streakDays: item.streakDays,
+    rankLabel: item.rankLabel,
+    isCurrentUser: item.userId === viewerUserId,
+  });
+
+  return {
+    viewerCollege,
+    myOverallRank: myOverallIdx >= 0 ? myOverallIdx + 1 : null,
+    totalStudents: scored.length,
+    myCollegeRank: myCollegeIdx >= 0 ? myCollegeIdx + 1 : null,
+    collegeStudentCount: collegeEntries.length,
+    allCampusTop10: scored.slice(0, 10).map(toPublicEntry),
+    myCollegeTop10: collegeEntries.slice(0, 10).map(toPublicEntry),
   };
 }

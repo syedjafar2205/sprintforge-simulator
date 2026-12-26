@@ -1,0 +1,4 @@
+# Minimal DeepSeek Harness overlay for RoleLoop student sessions.
+# Loaded via --patch when DSH_PATCH_FILE points here.
+# Keep desktop-only / experimental entries disabled in student sandboxes.
+[]

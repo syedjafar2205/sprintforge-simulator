@@ -3,7 +3,10 @@ import React, { Suspense } from "react";
 import { ScreenLoaderProvider } from "../components/roleloop/ScreenLoader";
 import { PwaInstallPrompt } from "../components/roleloop/PwaInstallPrompt";
 import GlobalLoading from "./loading";
+import { buildRoleLoopOrganizationGraph } from "../lib/brand";
 import "./globals.css";
+
+const organizationJsonLd = buildRoleLoopOrganizationGraph();
 
 export const metadata: Metadata = {
   metadataBase: new URL(
@@ -15,6 +18,8 @@ export const metadata: Metadata = {
     "Start from zero and learn software development by working through realistic projects and team workflows in a simulated workplace.",
   keywords: [
     "RoleLoop",
+    "RoleLoop.in",
+    "RoleLoop coding simulator",
     "learn software development",
     "simulated tech workplace",
     "learn java visually",
@@ -23,6 +28,9 @@ export const metadata: Metadata = {
     "system design for beginners",
     "coding playground online",
   ],
+  authors: [{ name: "RoleLoop", url: "https://www.roleloop.in" }],
+  creator: "RoleLoop",
+  publisher: "RoleLoop",
   icons: {
     icon: [
       { url: "/favicon-96x96.png", type: "image/png", sizes: "96x96" },
@@ -66,8 +74,8 @@ export const viewport: Viewport = {
   viewportFit: "cover",
   interactiveWidget: "resizes-content",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f8f5ee" },
-    { media: "(prefers-color-scheme: dark)", color: "#232321" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#1a1c33" },
   ],
 };
 
@@ -75,8 +83,14 @@ const themeInitScript = `
 (function() {
   try {
     var saved = localStorage.getItem('roleloop-theme');
+    var color = '#ffffff';
     if (saved === 'dark') {
       document.documentElement.setAttribute('data-theme', 'dark');
+      color = '#1a1c33';
+    }
+    var metas = document.querySelectorAll('meta[name="theme-color"]');
+    for (var i = 0; i < metas.length; i++) {
+      metas[i].setAttribute('content', color);
     }
   } catch (e) {}
 })();
@@ -91,6 +105,10 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
+        />
       </head>
       <body className="min-h-dvh antialiased">
         <Suspense fallback={<GlobalLoading />}>

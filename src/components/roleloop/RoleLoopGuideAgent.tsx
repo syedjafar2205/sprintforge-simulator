@@ -102,10 +102,12 @@ export function RoleLoopGuideAgent({
   userContext,
   onOpenSupport,
   onOpenPricing,
+  hideFloatingTrigger = false,
 }: {
   userContext?: HelpUserContext;
   onOpenSupport: () => void;
   onOpenPricing: () => void;
+  hideFloatingTrigger?: boolean;
 }) {
   const pathname = usePathname() || "/";
   const [open, setOpen] = useState(false);
@@ -132,7 +134,10 @@ export function RoleLoopGuideAgent({
   } | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
-  const quickChips = useMemo(() => getQuickHelpChipsForPath(pathname), [pathname]);
+  const quickChips = useMemo(
+    () => getQuickHelpChipsForPath(pathname, userContext?.isPro),
+    [pathname, userContext?.isPro]
+  );
 
   const activeThread = useMemo(() => {
     return threads.find((t) => t.id === activeThreadId) ?? threads[0];
@@ -376,25 +381,27 @@ export function RoleLoopGuideAgent({
           }}
           className="fixed z-[55] print:hidden select-none flex flex-col rounded-2xl border-2 border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-xl)] overflow-hidden transition-[left,top,width,height] duration-150"
         >
-          {/* Sleek Liveblocks-inspired AI Popup Header */}
-          <div className="flex items-center justify-between gap-2 border-b border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--ink)] bg-[var(--yellow)] text-[#111]">
-                <Sparkles className="h-3.5 w-3.5" />
+          {/* Clean Non-Overlapping AI Popup Header */}
+          <div className="flex items-center justify-between gap-2 border-b border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2.5">
+            <div className="flex items-center gap-2 min-w-0 flex-1">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--ink)] bg-[var(--surface)] text-[var(--ink)]">
+                <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
               </span>
-              <div className="min-w-0">
-                <p className="text-xs font-black leading-tight truncate flex items-center gap-1.5">
-                  <span>{showThreads ? "Past Chats" : "RoleLoop AI Copilot"}</span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-xs font-black leading-tight truncate text-[var(--ink)]">
+                    {showThreads ? "Past Chats" : "RoleLoop AI Copilot"}
+                  </span>
                   <span
-                    className={`rounded-full border px-1.5 py-0.5 text-[9px] font-mono font-bold ${
+                    className={`shrink-0 whitespace-nowrap rounded-full border px-1.5 py-0.5 text-[9px] font-mono font-bold ${
                       hasLiveAi
-                        ? "bg-emerald-500/20 border-emerald-600/50 text-emerald-800 dark:text-emerald-300"
-                        : "bg-[var(--mint)]/45 border-[var(--ink)]/40 text-[var(--ink)]"
+                        ? "bg-emerald-500/15 border-emerald-600/40 text-emerald-800 dark:text-emerald-300"
+                        : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)]"
                     }`}
                   >
-                    {hasLiveAi ? "Live AI" : "Smart AI · Free"}
+                    {hasLiveAi ? "Live AI" : "Ready"}
                   </span>
-                </p>
+                </div>
                 <p className="text-[10px] font-semibold text-[var(--ink-3)] truncate">
                   {showThreads
                     ? `${threads.length} saved thread${threads.length === 1 ? "" : "s"}`
@@ -410,7 +417,7 @@ export function RoleLoopGuideAgent({
                 title="Past chats"
                 className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
                   showThreads
-                    ? "border-[var(--ink)] bg-[var(--yellow)] text-[#111]"
+                    ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--surface)]"
                     : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
                 }`}
               >
@@ -620,16 +627,34 @@ export function RoleLoopGuideAgent({
                             </ul>
                           )}
 
-                          {turn.reply.actions && turn.reply.actions.length > 0 && (
+                          {turn.reply.actions &&
+                            turn.reply.actions.filter(
+                              (act) =>
+                                !(
+                                  userContext?.isPro &&
+                                  (act.action === "open_pricing" ||
+                                    act.href === "/pricing" ||
+                                    /unlock pro|upgrade to pro|see pro plan|view plans/i.test(act.label))
+                                )
+                            ).length > 0 && (
                             <div className="flex flex-wrap gap-1.5 pt-1">
-                              {turn.reply.actions.map((act) =>
+                              {turn.reply.actions
+                                .filter(
+                                  (act) =>
+                                    !(
+                                      userContext?.isPro &&
+                                      (act.action === "open_pricing" ||
+                                        act.href === "/pricing" ||
+                                        /unlock pro|upgrade to pro|see pro plan|view plans/i.test(act.label))
+                                    )
+                                )
+                                .map((act) =>
                                 act.href ? (
                                   <Link
                                     key={act.label}
                                     href={act.href}
-                                    prefetch={false}
                                     onClick={() => setOpen(false)}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--ink)] bg-[var(--yellow)] px-2.5 py-1 text-[10.5px] font-extrabold text-[#111] no-underline hover:opacity-90"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--ink)] bg-[var(--accent)] px-2.5 py-1 text-[10.5px] font-extrabold text-white no-underline hover:opacity-90"
                                   >
                                     <span>{act.label}</span>
                                     <ArrowRight className="h-3 w-3 shrink-0" />
@@ -647,7 +672,7 @@ export function RoleLoopGuideAgent({
                                       if (act.action === "open_support") onOpenSupport();
                                       else if (act.action === "open_pricing") onOpenPricing();
                                     }}
-                                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111]"
+                                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1 text-[10.5px] font-extrabold text-[var(--ink)] cursor-pointer hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]"
                                   >
                                     {act.label}
                                   </button>
@@ -667,7 +692,7 @@ export function RoleLoopGuideAgent({
                                   type="button"
                                   disabled={thinking}
                                   onClick={() => void askQuestion(q)}
-                                  className="rounded-full border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1 text-[10px] font-bold text-[var(--ink-2)] hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111] transition-colors cursor-pointer disabled:opacity-60 text-left break-words"
+                                  className="rounded-full border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1 text-[10px] font-bold text-[var(--ink-2)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] hover:text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-60 text-left break-words"
                                 >
                                   {q}
                                 </button>
@@ -690,7 +715,7 @@ export function RoleLoopGuideAgent({
                           key={item.label}
                           type="button"
                           onClick={() => void askQuestion(item.query)}
-                          className="rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1.5 text-left text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--ink)] hover:bg-[var(--yellow)] hover:text-[#111] transition-colors cursor-pointer"
+                          className="rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1.5 text-left text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--accent)] hover:bg-[var(--accent-soft)] transition-colors cursor-pointer"
                         >
                           {item.label}
                         </button>
@@ -701,7 +726,7 @@ export function RoleLoopGuideAgent({
 
                 {thinking && (
                   <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink-2)]">
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--ink)] bg-[var(--yellow)] text-[#111]">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[var(--ink)] bg-[var(--accent)] text-white">
                       <Bot className="h-3.5 w-3.5" />
                     </span>
                     <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 flex items-center gap-1.5">
@@ -723,11 +748,12 @@ export function RoleLoopGuideAgent({
               >
                 <input
                   type="text"
+                  enterKeyHint="send"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Ask AI Copilot anything..."
                   aria-label="Ask RoleLoop Help Guide"
-                  className="flex-1 min-w-0 h-9 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-xs font-semibold text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:border-[var(--ink)] focus:outline-none"
+                  className="flex-1 min-w-0 h-10 sm:h-9 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-semibold text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:border-[var(--ink)] focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -743,11 +769,14 @@ export function RoleLoopGuideAgent({
         </div>
       )}
 
-      {/* Draggable / Floating AI Popup Trigger (hidden only when screen space is too tight so it NEVER overlaps chat) */}
-      {!(open && placement.hideTriggerWhileOpen) && (
+      {/* Draggable / Floating AI Popup Trigger (hidden when mobile nav drawer is open or tight dialog placement hides it) */}
+      {!hideFloatingTrigger && !(open && placement.hideTriggerWhileOpen) && (
         <div
           className="fixed z-[45] print:hidden select-none"
-          style={{ right: `${pos.right}px`, bottom: `${pos.bottom}px` }}
+          style={{
+            right: `${pos.right}px`,
+            bottom: `calc(${viewport.width < 1024 ? Math.max(pos.bottom, 74) : pos.bottom}px + env(safe-area-inset-bottom, 0px))`,
+          }}
         >
           <button
             type="button"
@@ -757,11 +786,12 @@ export function RoleLoopGuideAgent({
             aria-expanded={open}
             aria-label="Ask RoleLoop Help Guide (drag to move)"
             title="Ask any RoleLoop question or drag to move"
-            className="press touch-none inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111] px-2.5 sm:px-3.5 h-9 sm:h-11 text-[11px] sm:text-xs font-black shadow-[var(--sh-lg)] cursor-grab active:cursor-grabbing opacity-95 hover:opacity-100"
+            className="press touch-none inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--surface)]/95 backdrop-blur-sm text-[var(--ink)] hover:border-[var(--accent)] px-2.5 sm:px-3.5 h-9 sm:h-11 text-[11px] sm:text-xs font-black shadow-[var(--sh-lg)] cursor-grab active:cursor-grabbing opacity-95 hover:opacity-100"
           >
             <GripHorizontal className="h-3.5 w-3.5 opacity-55 shrink-0 hidden sm:inline" />
-            <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
-            <span>Ask Help</span>
+            <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-[var(--accent)] shrink-0" />
+            <span className="max-[420px]:hidden">Ask Help</span>
+            <span className="min-[421px]:hidden">Help</span>
           </button>
         </div>
       )}

@@ -9,7 +9,7 @@ import {
   FileText,
   Figma,
   GitBranch,
-  Info,
+  HelpCircle,
   Kanban,
   Lock,
   Maximize2,
@@ -18,13 +18,15 @@ import {
   Table2,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
+import { RoleLoopIsoIcon, type IsoIconName } from "../../components/roleloop/RoleLoopIsoIcon";
 import {
   LobbyTourButton,
   LobbyWalkthrough,
   TOOLS_WALKTHROUGH_STEPS,
+  useFirstTimeScreenTour,
 } from "../../components/roleloop/LobbyWalkthrough";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
-import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
+import { Button, Card, Mark } from "../../components/roleloop/ui";
 import { ContentfulTool } from "../../components/tools/ContentfulTool";
 import { DbStudioTool } from "../../components/tools/DbStudioTool";
 import { FigmaTool } from "../../components/tools/FigmaTool";
@@ -62,13 +64,25 @@ interface DailyWorkspacePayload {
 
 function CompanyToolsContent() {
   const searchParams = useSearchParams();
-  const requestedTool = searchParams.get("tool") as ToolTab | null;
+  const rawToolParam = searchParams.get("tool");
+  const requestedTool = (rawToolParam === "copy" ? "contentful" : rawToolParam) as ToolTab | null;
 
   const [ws, setWs] = useState<DailyWorkspacePayload | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<ToolTab | null>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [toolsTourOpen, setToolsTourOpen] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(true);
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setIsFullscreen(false);
+    }
+  }, []);
+  const [showSteps, setShowSteps] = useState(false);
+  const [toolsTourOpen, setToolsTourOpen, closeToolsTour] = useFirstTimeScreenTour(
+    "tools",
+    Boolean(ws && activeTool),
+    ws?.user.id
+  );
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -114,7 +128,7 @@ function CompanyToolsContent() {
     rows: Array<Record<string, string | number>>;
   } | null>(null);
 
-  const [httpMethod, setHttpMethod] = useState<"GET" | "POST" | "PUT">("GET");
+  const [httpMethod, setHttpMethod] = useState<"GET" | "POST" | "PUT" | "PATCH" | "DELETE">("GET");
   const [apiEndpoint, setApiEndpoint] = useState("");
   const [reqTab, setReqTab] = useState<"params" | "headers" | "body" | "auth">("headers");
   const [reqBody, setReqBody] = useState('{\n  "couponCode": "SAVE20",\n  "cartTotalPaise": 149900\n}');
@@ -296,7 +310,7 @@ function CompanyToolsContent() {
 
   async function handleRunApi(
     overrideUrl?: string,
-    overrideMethod?: "GET" | "POST" | "PUT",
+    overrideMethod?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE",
     overrideBody?: string
   ) {
     const url = overrideUrl ?? apiEndpoint;
@@ -327,11 +341,12 @@ function CompanyToolsContent() {
       // Fallback
     }
     setApiResponse({
-      status: method === "POST" ? 201 : 200,
+      status: method === "POST" ? 201 : method === "DELETE" ? 204 : 200,
       time: "42 ms",
-      size: "312 B",
+      size: method === "DELETE" ? "0 B" : "312 B",
       body: JSON.stringify(
         {
+          method,
           project: ws?.projectTrack.name ?? "ShopFast Commerce",
           sprint: ws?.progress.sprintNumber ?? 1,
           role: ws?.roleDef.shortLabel ?? "DEV",
@@ -391,14 +406,14 @@ function CompanyToolsContent() {
     }
   }
 
-  const toolMeta: Record<ToolTab, { label: string; icon: React.ElementType }> = {
-    jira: { label: "Sprint Board", icon: Kanban },
-    github: { label: "PR Gate", icon: GitBranch },
-    figma: { label: "UI Spec", icon: Figma },
-    contentful: { label: "Copy Studio", icon: FileText },
-    db: { label: "DB Studio", icon: Table2 },
-    postman: { label: "API Sandbox", icon: Database },
-    sentry: { label: "Bug Monitor", icon: Activity },
+  const toolMeta: Record<ToolTab, { label: string; icon: React.ElementType; isoIcon: IsoIconName }> = {
+    jira: { label: "Sprint Board", icon: Kanban, isoIcon: "sprint_board" },
+    github: { label: "PR Gate", icon: GitBranch, isoIcon: "pr_gate" },
+    figma: { label: "UI Spec", icon: Figma, isoIcon: "ui_spec" },
+    contentful: { label: "Copy Studio", icon: FileText, isoIcon: "copy_studio" },
+    db: { label: "DB Studio", icon: Table2, isoIcon: "db_studio" },
+    postman: { label: "API Sandbox", icon: Database, isoIcon: "api_sandbox" },
+    sentry: { label: "Bug Monitor", icon: Activity, isoIcon: "bug_monitor" },
   };
   const crossRoleBanner = ws && activeTool
     ? getCrossRoleToolBanner(activeTool, ws.progress.roleId, ws.roleDef.name)
@@ -479,219 +494,167 @@ function CompanyToolsContent() {
       portfolioUsername={ws?.user.githubUsername ?? "priya_strict"}
       currentUser={ws?.user}
     >
-      <div className="space-y-5">
-        <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-0.5">
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono font-bold text-[var(--ink-2)]">
-              <Mark color="yellow">Company Tools</Mark>
-              <span>
-                {ws?.roleDef.name ?? "Loading"} · Sprint {ws?.progress.sprintNumber ?? 1}/5
-              </span>
-            </div>
-            <h1 className="headline text-xl sm:text-2xl">
-              {activeTask?.title ?? `Project ${ws?.progress.projectNumber ?? 1} Tooling`}
-            </h1>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <LobbyTourButton
-              onClick={() => setToolsTourOpen(true)}
-              ariaLabel="Start Company Tools Tour"
-              className="!h-9"
-            />
-            <Button
-              type="button"
-              size="sm"
-              variant="accent"
-              accentColor="yellow"
-              onClick={() => setIsFullscreen((f) => !f)}
-              aria-label={isFullscreen ? "Exit full screen" : "Enter full screen"}
-              className="!h-9 text-xs"
-            >
-              {isFullscreen ? (
-                <>
-                  <Minimize2 className="h-3.5 w-3.5" />
-                  Exit Full Screen
-                </>
-              ) : (
-                <>
-                  <Maximize2 className="h-3.5 w-3.5" />
-                  Full Screen
-                </>
-              )}
-            </Button>
-            <Link
-              href={activeTool === "db" ? "/learn?track=sql&phase=1" : "/learn?track=backend&phase=1"}
-              className="btn press !h-9 text-xs"
-            >
-              Review in Academy
-            </Link>
-          </div>
-        </div>
-
+      <div className="space-y-4">
         {/* Interactive Fullscreen-Capable Workbench Container */}
         <div
           className={
             isFullscreen
-              ? "fixed inset-0 z-50 flex flex-col bg-[var(--paper)] overflow-hidden"
-              : "space-y-5"
+              ? "fixed inset-0 z-50 h-dvh pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] flex flex-col bg-[var(--paper)] overflow-hidden"
+              : "space-y-4"
           }
         >
-          {/* Non-Overlapping Pinned Top Bar in Fullscreen, or Sticky Switcher on Normal Page */}
+          {/* Sleek Single-Row Sticky Top Tool Icon Bar */}
           <div
             className={
               isFullscreen
-                ? "shrink-0 border-b-2 border-[var(--ink)] bg-[var(--paper)] px-3 sm:px-5 py-2.5 space-y-2 z-30 shadow-[var(--sh-sm)]"
-                : "space-y-4"
+                ? "shrink-0 border-b border-[var(--line-mid)] bg-[var(--surface)] px-3 sm:px-5 py-2 z-30 shadow-[var(--sh-sm)]"
+                : "space-y-2.5"
             }
           >
-            {isFullscreen && (
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2 min-w-0">
-                  <Mark color={ws.roleDef.color}>{ws.roleDef.shortLabel}</Mark>
-                  <span className="headline text-sm sm:text-base truncate">
-                    {toolMeta[activeTool].label} · Full Screen Mode
-                  </span>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="primary"
-                  onClick={() => setIsFullscreen(false)}
-                  className="!h-8 text-xs shrink-0"
-                >
-                  <Minimize2 className="h-3.5 w-3.5" />
-                  Exit Full Screen
-                </Button>
-              </div>
-            )}
-
-            {/* Single Clean Company Tool Dropdown + Non-Overlapping Action Button */}
-            <div data-tour="tools-picker" className="space-y-2.5">
-              <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0 flex-1">
-                  <label className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-2 min-w-0 flex-1 sm:flex-initial">
-                    <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)] shrink-0">
-                      Company Tool
-                    </span>
-                    <select
-                      aria-label="Select company tool"
-                      value={activeTool}
-                      onChange={(e) => {
-                        setActiveTool(e.target.value as ToolTab);
-                        setDemoNotice(null);
-                      }}
-                      className="h-9 min-w-0 w-full sm:w-auto sm:min-w-[230px] rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--canvas)] px-2.5 text-xs font-extrabold text-[var(--ink)]"
-                    >
-                      <optgroup label={`Recommended for Today's Role (${ws.roleDef.name})`}>
-                        {recommendedTools.map((t) => (
-                          <option key={t} value={t}>
-                            ★ {toolMeta[t].label}
-                          </option>
-                        ))}
-                      </optgroup>
-                      {exploreTools.length > 0 && (
-                        <optgroup label="Explore All Company Tools (Cross-Role Sandbox)">
-                          {exploreTools.map((t) => (
-                            <option key={t} value={t}>
-                              {toolMeta[t].label} (Explore)
-                            </option>
-                          ))}
-                        </optgroup>
-                      )}
-                    </select>
-                  </label>
-                  <span className="hidden lg:inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--canvas)] px-2 py-0.5 text-[10.5px] font-mono font-bold text-[var(--ink-2)]">
-                    Cross-Role Sandbox
-                  </span>
-                </div>
-
-                <Button
-                  size="sm"
-                  variant="accent"
-                  accentColor="yellow"
-                  onClick={handleRunToolDemo}
-                  className="!h-9 w-full sm:w-auto justify-center shrink-0 text-xs"
-                >
-                  <Play className="h-3.5 w-3.5 shrink-0" />
-                  <span className="truncate">{guide.demoLabel}</span>
-                </Button>
-              </div>
-
-              {crossRoleBanner && !crossRoleBanner.isPrimary && (
-                <Card variant="accent" accentColor="cyan" className="p-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <strong className="font-black text-[#111]">{crossRoleBanner.title}:</strong>{" "}
-                    <span className="font-semibold text-[#111]">{crossRoleBanner.message}</span>
-                  </div>
-                </Card>
-              )}
-            </div>
-          </div>
-
-          {/* Independent Scrollable Viewport (Zero Header Overlap in Normal & Full Screen) */}
-          <div className={isFullscreen ? "flex-1 min-h-0 overflow-y-auto p-3 sm:p-5 space-y-4" : "space-y-4"}>
-            {/* Compact Concise Tool Purpose Strip + Collapsible How-To */}
-            <Card variant="flat" className="px-3.5 py-2.5 bg-[var(--paper-2)] space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-[var(--ink)]">
-                  <strong className="font-extrabold">{guide.name}:</strong> {guide.whyWeUse}
-                </p>
-                <details className="group text-xs">
-                  <summary className="cursor-pointer select-none inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[var(--ink)]/30 bg-[var(--surface)] px-2 py-0.5 font-mono text-[10.5px] font-bold text-[var(--ink)] hover:border-[var(--ink)]">
-                    <Info className="h-3 w-3" />
-                    How to Use ({guide.howToUse.length})
-                  </summary>
-                  <ul className="mt-2 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 text-xs text-[var(--ink-2)] space-y-1">
-                    {guide.howToUse.map((step) => (
-                      <li key={step}>{step}</li>
-                    ))}
-                  </ul>
-                </details>
-              </div>
-              {demoNotice && (
-                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)] text-[#111] px-3 py-1.5 text-xs font-extrabold">
-                  {demoNotice}
-                </div>
-              )}
-              {copiedToast && (
-                <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--mint)] text-[#111] px-3 py-1 text-xs font-extrabold">
-                  {copiedToast}
-                </div>
-              )}
-            </Card>
-
-            {/* Inside-Tool Toolbar + Active Tool Workbench */}
             <div
-              data-tour="tools-stage"
-              className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] overflow-hidden shadow-[var(--sh-sm)]"
+              className={`rounded-[var(--r-lg)] border border-[var(--line-mid)] px-3 py-2 space-y-2 shadow-[var(--sh-sm)] ${
+                !isFullscreen
+                  ? "md:sticky md:top-[56px] z-30 bg-[var(--surface)]/95 backdrop-blur-sm"
+                  : "border-0 rounded-none shadow-none px-0 py-0"
+              }`}
+              data-tour="tools-picker"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <Mark color={ws.roleDef.color} className="!text-[10px]">
-                    {toolMeta[activeTool].label}
-                  </Mark>
-                  <span className="font-mono text-[11px] font-bold text-[var(--ink-2)] truncate">
-                    Interactive Sandbox · Changes Auto-Save
-                  </span>
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+                {/* Clickable Top Tool Icon Pills */}
+                <div
+                  role="tablist"
+                  aria-label="Select company tool"
+                  className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 w-full lg:w-auto lg:flex-1 min-w-0"
+                >
+                  {[...recommendedTools, ...exploreTools].map((t) => {
+                    const meta = toolMeta[t];
+                    const isActive = activeTool === t;
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        role="tab"
+                        aria-selected={isActive}
+                        aria-label={meta.label}
+                        data-tool-id={t}
+                        onClick={() => {
+                          setActiveTool(t);
+                          setDemoNotice(null);
+                        }}
+                        className={`inline-flex items-center gap-1.5 min-h-[38px] sm:h-8 px-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
+                          isActive
+                            ? "bg-[var(--accent)] text-white shadow-sm"
+                            : "text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] border border-transparent hover:border-[var(--line-mid)]"
+                        }`}
+                      >
+                        <RoleLoopIsoIcon name={meta.isoIcon} size={18} />
+                        <span>{meta.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-                {isFullscreen && (
+
+                {/* Compact Right Actions */}
+                <div className="flex items-center justify-between sm:justify-end gap-1.5 shrink-0 w-full lg:w-auto pt-1.5 lg:pt-0 lg:pl-1.5 border-t lg:border-t-0 lg:border-l border-[var(--line-soft)]">
                   <Button
                     type="button"
                     size="sm"
                     variant="primary"
-                    onClick={() => setIsFullscreen(false)}
-                    aria-label="Exit full screen tool overlay"
-                    className="!h-7 !px-2.5 text-[11px] shrink-0"
+                    onClick={handleRunToolDemo}
+                    title={guide.demoLabel}
+                    className="min-h-[38px] sm:!h-8 !px-2.5 text-xs whitespace-nowrap"
                   >
-                    <Minimize2 className="h-3.5 w-3.5" />
-                    Exit Full Screen (Esc)
+                    <Play className="h-3 w-3 shrink-0" />
+                    <span>Try Example</span>
                   </Button>
-                )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setShowSteps((s) => !s)}
+                    aria-expanded={showSteps}
+                    className={`min-h-[38px] sm:!h-8 !px-2.5 text-xs whitespace-nowrap ${
+                      showSteps ? "!border-[var(--accent)] !text-[var(--accent)]" : ""
+                    }`}
+                  >
+                    <HelpCircle className="h-3.5 w-3.5 shrink-0" />
+                    <span className="hidden sm:inline">Steps</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setIsFullscreen((f) => !f)}
+                    aria-label={isFullscreen ? "Exit full screen" : "Enter full screen"}
+                    className="min-h-[38px] sm:!h-8 !px-2.5 text-xs shrink-0"
+                  >
+                    {isFullscreen ? (
+                      <>
+                        <Minimize2 className="h-3.5 w-3.5 shrink-0" />
+                        <span className="hidden md:inline">Exit Full Screen</span>
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="h-3.5 w-3.5 shrink-0" />
+                        <span className="hidden md:inline">Full Screen</span>
+                      </>
+                    )}
+                  </Button>
+                  {isFullscreen && (
+                    <Link
+                      href="/workspace"
+                      className="btn press min-h-[38px] sm:!h-8 !px-2.5 text-xs whitespace-nowrap shrink-0"
+                    >
+                      Workspace &rarr;
+                    </Link>
+                  )}
+                </div>
               </div>
-              <div className="p-2 sm:p-3">
+
+              {showSteps && (
+                <div className="pt-2 border-t border-[var(--line-soft)] space-y-2">
+                  <p className="text-xs text-[var(--ink-2)] leading-snug">
+                    <strong className="font-extrabold text-[var(--ink)]">
+                      {toolMeta[activeTool].label} ({ws.roleDef.name} · Sprint {ws.progress.sprintNumber}/5):
+                    </strong>{" "}
+                    {guide.whyWeUse}
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 text-[11px] text-[var(--ink-2)]">
+                    {guide.howToUse.map((step) => (
+                      <div
+                        key={step}
+                        className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-1.5 leading-snug"
+                      >
+                        {step}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {demoNotice && (
+                <div className="rounded-[var(--r-sm)] border border-[#12804a]/40 border-l-4 border-l-[#12804a] bg-[#12804a]/10 text-[#12804a] dark:text-[#6ee7b7] px-3 py-1.5 text-xs font-extrabold">
+                  {demoNotice}
+                </div>
+              )}
+              {copiedToast && (
+                <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] border-l-4 border-l-[var(--accent)] bg-[var(--paper-2)] text-[var(--ink)] px-3 py-1 text-xs font-extrabold">
+                  {copiedToast}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Interactive Tool Workbench */}
+          <div className={isFullscreen ? "flex-1 min-h-0 overflow-y-auto p-2.5 pb-20 sm:p-4 sm:pb-20 flex flex-col gap-3" : ""}>
+            <div
+              data-tour="tools-stage"
+              className={`rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] overflow-hidden shadow-[var(--sh-sm)] ${
+                isFullscreen ? "flex-1 min-h-0 flex flex-col" : ""
+              }`}
+            >
+              <div className={`p-2 sm:p-3 ${isFullscreen ? "flex-1 min-h-0 flex flex-col overflow-y-auto" : ""}`}>
 
         {/* Modular Full-Option Real Tool Workbenches (keep mounted so local state persists across tab switches) */}
-        <div className={activeTool === "jira" ? "" : "hidden"}>
+        <div className={activeTool === "jira" ? "flex-1 min-h-0 flex flex-col" : "hidden"}>
           <JiraTool
             projectName={ws.projectTrack.name}
             sprintNumber={ws.progress.sprintNumber}
@@ -713,7 +676,7 @@ function CompanyToolsContent() {
           />
         </div>
 
-        <div className={activeTool === "github" ? "" : "hidden"}>
+        <div className={activeTool === "github" ? "flex-1 min-h-0 flex flex-col" : "hidden"}>
           <GithubPrTool
             ticketKey={ticketKey}
             prApproved={prApproved}
@@ -732,7 +695,7 @@ function CompanyToolsContent() {
           />
         </div>
 
-        <div className={activeTool === "figma" ? "" : "hidden"}>
+        <div className={activeTool === "figma" ? "flex-1 min-h-0 flex flex-col" : "hidden"}>
           <FigmaTool
             projectName={ws.projectTrack.name}
             figmaViewport={figmaViewport}
@@ -745,7 +708,7 @@ function CompanyToolsContent() {
           />
         </div>
 
-        <div className={activeTool === "contentful" ? "" : "hidden"}>
+        <div className={activeTool === "contentful" ? "flex-1 min-h-0 flex flex-col" : "hidden"}>
           <ContentfulTool
             projectId={ws.projectTrack.id}
             cmsLocale={cmsLocale}
@@ -764,7 +727,7 @@ function CompanyToolsContent() {
           />
         </div>
 
-        <div className={activeTool === "db" ? "" : "hidden"}>
+        <div className={activeTool === "db" ? "flex-1 min-h-0 flex flex-col" : "hidden"}>
           <DbStudioTool
             sqlQuery={sqlQuery}
             setSqlQuery={setSqlQuery}
@@ -775,7 +738,7 @@ function CompanyToolsContent() {
           />
         </div>
 
-        <div className={activeTool === "postman" ? "" : "hidden"}>
+        <div className={activeTool === "postman" ? "flex-1 min-h-0 flex flex-col" : "hidden"}>
           <PostmanTool
             projectId={ws.projectTrack.id}
             httpMethod={httpMethod}
@@ -794,7 +757,7 @@ function CompanyToolsContent() {
           />
         </div>
 
-        <div className={activeTool === "sentry" ? "" : "hidden"}>
+        <div className={activeTool === "sentry" ? "flex-1 min-h-0 flex flex-col" : "hidden"}>
             <SentryTool
               projectId={ws.projectTrack.id}
               sentryResolved={sentryResolved}
@@ -807,7 +770,7 @@ function CompanyToolsContent() {
               </div>
             </div>
 
-            <Card variant="flat" className="p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2">
+            <Card variant="flat" className="p-3.5 sm:p-4 sm:pr-40 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Mark color={ws.roleDef.color}>{ws.roleDef.shortLabel}</Mark>
                 <span className="text-xs font-bold truncate">
@@ -825,7 +788,7 @@ function CompanyToolsContent() {
         open={toolsTourOpen}
         steps={TOOLS_WALKTHROUGH_STEPS}
         dialogLabel="Company Tools Walkthrough"
-        onClose={() => setToolsTourOpen(false)}
+        onClose={() => closeToolsTour()}
       />
     </AppShell>
   );

@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { CheckCircle2, ChevronDown, ChevronRight, Circle, Layers, Lock, X } from "lucide-react";
 import type { AnyVisualLesson, VisualTrack } from "../../domain/visual-syllabus/types";
 import { Button, Label, Mark } from "../roleloop/ui";
+import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
 
 export interface CourseDrawerProps {
   open: boolean;
@@ -35,24 +36,15 @@ export function CourseDrawer({
   onSelectLesson,
 }: CourseDrawerProps) {
   const [expandedModuleIdx, setExpandedModuleIdx] = useState<number | null>(activeModuleIdx);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(open, dialogRef, undefined, onClose);
 
   useEffect(() => {
     if (open) {
       setExpandedModuleIdx(activeModuleIdx);
     }
   }, [open, activeModuleIdx]);
-
-  useEffect(() => {
-    if (!open) return;
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        onClose();
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -70,6 +62,8 @@ export function CourseDrawer({
 
   return (
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="fixed inset-0 z-50 flex"
       role="dialog"
       aria-modal="true"

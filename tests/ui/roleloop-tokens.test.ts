@@ -15,12 +15,13 @@ describe("RoleLoop design system tokens", () => {
     const rawCss = fs.readFileSync(globalsCssPath, "utf8");
     const css = normalizeCss(rawCss);
 
-    expect(css).toContain("--paper:#eee9df");
-    expect(css).toContain("--surface:#f8f5ee");
-    expect(css).toContain("--ink:#2b2a27");
-    expect(css).toContain("--shadow-color:#3a3833");
-    expect(css).toContain("--bw:2px");
-    expect(css).toContain("--sh:4px 4px 0 var(--shadow-color)");
+    expect(css).toContain("--paper:#f7f8fc");
+    expect(css).toContain("--surface:#ffffff");
+    expect(css).toContain("--ink:#16182e");
+    expect(css).toContain("--accent:#4f46e5");
+    expect(css).toContain("--sidebar-bg:#1b1b4b");
+    expect(css).toContain("--bw:1px");
+    expect(css).toContain("--sh:0 4px 12px var(--shadow-color)");
 
     const paletteTokens = [
       "--blue:#8196f5",
@@ -38,10 +39,10 @@ describe("RoleLoop design system tokens", () => {
     }
 
     expect(rawCss).toMatch(/html\[data-theme=["']?dark["']?\]/);
-    expect(css).toContain("--paper:#1b1b1a");
-    expect(css).toContain("--surface:#232321");
-    expect(css).toContain("--ink:#f5f2ea");
-    expect(css).toContain("--shadow-color:#000000");
+    expect(css).toContain("--paper:#0f1020");
+    expect(css).toContain("--surface:#1a1c33");
+    expect(css).toContain("--ink:#f1f3fa");
+    expect(css).toContain("--accent:#6366f1");
   });
 
   it("defines RoleLoop tactile utility classes in globals.css", () => {

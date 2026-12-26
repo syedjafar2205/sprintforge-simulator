@@ -36,7 +36,10 @@ import { POST as postCreateOrder } from "../../src/app/api/create-order/route";
 import { POST as postVerifyPayment } from "../../src/app/api/verify-payment/route";
 import { POST as postToolsState } from "../../src/app/api/tools/state/route";
 import { POST as postToolsSql } from "../../src/app/api/tools/sql/route";
-import { GET as getInterview } from "../../src/app/api/workspace/interview/route";
+import {
+  GET as getInterview,
+  POST as postInterview,
+} from "../../src/app/api/workspace/interview/route";
 import { POST as postContact } from "../../src/app/api/contact/route";
 import {
   detectCommonEmailDomainTypo,
@@ -230,6 +233,20 @@ describe("Strict Plan Gates, Zero Seeded Students, Edge Middleware, Email Provid
     ).toBe(403);
     expect(
       (await getInterview(new Request("http://localhost/api/workspace/interview", { headers: { cookie: trialCookie } }))).status
+    ).toBe(403);
+    expect(
+      (
+        await postInterview(
+          jsonReq(
+            "http://localhost/api/workspace/interview",
+            {
+              taskTitle: "API Rate Limiter",
+              qaPairs: [{ id: "q1", prompt: "Explain?", answer: "Used Redis sliding window." }],
+            },
+            trialCookie
+          )
+        )
+      ).status
     ).toBe(403);
     expect(
       (

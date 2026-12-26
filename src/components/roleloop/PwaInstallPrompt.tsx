@@ -118,7 +118,7 @@ export function PwaInstallPrompt() {
     <aside
       role="region"
       aria-label="Install RoleLoop Mobile App"
-      className="fixed bottom-3 left-3 right-3 sm:left-auto sm:right-4 sm:bottom-4 sm:w-[360px] z-[85] print:hidden rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-lg)] pb-[max(0.875rem,env(safe-area-inset-bottom))]"
+      className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-4 left-3 right-3 sm:left-auto sm:right-4 sm:w-[360px] z-[85] print:hidden rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-lg)]"
     >
       <div className="flex items-start justify-between gap-2.5">
         <div className="flex items-start gap-2.5 min-w-0">

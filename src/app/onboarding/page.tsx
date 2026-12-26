@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Building2, Loader2, LogOut, Sparkles, UserCheck } from "lucide-react";
 import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
+import { RoleLoopSticker } from "../../components/roleloop/RoleLoopSticker";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/roleloop/ui";
@@ -27,7 +28,7 @@ export default function OnboardingPage() {
   const [customDept, setCustomDept] = useState("");
   const [graduationYear, setGraduationYear] = useState<number>(2027);
   const [careerTrack, setCareerTrack] = useState<CareerTrackId>("fullstack_backend");
-  const [showCustomTracks, setShowCustomTracks] = useState(false);
+  const [placementTimeline, setPlacementTimeline] = useState<"30d" | "90d" | "6m">("90d");
   const [githubUsername, setGithubUsername] = useState("");
   const [userEmail, setUserEmail] = useState("");
   const [needsPassword, setNeedsPassword] = useState(false);
@@ -79,7 +80,7 @@ export default function OnboardingPage() {
             if (plan.planSelectionPending || plan.trialExpired) {
               router.replace("/pricing?onboarding=1");
             } else {
-              router.replace("/workspace");
+              router.replace("/learn");
             }
             return;
           }
@@ -149,6 +150,7 @@ export default function OnboardingPage() {
           department: effectiveDepartment,
           graduationYear,
           careerTrack,
+          placementTimeline,
           githubUsername: githubUsername.trim(),
           password:
             needsPassword && roleloopPassword.trim()
@@ -174,7 +176,7 @@ export default function OnboardingPage() {
       }
       window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
 
-      let nextTarget = data.redirectTo ?? "/";
+      let nextTarget = data.redirectTo ?? "/learn";
       if (joiningMode === "solo" && nextTarget.startsWith("/pricing")) {
         try {
           const trialRes = await fetch("/api/pricing", {
@@ -195,7 +197,7 @@ export default function OnboardingPage() {
               }
               window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
             }
-            nextTarget = skillLevel === "zero" ? "/" : trialJson.redirectTo ?? "/";
+            nextTarget = skillLevel === "zero" ? "/learn" : trialJson.redirectTo ?? "/learn";
           }
         } catch {
           // Fall back to /pricing if network or IP trial limit applies
@@ -225,45 +227,53 @@ export default function OnboardingPage() {
   }
 
   if (!loaded) {
-    return <div className="min-h-screen bg-[var(--paper)]" aria-hidden="true" />;
+    return <div className="min-h-dvh bg-[var(--paper)]" aria-hidden="true" />;
   }
 
   return (
-    <div className="min-h-screen bg-[var(--paper)] flex flex-col">
-      <header className="w-full max-w-4xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
+    <div className="min-h-dvh bg-[var(--paper)] flex flex-col">
+      <header className="w-full max-w-4xl mx-auto px-4 sm:px-6 pb-4 pt-[max(1rem,env(safe-area-inset-top,0px))] flex items-center justify-between gap-3">
         <Link href="/" className="inline-flex items-center">
           <RoleLoopBrand size={26} />
         </Link>
         <div className="flex items-center gap-2">
           <ThemeToggle />
-          <Button size="sm" variant="default" onClick={() => void handleSignOut()}>
+          <Button
+            size="sm"
+            variant="default"
+            onClick={() => void handleSignOut()}
+            className="min-h-[40px] sm:min-h-0"
+          >
             <LogOut className="h-3.5 w-3.5" />
             Sign out
           </Button>
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-4 pb-12 pt-2">
-        <Card className="w-full max-w-xl p-6 sm:p-8 bg-[var(--surface)] space-y-5">
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <Mark color={joiningMode === "campus" ? "mint" : "yellow"}>
-                {joiningMode === "campus"
-                  ? "Quick Setup · 10 Seconds"
-                  : "Step 1 of 2 · 10-Second Setup"}
-              </Mark>
-              {userEmail && (
-                <span className="text-[11px] font-bold text-[var(--ink-3)] truncate">
-                  {userEmail}
-                </span>
-              )}
+      <main className="flex-1 flex items-center justify-center px-4 pb-[max(3rem,env(safe-area-inset-bottom,0px))] pt-2">
+        <Card className="w-full max-w-xl p-4 sm:p-8 bg-[var(--surface)] space-y-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-1.5 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Mark color={joiningMode === "campus" ? "mint" : "yellow"}>
+                  {joiningMode === "campus"
+                    ? "Quick Setup · 10 Seconds"
+                    : "Step 1 of 2 · 10-Second Setup"}
+                </Mark>
+                {userEmail && (
+                  <span className="text-[11px] font-bold text-[var(--ink-3)] truncate max-w-full">
+                    {userEmail}
+                  </span>
+                )}
+              </div>
+              <h1 className="headline text-2xl sm:text-3xl tracking-tight text-[var(--ink)]">
+                Finish your engineer profile
+              </h1>
+              <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
+                Tell us your college track and year so RoleLoop can assign your squad and starter project.
+              </p>
             </div>
-            <h1 className="headline text-2xl sm:text-3xl tracking-tight text-[var(--ink)]">
-              Finish your engineer profile
-            </h1>
-            <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)]">
-              Tell us your college track and year so RoleLoop can assign your squad and starter project.
-            </p>
+            <RoleLoopSticker name="welcome-wave" size={60} framed className="hidden sm:inline-flex" />
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -335,7 +345,7 @@ export default function OnboardingPage() {
                 }}
                 className={`p-3 rounded-[var(--r)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
                   joiningMode === "solo"
-                    ? "bg-[var(--yellow)]/50 shadow-[var(--sh-sm)]"
+                    ? "border-[var(--accent)] bg-[var(--accent-soft)] shadow-[var(--sh-sm)]"
                     : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
                 }`}
               >
@@ -394,7 +404,7 @@ export default function OnboardingPage() {
                     key={dept}
                     type="button"
                     onClick={() => setSelectedDeptPill(dept)}
-                    className={`px-3 py-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-xs font-extrabold transition-colors cursor-pointer ${
+                    className={`min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-xs font-extrabold transition-colors cursor-pointer ${
                       selectedDeptPill === dept
                         ? "bg-[var(--ink)] text-[var(--surface)]"
                         : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
@@ -416,59 +426,59 @@ export default function OnboardingPage() {
               )}
             </div>
 
-            {skillLevel === "zero" && !showCustomTracks ? (
-              <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)]/25 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-extrabold text-[var(--ink)]">
-                  Auto-matched: Starter Builder Seat (5-Day Track) + Room Quick Match
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setShowCustomTracks(true)}
-                  className="text-[11px] font-bold underline text-[var(--ink)] shrink-0"
-                >
-                  Pick custom track
-                </button>
+            {/* Adaptive Onboarding Q1 & Q2: Placement Timeline + Target Role */}
+            <div className="space-y-1.5">
+              <Label>Placement Timeline (Sets your 15-Min Daily Path)</Label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {([
+                  { id: "30d", label: "30 Days", hint: "Urgent Prep" },
+                  { id: "90d", label: "90 Days", hint: "Balanced Plan" },
+                  { id: "6m", label: "6 Months", hint: "Deep Mastery" },
+                ] as const).map((tl) => (
+                  <button
+                    key={tl.id}
+                    type="button"
+                    onClick={() => setPlacementTimeline(tl.id)}
+                    className={`p-2 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
+                      placementTimeline === tl.id
+                        ? "bg-[var(--ink)] text-[var(--surface)]"
+                        : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
+                    }`}
+                  >
+                    <span className="block text-xs font-black">{tl.label}</span>
+                    <span className="block text-[10px] opacity-80">{tl.hint}</span>
+                  </button>
+                ))}
               </div>
-            ) : (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <Label>Target Career Track</Label>
-                  {skillLevel === "zero" && (
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Target Role Focus</Label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                {(Object.values(CAREER_TRACKS)).map((trk) => {
+                  const selected = careerTrack === trk.id;
+                  return (
                     <button
+                      key={trk.id}
                       type="button"
-                      onClick={() => setShowCustomTracks(false)}
-                      className="text-[11px] font-bold underline text-[var(--ink-2)]"
+                      onClick={() => setCareerTrack(trk.id)}
+                      className={`p-2.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
+                        selected
+                          ? "bg-[var(--accent)]/15 border-[var(--accent)] shadow-[var(--sh-sm)]"
+                          : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
+                      }`}
                     >
-                      Use recommended starter
+                      <span className="block text-xs font-black text-[var(--ink)]">
+                        {trk.label}
+                      </span>
+                      <span className="block text-[10.5px] font-semibold text-[var(--ink-2)] leading-snug mt-0.5">
+                        {trk.summary}
+                      </span>
                     </button>
-                  )}
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {(Object.values(CAREER_TRACKS)).map((trk) => {
-                    const selected = careerTrack === trk.id;
-                    return (
-                      <button
-                        key={trk.id}
-                        type="button"
-                        onClick={() => setCareerTrack(trk.id)}
-                        className={`p-2.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-left transition-colors cursor-pointer ${
-                          selected
-                            ? "bg-[var(--acid)]/55 shadow-[var(--sh-sm)]"
-                            : "bg-[var(--paper-2)] hover:bg-[var(--surface)]"
-                        }`}
-                      >
-                        <span className="block text-xs font-black text-[var(--ink)]">
-                          {trk.label}
-                        </span>
-                        <span className="block text-[10.5px] font-semibold text-[var(--ink-2)] leading-snug mt-0.5">
-                          {trk.summary}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                  );
+                })}
               </div>
-            )}
+            </div>
 
             <div className="space-y-1.5">
               <Label>Graduation Year</Label>
@@ -478,7 +488,7 @@ export default function OnboardingPage() {
                     key={yr}
                     type="button"
                     onClick={() => setGraduationYear(yr)}
-                    className={`px-3 py-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-xs font-extrabold transition-colors cursor-pointer ${
+                    className={`min-h-[40px] sm:min-h-0 px-3 py-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] text-xs font-extrabold transition-colors cursor-pointer ${
                       graduationYear === yr
                         ? "bg-[var(--ink)] text-[var(--surface)]"
                         : "bg-[var(--paper-2)] text-[var(--ink)] hover:bg-[var(--surface)]"
@@ -540,7 +550,7 @@ export default function OnboardingPage() {
               accentColor="blue"
               size="lg"
               disabled={busy}
-              className="w-full justify-center"
+              className="w-full justify-center whitespace-normal text-center"
             >
               {busy ? (
                 <>

@@ -1,19 +1,30 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
+import React, { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ArrowUpRight, Award, Bell, BookOpen, Bot, ChevronDown, ClipboardCheck, Code2, GitBranch, Kanban, Layers, Loader2, Lock, LogOut, Mail, Map, Menu, PanelLeftClose, PanelLeftOpen, Sparkles, Terminal, Wrench, X } from "lucide-react";
+import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, FolderKanban, GraduationCap, HelpCircle, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, Sparkles, Terminal, Trophy, Users, Workflow, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
+import {
+  IDLE_HEARTBEAT_INTERVAL_MS,
+  IDLE_TIMEOUT_MS,
+  isPublicUnauthenticatedPath,
+  shouldTriggerIdleLogout,
+} from "../../domain/session-idle";
 import type { AppNotification, User } from "../../domain/types";
 import { ContactFormClient } from "../landing/ContactFormClient";
 import { BackButton } from "./BackButton";
+import { ExploreMenu } from "./ExploreMenu";
 import { PricingPlansSection } from "./PricingPlansSection";
 import { RoleLoopGuideAgent } from "./RoleLoopGuideAgent";
 import { RoleLoopBrand } from "./RoleLoopLogo";
+import { RoleLoopIsoIcon, type IsoIconName } from "./RoleLoopIsoIcon";
+import { ProjectProductLogo } from "./ProjectProductLogo";
 import { useScreenTransition } from "./ScreenLoader";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
-import { Label, Mark, ThemeToggle } from "./ui";
+import { useDialogFocusTrap } from "./useDialogFocusTrap";
+import { RoleLoopSticker } from "./RoleLoopSticker";
+import { ThemeToggle, Label, Mark } from "./ui";
 
 function getMainProjectName(raw: string): string {
   const strippedPrefix = raw.replace(/^Project\s+\d+\/\d+\s*[·\-]\s*/i, "").trim();
@@ -74,6 +85,7 @@ interface NavItem {
   href: string;
   label: string;
   icon: React.ElementType;
+  isoIcon?: IsoIconName;
   color: string;
   section: NavSection;
   badge?: string;
@@ -82,33 +94,73 @@ interface NavItem {
 
 function SidebarNavLinks({
   navItems,
-  moreOpen,
-  onToggleMore,
   onNavigate,
 }: {
   navItems: NavItem[];
-  moreOpen: boolean;
-  onToggleMore: () => void;
+  moreOpen?: boolean;
+  onToggleMore?: () => void;
   onNavigate: (href: string) => void;
 }) {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get("tab");
 
-  const coreHrefs = new Set([
-    "/",
-    "/learn",
-    "/playground",
+  const learnHrefs = new Set(["/learn", "/ai-academy", "/playground"]);
+  const practiceHrefs = new Set([
     "/workspace",
-    "/portfolio",
+    "/workspace?tab=roadmap",
+    "/challenges",
+    "/tools",
+    "/flow",
   ]);
-  const isCoreItem = (href: string) =>
-    coreHrefs.has(href) || href.startsWith("/portfolio/");
-  const primaryLinks = navItems.filter((item) => isCoreItem(item.href));
-  const advancedLinks = navItems.filter((item) => !isCoreItem(item.href));
+  const createHrefs = new Set(["/workflows", "/agent-guide"]);
+  const newHrefs = new Set(["/challenges", "/workflows", "/agent-guide", "/interviews"]);
+
+  const learnLinks = navItems.filter((item) => learnHrefs.has(item.href));
+  const practiceOrder = [
+    "Coding Arena",
+    "My Projects",
+    "My Team",
+    "My Work",
+    "Work Tools",
+  ];
+  const practiceLinks = navItems
+    .filter(
+      (item) =>
+        practiceHrefs.has(item.href) ||
+        practiceOrder.includes(item.label)
+    )
+    .sort((a, b) => {
+      const ia = practiceOrder.indexOf(a.label);
+      const ib = practiceOrder.indexOf(b.label);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+  const createOrder = ["AI Workflows", "Agent Guide"];
+  const createLinks = navItems
+    .filter(
+      (item) => createHrefs.has(item.href) || createOrder.includes(item.label)
+    )
+    .sort((a, b) => {
+      const ia = createOrder.indexOf(a.label);
+      const ib = createOrder.indexOf(b.label);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
+  const hiredOrder = ["Qualifier Test", "Interview Prep", "My Portfolio"];
+  const hiredLinks = navItems
+    .filter(
+      (item) =>
+        !learnLinks.includes(item) &&
+        !practiceLinks.includes(item) &&
+        !createLinks.includes(item) &&
+        item.href !== "/pricing"
+    )
+    .sort((a, b) => {
+      const ia = hiredOrder.indexOf(a.label);
+      const ib = hiredOrder.indexOf(b.label);
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
 
   const renderLink = (item: NavItem) => {
-    const Icon = item.icon;
     const isActive =
       item.href === "/"
         ? pathname === "/"
@@ -117,65 +169,83 @@ function SidebarNavLinks({
           : item.href === "/workspace"
             ? pathname === "/workspace" && tabParam !== "roadmap"
             : pathname.startsWith(item.href);
+    const isNew = newHrefs.has(item.href);
+    const ItemIcon = item.icon;
     return (
       <Link
         key={item.href + item.label}
         href={item.href}
-        prefetch={false}
         onClick={() => onNavigate(item.href)}
-        className={`flex items-center gap-2.5 rounded-[var(--r)] border-2 px-3 py-1.5 text-[13.5px] font-bold transition-colors no-underline ${
+        className={`flex items-center justify-between gap-2 rounded-[7px] px-2.5 py-[5px] text-[13px] leading-tight transition-colors no-underline ${
           isActive
-            ? "border-[var(--ink)] bg-[var(--paper)] shadow-[var(--sh-sm)]"
-            : "border-transparent hover:border-[var(--ink)] hover:bg-[var(--paper)] hover:shadow-[var(--sh-sm)]"
+            ? "bg-white text-[#1B1B4B] font-extrabold shadow-sm"
+            : "text-white/90 font-semibold hover:bg-white/10 hover:text-white"
         }`}
       >
-        <span
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)]"
-          style={{ backgroundColor: `var(--${item.color})`, color: "#111" }}
-        >
-          <Icon className="h-4 w-4" />
-        </span>
-        <span className="min-w-0 flex-1 leading-snug">
-          <span className="flex items-center justify-between gap-1.5">
-            <span className="block truncate">{item.label}</span>
-            {item.locked && (
-              <span className="inline-flex items-center gap-0.5 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[10px] font-black text-[#111] shrink-0">
-                <Lock className="h-3 w-3" />
-                Pro
-              </span>
-            )}
-          </span>
-          {item.badge && (
-            <span className="block font-mono text-[10.5px] font-bold text-[var(--ink-3)] truncate mt-0.5">
-              {item.badge}
+        <span className="min-w-0 flex-1 flex items-center gap-2">
+          {item.isoIcon ? (
+            <RoleLoopIsoIcon name={item.isoIcon} size={18} />
+          ) : (
+            <ItemIcon
+              className={`h-4 w-4 shrink-0 ${
+                isActive ? "text-[#4F46E5]" : "text-[#A5B4FC]"
+              }`}
+            />
+          )}
+          <span className="truncate">{item.label}</span>
+          {isNew && !isActive && (
+            <span className="rounded bg-[#7C3AED] px-1.5 py-0.5 text-[9.5px] font-bold text-white leading-none shrink-0">
+              New
+            </span>
+          )}
+          {item.locked && (
+            <span
+              className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold shrink-0 ${
+                isActive
+                  ? "bg-[#1B1B4B]/10 text-[#1B1B4B]"
+                  : "bg-white/12 text-white/90"
+              }`}
+            >
+              <Lock className="h-2.5 w-2.5" />
+              Pro
             </span>
           )}
         </span>
+        {isActive && <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[#1B1B4B]" />}
       </Link>
     );
   };
 
-  return (
-    <div className="space-y-1.5">
-      <p className="px-2.5 pt-0.5 text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
-        ESSENTIAL 5 STEPS
-      </p>
-      <div className="space-y-0.5">{primaryLinks.map(renderLink)}</div>
+  const groups: Array<{
+    label: string;
+    icon: React.ElementType;
+    links: NavItem[];
+  }> = [
+    { label: "Learn", icon: BookOpen, links: learnLinks },
+    { label: "Practice", icon: Puzzle, links: practiceLinks },
+    { label: "Create", icon: Workflow, links: createLinks },
+    { label: "Get Hired", icon: Briefcase, links: hiredLinks },
+  ];
 
-      <div className="pt-1.5 border-t border-[var(--line-soft)]">
-        <button
-          type="button"
-          onClick={onToggleMore}
-          aria-expanded={moreOpen}
-          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-[var(--r-sm)] text-[11px] font-extrabold uppercase tracking-wider text-[var(--ink-2)] hover:bg-[var(--paper)] cursor-pointer"
-        >
-          <span>More Company Tools ({advancedLinks.length})</span>
-          <ChevronDown
-            className={`h-3.5 w-3.5 transition-transform ${moreOpen ? "rotate-180" : ""}`}
-          />
-        </button>
-        {moreOpen && <div className="mt-1 space-y-0.5">{advancedLinks.map(renderLink)}</div>}
-      </div>
+  return (
+    <div className="flex flex-col gap-1.5">
+      {groups.map((grp) => {
+        const GroupIcon = grp.icon;
+        return (
+          <div
+            key={grp.label}
+            className="rounded-[9px] border border-white/12 bg-white/[0.04] p-1.5 space-y-0.5"
+          >
+            <div className="px-2 py-1 flex items-center gap-1.5 rounded-[6px] bg-white/[0.07] border border-white/10 shrink-0">
+              <GroupIcon className="h-3 w-3 text-[#A5B4FC] shrink-0" />
+              <span className="text-[10px] font-extrabold text-white/95 tracking-wide uppercase">
+                {grp.label}
+              </span>
+            </div>
+            <div className="flex flex-col gap-0.5">{grp.links.map(renderLink)}</div>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -184,7 +254,7 @@ function getFallbackRouteForPath(pathname: string): string {
   if (pathname.startsWith("/flow") || pathname.startsWith("/tools")) {
     return "/workspace";
   }
-  return "/";
+  return "/workspace";
 }
 
 export function AppShell({
@@ -207,7 +277,7 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
   const [moreToolsOpen, setMoreToolsOpen] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
+    if (!appShellMountedOnce || typeof window === "undefined") return false;
     try {
       const saved = window.sessionStorage.getItem("roleloop_more_tools_open");
       if (saved === "1") return true;
@@ -231,18 +301,19 @@ export function AppShell({
     razorpayConfigured?: boolean;
   } | null>(null);
   const [helpModalOpen, setHelpModalOpen] = useState(false);
+  const [idleWarningOpen, setIdleWarningOpen] = useState(false);
+  const [idleRefreshing, setIdleRefreshing] = useState(false);
+  const upgradeDialogRef = useRef<HTMLDivElement | null>(null);
+  const helpDialogRef = useRef<HTMLDivElement | null>(null);
+  const idleDialogRef = useRef<HTMLDivElement | null>(null);
+  const idleWarningOpenRef = useRef(false);
+  idleWarningOpenRef.current = idleWarningOpen;
+  const lastActivityRef = useRef<number>(Date.now());
+  const lastServerRefreshRef = useRef<number>(Date.now());
 
-  useEffect(() => {
-    if (!upgradeModalOpen && !helpModalOpen) return;
-    function onEsc(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setUpgradeModalOpen(false);
-        setHelpModalOpen(false);
-      }
-    }
-    window.addEventListener("keydown", onEsc);
-    return () => window.removeEventListener("keydown", onEsc);
-  }, [upgradeModalOpen, helpModalOpen]);
+  useDialogFocusTrap(upgradeModalOpen, upgradeDialogRef, undefined, () => setUpgradeModalOpen(false));
+  useDialogFocusTrap(helpModalOpen, helpDialogRef, undefined, () => setHelpModalOpen(false));
+  useDialogFocusTrap(idleWarningOpen, idleDialogRef);
 
   async function openUpgradeModal() {
     setUpgradeModalOpen(true);
@@ -262,6 +333,15 @@ export function AppShell({
       // Keep fallback status from localStorage user
     }
   }
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [mobileOpen]);
 
   useEffect(() => {
     try {
@@ -441,6 +521,168 @@ export function AppShell({
   }
 
   const effectiveUser = currentUser ?? savedUser;
+  const isAuthenticatedShell =
+    Boolean(effectiveUser) && !isPublicUnauthenticatedPath(pathname);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const win = window as Window & {
+      __roleloopIdlePopupManaged?: boolean;
+      __roleloopIdleDialogOpen?: boolean;
+    };
+    win.__roleloopIdleDialogOpen = idleWarningOpen;
+    return () => {
+      win.__roleloopIdleDialogOpen = false;
+    };
+  }, [idleWarningOpen]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const win = window as Window & {
+      __roleloopIdlePopupManaged?: boolean;
+      __roleloopIdleDialogOpen?: boolean;
+    };
+    if (!isAuthenticatedShell) {
+      win.__roleloopIdlePopupManaged = false;
+      setIdleWarningOpen(false);
+      return;
+    }
+
+    win.__roleloopIdlePopupManaged = true;
+    const nowInit = Date.now();
+    try {
+      const existing = Number(localStorage.getItem("roleloop_last_active") || "0");
+      if (Number.isFinite(existing) && existing > 0) {
+        lastActivityRef.current = existing;
+      } else {
+        lastActivityRef.current = nowInit;
+        localStorage.setItem("roleloop_last_active", String(nowInit));
+      }
+    } catch {
+      lastActivityRef.current = nowInit;
+    }
+
+    let lastScrollWriteTs = 0;
+    const handleActivity = (ev?: Event) => {
+      if (idleWarningOpenRef.current) return;
+      const now = Date.now();
+      lastActivityRef.current = now;
+      if (ev?.type === "scroll") {
+        if (now - lastScrollWriteTs < 5_000) return;
+        lastScrollWriteTs = now;
+      }
+      try {
+        localStorage.setItem("roleloop_last_active", String(now));
+      } catch {
+        // ignore storage errors
+      }
+      if (now - lastServerRefreshRef.current >= IDLE_HEARTBEAT_INTERVAL_MS) {
+        lastServerRefreshRef.current = now;
+        void fetch("/api/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "refresh_session" }),
+        }).catch(() => {});
+      }
+    };
+
+    const events: Array<keyof WindowEventMap> = [
+      "pointerdown",
+      "keydown",
+      "touchstart",
+      "click",
+    ];
+    for (const ev of events) {
+      window.addEventListener(ev, handleActivity, { passive: true });
+    }
+    window.addEventListener("scroll", handleActivity, {
+      passive: true,
+      capture: true,
+    });
+
+    const intervalId = window.setInterval(() => {
+      if (idleWarningOpenRef.current) return;
+      const now = Date.now();
+      let storedTs = 0;
+      try {
+        storedTs = Number(localStorage.getItem("roleloop_last_active") || "0");
+      } catch {
+        storedTs = 0;
+      }
+      const lastActivityMs =
+        Number.isFinite(storedTs) && storedTs > 0
+          ? storedTs
+          : lastActivityRef.current;
+
+      if (
+        shouldTriggerIdleLogout({
+          serverAuthenticated: true,
+          nowMs: now,
+          lastActivityMs,
+          idleTimeoutMs: IDLE_TIMEOUT_MS,
+        })
+      ) {
+        setIdleWarningOpen(true);
+      } else if (
+        lastActivityMs > lastServerRefreshRef.current &&
+        now - lastServerRefreshRef.current >= IDLE_HEARTBEAT_INTERVAL_MS
+      ) {
+        lastServerRefreshRef.current = now;
+        void fetch("/api/auth", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "refresh_session" }),
+        }).catch(() => {});
+      }
+    }, 10_000);
+
+    return () => {
+      win.__roleloopIdlePopupManaged = false;
+      for (const ev of events) {
+        window.removeEventListener(ev, handleActivity);
+      }
+      window.removeEventListener("scroll", handleActivity, {
+        capture: true,
+      });
+      window.clearInterval(intervalId);
+    };
+  }, [isAuthenticatedShell, pathname]);
+
+  async function handleContinueSession() {
+    if (idleRefreshing) return;
+    setIdleRefreshing(true);
+    try {
+      const res = await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "refresh_session" }),
+      });
+      if (res.status === 401) {
+        await handleUniversalSignOut();
+        return;
+      }
+      const now = Date.now();
+      lastActivityRef.current = now;
+      lastServerRefreshRef.current = now;
+      try {
+        localStorage.setItem("roleloop_last_active", String(now));
+      } catch {
+        // ignore storage errors
+      }
+      setIdleWarningOpen(false);
+    } catch {
+      const now = Date.now();
+      lastActivityRef.current = now;
+      try {
+        localStorage.setItem("roleloop_last_active", String(now));
+      } catch {
+        // ignore storage errors
+      }
+      setIdleWarningOpen(false);
+    } finally {
+      setIdleRefreshing(false);
+    }
+  }
 
   const effectivePortfolioUsername =
     portfolioUsername !== "priya_strict"
@@ -453,98 +695,134 @@ export function AppShell({
   const starterVisualAllowed = Boolean(savedPlanStatus?.canUseStarterVisualTrack);
 
   const navItems: NavItem[] = [
-    { href: "/", label: "Lobby", icon: Layers, color: "yellow", section: "HOME" },
     {
       href: !isProLocked || starterVisualAllowed ? "/learn" : "/pricing?upgrade=pro",
       label: "Visual Learning Hub",
-      icon: BookOpen,
+      icon: Layers,
+      isoIcon: "visual_hub",
       color: "pink",
       section: "LEARN & BUILD LABS",
       locked: isProLocked && !starterVisualAllowed,
       badge: isProLocked
         ? starterVisualAllowed
           ? "Track 1 Free (57 Lessons)"
-          : "414 Lessons Locked"
+          : "430 Lessons Locked"
         : undefined,
     },
     {
-      href: "/playground",
-      label: "Coding Playground",
-      icon: Code2,
-      color: "cyan",
+      href: "/ai-academy",
+      label: "AI & Agentic AI",
+      icon: Bot,
+      isoIcon: "ai_academy",
+      color: "lavender",
       section: "LEARN & BUILD LABS",
-      badge: isProLocked ? "Browser IDE Free" : undefined,
-    },
-    {
-      href: "/workspace",
-      label: "My Role Workspace",
-      icon: Kanban,
-      color: "blue",
-      section: "HOME",
-      badge: isProLocked ? "Project 1 · Days 1–5" : undefined,
-    },
-    {
-      href: isProLocked ? "/portfolio/priya_strict" : `/portfolio/${effectivePortfolioUsername}`,
-      label: "Verified Portfolio",
-      icon: Award,
-      color: "acid",
-      section: "MY WORK & REPORTS",
       locked: false,
-      badge: isProLocked ? "Sample Preview" : undefined,
+      badge: isProLocked ? "4 Free · 40 Lessons" : undefined,
     },
     {
       href: "/challenges",
       label: "Coding Arena",
-      icon: Terminal,
+      icon: Trophy,
+      isoIcon: "coding_arena",
       color: "cyan",
       section: "LEARN & BUILD LABS",
       locked: false,
       badge: isProLocked ? "15 Free · 360 Pro" : undefined,
     },
     {
-      href: "/ai-academy",
-      label: "AI & Agentic AI",
-      icon: Bot,
-      color: "lavender",
+      href: "/playground",
+      label: "Coding Playground",
+      icon: Terminal,
+      isoIcon: "playground",
+      color: "cyan",
       section: "LEARN & BUILD LABS",
-      locked: false,
-      badge: isProLocked ? "4 Free · 20 Lessons" : undefined,
+      badge: isProLocked ? "Browser IDE Free" : undefined,
+    },
+    {
+      href: "/workspace?tab=roadmap",
+      label: "My Projects",
+      icon: FolderKanban,
+      isoIcon: "projects",
+      color: "orange",
+      section: "MY WORK & REPORTS",
+      locked: isProLocked,
+      badge: isProLocked ? "Project 1 Free · 2–125 🔒 Pro" : undefined,
+    },
+    {
+      href: isProLocked ? "/pricing?upgrade=pro" : "/flow",
+      label: "My Team",
+      icon: Users,
+      isoIcon: "team",
+      color: "lavender",
+      section: "MY WORK & REPORTS",
+      locked: isProLocked,
+      badge: isProLocked ? "14-Role Team Locked" : undefined,
+    },
+    {
+      href: "/workspace",
+      label: "My Work",
+      icon: Code2,
+      isoIcon: "my_work",
+      color: "blue",
+      section: "HOME",
+      badge: isProLocked ? "Project 1 · Days 1–5" : undefined,
+    },
+    {
+      href: isProLocked ? "/pricing?upgrade=pro" : "/tools",
+      label: "Work Tools",
+      icon: Wrench,
+      isoIcon: "work_tools",
+      color: "blue",
+      section: "LEARN & BUILD LABS",
+      locked: isProLocked,
+      badge: isProLocked ? "Tools Lab Locked" : undefined,
+    },
+    {
+      href: isProLocked ? "/pricing?upgrade=pro" : "/workflows",
+      label: "AI Workflows",
+      icon: Workflow,
+      isoIcon: "workflows",
+      color: "violet",
+      section: "LEARN & BUILD LABS",
+      locked: isProLocked,
+      badge: isProLocked ? "Pro" : undefined,
+    },
+    {
+      href: "/agent-guide",
+      label: "Agent Guide",
+      icon: GraduationCap,
+      isoIcon: "agent_guide",
+      color: "blue",
+      section: "LEARN & BUILD LABS",
     },
     {
       href: "/qualifier",
       label: "Qualifier Test",
       icon: ClipboardCheck,
+      isoIcon: "qualifier",
       color: "mint",
       section: "MY WORK & REPORTS",
       locked: isProLocked,
       badge: undefined,
     },
     {
-      href: isProLocked ? "/pricing?upgrade=pro" : "/flow",
-      label: "Delivery Flow",
-      icon: GitBranch,
-      color: "lavender",
-      section: "MY WORK & REPORTS",
-      locked: isProLocked,
-      badge: isProLocked ? "14-Role Pipeline Locked" : undefined,
-    },
-    {
-      href: "/workspace?tab=roadmap",
-      label: "100-Project Roadmap",
-      icon: Map,
-      color: "orange",
-      section: "MY WORK & REPORTS",
-      locked: isProLocked,
-      badge: isProLocked ? "Project 1 Free · 2–100 🔒 Pro" : undefined,
-    },
-    {
-      href: isProLocked ? "/pricing?upgrade=pro" : "/tools",
-      label: "Company Tools",
-      icon: Wrench,
+      href: "/interviews",
+      label: "Interview Prep",
+      icon: Mic,
+      isoIcon: "interviews",
       color: "blue",
-      section: "LEARN & BUILD LABS",
-      locked: isProLocked,
-      badge: isProLocked ? "Tools Lab Locked" : undefined,
+      section: "MY WORK & REPORTS",
+      badge: "4 Rounds · Tech to HR",
+    },
+    {
+      href: isProLocked ? "/portfolio/priya_strict" : `/portfolio/${effectivePortfolioUsername}`,
+      label: "My Portfolio",
+      icon: Award,
+      isoIcon: "portfolio",
+      color: "acid",
+      section: "MY WORK & REPORTS",
+      locked: false,
+      badge: isProLocked ? "Sample Preview" : undefined,
     },
     {
       href: "/pricing",
@@ -557,53 +835,85 @@ export function AppShell({
   ];
 
   const sidebarContent = (
-    <div className="flex h-full flex-col">
-      <div className="h-[56px] px-3.5 border-b-2 border-[var(--ink)] flex items-center justify-between gap-2 shrink-0">
-        <Link href="/" className="flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
-          <RoleLoopBrand size={28} />
+    <div className="flex h-full flex-col bg-[var(--sidebar-bg)] text-white">
+      <div className="h-[46px] px-3 border-b border-white/15 flex items-center justify-between gap-2 shrink-0">
+        <Link href="/learn" className="flex items-center no-underline shrink-0" aria-label="RoleLoop Home">
+          <RoleLoopBrand size={22} />
         </Link>
         <button
           type="button"
           onClick={toggleDesktopSidebar}
-          className="btn press hidden lg:inline-flex !h-9 !w-9 !p-0 shrink-0"
+          className="hidden lg:inline-flex items-center justify-center h-7 w-7 rounded-[7px] border border-white/15 bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer shrink-0"
           aria-label="Hide menu"
           title="Hide menu"
         >
-          <PanelLeftClose className="h-4.5 w-4.5" />
+          <PanelLeftClose className="h-3.5 w-3.5" />
         </button>
-        <button
-          type="button"
-          onClick={() => setMobileOpen(false)}
-          className="btn press lg:hidden !h-9 !w-9 !p-0 shrink-0"
-          aria-label="Close navigation"
-          title="Close navigation"
-        >
-          <X className="h-4.5 w-4.5" />
-        </button>
+        <div className="flex items-center gap-1.5 lg:hidden">
+          <ThemeToggle className="min-[400px]:hidden !h-7 !px-2 !border-white/15 !bg-white/10 !text-white text-[11px]" />
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            className="inline-flex items-center justify-center h-7 w-7 rounded-[7px] border border-white/15 bg-white/10 text-white hover:bg-white/20 transition-colors cursor-pointer shrink-0"
+            aria-label="Close navigation"
+            title="Close navigation"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
       </div>
 
-      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-3 flex flex-col justify-between gap-2.5">
-        <div className="space-y-2.5">
-          <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1">
-            <div className="flex items-center justify-between gap-1.5">
-              <Label className="!text-[10px]">Active Track</Label>
-              <span className="inline-flex items-center gap-1 font-mono text-[10.5px] font-black text-[var(--ink-2)] whitespace-nowrap">
-                {phaseNumber === 1 && sprintNumber === 1
-                  ? "Project 1 · Week 1"
-                  : `Project ${phaseNumber} · Week ${sprintNumber}`}
-              </span>
-            </div>
-            <p
-              className="text-[13.5px] font-extrabold leading-tight truncate text-[var(--ink)]"
-              title={groupName}
-            >
-              {getMainProjectName(groupName)}
-            </p>
-          </div>
+      <div className="rl-sidebar-scroll flex-1 overflow-y-auto overscroll-contain p-2 min-h-0">
+        <div className="flex flex-col gap-1.5">
+          {(() => {
+            const rawTitle = getMainProjectName(groupName);
+            const cleanTitle = rawTitle
+              .replace(/\(\d+\/\d+\)/g, "")
+              .split("·")
+              .map((p) => p.trim())
+              .filter((p, i, arr) => p && arr.indexOf(p) === i)
+              .join(" · ");
+            return (
+              <Link
+                href="/workspace"
+                onClick={() => setMobileOpen(false)}
+                className="block shrink-0 rounded-[9px] border border-[#818CF8]/35 bg-gradient-to-br from-[#4F46E5]/30 via-white/[0.07] to-transparent px-2.5 py-2 space-y-1 hover:border-[#A5B4FC]/60 transition-colors no-underline group"
+              >
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="inline-flex items-center gap-1 font-mono text-[9px] font-extrabold uppercase tracking-wider text-[#C7D2FE]">
+                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                    Active Project
+                  </span>
+                  <span className="rounded bg-white/12 px-1.5 py-0.5 font-mono text-[9px] font-bold text-white/90 whitespace-nowrap">
+                    {phaseNumber === 1 && sprintNumber === 1
+                      ? "Project 1 · Week 1"
+                      : `Project ${phaseNumber} · Week ${sprintNumber}`}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-1.5">
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <ProjectProductLogo
+                      projectNumber={phaseNumber}
+                      name={cleanTitle || "ShopFast Commerce"}
+                      size="xs"
+                      showMonogram={false}
+                    />
+                    <p
+                      className="text-[12.5px] font-extrabold leading-tight truncate text-white"
+                      title={groupName}
+                    >
+                      {cleanTitle || "ShopFast Commerce"}
+                    </p>
+                  </span>
+                  <ChevronRight className="h-3.5 w-3.5 text-white/60 group-hover:text-white shrink-0 transition-transform group-hover:translate-x-0.5" />
+                </div>
+              </Link>
+            );
+          })()}
 
           <nav
             data-tour="tour-sidebar-nav"
-            className="space-y-1.5"
+            className="flex-1 flex flex-col min-h-0"
             aria-label="Main navigation"
           >
             <Suspense fallback={null}>
@@ -615,16 +925,6 @@ export function AppShell({
                   setMobileOpen(false);
                   try {
                     window.sessionStorage.setItem("roleloop_has_navigated", "1");
-                    const isAdvanced =
-                      href.startsWith("/qualifier") ||
-                      href.startsWith("/flow") ||
-                      href.startsWith("/tools") ||
-                      href.startsWith("/pricing") ||
-                      href.includes("tab=roadmap");
-                    if (isAdvanced) {
-                      setMoreToolsOpen(true);
-                      window.sessionStorage.setItem("roleloop_more_tools_open", "1");
-                    }
                   } catch {
                     // ignore storage errors
                   }
@@ -641,38 +941,56 @@ export function AppShell({
         </div>
       </div>
 
-      {/* Pinned footer Need Help trigger -> opens in-app Contact Support popup without bottom dead gap */}
-      <div className="shrink-0 border-t border-[var(--line-mid)] bg-[var(--surface)] p-3">
-        <button
-          type="button"
-          onClick={() => {
-            setMobileOpen(false);
-            setHelpModalOpen(true);
-          }}
-          className="w-full flex items-center justify-between gap-2.5 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-2 text-left shadow-[2px_2px_0_var(--ink)] hover:bg-[var(--yellow)]/90 transition-colors cursor-pointer"
-          aria-label="Need Help? Open Contact Support dialog"
+      {/* Compact Pinned Footer: Plan & Billing + Log Out (Help lives in Top Header Bar) */}
+      <div className="shrink-0 border-t border-white/15 bg-[var(--sidebar-bg)] p-2 space-y-1.5">
+        <Link
+          href="/pricing"
+          onClick={() => setMobileOpen(false)}
+          className={`w-full flex items-center justify-between gap-2 rounded-[8px] border px-2.5 py-1.5 text-left transition-colors no-underline ${
+            pathname.startsWith("/pricing")
+              ? "border-white bg-white text-[#1B1B4B] font-extrabold"
+              : "border-[#818CF8]/40 bg-[#4F46E5]/25 text-white hover:bg-[#4F46E5]/40 font-bold"
+          }`}
         >
-          <span className="flex items-center gap-2.5 min-w-0">
-            <span className="relative flex h-2.5 w-2.5 shrink-0 items-center justify-center" aria-hidden="true">
-              <span className="rl-help-dot-ring absolute inset-0 rounded-full bg-emerald-600" />
-              <span className="rl-help-dot relative h-2.5 w-2.5 rounded-full bg-emerald-600" />
+          <span className="flex items-center gap-2 min-w-0">
+            <Sparkles className="h-4 w-4 shrink-0 text-amber-300" />
+            <span className="truncate text-[13px]">Plan &amp; Billing</span>
+          </span>
+          <span
+            className={`shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider ${
+              pathname.startsWith("/pricing")
+                ? "bg-[#1B1B4B]/10 text-[#1B1B4B]"
+                : isProLocked
+                  ? "bg-amber-400/20 text-amber-200 border border-amber-300/30"
+                  : "bg-emerald-400/20 text-emerald-200 border border-emerald-300/30"
+            }`}
+          >
+            {isProLocked ? "Upgrade" : "Pro"}
+          </span>
+        </Link>
+        {pathname !== "/" && (
+          <button
+            type="button"
+            onClick={() => void handleUniversalSignOut()}
+            aria-label="Log Out"
+            className="w-full flex items-center justify-between gap-2 rounded-[8px] border border-white/15 bg-white/[0.06] hover:bg-rose-500/20 hover:border-rose-400/40 px-2.5 py-1.5 text-white/90 hover:text-white text-[13px] font-bold transition-colors cursor-pointer"
+          >
+            <span className="flex items-center gap-2 min-w-0">
+              <LogOut className="h-4 w-4 shrink-0" />
+              <span className="truncate">Log Out</span>
             </span>
-            <span className="truncate text-[13px] font-black text-[#111]">Need Help?</span>
-          </span>
-          <span className="shrink-0 rounded-md border border-[var(--ink)] bg-[var(--paper)] px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink)]">
-            Contact
-          </span>
-        </button>
+          </button>
+        )}
       </div>
     </div>
   );
 
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex overflow-x-clip">
-      {/* Desktop 264px Sidebar (collapsible via sidebar header Hide button) */}
+      {/* Desktop Midnight Indigo Sidebar */}
       {!sidebarHidden && (
         <aside
-          className="hidden lg:block print:hidden shrink-0 border-r-2 border-[var(--ink)] bg-[var(--surface)]"
+          className="hidden lg:block print:hidden shrink-0 border-r border-white/10 bg-[var(--sidebar-bg)]"
           style={{ width: "var(--sidebar-width)" }}
         >
           <div className="sticky top-0 h-dvh">
@@ -683,12 +1001,12 @@ export function AppShell({
 
       {/* Mobile & Tablet Drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div className="fixed inset-0 z-[70] flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/40"
+            className="fixed inset-0 bg-black/50 backdrop-blur-[2px]"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 w-[min(312px,86vw)] h-dvh border-r-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+          <aside className="rl-drawer-enter relative z-10 w-[min(308px,86vw)] h-dvh border-r border-white/10 bg-[var(--sidebar-bg)] pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] shadow-2xl">
             {sidebarContent}
           </aside>
         </div>
@@ -699,19 +1017,11 @@ export function AppShell({
         {navigating && (
           <div className="fixed top-0 left-0 right-0 z-50 h-1 bg-[var(--accent)] animate-pulse" />
         )}
-        {/* Sticky Responsive Header (56px single row across Mobile, Tablet & Desktop) */}
+        {/* Sticky Responsive Header (56px content + safe-area-inset-top across Mobile, Tablet & Desktop) */}
         <header
-          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-2 sm:px-6 h-[56px] pt-[env(safe-area-inset-top)]"
+          className="sticky top-0 z-40 print:hidden flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-md px-2.5 sm:px-6 min-h-[calc(56px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)]"
         >
-          <div className="flex items-center gap-1 sm:gap-2.5 min-w-0 flex-1 overflow-hidden">
-            <button
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              className="btn press lg:hidden !h-8 sm:!h-10 !px-2 sm:!px-3 shrink-0"
-              aria-label="Open navigation"
-            >
-              <Menu className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
-            </button>
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1">
             {sidebarHidden && (
               <button
                 type="button"
@@ -724,23 +1034,28 @@ export function AppShell({
               </button>
             )}
             {pathname !== "/" && (
-              <BackButton
-                fallbackHref={getFallbackRouteForPath(pathname)}
-                label="Back"
-                hideLabelOnMobile
-              />
+              <div className="hidden lg:inline-flex shrink-0">
+                <BackButton
+                  fallbackHref={getFallbackRouteForPath(pathname)}
+                  label="Back"
+                  hideLabelOnMobile
+                />
+              </div>
             )}
             <Link
-              href="/"
+              href="/learn"
               className={`${sidebarHidden ? "inline-flex" : "lg:hidden inline-flex"} items-center no-underline shrink-0`}
               aria-label="RoleLoop Home"
             >
-              <RoleLoopBrand
-                size={22}
-                compact
-                hideWordmarkOnXs
-              />
+              <RoleLoopBrand size={24} />
             </Link>
+            <div className="hidden lg:inline-flex shrink-0">
+              <ExploreMenu
+                portfolioHref={
+                  isProLocked ? "/portfolio/priya_strict" : `/portfolio/${effectivePortfolioUsername}`
+                }
+              />
+            </div>
             {activeRoleLabel && (
               <Mark color={activeRoleColor} className="hidden lg:inline-flex !text-[12px] !py-1.5 !px-3 whitespace-nowrap truncate max-w-[260px]">
                 {activeRoleLabel}
@@ -759,7 +1074,7 @@ export function AppShell({
               savedPlanStatus?.tier === "pro" ? (
                 <Link
                   href="/pricing"
-                  className="hidden sm:inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)] px-2.5 py-1.5 text-[12px] font-black text-[#111] no-underline whitespace-nowrap shrink-0"
+                  className="hidden sm:inline-flex items-center gap-1.5 rounded-[var(--r-sm)] border border-[#12804a]/40 bg-[#12804a]/10 px-2.5 py-1.5 text-[12px] font-black text-[#12804a] dark:text-[#6ee7b7] hover:bg-[#12804a]/15 no-underline whitespace-nowrap shrink-0"
                 >
                   <Sparkles className="h-3.5 w-3.5 shrink-0" />
                   <span>Pro Active ✓</span>
@@ -769,7 +1084,7 @@ export function AppShell({
                   type="button"
                   onClick={() => void openUpgradeModal()}
                   aria-label="Switch to Pro Paid Plan"
-                  className="press inline-flex items-center gap-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--yellow)] px-2 sm:px-2.5 py-1 text-[11px] sm:text-[12px] font-black text-[#111] whitespace-nowrap shrink-0 !h-8 sm:!h-10 hover:opacity-95"
+                  className="press inline-flex items-center gap-1 rounded-[var(--r-sm)] border border-[#4F46E5] bg-[#4F46E5] hover:bg-[#4338CA] px-2 sm:px-2.5 py-1 text-[11px] sm:text-[12px] font-bold text-white whitespace-nowrap shrink-0 !h-8 sm:!h-9 transition-colors"
                 >
                   <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0" />
                   {savedPlanStatus?.tier === "free_trial" && (
@@ -800,7 +1115,10 @@ export function AppShell({
               <div className="card max-sm:fixed max-sm:left-4 max-sm:right-4 max-sm:top-16 sm:absolute sm:right-0 sm:top-12 sm:w-80 p-3.5 space-y-2 z-50">
                 <Label>Notifications</Label>
                 {notifications.length === 0 ? (
-                  <p className="text-xs text-[var(--ink-3)]">No notifications yet.</p>
+                  <div className="flex flex-col items-center gap-2 py-3 text-center">
+                    <RoleLoopSticker name="empty-inbox" size={52} />
+                    <p className="text-xs font-semibold text-[var(--ink-3)]">No notifications yet.</p>
+                  </div>
                 ) : (
                   notifications.slice(0, 5).map((n) => (
                     <div
@@ -814,29 +1132,118 @@ export function AppShell({
                 )}
               </div>
             )}
-            <ThemeToggle className="!h-8 sm:!h-10 !px-2 sm:!px-3 text-xs sm:text-[13px]" />
-            {pathname !== "/" && (
-              <button
-                type="button"
-                onClick={() => void handleUniversalSignOut()}
-                className="btn press !h-8 sm:!h-10 !px-2 sm:!px-3 text-xs sm:text-[13px] font-bold"
-                title="Sign Out"
-                aria-label="Sign Out"
-              >
-                <LogOut className="h-4 w-4 shrink-0" />
-                <span className="hidden lg:inline">Sign Out</span>
-              </button>
-            )}
+            <ThemeToggle className="hidden min-[400px]:inline-flex !h-8 sm:!h-9 !px-2 sm:!px-2.5 text-xs sm:text-[13px]" />
+            <button
+              type="button"
+              onClick={() => setHelpModalOpen(true)}
+              className="hidden sm:inline-flex btn press !h-8 sm:!h-9 !px-2 sm:!px-2.5 text-xs sm:text-[13px] font-bold"
+              title="Help & Contact Support"
+              aria-label="Help"
+            >
+              <HelpCircle className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+              <span className="hidden lg:inline">Help</span>
+            </button>
           </div>
         </header>
 
-        <main key={pathname} className="rl-page-enter flex-1 p-3 pb-24 sm:p-4 sm:pb-20 lg:p-5 lg:pb-12 max-w-[1480px] w-full mx-auto min-w-0">
+        <main
+          key={pathname}
+          className={`rl-page-enter flex-1 max-w-[1480px] w-full mx-auto min-w-0 overflow-x-clip ${
+            pathname.startsWith("/workflows")
+              ? "flex flex-col p-2 sm:p-2.5 lg:py-2 lg:px-3 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-2"
+              : "p-3 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:p-4 sm:pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:p-5 lg:pb-24"
+          }`}
+        >
           {children}
         </main>
+
+        {/* Native Android / iOS Portrait Bottom Tab Bar */}
+        <nav
+          aria-label="Mobile app navigation"
+          className="rl-mobile-tabbar fixed bottom-0 left-0 right-0 z-[50] lg:hidden print:hidden border-t border-[var(--line-mid)] shadow-[0_-4px_20px_rgba(22,24,46,0.08)]"
+        >
+          <div className="grid grid-cols-5 h-[62px] max-w-lg mx-auto px-1">
+            {[
+              {
+                href: !isProLocked || starterVisualAllowed ? "/learn" : "/pricing?upgrade=pro",
+                label: "Learn",
+                isoIcon: "visual_hub" as IsoIconName,
+                active: pathname.startsWith("/learn") || pathname.startsWith("/ai-academy"),
+              },
+              {
+                href: "/workspace",
+                label: "Work",
+                isoIcon: "my_work" as IsoIconName,
+                active: pathname.startsWith("/workspace") || pathname.startsWith("/tools") || pathname.startsWith("/flow"),
+              },
+              {
+                href: "/playground",
+                label: "Code",
+                isoIcon: "playground" as IsoIconName,
+                active: pathname.startsWith("/playground") || pathname.startsWith("/challenges"),
+              },
+              {
+                href: "/qualifier",
+                label: "Tests",
+                isoIcon: "qualifier" as IsoIconName,
+                active: pathname.startsWith("/qualifier") || pathname.startsWith("/interviews"),
+              },
+            ].map((tab) => (
+              <Link
+                key={tab.label}
+                href={tab.href}
+                onClick={() => {
+                  const targetPath = tab.href.split("?")[0];
+                  if (targetPath !== pathname) {
+                    setNavigating(true);
+                    triggerScreenLoad();
+                    setTimeout(() => setNavigating(false), 600);
+                  }
+                }}
+                aria-current={tab.active ? "page" : undefined}
+                className={`rl-mobile-tab-item flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 px-1 no-underline ${
+                  tab.active
+                    ? "text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold"
+                    : "text-[var(--ink-3)] font-semibold"
+                }`}
+              >
+                <span
+                  className={`flex items-center justify-center rounded-full px-3 py-0.5 transition-colors ${
+                    tab.active ? "bg-[#4F46E5]/12 dark:bg-[#6366F1]/22" : "bg-transparent"
+                  }`}
+                >
+                  <RoleLoopIsoIcon name={tab.isoIcon} size={20} />
+                </span>
+                <span className="text-[10.5px] leading-none tracking-tight">{tab.label}</span>
+              </Link>
+            ))}
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Open navigation"
+              className={`rl-mobile-tab-item flex flex-col items-center justify-center gap-0.5 rounded-xl my-1 px-1 cursor-pointer ${
+                mobileOpen
+                  ? "text-[#4F46E5] dark:text-[#A5B4FC] font-extrabold"
+                  : "text-[var(--ink-3)] font-semibold"
+              }`}
+            >
+              <span
+                className={`flex items-center justify-center rounded-full px-3 py-0.5 transition-colors ${
+                  mobileOpen ? "bg-[#4F46E5]/12 dark:bg-[#6366F1]/22" : "bg-transparent"
+                }`}
+              >
+                <Menu className="h-[19px] w-[19px]" />
+              </span>
+              <span className="text-[10.5px] leading-none tracking-tight">Menu</span>
+            </button>
+          </div>
+        </nav>
       </div>
 
       {upgradeModalOpen && (
         <div
+          ref={upgradeDialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label="Upgrade to RoleLoop Pro"
@@ -845,7 +1252,7 @@ export function AppShell({
             if (e.target === e.currentTarget) setUpgradeModalOpen(false);
           }}
         >
-          <div className="w-full max-w-4xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5 sm:p-5 shadow-[var(--sh-xl)] space-y-3 my-auto">
+          <div className="rl-sheet-enter w-full max-w-4xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] p-3.5 sm:p-5 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] shadow-[var(--sh-xl)] space-y-3 my-auto overscroll-contain">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
               <Mark color="yellow">Switch to RoleLoop Pro · Razorpay Checkout</Mark>
               <button
@@ -885,6 +1292,8 @@ export function AppShell({
 
       {helpModalOpen && (
         <div
+          ref={helpDialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label="Contact RoleLoop Support"
@@ -893,7 +1302,7 @@ export function AppShell({
             if (e.target === e.currentTarget) setHelpModalOpen(false);
           }}
         >
-          <div className="relative w-full max-w-2xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] shadow-2xl overflow-hidden my-auto">
+          <div className="rl-sheet-enter relative w-full max-w-2xl rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] shadow-2xl overflow-hidden my-auto overscroll-contain">
             <div className="flex items-start justify-between gap-4 border-b border-[var(--line)] bg-[var(--paper-2)] px-4 sm:px-6 py-4">
               <div className="space-y-1">
                 <span className="inline-flex items-center gap-2 font-mono text-[11px] font-black uppercase tracking-wider text-emerald-700">
@@ -941,6 +1350,48 @@ export function AppShell({
           </div>
         </div>
       )}
+      {idleWarningOpen && (
+        <div
+          ref={idleDialogRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Session Inactivity Check"
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-[var(--ink)]/55 backdrop-blur-md p-4"
+        >
+          <div className="w-full max-w-md rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] p-5 sm:p-6 shadow-[var(--sh-xl)] space-y-4">
+            <div className="space-y-1.5">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[#4F46E5] dark:text-[#A5B4FC]">
+                <Clock className="h-3.5 w-3.5 shrink-0" />
+                Session Inactivity Check
+              </span>
+              <h2 className="text-lg font-extrabold text-[var(--ink)] tracking-tight">
+                Session Timeout Check
+              </h2>
+              <p className="text-sm font-medium text-[var(--ink-2)] leading-relaxed">
+                Still working? You have been inactive for 5 minutes. Continue your session or log out safely.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => void handleUniversalSignOut()}
+                className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] hover:bg-[var(--paper-2)] px-4 py-2 text-sm font-bold text-[var(--ink)] transition-colors cursor-pointer"
+              >
+                Log Out
+              </button>
+              <button
+                type="button"
+                disabled={idleRefreshing}
+                onClick={() => void handleContinueSession()}
+                className="rounded-[var(--r-sm)] border border-[#4F46E5] bg-[#4F46E5] hover:bg-[#4338CA] px-4 py-2 text-sm font-bold text-white transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {idleRefreshing ? "Continuing..." : "Continue Session"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <RoleLoopGuideAgent
         userContext={{
           studentName: effectiveUser?.name,
@@ -948,6 +1399,7 @@ export function AppShell({
           projectNumber: phaseNumber,
           isPro: !isProLocked,
         }}
+        hideFloatingTrigger={mobileOpen}
         onOpenSupport={() => setHelpModalOpen(true)}
         onOpenPricing={() => void openUpgradeModal()}
       />

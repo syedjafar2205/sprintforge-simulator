@@ -1,11 +1,10 @@
 import React from "react";
 import Link from "next/link";
-import { ShieldCheck, Lock } from "lucide-react";
+import { ShieldCheck, Lock, CheckCircle2 } from "lucide-react";
 import { JdMatcherPanel } from "../../../components/portfolio/JdMatcherPanel";
 import { PortfolioActions } from "../../../components/portfolio/PortfolioActions";
 import { PortfolioInteractiveHub } from "../../../components/portfolio/PortfolioInteractiveHub";
 import { PortfolioShell } from "../../../components/portfolio/PortfolioShell";
-import { Card, Label, Mark } from "../../../components/roleloop/ui";
 import { getUserPlanStatus } from "../../../domain/plans";
 import { buildPortfolioResumeBullets } from "../../../domain/portfolio-export";
 import { getDetailedProjectSpec } from "../../../domain/projects-100";
@@ -14,6 +13,7 @@ import {
   getPortfolioByUsername,
   hydratePortfolioByUsernameFromPostgres,
 } from "../../../repositories/store";
+import { listPublishedWorkflowDemosForTenant } from "../../../repositories/workflow-store";
 
 export default async function PortfolioPage({
   params,
@@ -62,18 +62,20 @@ export default async function PortfolioPage({
   if (!portfolio) {
     return (
       <PortfolioShell username={username} isInstituteView={isInstituteView}>
-        <Card className="p-8 text-center space-y-3">
-          <Label>404 · Portfolio Not Found</Label>
-          <h1 className="headline text-2xl">
+        <div className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-8 text-center shadow-[var(--sh-sm)] space-y-3">
+          <span className="inline-flex items-center rounded-full bg-[var(--paper-2)] px-3 py-1 font-mono text-[11px] font-semibold text-[var(--ink-3)]">
+            404 · Portfolio Not Found
+          </span>
+          <h1 className="text-2xl font-extrabold tracking-tight text-[var(--ink)]">
             No verified engineer found for @{username}
           </h1>
           <Link
             href={isInstituteView ? "/institute" : "/"}
-            className="btn btn-primary press inline-flex"
+            className="inline-flex items-center justify-center h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm no-underline transition-colors"
           >
             {isInstituteView ? "Back to Institute Hub" : "Back to Cohort Lobby"}
           </Link>
-        </Card>
+        </div>
       </PortfolioShell>
     );
   }
@@ -82,126 +84,230 @@ export default async function PortfolioPage({
   if (!portfolioPlan.hasProAccess && !isInstituteView) {
     return (
       <PortfolioShell username={username} isInstituteView={false}>
-        <Card variant="accent" accentColor="surface" className="p-6 sm:p-8 space-y-4 shadow-[var(--sh-lg)]">
+        <div className="rounded-2xl border border-white/10 bg-gradient-to-br from-[#1B1B4B] via-[#232163] to-[#312E81] text-white p-6 sm:p-8 space-y-4 shadow-[var(--sh-lg)]">
           <div className="flex flex-wrap items-center gap-2">
-            <Mark color="yellow">
-              <Lock className="h-3.5 w-3.5 mr-1 inline" />
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 border border-white/15 px-3 py-1 text-xs font-bold text-indigo-100">
+              <Lock className="h-3.5 w-3.5" />
               RoleLoop Pro Feature
-            </Mark>
-            <Mark color="coral">
-              <span className="line-through opacity-70 mr-1">₹300</span> ₹199/mo
-            </Mark>
+            </span>
+            <span className="inline-flex items-center rounded-full bg-emerald-400/20 border border-emerald-400/30 px-3 py-1 font-mono text-xs font-bold text-emerald-200">
+              <span className="line-through opacity-70 mr-1.5">₹300</span> ₹199/mo
+            </span>
           </div>
-          <h1 className="headline text-2xl sm:text-3xl">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
             Verified Public Portfolio &amp; ATS Recruiter Match
           </h1>
-          <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-2xl">
+          <p className="text-xs sm:text-sm text-indigo-200/90 leading-relaxed max-w-2xl">
             Your Free Starter plan includes Project 1 Sprint Simulator (Days 1–5) and the Browser IDE.
             Upgrade to RoleLoop Pro (₹199/mo) to unlock your public portfolio link, AI resume bullet exporter,
             and live ATS recruiter JD scoring.
           </p>
           <div className="flex flex-wrap gap-3 pt-1">
-            <Link href="/pricing?upgrade=pro" className="btn btn-primary press">
+            <Link
+              href="/pricing?upgrade=pro"
+              className="inline-flex items-center justify-center h-10 px-5 rounded-xl bg-white text-[#1B1B4B] hover:bg-indigo-50 text-xs font-bold shadow-sm no-underline transition-colors"
+            >
               Unlock Everything for ₹199/mo &rarr;
             </Link>
-            <Link href="/workspace" className="btn press">
+            <Link
+              href="/workspace"
+              className="inline-flex items-center justify-center h-10 px-4 rounded-xl bg-white/10 hover:bg-white/18 border border-white/15 text-white text-xs font-semibold no-underline transition-colors"
+            >
               Return to Project 1 Workspace
             </Link>
           </div>
-        </Card>
+        </div>
       </PortfolioShell>
     );
   }
 
+  const atsTotalPoints = Math.max(0, Math.min(100, portfolio.atsScore.totalPoints));
+  const ringRadius = 40;
+  const ringCircumference = 2 * Math.PI * ringRadius;
+  const ringDashOffset = ringCircumference - (atsTotalPoints / 100) * ringCircumference;
+  const ringStrokeColor = atsTotalPoints >= 70 ? "#34D399" : "#818CF8";
+  const cleanStudentName = portfolio.user.name
+    .replace(/\s*\(Interactive Demo\)/gi, "")
+    .trim();
+  const publishedDemos = await listPublishedWorkflowDemosForTenant(
+    `user:${portfolio.user.id}`
+  );
+
   return (
     <PortfolioShell username={username} isInstituteView={isInstituteView}>
-      <div className="space-y-5">
-        {/* Themed RoleLoop Verified Work Portfolio Header */}
-        <Card className="p-4 sm:p-5 border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--accent)] bg-gradient-to-br from-[var(--surface)] via-[var(--surface)] to-[var(--yellow)]/16 shadow-[var(--sh)]">
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Mark color="blue">
-                <ShieldCheck className="h-3.5 w-3.5 mr-1 inline" />
-                Verified Work Portfolio · {portfolio.verificationHash}
-              </Mark>
-              <Mark color="yellow">
-                {portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
-                  ? `Reliability Score: ${portfolio.reliabilityScore}%`
-                  : `Active Project: Project #${portfolio.currentProjectNumber}`}
-              </Mark>
-              {portfolio.user.githubVerified && (
-                <Mark color="mint">GitHub Connected</Mark>
-              )}
-              {portfolio.latestQualityReport && portfolio.latestQualityReport.status !== "Pending Review" && (
-                <Mark
-                  color={
-                    portfolio.latestQualityReport.status === "Passed"
-                      ? "acid"
-                      : "coral"
-                  }
-                >
-                  Quality Gate: {portfolio.latestQualityReport.status} ({portfolio.latestQualityReport.coveragePct}% Tested)
-                </Mark>
-              )}
-            </div>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="space-y-1 min-w-0">
-                <h1 className="headline text-2xl sm:text-3xl truncate">
-                  {portfolio.user.name.replace(/\s*\(Interactive Demo\)/gi, "").trim()}
+      <div className="space-y-5 min-w-0">
+        {/* Midnight Indigo Executive Hero Card */}
+        <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#1B1B4B] via-[#232163] to-[#312E81] text-white p-5 sm:p-6 shadow-[var(--sh-lg)] space-y-5">
+          {/* Subtle Ambient Glow */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-[#6366F1]/25 blur-3xl"
+          />
+
+          <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+            {/* Student Identity & Verified Badges */}
+            <div className="space-y-2.5 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 border border-white/15 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-indigo-100">
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+                  My Portfolio · {portfolio.verificationHash}
+                </span>
+                <span className="inline-flex items-center rounded-full bg-white/10 border border-white/10 px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-indigo-200">
+                  {portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
+                    ? `Reliability ${portfolio.reliabilityScore}%`
+                    : `Project #${portfolio.currentProjectNumber}`}
+                </span>
+                {portfolio.user.githubVerified && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 border border-emerald-400/30 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-200">
+                    <CheckCircle2 className="h-3 w-3 shrink-0" />
+                    GitHub Verified
+                  </span>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white break-words">
+                  {cleanStudentName}
                 </h1>
-                <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)]">
+                <p className="text-xs sm:text-sm font-medium text-indigo-200/90 break-words">
                   @{portfolio.user.githubUsername} · {portfolio.user.college}
-                  {portfolio.user.department ? ` · ${portfolio.user.department}` : ""} (Class of{" "}
-                  {portfolio.user.graduationYear})
+                  {portfolio.user.department ? ` · ${portfolio.user.department}` : ""} · Class of{" "}
+                  {portfolio.user.graduationYear}
                 </p>
               </div>
-              <div className="shrink-0">
-                <PortfolioActions
-                  username={portfolio.user.githubUsername}
-                  resumeBullets={resumeBullets}
-                />
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11.5px] text-indigo-200/80 pt-0.5">
+                <span className="font-semibold text-indigo-100">
+                  {portfolio.atsScore.tierLabel}
+                </span>
+                <span>·</span>
+                <span>{portfolio.rolesCoveredCount}/14 Engineering Roles</span>
+                <span>·</span>
+                <span>{portfolio.atsScore.masteredLessonsCount} Visual Lessons Mastered</span>
+              </div>
+            </div>
+
+            {/* Circular SVG ATS Readiness Score Ring */}
+            <div className="flex items-center justify-between sm:justify-center sm:flex-col sm:items-center gap-3 sm:gap-1.5 w-full sm:w-auto shrink-0 self-start sm:self-center rounded-2xl bg-white/[0.06] border border-white/10 px-4 py-3">
+              <div className="relative h-[96px] w-[96px] flex items-center justify-center shrink-0">
+                <svg
+                  width="96"
+                  height="96"
+                  viewBox="0 0 100 100"
+                  role="img"
+                  aria-label={`ATS Readiness Score ${atsTotalPoints} out of 100`}
+                >
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r={ringRadius}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.14)"
+                    strokeWidth="8"
+                  />
+                  <circle
+                    cx="50"
+                    cy="50"
+                    r={ringRadius}
+                    fill="none"
+                    stroke={ringStrokeColor}
+                    strokeWidth="8"
+                    strokeLinecap="round"
+                    strokeDasharray={ringCircumference}
+                    strokeDashoffset={ringDashOffset}
+                    transform="rotate(-90 50 50)"
+                  />
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-2xl font-extrabold leading-none text-white tabular-nums">
+                    {atsTotalPoints}
+                  </span>
+                  <span className="font-mono text-[10px] font-semibold text-indigo-200/80 mt-0.5">
+                    / 100
+                  </span>
+                </div>
+              </div>
+              <div className="sm:text-center">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-200">
+                  ATS Readiness
+                </p>
+                <p className="text-[11px] font-semibold text-white/90 sm:hidden">
+                  {portfolio.atsScore.tierLabel}
+                </p>
               </div>
             </div>
           </div>
-        </Card>
 
-        <div data-tour="pf-proof" className="space-y-4">
-        <PortfolioInteractiveHub
-          studentName={portfolio.user.name}
-          githubUsername={portfolio.user.githubUsername}
-          verificationHash={portfolio.verificationHash}
-          rolesCoveredCount={portfolio.rolesCoveredCount}
-          currentProjectNumber={portfolio.currentProjectNumber}
-          reliabilityScore={portfolio.reliabilityScore}
-          interviewAverageScore={portfolio.interviewAverageScore}
-          oaPassedCount={portfolio.oaPassedCount}
-          oaTotalCount={OA_CHALLENGES.length}
-          independentSolves={portfolio.interviewBankStats.independentSolves}
-          guidedPracticeSolves={portfolio.interviewBankStats.guidedPracticeSolves}
-          totalBankQuestions={portfolio.interviewBankStats.totalQuestions}
-          atsScore={portfolio.atsScore}
-          projectTitle={projectSpec?.name}
-          projectDomain={projectSpec?.domain}
-          techStack={projectSpec?.techStack}
-          resumeBullets={resumeBullets}
-          dailyDeliverables={portfolio.dailyDeliverables}
-          completedSubtasks={portfolio.completedSubtasks}
-          interviewScores={portfolio.interviewScores}
-          memberships={portfolio.memberships}
-          groups={portfolio.groups}
-          feedbacks={portfolio.feedbacks}
-        />
+          {/* Sleek Hero Action Bar */}
+          <div className="relative pt-4 border-t border-white/10">
+            <PortfolioActions
+              tone="hero"
+              username={portfolio.user.githubUsername}
+              studentName={portfolio.user.name}
+              college={portfolio.user.college}
+              graduationYear={portfolio.user.graduationYear}
+              projectTitle={projectSpec?.name}
+              techStack={projectSpec?.techStack}
+              rolesCoveredCount={portfolio.rolesCoveredCount}
+              oaPassedCount={portfolio.oaPassedCount}
+              independentSolves={portfolio.interviewBankStats.independentSolves}
+              completedProjectsCount={
+                portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
+                  ? Math.max(0, portfolio.currentProjectNumber - 1)
+                  : 0
+              }
+              completedSubtasksCount={portfolio.completedSubtasks.length}
+              atsScore={portfolio.atsScore.totalPoints}
+              verificationHash={portfolio.verificationHash}
+              resumeBullets={resumeBullets}
+              deliverables={portfolio.dailyDeliverables.map((d) => ({
+                day: d.calendarDay,
+                roleName: d.roleName,
+                taskTitle: d.title,
+                notes: d.starSummary ?? undefined,
+              }))}
+            />
+          </div>
+        </section>
 
-        <JdMatcherPanel
-          signals={{
-            resumeBullets,
-            rolesCoveredCount: portfolio.rolesCoveredCount,
-            currentProjectNumber: portfolio.currentProjectNumber,
-            reliabilityScore: portfolio.reliabilityScore,
-            oaPassedCount: portfolio.oaPassedCount,
-            interviewAverageScore: portfolio.interviewAverageScore,
-          }}
-        />
+        <div data-tour="pf-proof" className="space-y-5">
+          <PortfolioInteractiveHub
+            studentName={portfolio.user.name}
+            githubUsername={portfolio.user.githubUsername}
+            verificationHash={portfolio.verificationHash}
+            rolesCoveredCount={portfolio.rolesCoveredCount}
+            currentProjectNumber={portfolio.currentProjectNumber}
+            reliabilityScore={portfolio.reliabilityScore}
+            interviewAverageScore={portfolio.interviewAverageScore}
+            oaPassedCount={portfolio.oaPassedCount}
+            oaTotalCount={OA_CHALLENGES.length}
+            independentSolves={portfolio.interviewBankStats.independentSolves}
+            guidedPracticeSolves={portfolio.interviewBankStats.guidedPracticeSolves}
+            totalBankQuestions={portfolio.interviewBankStats.totalQuestions}
+            atsScore={portfolio.atsScore}
+            projectTitle={projectSpec?.name}
+            projectDomain={projectSpec?.domain}
+            techStack={projectSpec?.techStack}
+            resumeBullets={resumeBullets}
+            dailyDeliverables={portfolio.dailyDeliverables}
+            completedSubtasks={portfolio.completedSubtasks}
+            interviewScores={portfolio.interviewScores}
+            memberships={portfolio.memberships}
+            groups={portfolio.groups}
+            feedbacks={portfolio.feedbacks}
+            publishedDemos={publishedDemos}
+          />
+
+          <JdMatcherPanel
+            signals={{
+              resumeBullets,
+              rolesCoveredCount: portfolio.rolesCoveredCount,
+              currentProjectNumber: portfolio.currentProjectNumber,
+              reliabilityScore: portfolio.reliabilityScore,
+              oaPassedCount: portfolio.oaPassedCount,
+              interviewAverageScore: portfolio.interviewAverageScore,
+            }}
+          />
         </div>
       </div>
     </PortfolioShell>

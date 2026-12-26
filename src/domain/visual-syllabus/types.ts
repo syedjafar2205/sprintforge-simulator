@@ -12,7 +12,13 @@ export type VisualTrackId =
   | "qa_security"
   | "devops"
   | "ml"
-  | "llm";
+  | "llm"
+  | "core_cs"
+  | "data_eng"
+  | "cloud"
+  | "cybersec"
+  | "pm"
+  | "sdlc_adlc";
 
 export type AlgoLang = "java" | "python";
 
@@ -250,13 +256,43 @@ export type AppliedDomainKind =
   | "devops"
   | "tools"
   | "ml"
-  | "llm";
+  | "llm"
+  | "core_cs"
+  | "data_eng"
+  | "cloud"
+  | "cybersec"
+  | "aiops"
+  | "stories"
+  | "pm"
+  | "sdlc_adlc";
+
+export interface IsoFloorZone {
+  id: string;
+  label: string;
+  fromIdx: number;
+  toIdx: number;
+  tone?: "indigo" | "emerald" | "amber" | "rose" | "sky";
+}
+
+export interface StageNoteCard {
+  title: string;
+  kind: "sparkline" | "bars" | "preview" | "cheatsheet";
+  rows: Array<{ label: string; value: string; pct?: number; badge?: string }>;
+  sparkline?: number[];
+}
 
 export interface AppliedStep {
   tag: "CONCEPT" | "FLOW" | "STATE" | "TRACE" | "WATCH OUT";
   title: string;
   explanation: string;
+  caption?: string;
   notice?: string;
+  keyIdea?: string;
+  whatChanged?: string[];
+  attentionBars?: Array<{ label: string; weight: number; highlight?: boolean }>;
+  zones?: IsoFloorZone[];
+  noteCard?: StageNoteCard;
+  packetLegend?: Array<{ label: string; tone?: "indigo" | "emerald" | "amber" | "violet" | "rose" | "sky" }>;
   code: string;
   activeLines: number[];
   activePacketLabel: string;
@@ -267,6 +303,7 @@ export interface AppliedStep {
     sub: string;
     badge?: string;
     state: "idle" | "active" | "done" | "error";
+    dimmed?: boolean;
   }>;
   stateInspect: Array<{ key: string; val: string; highlight?: boolean }>;
 }
@@ -302,10 +339,17 @@ export interface VisualTrack<L extends AnyVisualLesson = AnyVisualLesson> {
   modules: VisualModule<L>[];
 }
 
+export type VisualTrackLevel =
+  | "Start Here · Zero to Hero"
+  | "Basics → Advanced"
+  | "Intermediate"
+  | "Advanced";
+
 export interface VisualTrackMeta {
   id: VisualTrackId;
   name: string;
   pillLabel: string;
+  level: VisualTrackLevel;
   tagline: string;
   color: RoleLoopAccent;
   moduleCount: number;

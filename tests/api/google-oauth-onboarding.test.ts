@@ -231,7 +231,7 @@ describe("Google OAuth, onboarding completion & smart routing", () => {
         projectSelected?: boolean;
       };
     };
-    expect(campusJson.redirectTo).toBe("/");
+    expect(campusJson.redirectTo).toBe("/workspace");
     expect(campusJson.user.institutionId).toBe("inst-vit");
     expect(campusJson.user.planTier).toBe("pro");
     expect(campusJson.user.planSelectionPending).toBe(false);

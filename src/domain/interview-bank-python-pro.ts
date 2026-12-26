@@ -1036,7 +1036,7 @@ export const INTERVIEW_BANK_PYTHON_PRO: InterviewBankQuestion[] = [
     hint1: "Push integers onto a stack; on an operator, pop `b = stack.pop()` THEN `a = stack.pop()` (order matters for `-` and `/`).",
     hint2: "Use `int(a / b)` in Python for division truncating toward zero (since `a // b` floors negative results away from zero).",
     referenceSolution: `def solve(tokens):\n    stack = []\n    for tok in tokens:\n        if tok in ("+", "-", "*", "/"):\n            b = stack.pop()\n            a = stack.pop()\n            if tok == "+":\n                stack.append(a + b)\n            elif tok == "-":\n                stack.append(a - b)\n            elif tok == "*":\n                stack.append(a * b)\n            else:\n                stack.append(int(a / b))\n        else:\n            stack.append(int(tok))\n    return stack[-1] if stack else 0`,
-    explanation: "`int(a / b)` truncates toward zero as required by C/Java/LeetCode specs, avoiding Python's floor-division trap on negative numbers.",
+    explanation: "`int(a / b)` truncates toward zero as required by C/Java/Coding Arena specs, avoiding Python's floor-division trap on negative numbers.",
     dryRunSteps: [
       "tokens=['4', '13', '5', '/', '+']",
       "Push 4, 13, 5 -> '/' pops b=5, a=13 -> int(13/5)=2 -> push 2",
@@ -1350,7 +1350,7 @@ export const INTERVIEW_BANK_PYTHON_PRO: InterviewBankQuestion[] = [
       "dp[0]=True -> dp[5]=True ('apple') -> dp[8]=True ('pen') -> dp[13]=True ('apple')",
     ],
     pythonCases: [
-      { label: "Sample 1", argsJson: '["leetcode", ["leet", "code"]]', expectedJson: "true", hidden: false },
+      { label: "Sample 1", argsJson: '["roleloop", ["role", "loop"]]', expectedJson: "true", hidden: false },
       { label: "Sample 2", argsJson: '["applepenapple", ["apple", "pen"]]', expectedJson: "true", hidden: false },
       { label: "Hidden 1 (Trap)", argsJson: '["catsandog", ["cats", "dog", "sand", "and", "cat"]]', expectedJson: "false", hidden: true },
       { label: "Hidden 2 (Empty)", argsJson: '["", ["a"]]', expectedJson: "true", hidden: true },

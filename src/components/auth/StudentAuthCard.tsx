@@ -295,7 +295,7 @@ export function StudentAuthCard({
                 setOtp("");
                 setError(null);
               }}
-              className={`px-2.5 py-1 text-xs font-extrabold rounded-[calc(var(--r-sm)-3px)] transition-colors ${
+              className={`px-2.5 py-2 sm:py-1 text-xs font-extrabold rounded-[calc(var(--r-sm)-3px)] transition-colors ${
                 mode === "register"
                   ? "bg-[var(--ink)] text-[var(--surface)]"
                   : "text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -312,7 +312,7 @@ export function StudentAuthCard({
                 setOtp("");
                 setError(null);
               }}
-              className={`px-2.5 py-1 text-xs font-extrabold rounded-[calc(var(--r-sm)-3px)] transition-colors ${
+              className={`px-2.5 py-2 sm:py-1 text-xs font-extrabold rounded-[calc(var(--r-sm)-3px)] transition-colors ${
                 mode === "login"
                   ? "bg-[var(--ink)] text-[var(--surface)]"
                   : "text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -371,7 +371,9 @@ export function StudentAuthCard({
                 <Label htmlFor="signup-email">Email</Label>
                 <Input
                   id="signup-email"
+                  name="rl_signup_email"
                   type="email"
+                  autoComplete="email"
                   placeholder="aarav@college.edu"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
@@ -382,9 +384,12 @@ export function StudentAuthCard({
                 <Label htmlFor="signup-password">Password</Label>
                 <Input
                   id="signup-password"
+                  name="rl_create_secret_key"
                   type="password"
-                  autoComplete="new-password"
+                  autoComplete="off"
                   data-lpignore="true"
+                  data-1p-ignore="true"
+                  data-bwignore="true"
                   data-form-type="other"
                   minLength={8}
                   placeholder="Create password"
@@ -561,9 +566,11 @@ export function StudentAuthCard({
               </div>
               <Input
                 id="login-pass"
+                name="rl_login_secret_key"
                 type="password"
                 autoComplete="current-password"
                 data-lpignore="true"
+                data-1p-ignore="true"
                 placeholder="Enter password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

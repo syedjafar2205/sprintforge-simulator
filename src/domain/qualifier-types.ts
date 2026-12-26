@@ -1,13 +1,13 @@
 export type QualifierSection = "aptitude" | "coding";
 
 export type QualifierCompanyTag =
-  | "TCS NQT"
-  | "Infosys"
-  | "Wipro NLTH"
-  | "Accenture"
-  | "Cognizant GenC"
-  | "Capgemini"
-  | "Zoho"
+  | "National Campus OA"
+  | "Enterprise IT"
+  | "Graduate Tech OA"
+  | "Consulting Tech"
+  | "Core Campus OA"
+  | "Digital Engineering"
+  | "Product Craft"
   | "All-MNC Placement";
 
 export interface QualifierQuestion {

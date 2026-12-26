@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
   ArrowRight,
+  BarChart3,
   Building2,
   Download,
   FolderKanban,
@@ -21,6 +22,11 @@ import { BackButton } from "../../components/roleloop/BackButton";
 import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/roleloop/ui";
+import {
+  buildCohortSkillHeatmap,
+  buildHeatmapCsv,
+  type SkillHeatmapBand,
+} from "../../domain/institute-heatmap";
 import { ROLE_CATALOG } from "../../domain/roles";
 import type { Group, Institution, InterviewRequest, RoleId, Sprint, User } from "../../domain/types";
 
@@ -119,6 +125,7 @@ export default function InstituteDashboardPage() {
   const [copiedRecruiterLink, setCopiedRecruiterLink] = useState(false);
   const [interviewRequests, setInterviewRequests] = useState<InterviewRequest[]>([]);
   const [examReason, setExamReason] = useState("University Semester Exams");
+  const [cohortStudentRows, setCohortStudentRows] = useState<InstituteStudentRow[]>([]);
 
   async function handleToggleExamPause(nextPaused: boolean) {
     setBusy(true);
@@ -264,6 +271,28 @@ export default function InstituteDashboardPage() {
     };
   }, [loadDashboard, search]);
 
+  const loadCohortHeatmapRows = useCallback(async (instId: string, signal?: AbortSignal) => {
+    try {
+      const res = await fetch(
+        `/api/institute?institutionId=${encodeURIComponent(instId)}&limit=2000`,
+        { signal }
+      );
+      if (!res.ok) return;
+      const json = (await res.json()) as InstitutePayload;
+      if (Array.isArray(json.studentRows)) {
+        setCohortStudentRows(json.studentRows);
+      }
+    } catch {
+      // ignore abort or transient fetch errors; falls back to paginated rows
+    }
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void loadCohortHeatmapRows(institutionId, controller.signal);
+    return () => controller.abort();
+  }, [institutionId, loadCohortHeatmapRows]);
+
   function handleSignOut() {
     localStorage.removeItem("roleloop_institute");
     void fetch("/api/auth", {
@@ -302,6 +331,7 @@ export default function InstituteDashboardPage() {
           `Imported ${json.createdCount ?? 0} students (skipped ${json.skippedCount ?? 0}). Active teams: ${json.totalSquads ?? 0}.`
         );
         await loadDashboard(institutionId, { p: 1 });
+        void loadCohortHeatmapRows(institutionId);
         setPage(1);
       }
     } finally {
@@ -359,6 +389,23 @@ export default function InstituteDashboardPage() {
     URL.revokeObjectURL(url);
   }
 
+  const skillHeatmap = useMemo(() => {
+    const sourceRows =
+      cohortStudentRows.length > 0 ? cohortStudentRows : (data?.studentRows ?? []);
+    return buildCohortSkillHeatmap(sourceRows);
+  }, [cohortStudentRows, data?.studentRows]);
+
+  function handleExportHeatmapCsv() {
+    const csv = buildHeatmapCsv(skillHeatmap, data?.institution.name ?? "Cohort");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${data?.institution.code ?? "institute"}-skill-heatmap.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
   async function handleSendMentorNote(studentId: string) {
     if (!noteText.trim()) return;
     setBusy(true);
@@ -402,21 +449,22 @@ export default function InstituteDashboardPage() {
         className="sticky top-0 z-40 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 border-b-2 border-[var(--ink)] bg-[var(--surface)] px-3 sm:px-4 lg:px-8 h-[56px] pt-[env(safe-area-inset-top)]"
       >
         <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
-          <BackButton fallbackHref="/" label="Lobby" hideLabelOnMobile />
+          <BackButton fallbackHref="/" label="Home" hideLabelOnMobile />
           <RoleLoopBrand size={24} />
           <Mark color="lavender" className="truncate max-w-[95px] sm:max-w-[200px] lg:max-w-none">
             <Building2 className="h-3.5 w-3.5 shrink-0" />
             <span className="truncate">{data?.institution.name ?? "Institute Portal"}</span>
           </Mark>
           {data?.institution.code && (
-            <Mark color="yellow" className="hidden lg:inline-flex shrink-0">Code: {data.institution.code}</Mark>
+            <Mark color="surface" className="hidden lg:inline-flex shrink-0">Code: {data.institution.code}</Mark>
           )}
         </div>
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
           <Link
             href={`/recruiter/${encodeURIComponent(data?.institution.code ?? "VIT-2026")}?stage=1`}
             target="_blank"
-            className="btn press !h-9 !px-2 sm:!px-2.5 text-xs bg-[var(--yellow)] text-[#111] shrink-0"
+            rel="noopener noreferrer"
+            className="btn press !h-9 !px-2 sm:!px-2.5 text-xs bg-[var(--surface)] text-[var(--ink)] shrink-0"
           >
             <span className="hidden md:inline">Live Stage Screen</span>
             <span className="md:hidden">Stage</span>
@@ -578,6 +626,123 @@ export default function InstituteDashboardPage() {
           </Card>
         )}
 
+        {/* Cohort Skill-Gap Heatmap across 6 Core Placement Tracks */}
+        <Card className="p-4 sm:p-6 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-1 min-w-0">
+              <Label className="flex items-center gap-1.5">
+                <BarChart3 className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+                Placement Skill Readiness · 6 Core Tracks
+              </Label>
+              <h2 className="headline text-xl sm:text-2xl">
+                Cohort Skill-Gap Heatmap
+              </h2>
+              <p className="text-xs text-[var(--ink-2)]">
+                Tracks readiness across roles, project depth, and sprint consistency to spotlight pre-placement coaching gaps.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                onClick={handleExportHeatmapCsv}
+                className="!h-9 text-xs"
+              >
+                <Download className="h-3.5 w-3.5 shrink-0" />
+                Export Skill Heatmap CSV
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-emerald-700 dark:text-emerald-300">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              Strong (&ge;75%)
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-0.5 text-amber-800 dark:text-amber-300">
+              <span className="h-2 w-2 rounded-full bg-amber-500" />
+              Developing (50–74%)
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-rose-700 dark:text-rose-300">
+              <span className="h-2 w-2 rounded-full bg-rose-500" />
+              Focus Needed (&lt;50%)
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {skillHeatmap.map((track) => {
+              const bandMeta: Record<
+                SkillHeatmapBand,
+                { label: string; bar: string; badge: string }
+              > = {
+                strong: {
+                  label: "Strong",
+                  bar: "bg-emerald-500",
+                  badge:
+                    "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300",
+                },
+                developing: {
+                  label: "Developing",
+                  bar: "bg-amber-500",
+                  badge:
+                    "border-amber-500/35 bg-amber-500/12 text-amber-800 dark:text-amber-300",
+                },
+                gap: {
+                  label: "Focus Needed",
+                  bar: "bg-rose-500",
+                  badge:
+                    "border-rose-500/35 bg-rose-500/12 text-rose-700 dark:text-rose-300",
+                },
+              };
+              const style = bandMeta[track.band];
+
+              return (
+                <div
+                  key={track.trackId}
+                  className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3.5 space-y-2.5 min-w-0"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-extrabold text-[var(--ink)] truncate">
+                        {track.trackLabel}
+                      </h3>
+                      <p className="text-[11px] font-mono text-[var(--ink-2)]">
+                        {track.studentCount} {track.studentCount === 1 ? "student" : "students"}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-md border px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide ${style.badge}`}
+                    >
+                      {style.label}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-baseline justify-between text-xs font-mono">
+                      <span className="text-[var(--ink-2)]">Avg Readiness</span>
+                      <span className="text-sm font-black text-[var(--ink)] tabular-nums">
+                        {track.avgScorePct}%
+                      </span>
+                    </div>
+                    <div className="h-2.5 w-full rounded-full border border-[var(--ink)]/20 bg-[var(--surface)] overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${style.bar}`}
+                        style={{ width: `${Math.max(track.studentCount > 0 ? 4 : 0, track.avgScorePct)}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-0.5 text-[11px] font-mono text-[var(--ink-2)]">
+                    <span>Ready: <strong className="text-[var(--ink)]">{track.readyCount}</strong></span>
+                    <span>Focus: <strong className="text-[var(--ink)]">{track.needsFocusCount}</strong></span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+
         {/* All Projects & Sprint Progress */}
         <section className="space-y-4">
           <div className="flex items-center gap-2">
@@ -612,7 +777,7 @@ export default function InstituteDashboardPage() {
 
                   <div className="space-y-1.5">
                     <div className="flex justify-between text-xs font-bold">
-                      <span>100-Project Roadmap Progress</span>
+                      <span>125 Real Projects Progress</span>
                       <span>{sprintPct}%</span>
                     </div>
                     <div className="h-3 w-full rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] overflow-hidden">
@@ -961,7 +1126,7 @@ export default function InstituteDashboardPage() {
 
           {/* Academic Integrity · Solo High-Paste Risk Alerts */}
           {(data?.pasteRiskAlerts?.length ?? 0) > 0 && (
-            <Card variant="accent" accentColor="yellow" className="p-5 space-y-3 mt-4">
+            <Card variant="accent" accentColor="surface" className="p-5 space-y-3 mt-4 border-l-4 border-l-[#b45309]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label className="flex items-center gap-1.5">
                   <AlertTriangle className="h-3.5 w-3.5" />

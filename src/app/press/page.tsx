@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Newspaper, Palette, Sparkles } from "lucide-react";
 import { PublicPageChrome } from "../../components/landing/PublicPageChrome";
+import { RoleLoopSocialLinks } from "../../components/landing/RoleLoopSocialLinks";
 import { RoleLoopBrand, RoleLoopLogo } from "../../components/roleloop/RoleLoopLogo";
 
 export const metadata: Metadata = {
@@ -15,8 +16,11 @@ const FACT_SHEET = [
   { label: "Platform Name", value: "RoleLoop" },
   { label: "Domain", value: "https://www.roleloop.in" },
   { label: "Category", value: "Interactive Engineering Workplace Simulator & Career Readiness Platform" },
-  { label: "Core Curriculum", value: "100 Projects · 500 Sprints · 14 IT Team Roles" },
-  { label: "Learning & Prep", value: "414 Visual Lessons · 12 Tracks · 120 Coding Qs · 40 Timed Exams" },
+  { label: "Core Curriculum", value: "125 Projects (100 Core + 25 AI Labs) · 14 IT Team Roles" },
+  { label: "Learning & Prep", value: "454 Visual Lessons · 360 Coding Arena Qs · 40 Timed Exams · 10 Qualifier Mocks" },
+  { label: "Official LinkedIn", value: "https://www.linkedin.com/company/roleloop" },
+  { label: "Official Instagram", value: "https://www.instagram.com/roleloop.in/" },
+  { label: "Official YouTube", value: "https://www.youtube.com/@RoleLoop" },
   { label: "Media Contact", value: "support@roleloop.in" },
 ];
 
@@ -59,7 +63,7 @@ export default function PressPage() {
               browser-native coding playground—converting completed engineering work into verifiable
               recruiter proof of work.
             </p>
-            <div className="pt-2 flex flex-wrap gap-2">
+            <div className="pt-2 flex flex-wrap items-center gap-2">
               <Link href="/about" className="btn press text-xs font-bold no-underline">
                 Read Full Story
               </Link>
@@ -69,6 +73,7 @@ export default function PressPage() {
               >
                 Press Inquiry &rarr;
               </Link>
+              <RoleLoopSocialLinks className="ml-auto" />
             </div>
           </div>
 

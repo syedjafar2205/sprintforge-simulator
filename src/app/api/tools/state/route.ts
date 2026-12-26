@@ -16,6 +16,10 @@ import {
   saveStudentToolWorkspace,
 } from "../../../../repositories/store";
 
+function isSafeObjectKey(key: string): boolean {
+  return Boolean(key) && key !== "__proto__" && key !== "constructor" && key !== "prototype";
+}
+
 export async function GET(request: Request) {
   const session = readVerifiedSessionFromRequest(request);
   if (!session || session.type !== "student") {
@@ -52,7 +56,7 @@ export async function POST(request: Request) {
     const parsedReq = await parseBoundedJson<{
       action?: "save_state" | "simulate_api";
       patch?: Partial<Omit<StudentToolWorkspace, "userId" | "updatedAt">>;
-      method?: "GET" | "POST" | "PUT";
+      method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
       endpoint?: string;
       reqBody?: string;
     }>(request, 524_288);
@@ -130,31 +134,47 @@ export async function POST(request: Request) {
       }
 
       return NextResponse.json({
-        status: method === "POST" ? 201 : 200,
-        time: "36 ms",
-        size: "340 B",
-        body: JSON.stringify(
-          {
-            ok: true,
-            project: ws.projectTrack.name,
-            sprint: ws.progress.sprintNumber,
-            role: ws.roleDef.shortLabel,
-            echo: parsedBody ?? undefined,
-            items: [
-              { id: "item_101", status: "active", stock: 0, badge: "Out of Stock" },
-              { id: "item_102", status: "active", stock: 14, badge: "In Stock" },
-            ],
-          },
-          null,
-          2
-        ),
+        status: method === "POST" ? 201 : method === "DELETE" ? 204 : 200,
+        time: method === "DELETE" ? "19 ms" : method === "PATCH" ? "24 ms" : "36 ms",
+        size: method === "DELETE" ? "0 B" : "340 B",
+        body:
+          method === "DELETE"
+            ? JSON.stringify(
+                {
+                  ok: true,
+                  deleted: true,
+                  endpoint,
+                  message: "Resource removed cleanly from sandbox.",
+                },
+                null,
+                2
+              )
+            : JSON.stringify(
+                {
+                  ok: true,
+                  method,
+                  project: ws.projectTrack.name,
+                  sprint: ws.progress.sprintNumber,
+                  role: ws.roleDef.shortLabel,
+                  echo: parsedBody ?? undefined,
+                  items: [
+                    { id: "item_101", status: method === "PATCH" ? "patched" : "active", stock: 0, badge: "Out of Stock" },
+                    { id: "item_102", status: "active", stock: 14, badge: "In Stock" },
+                  ],
+                },
+                null,
+                2
+              ),
       });
     }
 
     const patch = (body.patch ?? {}) as Record<string, unknown>;
     const patchKeys = Object.keys(patch).filter((k) => patch[k] !== undefined);
     const hasProOnlyFields = patchKeys.some(
-      (k) => k !== "playgroundSnippets" && k !== "masteredTopicIds"
+      (k) =>
+        k !== "playgroundSnippets" &&
+        k !== "masteredTopicIds" &&
+        k !== "wrongAnswerQueue"
     );
     if (hasProOnlyFields) {
       const proErr = enforceStudentPlanAccess(session, "pro_tools");
@@ -325,10 +345,10 @@ export async function POST(request: Request) {
     }
 
     if (patch.interviewBankAttempts && typeof patch.interviewBankAttempts === "object") {
-      const cleanMap: NonNullable<StudentToolWorkspace["interviewBankAttempts"]> = {};
-      for (const [k, raw] of Object.entries(patch.interviewBankAttempts).slice(0, 150)) {
+      const cleanMap: NonNullable<StudentToolWorkspace["interviewBankAttempts"]> = Object.create(null);
+      for (const [k, raw] of Object.entries(patch.interviewBankAttempts).slice(0, 360)) {
         const cleanKey = sanitizeText(k, 40);
-        if (!cleanKey || !raw || typeof raw !== "object") continue;
+        if (!isSafeObjectKey(cleanKey) || !raw || typeof raw !== "object") continue;
         const r = raw as unknown as Record<string, unknown>;
         cleanMap[cleanKey] = {
           questionId: sanitizeText(String(r.questionId ?? cleanKey), 40),
@@ -341,24 +361,24 @@ export async function POST(request: Request) {
           updatedAt: sanitizeText(String(r.updatedAt ?? new Date().toISOString()), 40),
         };
       }
-      sanitizedPatch.interviewBankAttempts = cleanMap;
+      sanitizedPatch.interviewBankAttempts = { ...cleanMap };
     }
 
     if (patch.qualifierAttempts && typeof patch.qualifierAttempts === "object") {
-      const cleanQualifierMap: NonNullable<StudentToolWorkspace["qualifierAttempts"]> = {};
+      const cleanQualifierMap: NonNullable<StudentToolWorkspace["qualifierAttempts"]> = Object.create(null);
       for (const [k, raw] of Object.entries(patch.qualifierAttempts).slice(0, 120)) {
         const cleanKey = sanitizeText(k, 40);
-        if (!cleanKey || !raw || typeof raw !== "object") continue;
+        if (!isSafeObjectKey(cleanKey) || !raw || typeof raw !== "object") continue;
         const r = raw as unknown as Record<string, unknown>;
         const mockNum = Math.max(1, Math.min(10, Math.round(Number(r.mockNumber ?? 1))));
         const proErr = enforceStudentPlanAccess(session, "pro_tools");
         if (proErr) return proErr;
-        const cleanAnswers: Record<string, number> = {};
+        const cleanAnswers: Record<string, number> = Object.create(null);
         if (r.answers && typeof r.answers === "object") {
           for (const [qId, optVal] of Object.entries(r.answers as Record<string, unknown>).slice(0, 30)) {
             const cQid = sanitizeText(qId, 40);
             const idx = Number(optVal);
-            if (cQid && Number.isInteger(idx) && idx >= 0 && idx <= 3) {
+            if (isSafeObjectKey(cQid) && Number.isInteger(idx) && idx >= 0 && idx <= 3) {
               cleanAnswers[cQid] = idx;
             }
           }
@@ -372,12 +392,39 @@ export async function POST(request: Request) {
           aptitudeScore: Math.max(0, Math.min(15, Math.round(Number(r.aptitudeScore ?? 0)))),
           codingScore: Math.max(0, Math.min(15, Math.round(Number(r.codingScore ?? 0)))),
           qualified: score >= 20,
-          answers: cleanAnswers,
+          answers: { ...cleanAnswers },
           timeSpentSec: Math.max(0, Math.min(3600, Math.round(Number(r.timeSpentSec ?? 0)))),
           completedAt: sanitizeText(String(r.completedAt ?? new Date().toISOString()), 40),
         };
       }
-      sanitizedPatch.qualifierAttempts = cleanQualifierMap;
+      sanitizedPatch.qualifierAttempts = { ...cleanQualifierMap };
+    }
+
+    if (Array.isArray(patch.wrongAnswerQueue)) {
+      sanitizedPatch.wrongAnswerQueue = patch.wrongAnswerQueue
+        .slice(0, 120)
+        .filter(
+          (item): item is NonNullable<StudentToolWorkspace["wrongAnswerQueue"]>[number] =>
+            Boolean(item && typeof item === "object" && typeof item.id === "string")
+        )
+        .map((item) => ({
+          id: sanitizeText(item.id, 60),
+          source: item.source === "arena" ? ("arena" as const) : ("qualifier" as const),
+          title: sanitizeText(String(item.title ?? "Review Item"), 140),
+          topic: sanitizeText(String(item.topic ?? "Core"), 80),
+          lang:
+            item.lang === "python" ||
+            item.lang === "java" ||
+            item.lang === "sql" ||
+            item.lang === "mcq"
+              ? item.lang
+              : undefined,
+          intervalDays: item.intervalDays === 7 ? (7 as const) : (3 as const),
+          addedAt: sanitizeText(String(item.addedAt ?? new Date().toISOString()), 40),
+          nextReviewAt: sanitizeText(String(item.nextReviewAt ?? new Date().toISOString()), 40),
+          attemptsCount: Math.max(1, Math.min(200, Math.round(Number(item.attemptsCount ?? 1)))),
+          resolved: Boolean(item.resolved),
+        }));
     }
 
     const updated = saveStudentToolWorkspace(session.id, sanitizedPatch);

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { verifyRazorpayWebhookSignature } from "../../../../domain/payment-gateway";
+import { resolveProDurationDaysFromAmountPaise } from "../../../../domain/plans";
 import { claimProcessedPaymentInPostgres } from "../../../../repositories/pg-adapter";
 import {
   activateStudentProSubscription,
@@ -129,6 +130,7 @@ export async function POST(request: Request) {
       email,
       razorpayOrderId: orderId || "webhook-order",
       razorpayPaymentId: paymentId || `wh-${Date.now()}`,
+      durationDays: resolveProDurationDaysFromAmountPaise(payment?.amount),
     });
     await flushPendingPgWrites();
     return NextResponse.json({ ok: true });

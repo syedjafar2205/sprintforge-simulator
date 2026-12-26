@@ -1,10 +1,11 @@
 "use client";
 
-import React from "react";
+import React, { useRef } from "react";
 import { Lock, LogOut, Sparkles } from "lucide-react";
 import type { UserPlanStatus } from "../../domain/plans";
 import type { User } from "../../domain/types";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
+import { useDialogFocusTrap } from "./useDialogFocusTrap";
 import { PricingPlansSection } from "./PricingPlansSection";
 import { RoleLoopBrand } from "./RoleLoopLogo";
 import { Button, Label, Mark } from "./ui";
@@ -13,11 +14,11 @@ export interface MandatoryPlanOverlayProps {
   user?: User | null;
   planStatus: UserPlanStatus;
   razorpayConfigured?: boolean;
-  /** Optional live Lobby view to display blurred behind the overlay */
+  /** Optional live workspace view to display blurred behind the overlay */
   backgroundContent?: React.ReactNode;
 }
 
-function DefaultBlurredLobbyBackdrop({ user }: { user?: User | null }) {
+function DefaultBlurredWorkspaceBackdrop({ user }: { user?: User | null }) {
   const firstName = user?.name ? user.name.split(" ")[0] : "Engineer";
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex overflow-hidden">
@@ -37,7 +38,6 @@ function DefaultBlurredLobbyBackdrop({ user }: { user?: User | null }) {
             <span className="text-xs font-extrabold">ShopFast Commerce</span>
           </div>
           {[
-            { label: "Lobby", pro: false },
             { label: "Visual Learning Hub", pro: false },
             { label: "Coding Playground", pro: false },
             { label: "My Role Workspace", pro: false },
@@ -46,7 +46,7 @@ function DefaultBlurredLobbyBackdrop({ user }: { user?: User | null }) {
             <div
               key={item.label}
               className={`rounded-[var(--r)] px-2.5 py-2 border flex items-center justify-between gap-2 ${
-                idx === 0
+                idx === 2
                   ? "border-[var(--ink)] bg-[var(--paper)]"
                   : "border-transparent text-[var(--ink-2)]"
               }`}
@@ -118,6 +118,9 @@ export function MandatoryPlanOverlay({
 }: MandatoryPlanOverlayProps) {
   const isExpired = Boolean(planStatus.trialExpired);
   const isIpBlocked = false;
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(true, dialogRef);
 
   async function handleSignOut() {
     try {
@@ -143,11 +146,13 @@ export function MandatoryPlanOverlay({
         aria-hidden="true"
         className="pointer-events-none select-none blur-[6px] opacity-80"
       >
-        {backgroundContent ?? <DefaultBlurredLobbyBackdrop user={user} />}
+        {backgroundContent ?? <DefaultBlurredWorkspaceBackdrop user={user} />}
       </div>
 
       {/* Centered, non-dismissible Pricing Selection Overlay */}
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Choose Your RoleLoop Plan"

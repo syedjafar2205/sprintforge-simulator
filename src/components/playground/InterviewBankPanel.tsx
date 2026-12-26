@@ -13,10 +13,10 @@ import {
   Terminal,
 } from "lucide-react";
 import { CodeEditorBox } from "../roleloop/CodeEditorBox";
+import { SyntaxCodeBlock } from "../roleloop/SyntaxCodeBlock";
 import { Button, Card, Label, Mark } from "../roleloop/ui";
 import { runPythonInPyodide } from "../../domain/browser-runner";
 import {
-  INTERVIEW_BANK_ALL,
   canUnlockHint1,
   canUnlockHint2,
   canUnlockSolution,
@@ -24,27 +24,30 @@ import {
   evaluateSqlInterviewAttempt,
   getInterviewBankStats,
   type InterviewBankLang,
-} from "../../domain/interview-bank-60";
+  type InterviewBankQuestion,
+} from "../../domain/interview-bank-types";
 import {
   buildOaJudgeScript,
   parseOaJudgeOutput,
   type OaChallenge,
-} from "../../domain/oa-judge";
+} from "../../domain/oa-judge-runtime";
 import type { InterviewBankAttempt } from "../../domain/types";
 
 interface InterviewBankPanelProps {
+  questions?: InterviewBankQuestion[];
   attempts: Record<string, InterviewBankAttempt>;
   onUpdateAttempts: (next: Record<string, InterviewBankAttempt>) => void;
 }
 
 export function InterviewBankPanel({
+  questions = [],
   attempts,
   onUpdateAttempts,
 }: InterviewBankPanelProps) {
   const [langFilter, setLangFilter] = useState<InterviewBankLang>("python");
   const [packFilter, setPackFilter] = useState<"all" | "placement" | "systems">("all");
   const filteredQuestions = useMemo(() => {
-    return INTERVIEW_BANK_ALL.filter((q) => {
+    return questions.filter((q) => {
       if (q.lang !== langFilter) return false;
       if (q.lang !== "sql") {
         if (packFilter === "placement" && q.number <= 20) return false;
@@ -52,12 +55,12 @@ export function InterviewBankPanel({
       }
       return true;
     });
-  }, [langFilter, packFilter]);
-  const [selectedId, setSelectedId] = useState(INTERVIEW_BANK_ALL[0].id);
+  }, [questions, langFilter, packFilter]);
+  const [selectedId, setSelectedId] = useState(questions[0]?.id ?? "");
   const activeQ =
-    INTERVIEW_BANK_ALL.find((q) => q.id === selectedId) ??
+    questions.find((q) => q.id === selectedId) ??
     filteredQuestions[0] ??
-    INTERVIEW_BANK_ALL[0];
+    questions[0];
 
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [running, setRunning] = useState(false);
@@ -80,8 +83,8 @@ export function InterviewBankPanel({
     drafts[activeQ.id] ?? attempt?.lastCode ?? activeQ.starterCode;
 
   const stats = useMemo(
-    () => getInterviewBankStats(INTERVIEW_BANK_ALL, attempts),
-    [attempts]
+    () => getInterviewBankStats(questions, attempts),
+    [questions, attempts]
   );
 
   const hint1Open = canUnlockHint1(attempt);
@@ -117,7 +120,7 @@ export function InterviewBankPanel({
   function handleSelectLang(nextLang: InterviewBankLang) {
     setLangFilter(nextLang);
     setPackFilter("all");
-    const first = INTERVIEW_BANK_ALL.find((q) => q.lang === nextLang);
+    const first = questions.find((q) => q.lang === nextLang);
     if (first) {
       setSelectedId(first.id);
       setCheckResult(null);
@@ -400,9 +403,10 @@ export function InterviewBankPanel({
             </Button>
           </div>
 
-          <div className="rounded-[var(--r)] border-2 border-[var(--ink)] overflow-hidden">
+          <div className="rounded-[12px] border-2 border-[var(--ink)] overflow-hidden">
             <CodeEditorBox
               rows={12}
+              language={activeQ.lang}
               value={currentCode}
               onChange={(next) =>
                 setDrafts((prev) => ({ ...prev, [activeQ.id]: next }))
@@ -626,9 +630,11 @@ export function InterviewBankPanel({
 
               {solutionOpen ? (
                 <div className="space-y-2">
-                  <pre className="rounded-[var(--r-sm)] bg-[#161B22] text-[#A5F3FC] p-2.5 text-[11px] font-mono overflow-x-auto whitespace-pre-wrap">
-                    {activeQ.referenceSolution}
-                  </pre>
+                  <SyntaxCodeBlock
+                    code={activeQ.referenceSolution}
+                    language={activeQ.lang}
+                    title={`${activeQ.lang.toUpperCase()} · Verified Solution`}
+                  />
                   <p className="text-xs font-semibold text-[var(--ink-2)]">
                     Why It Works: {activeQ.explanation}
                   </p>

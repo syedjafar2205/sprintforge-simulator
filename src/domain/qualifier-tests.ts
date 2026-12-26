@@ -32,15 +32,15 @@ const MOCK_METADATA: Array<{
 }> = [
   {
     mockNumber: 1,
-    title: "Qualifier Mock #1 · All-Industry Foundation",
-    companyPattern: "Service + Product Foundation Mix",
-    subtitle: "Campus placement qualifier mixing high-frequency arithmetic, output tracing, SQL & OOPs.",
+    title: "Qualifier Mock #1 · 2026 Industry Foundation OA",
+    companyPattern: "Service + Product 2026 OA Mix",
+    subtitle: "Recent campus & product OA mix: JS Event Loop, SQL DENSE_RANK, REST validation & BST search.",
   },
   {
     mockNumber: 2,
-    title: "Qualifier Mock #2 · Core Aptitude & Coding",
-    companyPattern: "National Qualifier Foundation & Advanced",
-    subtitle: "Modular remainders, P&C, static/pointer traps, SQL grouping & OS basics.",
+    title: "Qualifier Mock #2 · Core Aptitude, APIs & Coding",
+    companyPattern: "National Qualifier Prime & Digital",
+    subtitle: "HTTP 429 rate limiting, ACID UPI transactions, HashMap contracts, BFS & SQL grouping.",
   },
   {
     mockNumber: 3,

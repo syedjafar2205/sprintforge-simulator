@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { RoleLoopBrand } from "../roleloop/RoleLoopLogo";
+import { RoleLoopSocialLinks } from "./RoleLoopSocialLinks";
 import { ThemeToggle } from "../roleloop/ui";
 
 const NAV_LINKS = [
@@ -23,9 +24,9 @@ export function PublicPageChrome({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen flex flex-col bg-[var(--paper)] text-[var(--ink)]">
+    <div className="min-h-dvh flex flex-col bg-[var(--paper)] text-[var(--ink)]">
       {/* Shared RoleLoop Sticky Navigation */}
-      <header className="sticky top-0 z-40 border-b border-[var(--line-soft)] bg-[var(--paper)]/92 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-[var(--line-soft)] bg-[var(--paper)]/92 backdrop-blur-md pt-[env(safe-area-inset-top)]">
         <div className="mx-auto max-w-[1220px] px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2 sm:gap-4 min-w-0">
             <Link href="/" aria-label="RoleLoop Home" className="shrink-0">
@@ -44,7 +45,7 @@ export function PublicPageChrome({
                     href={item.href}
                     className={`rounded-full px-3 py-1.5 border transition-colors no-underline ${
                       active
-                        ? "border-[var(--ink)] bg-[var(--yellow)] text-[var(--ink)] shadow-[var(--sh-sm)]"
+                        ? "border-[var(--ink)] bg-[var(--accent)] text-white shadow-[var(--sh-sm)]"
                         : "border-transparent text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]/75"
                     }`}
                   >
@@ -87,7 +88,7 @@ export function PublicPageChrome({
                 href={item.href}
                 className={`rounded-full px-2.5 py-1 text-[11px] font-bold border transition-colors no-underline ${
                   active
-                    ? "border-[var(--ink)] bg-[var(--yellow)] text-[var(--ink)]"
+                    ? "border-[var(--ink)] bg-[var(--accent)] text-white"
                     : "border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink-2)]"
                 }`}
               >
@@ -114,6 +115,7 @@ export function PublicPageChrome({
               <p className="font-mono text-[11px] font-bold text-[var(--ink-3)]">
                 roleloop.in &middot; support@roleloop.in
               </p>
+              <RoleLoopSocialLinks />
             </div>
 
             <div className="md:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-6 text-xs">
@@ -152,8 +154,8 @@ export function PublicPageChrome({
                     </Link>
                   </li>
                   <li>
-                    <Link href="/#projects" className="hover:text-[var(--ink)] hover:underline">
-                      100 Real Projects
+                    <Link href="/projects" className="hover:text-[var(--ink)] hover:underline">
+                      125 Real Projects
                     </Link>
                   </li>
                   <li>

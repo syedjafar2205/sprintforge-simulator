@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { POST as postAdmin } from "../../src/app/api/admin/route";
+import { GET as getAdmin, POST as postAdmin } from "../../src/app/api/admin/route";
 import { signSessionToken } from "../../src/domain/security";
 import {
   addMentorFeedback,
@@ -15,6 +15,8 @@ import {
   getPortfolioByUsername,
   getRecruiterShortlistByCode,
   getStudentDailyWorkspace,
+  getSuperAdminOverview,
+  grantProAccessByEmail,
   joinGroupWithRole,
   loginInstitute,
   loginOrRegisterUser,
@@ -339,5 +341,42 @@ describe("Store & end-to-end sprint workflow", () => {
     expect(json.wipedCustomersCount).toBeGreaterThanOrEqual(1);
     expect(listUsers().some((u) => u.id === tempStudent.id)).toBe(false);
     expect(listUsers().filter((u) => u.userType === "student")).toHaveLength(0);
+  });
+
+  it("exposes sanitized customer plans list (proActive, freeTrial, registeredPending) in /api/admin overview without secrets", async () => {
+    resetStoreForTests();
+    const { user: freeUser } = registerStudent({
+      name: "Free Trial Learner",
+      email: "free.learner@test.in",
+      isIndividualLearner: true,
+      password: "Password123!",
+      emailVerified: true,
+    });
+    const { user: proTarget } = registerStudent({
+      name: "Pro Upgraded Learner",
+      email: "pro.learner@test.in",
+      isIndividualLearner: true,
+      password: "Password123!",
+      emailVerified: true,
+    });
+    await grantProAccessByEmail({ email: proTarget.email, durationDays: 365 });
+
+    const adminCookie = `roleloop_session=${signSessionToken({ id: "superadmin", type: "superadmin" })}`;
+    const res = await getAdmin(
+      new Request("http://localhost/api/admin", {
+        method: "GET",
+        headers: { cookie: adminCookie },
+      })
+    );
+    expect(res.status).toBe(200);
+    const overview = (await res.json()) as ReturnType<typeof getSuperAdminOverview>;
+    expect(overview.customerCounts.total).toBeGreaterThanOrEqual(2);
+    expect(overview.customerCounts.proActive).toBeGreaterThanOrEqual(1);
+    const proRow = overview.customers.find((c) => c.id === proTarget.id);
+    const freeRow = overview.customers.find((c) => c.id === freeUser.id);
+    expect(proRow?.planCategory).toBe("pro_active");
+    expect(proRow?.hasProAccess).toBe(true);
+    expect(freeRow?.hasProAccess).toBe(false);
+    expect(JSON.stringify(overview.customers)).not.toContain("passwordHash");
   });
 });

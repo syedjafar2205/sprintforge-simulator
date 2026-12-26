@@ -79,6 +79,22 @@ export type CareerTrackId =
   | "qa_devops_sec"
   | "full_14_rotation";
 
+export type ProjectLanguageId =
+  | "all"
+  | "python"
+  | "java"
+  | "javascript"
+  | "sql"
+  | "cloud_devops";
+
+export type PreferredProjectLanguage = Exclude<ProjectLanguageId, "all">;
+
+export interface RoleProjectStackOption {
+  id: PreferredProjectLanguage;
+  label: string;
+  shortLabel: string;
+}
+
 export interface User {
   id: string;
   name: string;
@@ -104,7 +120,9 @@ export interface User {
   isSandboxTester?: boolean;
   academicStage?: "foundation" | "placement";
   skillLevel?: "zero" | "basics";
+  placementTimeline?: "30d" | "90d" | "6m";
   preferredTechStack?: string;
+  preferredLanguage?: PreferredProjectLanguage;
   careerTrack?: CareerTrackId;
   planTier?: "free_trial" | "pro";
   planSelectionPending?: boolean;
@@ -192,6 +210,7 @@ export interface StudentProgress {
   fastTrackedFromProject?: number;
   placementDiagnosticScore?: number;
   preferredTechStack?: string;
+  preferredLanguage?: PreferredProjectLanguage;
   paceMode?: PaceMode;
   bonusUnlockDate?: string;
   bonusUnlocksUsedToday?: number;
@@ -434,6 +453,19 @@ export interface QualifierAttempt {
   completedAt: string;
 }
 
+export interface SpacedRepetitionItem {
+  id: string;
+  source: "qualifier" | "arena";
+  title: string;
+  topic: string;
+  lang?: "python" | "java" | "sql" | "mcq";
+  intervalDays: 3 | 7;
+  addedAt: string;
+  nextReviewAt: string;
+  attemptsCount: number;
+  resolved?: boolean;
+}
+
 export interface StudentToolWorkspace {
   userId: string;
   jiraCol?: "todo" | "in_progress" | "in_review" | "done";
@@ -461,6 +493,7 @@ export interface StudentToolWorkspace {
   oaResults?: OaChallengeResult[];
   interviewBankAttempts?: Record<string, InterviewBankAttempt>;
   qualifierAttempts?: Record<string, QualifierAttempt>;
+  wrongAnswerQueue?: SpacedRepetitionItem[];
   projectRepos?: Record<string, ProjectRepoSnapshot>;
   latestQualityReport?: QualityGateReport;
   updatedAt: string;

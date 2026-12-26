@@ -112,14 +112,15 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(proHtml).toContain("All Features Unlocked");
   });
 
-  it("keeps Playground locked by default on Free Starter (Console only), pins Need Help cleanly to sidebar bottom, and renders zero duplicate ScreenLoaderCard overlays inside subpages", () => {
+  it("keeps Playground locked by default on Free Starter (Console only), pins Plan & Billing cleanly to sidebar bottom without duplicate Need Help, and renders zero duplicate ScreenLoaderCard overlays inside subpages", () => {
     const root = path.resolve(__dirname, "../..");
     const playgroundSrc = fs.readFileSync(
       path.join(root, "src/app/playground/page.tsx"),
       "utf8"
     );
     expect(playgroundSrc).toContain("const [proExamsAllowed, setProExamsAllowed] = useState(false);");
-    expect(playgroundSrc).toContain('!proExamsAllowed ? " · 🔒 Pro" : ""');
+    expect(playgroundSrc).toContain("Browser Code Playground");
+    expect(playgroundSrc).toContain('href="/challenges"');
     expect(playgroundSrc).toContain('href="/pricing?upgrade=pro"');
 
     const appShellSrc = fs.readFileSync(
@@ -127,6 +128,8 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
       "utf8"
     );
     expect(appShellSrc).toContain("justify-between");
+    expect(appShellSrc).not.toContain("Need Help?");
+    expect(appShellSrc).toContain("Plan &amp; Billing");
 
     const toolsSrc = fs.readFileSync(path.join(root, "src/app/tools/page.tsx"), "utf8");
     const workspaceSrc = fs.readFileSync(path.join(root, "src/app/workspace/page.tsx"), "utf8");
@@ -171,19 +174,23 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
 
     expect(appShellSrc).not.toContain("Simple View");
     expect(appShellSrc).not.toContain("Full Company View");
-    expect(appShellSrc).toContain("ESSENTIAL 5 STEPS");
-    expect(appShellSrc).toContain("More Company Tools");
+    expect(appShellSrc).not.toContain("YOUR STAGE");
+    expect(appShellSrc).toContain('label: "Learn"');
+    expect(appShellSrc).toContain('label: "Practice"');
+    expect(appShellSrc).toContain('label: "Get Hired"');
     expect(appShellSrc).toContain("Project 1 · Week 1");
 
     const visualStudioSrc = fs.readFileSync(
       path.join(root, "src/components/learn/VisualStudioShell.tsx"),
       "utf8"
     );
-    expect(visualStudioSrc).toContain("Browse Topics");
+    expect(visualStudioSrc).toContain("Explore Topics");
+    expect(visualStudioSrc).toContain("Take Topic Quiz");
     expect(visualStudioSrc).not.toContain("<CheatsheetModal");
 
     expect(playgroundSrc).toContain("Pick Language");
-    expect(playgroundSrc).toContain("First 5-Line Programs");
+    expect(playgroundSrc).toContain("LanguageIconBar");
+    expect(playgroundSrc).toContain("getFiveLineStarters");
     expect(playgroundSrc).not.toContain("press Ctrl+Enter");
 
     const dictSrc = fs.readFileSync(
@@ -217,9 +224,14 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(toolsPageSrc).not.toContain("Recommended (");
     expect(flowDiagramSrc).toContain("displayedStages");
     expect(tourBtnSrc).toContain("btn-tour-blink");
-    expect(workspaceSrc).toContain("Explore Other Roles");
+    expect(workspaceSrc).toContain("Simple Task");
+    expect(workspaceSrc).toContain("Task Explanation");
+    expect(workspaceSrc).toContain('data-tour="ws-editor"');
+    expect(workspaceSrc).not.toContain("Explore Other Roles");
+    expect(workspaceSrc).not.toContain("SquadPulseBar");
+    expect(workspaceSrc).not.toContain("AiLiveLabWorkbench");
     expect(launchSrc).toContain("aspect-video");
-    expect(launchSrc).toContain("max-h-[62dvh]");
+    expect(launchSrc).toContain("max-h-[56svh]");
     expect(launchSrc).not.toContain("Try Interactive Demo");
     expect(launchSrc).not.toContain("Demo Password");
     expect(launchSrc).not.toContain("Authentication Required");
@@ -384,13 +396,28 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(javaExplainHtml).toContain("Variable");
     expect(javaExplainHtml).not.toContain("CTE / Window Function");
 
-    // Dark-mode Need Help? text stays #111 & header wordmark hides cleanly on mobile xs
+    // Help button lives cleanly in the Top Bar beside Sign Out & header wordmark hides cleanly on mobile xs
     const appShellRaw = fs.readFileSync(
       path.join(process.cwd(), "src/components/roleloop/AppShell.tsx"),
       "utf8"
     );
-    expect(appShellRaw).toContain("text-[#111]\">Need Help?");
-    expect(appShellRaw).toContain("hideWordmarkOnXs");
+    expect(appShellRaw).toContain('aria-label="Help"');
+    expect(appShellRaw).toContain("RoleLoopBrand");
+    expect(appShellRaw).toContain('aria-label="Mobile app navigation"');
+    expect(appShellRaw).toContain('aria-label="Log Out"');
+    expect(appShellRaw).toContain("flex flex-col gap-1.5");
+    expect(appShellRaw).toContain("p-1.5 space-y-0.5");
+    expect(appShellRaw).toContain('aria-label="Session Inactivity Check"');
+    expect(appShellRaw).toContain(
+      "Still working? You have been inactive for 5 minutes. Continue your session or log out safely."
+    );
+    expect(appShellRaw).toContain("Continue Session");
+    expect(appShellRaw).toContain('action: "refresh_session"');
+
+    expect(launchSrc).toContain("92/100 ATS Resume");
+    expect(launchSrc).toContain("92 / 100 ATS READY");
+    expect(launchSrc).not.toContain("100/100 ATS");
+    expect(launchSrc).not.toContain("100 / 100 ATS");
 
     const publicChromeRaw = fs.readFileSync(
       path.join(process.cwd(), "src/components/landing/PublicPageChrome.tsx"),

@@ -8,19 +8,10 @@ import type {
 
 export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
   {
-    id: "sql",
-    name: "SQL & Databases",
-    pillLabel: "SQL DB (57)",
-    tagline:
-      "3-Zone Database -> Result -> Real App canvas across Queries, Joins, Windows, B-Trees & Real Apps",
-    color: "mint",
-    moduleCount: 9,
-    lessonCount: 57,
-  },
-  {
     id: "java",
     name: "Java Zero to Hero",
     pillLabel: "Java (99)",
+    level: "Start Here · Zero to Hero",
     tagline:
       "Start from zero (variables, loops, OOP, collections, streams & threads) through full interview algorithms with Java animations & live runner",
     color: "blue",
@@ -31,6 +22,7 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     id: "python",
     name: "Python Zero to Hero",
     pillLabel: "Python (98)",
+    level: "Start Here · Zero to Hero",
     tagline:
       "Start from zero (basics, lists, dicts, functions, OOP, decorators & async) through full interview algorithms with Python animations & live Pyodide",
     color: "yellow",
@@ -38,19 +30,21 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     lessonCount: 98,
   },
   {
-    id: "sysdesign",
-    name: "System Design",
-    pillLabel: "System Design (40)",
+    id: "sql",
+    name: "SQL & Databases",
+    pillLabel: "SQL DB (57)",
+    level: "Start Here · Zero to Hero",
     tagline:
-      "Live packet flows, millisecond telemetry, server load meters & whole-system architectures",
-    color: "cyan",
+      "3-Zone Database -> Result -> Real App canvas across Queries, Joins, Windows, B-Trees & Real Apps",
+    color: "mint",
     moduleCount: 9,
-    lessonCount: 40,
+    lessonCount: 57,
   },
   {
     id: "web",
     name: "HTML, CSS & Responsive Web UI",
     pillLabel: "HTML & CSS (12)",
+    level: "Start Here · Zero to Hero",
     tagline:
       "Semantic HTML tags, Flexbox & Grid layouts, mobile breakpoints, forms & accessible UI states",
     color: "pink",
@@ -58,74 +52,158 @@ export const VISUAL_TRACK_CATALOG: VisualTrackMeta[] = [
     lessonCount: 12,
   },
   {
-    id: "backend",
-    name: "Backend APIs (Java & Python)",
-    pillLabel: "Backend APIs (16)",
-    tagline:
-      "Spring Boot & FastAPI request flows, JWT auth boundaries, uploads, real-time & OpenAPI",
-    color: "orange",
-    moduleCount: 4,
-    lessonCount: 16,
-  },
-  {
     id: "js_react",
     name: "JavaScript, TypeScript & React",
-    pillLabel: "JS & React (20)",
+    pillLabel: "JS & React (21)",
+    level: "Basics → Advanced",
     tagline:
       "Start from zero: how timers work, safe data checks, fast UI screen updates, hooks & page routing",
     color: "lavender",
     moduleCount: 5,
-    lessonCount: 20,
+    lessonCount: 21,
+  },
+  {
+    id: "backend",
+    name: "Backend & Distributed Networking",
+    pillLabel: "Backend & Net (39)",
+    level: "Basics → Advanced",
+    tagline:
+      "Start from zero (servers, APIs & DBs) through HTTP/1-3, TCP/TLS, Spring Boot & FastAPI, JWT auth & resilience",
+    color: "orange",
+    moduleCount: 9,
+    lessonCount: 39,
   },
   {
     id: "git",
     name: "Git, GitHub & Team Workflow",
-    pillLabel: "Git & GitHub (12)",
+    pillLabel: "Git & GitHub (13)",
+    level: "Start Here · Zero to Hero",
     tagline:
       "Save checkpoints, work on safe branches, merge pull requests, fix conflicts & ship cleanly",
     color: "mint",
     moduleCount: 3,
-    lessonCount: 12,
+    lessonCount: 13,
+  },
+  {
+    id: "sysdesign",
+    name: "System Design",
+    pillLabel: "System Design (41)",
+    level: "Basics → Advanced",
+    tagline:
+      "Start from 1 server + DB to live packet flows, millisecond telemetry, caching & whole-system architectures",
+    color: "cyan",
+    moduleCount: 9,
+    lessonCount: 41,
+  },
+  {
+    id: "core_cs",
+    name: "Core CS (OS, DBMS, CN & OOPs)",
+    pillLabel: "Core CS (17)",
+    level: "Basics → Advanced",
+    tagline:
+      "Animated OS deadlocks & paging, DBMS ACID & B+ Trees, TCP/DNS networks, and OOPs SOLID",
+    color: "lavender",
+    moduleCount: 4,
+    lessonCount: 17,
+  },
+  {
+    id: "data_eng",
+    name: "Data Engineering & Lakehouse",
+    pillLabel: "Data Eng (31)",
+    level: "Intermediate",
+    tagline:
+      "Medallion lakehouses, Delta/Iceberg, Spark shuffles, Airflow DAGs, dbt contracts, Flink & CDC",
+    color: "mint",
+    moduleCount: 10,
+    lessonCount: 31,
+  },
+  {
+    id: "cloud",
+    name: "Cloud Architecture & FinOps",
+    pillLabel: "Cloud (27)",
+    level: "Intermediate",
+    tagline:
+      "Compute, Kubernetes, VPC networking, storage tiers, CDN edge, IAM least privilege & multi-region DR",
+    color: "cyan",
+    moduleCount: 6,
+    lessonCount: 27,
+  },
+  {
+    id: "devops",
+    name: "DevOps, IaC & GitOps",
+    pillLabel: "DevOps & IaC (24)",
+    level: "Basics → Advanced",
+    tagline:
+      "Start from zero (DevOps, CI/CD & containers) through Kubernetes, canary rollouts, Terraform IaC & GitOps",
+    color: "acid",
+    moduleCount: 8,
+    lessonCount: 24,
+  },
+  {
+    id: "cybersec",
+    name: "Cybersecurity, Zero Trust & SOC",
+    pillLabel: "CyberSec (24)",
+    level: "Basics → Advanced",
+    tagline:
+      "Start from zero (CIA Triad & threats) through cryptography, TLS/PKI, Zero Trust, SSO/OIDC & SIEM/SOAR",
+    color: "pink",
+    moduleCount: 6,
+    lessonCount: 24,
+  },
+  {
+    id: "pm",
+    name: "Technical Project Management",
+    pillLabel: "PM (17)",
+    level: "Start Here · Zero to Hero",
+    tagline:
+      "Charter, WBS, Critical Path, PERT estimation, RACI, Earned Value (EVM) & Risk Governance",
+    color: "lavender",
+    moduleCount: 5,
+    lessonCount: 17,
+  },
+  {
+    id: "sdlc_adlc",
+    name: "SDLC & Agentic ADLC",
+    pillLabel: "SDLC / ADLC (15)",
+    level: "Basics → Advanced",
+    tagline:
+      "Waterfall, Agile, DevSecOps CI/CD compared side-by-side with Agentic ADLC & Human Gates",
+    color: "cyan",
+    moduleCount: 4,
+    lessonCount: 15,
   },
   {
     id: "qa_security",
     name: "QA Testing & App Security",
-    pillLabel: "QA & Security (12)",
+    pillLabel: "QA & Security (13)",
+    level: "Basics → Advanced",
     tagline:
       "Step-by-step automated tests, catching 0/empty bugs early, and blocking common hacker tricks",
     color: "orange",
     moduleCount: 3,
-    lessonCount: 12,
-  },
-  {
-    id: "devops",
-    name: "DevOps, Docker & CI/CD",
-    pillLabel: "DevOps & CI (16)",
-    tagline:
-      "Multi-stage Docker builds, GitHub Actions, Kubernetes autoscaling, Terraform & backups",
-    color: "acid",
-    moduleCount: 4,
-    lessonCount: 16,
+    lessonCount: 13,
   },
   {
     id: "ml",
     name: "Machine Learning Pipelines",
-    pillLabel: "Machine Learning (16)",
+    pillLabel: "Machine Learning (17)",
+    level: "Basics → Advanced",
     tagline:
-      "Feature matrices, neural networks, CNNs, batch vs live inference, drift & fairness checks",
+      "Start from zero (rules vs learning from data) through feature matrices, neural nets, CNNs & drift checks",
     color: "pink",
     moduleCount: 4,
-    lessonCount: 16,
+    lessonCount: 17,
   },
   {
     id: "llm",
     name: "LLMs, RAG & Agents",
-    pillLabel: "LLMs & RAG (16)",
+    pillLabel: "LLMs & RAG (17)",
+    level: "Basics → Advanced",
     tagline:
-      "Attention, embeddings, RAG retrieval, MCP tool calling, chat memory & smart model routing",
+      "Start from zero (GenAI, LLMs & Agents) through attention, embeddings, RAG retrieval, MCP tools & routing",
     color: "cyan",
     moduleCount: 4,
-    lessonCount: 16,
+    lessonCount: 17,
   },
 ];
 
@@ -166,10 +244,49 @@ export function resolveLegacyTrackAndModule(
   } else if (
     rawTrack === "qa_security" ||
     rawTrack === "qa" ||
-    rawTrack === "testing" ||
-    rawTrack === "security"
+    rawTrack === "testing"
   ) {
     trackId = "qa_security";
+  } else if (
+    rawTrack === "core_cs" ||
+    rawTrack === "os" ||
+    rawTrack === "dbms" ||
+    rawTrack === "cn" ||
+    rawTrack === "oops"
+  ) {
+    trackId = "core_cs";
+  } else if (
+    rawTrack === "data_eng" ||
+    rawTrack === "data" ||
+    rawTrack === "data-eng" ||
+    rawTrack === "spark"
+  ) {
+    trackId = "data_eng";
+  } else if (
+    rawTrack === "cloud" ||
+    rawTrack === "aws" ||
+    rawTrack === "azure"
+  ) {
+    trackId = "cloud";
+  } else if (
+    rawTrack === "cybersec" ||
+    rawTrack === "cyber" ||
+    rawTrack === "security" ||
+    rawTrack === "zero-trust"
+  ) {
+    trackId = "cybersec";
+  } else if (
+    rawTrack === "pm" ||
+    rawTrack === "project-management" ||
+    rawTrack === "project_management"
+  ) {
+    trackId = "pm";
+  } else if (
+    rawTrack === "sdlc_adlc" ||
+    rawTrack === "sdlc" ||
+    rawTrack === "adlc"
+  ) {
+    trackId = "sdlc_adlc";
   } else if (
     rawTrack === "sql" ||
     rawTrack === "sysdesign" ||
@@ -271,6 +388,30 @@ export async function loadVisualTrack(
     case "qa_security": {
       const m = await import("./applied-web-git-qa");
       return m.APPLIED_WEB_GIT_QA_TRACKS[trackId] as VisualTrack<AnyVisualLesson>;
+    }
+    case "core_cs": {
+      const m = await import("./applied-core-cs");
+      return m.CORE_CS_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
+    }
+    case "data_eng": {
+      const m = await import("./tracks/data-eng");
+      return m.DATA_ENG_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
+    }
+    case "cloud": {
+      const m = await import("./tracks/cloud");
+      return m.CLOUD_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
+    }
+    case "cybersec": {
+      const m = await import("./tracks/cybersec");
+      return m.CYBERSEC_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
+    }
+    case "pm": {
+      const m = await import("./tracks/pm");
+      return m.PM_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
+    }
+    case "sdlc_adlc": {
+      const m = await import("./tracks/sdlc-adlc");
+      return m.SDLC_ADLC_VISUAL_TRACK as VisualTrack<AnyVisualLesson>;
     }
   }
 }

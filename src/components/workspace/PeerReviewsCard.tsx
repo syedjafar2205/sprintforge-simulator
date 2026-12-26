@@ -126,7 +126,7 @@ export function PeerReviewsCard({
                   <a
                     href={sub.prUrl}
                     target="_blank"
-                    rel="noreferrer"
+                    rel="noopener noreferrer"
                     className="text-[11px] font-mono font-bold text-[var(--accent)] underline"
                   >
                     Inspect PR →

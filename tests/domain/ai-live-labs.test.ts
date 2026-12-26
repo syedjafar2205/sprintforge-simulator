@@ -17,15 +17,15 @@ import {
   selectStudentProject,
 } from "../../src/repositories/store";
 
-describe("Zero-Cost Real-Time AI Live Labs (Projects 101-110)", () => {
-  it("exposes all 10 AI Live Labs in catalog, roadmap & starter IDE files", () => {
+describe("Zero-Cost Real-Time AI Live Labs (Projects 101-125)", () => {
+  it("exposes all 25 AI Live Labs in catalog, roadmap & starter IDE files", () => {
     const roadmap = getProjectRoadmap(1, 0);
     const aiLabs = roadmap.filter((p) => isAiLiveLabProject(p.projectNumber));
-    expect(aiLabs).toHaveLength(10);
+    expect(aiLabs).toHaveLength(25);
     expect(aiLabs[0].projectNumber).toBe(101);
-    expect(aiLabs[9].projectNumber).toBe(110);
+    expect(aiLabs[24].projectNumber).toBe(125);
 
-    for (let num = 101; num <= 110; num++) {
+    for (let num = 101; num <= 125; num++) {
       const spec = getDetailedProjectSpec(num);
       expect(spec.name).toContain(`AI Live #${num - 100}`);
       expect(AI_LIVE_LAB_SPECS[num]).toBeDefined();
@@ -41,7 +41,7 @@ describe("Zero-Cost Real-Time AI Live Labs (Projects 101-110)", () => {
     }
   });
 
-  it("executes all 10 AI labs in real time at zero cost across normal and edge/attack cases", () => {
+  it("executes all 25 AI labs in real time at zero cost across normal and edge/attack cases", () => {
     // 101: RAG Grounding + Refusal
     const ragOk = runAiLiveLab(101, "Can a customer return opened USB-C chargers within 7 days?", "0.40");
     expect(ragOk.verdictTone).toBe("pass");
@@ -117,9 +117,20 @@ describe("Zero-Cost Real-Time AI Live Labs (Projects 101-110)", () => {
       "sde1"
     );
     expect(strongAts.verdictTone).toBe("pass");
+
+    // 111-125: Execute all expanded Agentic AI & Production AI Labs across presets
+    for (let num = 111; num <= 125; num++) {
+      const lab = AI_LIVE_LAB_SPECS[num];
+      expect(lab.presets.length).toBeGreaterThanOrEqual(2);
+      for (const preset of lab.presets) {
+        const res = runAiLiveLab(num, preset.input, preset.modeValue ?? lab.defaultMode);
+        expect(res.verdict.length).toBeGreaterThan(3);
+        expect(res.outputPreview.length).toBeGreaterThan(5);
+      }
+    }
   });
 
-  it("enforces Pro-only lock for AI Live Labs (101-110) and unlocks smoothly for Pro users", async () => {
+  it("enforces Pro-only lock for AI Live Labs (101-125) and unlocks smoothly for Pro users", async () => {
     resetStoreForTests();
     const { user } = registerStudent({
       name: "AI Lab Tester",

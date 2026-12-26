@@ -5,6 +5,7 @@ import { ROLE_CATALOG } from "../../../domain/roles";
 import type {
   CiStatus,
   PaceMode,
+  PreferredProjectLanguage,
   ProcessAuditEntry,
   ProcessStageState,
   ProjectRepoFile,
@@ -20,19 +21,31 @@ import {
 } from "../../../domain/security";
 import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import { enforceStudentPlanAccess } from "../../../lib/plan-guard";
+import { dispatchRoleLoopWorkflowEvent } from "../../../domain/workflows/engine";
+import { resolveWorkflowTenantId } from "../../../domain/workflows/types";
 import {
   ensurePostgresSeededOnce,
   fastTrackStudentPlacement,
   flushPendingPgWrites,
   getStudentDailyWorkspace,
   hydrateStudentWorkspaceFromPostgres,
+  listUsers,
   saveStudentProjectRepoSnapshot,
   selectStudentProject,
   setStudentPaceModeInStore,
+  setStudentPreferredLanguage,
   submitStudentDailyTask,
   switchSandboxRole,
   unlockBonusDayInStore,
 } from "../../../repositories/store";
+
+const ALLOWED_PROJECT_LANGUAGES = new Set<PreferredProjectLanguage>([
+  "python",
+  "java",
+  "javascript",
+  "sql",
+  "cloud_devops",
+]);
 
 const ALLOWED_CI_STATUS = new Set<CiStatus>([
   "not_required",
@@ -47,6 +60,12 @@ export async function GET(request: Request) {
     return NextResponse.json(
       { error: "Student authentication required" },
       { status: 401 }
+    );
+  }
+  if (!(await checkDistributedRateLimit(`daily-get:${session.id}`, 180, 60_000))) {
+    return NextResponse.json(
+      { error: "Too many workspace requests. Please wait a moment." },
+      { status: 429 }
     );
   }
   const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
@@ -79,6 +98,12 @@ export async function POST(request: Request) {
       { status: 401 }
     );
   }
+  if (!(await checkDistributedRateLimit(`daily-get:${session.id}`, 180, 60_000))) {
+    return NextResponse.json(
+      { error: "Too many workspace requests. Please wait a moment." },
+      { status: 429 }
+    );
+  }
   const effectiveUserId = session.id;
   if (!(await checkDistributedRateLimit(`daily:${effectiveUserId}`, 120, 60_000))) {
     return NextResponse.json(
@@ -99,10 +124,13 @@ export async function POST(request: Request) {
         | "unlock_bonus_day"
         | "set_pace_mode"
         | "switch_sandbox_role"
+        | "select_role"
         | "select_project"
+        | "set_language"
         | "placement_fast_track"
         | "save_repo_snapshot";
       paceMode?: PaceMode;
+      preferredLanguage?: PreferredProjectLanguage;
       userId?: string;
       taskId?: string;
       subItemId?: string;
@@ -124,11 +152,27 @@ export async function POST(request: Request) {
     }
     const body = parsedReq.data;
 
-    if (body.action === "switch_sandbox_role") {
+    if (body.action === "set_language") {
+      if (!body.preferredLanguage || !ALLOWED_PROJECT_LANGUAGES.has(body.preferredLanguage)) {
+        return NextResponse.json(
+          { error: "Valid preferredLanguage is required" },
+          { status: 400 }
+        );
+      }
+      const workspace = setStudentPreferredLanguage(effectiveUserId, body.preferredLanguage);
+      await flushPendingPgWrites();
+      return NextResponse.json({ workspace });
+    }
+
+    if (body.action === "switch_sandbox_role" || body.action === "select_role") {
       if (!body.roleId || !(body.roleId in ROLE_CATALOG)) {
         return NextResponse.json({ error: "Valid roleId is required" }, { status: 400 });
       }
-      const workspace = switchSandboxRole(effectiveUserId, body.roleId);
+      const validLang =
+        body.preferredLanguage && ALLOWED_PROJECT_LANGUAGES.has(body.preferredLanguage)
+          ? body.preferredLanguage
+          : undefined;
+      const workspace = switchSandboxRole(effectiveUserId, body.roleId, validLang);
       await flushPendingPgWrites();
       return NextResponse.json({ workspace });
     }
@@ -139,7 +183,11 @@ export async function POST(request: Request) {
         const proErr = enforceStudentPlanAccess(session, "pro_projects");
         if (proErr) return proErr;
       }
-      const workspace = selectStudentProject(effectiveUserId, targetProj);
+      const validLang =
+        body.preferredLanguage && ALLOWED_PROJECT_LANGUAGES.has(body.preferredLanguage)
+          ? body.preferredLanguage
+          : undefined;
+      const workspace = selectStudentProject(effectiveUserId, targetProj, validLang);
       await flushPendingPgWrites();
       return NextResponse.json({ workspace });
     }
@@ -260,6 +308,19 @@ export async function POST(request: Request) {
         typeof body.subItemId === "string" ? sanitizeText(body.subItemId, 80) : undefined
       );
       await flushPendingPgWrites();
+      if (res.evaluation.passed) {
+        const actor = listUsers().find((u) => u.id === effectiveUserId);
+        const tenantId = resolveWorkflowTenantId({
+          id: effectiveUserId,
+          institutionId: actor?.institutionId,
+          userType: actor?.userType ?? "student",
+        });
+        void dispatchRoleLoopWorkflowEvent(tenantId, "task_submitted", {
+          taskId: sanitizeText(body.taskId, 120),
+          userId: effectiveUserId,
+          passed: true,
+        }).catch(() => {});
+      }
       return NextResponse.json(
         { ...res, prVerification },
         {

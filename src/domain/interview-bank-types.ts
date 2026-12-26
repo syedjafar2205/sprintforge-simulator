@@ -180,11 +180,19 @@ export function evaluateJavaInterviewAttempt(
 
   const openBraces = (trimmed.match(/\{/g) ?? []).length;
   const closeBraces = (trimmed.match(/\}/g) ?? []).length;
+  const openParens = (trimmed.match(/\(/g) ?? []).length;
+  const closeParens = (trimmed.match(/\)/g) ?? []).length;
   const details: string[] = [];
 
   if (openBraces === 0 || openBraces !== closeBraces) {
     details.push(
       `Unbalanced braces: found ${openBraces} '{' and ${closeBraces} '}'.`
+    );
+  }
+
+  if (openParens === 0 || openParens !== closeParens) {
+    details.push(
+      `Unbalanced parentheses: found ${openParens} '(' and ${closeParens} ')'.`
     );
   }
 

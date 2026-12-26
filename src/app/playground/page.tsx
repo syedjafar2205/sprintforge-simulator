@@ -4,24 +4,34 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   BookmarkPlus,
+  Bug,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Code2,
   Copy,
   Eye,
+  ListTree,
   Lock,
+  Pause,
   Play,
   RotateCcw,
   Search,
+  Sparkles,
+  Terminal,
   Trash2,
 } from "lucide-react";
 import { AppShell } from "../../components/roleloop/AppShell";
 import { CodeEditorBox } from "../../components/roleloop/CodeEditorBox";
+import { GitLinuxLabPanel } from "../../components/playground/GitLinuxLabPanel";
+import { SystemDesignSimPanel } from "../../components/playground/SystemDesignSimPanel";
+import { LanguageIconBar, type LangIconId } from "../../components/roleloop/LanguageIconBar";
 import {
   LobbyTourButton,
   LobbyWalkthrough,
   PLAYGROUND_WALKTHROUGH_STEPS,
+  useFirstTimeScreenTour,
 } from "../../components/roleloop/LobbyWalkthrough";
-import { InterviewBankPanel } from "../../components/playground/InterviewBankPanel";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
@@ -35,13 +45,31 @@ import {
 import {
   buildOaJudgeScript,
   judgeSqlOaChallenge,
-  OA_CHALLENGES,
   parseOaJudgeOutput,
   type OaJudgeOutcome,
-} from "../../domain/oa-judge";
-import { INTERVIEW_BANK_ALL } from "../../domain/interview-bank-60";
-import type { InterviewBankAttempt, OaChallengeResult, User } from "../../domain/types";
+  type PublicOaChallenge,
+} from "../../domain/oa-judge-runtime";
+import type { OaChallengeResult, User } from "../../domain/types";
 import { getUserPlanStatus } from "../../domain/plans";
+import { explainCodeSnippet } from "../../domain/code-explainer";
+import {
+  buildStepTrace,
+  type StepDebugLanguage,
+  type StepTraceResult,
+} from "../../domain/step-debugger";
+
+const FALLBACK_OA_CHALLENGE: PublicOaChallenge = {
+  id: "oa-two-sum-js",
+  title: "1. Two-Sum Order Pairs (JS)",
+  lang: "js",
+  difficulty: "Easy",
+  prompt:
+    "Implement solve(nums, target) returning sorted 0-based indices [i, j] (i < j) whose values sum to target, or [] if none.",
+  starterCode: `function solve(nums, target) {\n  // TODO: return sorted [i, j] with i < j where nums[i] + nums[j] === target\n  return null;\n}`,
+  cases: [
+    { label: "Sample 1", argsJson: "[[2, 7, 11, 15], 9]", expectedJson: "[0, 1]", hidden: false },
+  ],
+};
 
 type PlaygroundLang = "java" | "python" | "js" | "sql" | "html";
 
@@ -246,21 +274,31 @@ export default function ZeroInstallPlaygroundPage() {
   const [output, setOutput] = useState<{ ok: boolean; text: string; durationMs?: number } | null>(null);
   const [stdinInput, setStdinInput] = useState("");
   const [copiedOutput, setCopiedOutput] = useState(false);
+  const [aiReviewLoading, setAiReviewLoading] = useState(false);
+  const [aiReview, setAiReview] = useState<{
+    headline: string;
+    analogy: string;
+    examples: Array<{ label: string; detail: string }>;
+    complexityTip: string;
+    source?: string;
+  } | null>(null);
   const [previewMode, setPreviewMode] = useState<"mobile" | "desktop">("mobile");
+  const [rightPanelTab, setRightPanelTab] = useState<"console" | "explain" | "debug">("console");
+  const [selectedExplainLine, setSelectedExplainLine] = useState<number>(1);
+  const [traceResult, setTraceResult] = useState<StepTraceResult | null>(null);
+  const [activeStepIdx, setActiveStepIdx] = useState<number>(0);
+  const [autoPlaying, setAutoPlaying] = useState<boolean>(false);
   const [snippetTitle, setSnippetTitle] = useState("");
   const [savedSnippets, setSavedSnippets] = useState<SavedSnippet[]>([]);
   const [oaMode, setOaMode] = useState(false);
-  const [bankMode, setBankMode] = useState(false);
+  const [playgroundLabMode, setPlaygroundLabMode] = useState<"code" | "git_linux" | "sysdesign">("code");
   const [catalogSearch, setCatalogSearch] = useState("");
   const [showAllCatalog, setShowAllCatalog] = useState(false);
-  const [interviewBankAttempts, setInterviewBankAttempts] = useState<
-    Record<string, InterviewBankAttempt>
-  >({});
+  const [oaChallenges, setOaChallenges] = useState<PublicOaChallenge[]>([FALLBACK_OA_CHALLENGE]);
+  const [totalArenaCount, setTotalArenaCount] = useState<number>(360);
   const [oaLangFilter, setOaLangFilter] = useState<"all" | "js" | "python" | "java" | "sql">("all");
-  const [selectedOaId, setSelectedOaId] = useState(OA_CHALLENGES[0].id);
-  const [oaCodeById, setOaCodeById] = useState<Record<string, string>>(() =>
-    Object.fromEntries(OA_CHALLENGES.map((c) => [c.id, c.starterCode]))
-  );
+  const [selectedOaId, setSelectedOaId] = useState(FALLBACK_OA_CHALLENGE.id);
+  const [oaCodeById, setOaCodeById] = useState<Record<string, string>>({});
   const [oaResults, setOaResults] = useState<OaChallengeResult[]>([]);
   const [oaOutcome, setOaOutcome] = useState<OaJudgeOutcome | null>(null);
   const [runCount, setRunCount] = useState(0);
@@ -268,9 +306,13 @@ export default function ZeroInstallPlaygroundPage() {
   const [userIdScope, setUserIdScope] = useState("anon");
   const [playgroundUser, setPlaygroundUser] = useState<User | null>(null);
   const [proExamsAllowed, setProExamsAllowed] = useState(false);
-  const [pgTourOpen, setPgTourOpen] = useState(false);
   const [handoffLessonTitle, setHandoffLessonTitle] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [pgTourOpen, setPgTourOpen, closePgTour] = useFirstTimeScreenTour(
+    "playground",
+    ready,
+    userIdScope
+  );
 
   useScreenReady(ready, "Loading Zero-Install Code Playground...");
 
@@ -306,7 +348,6 @@ export default function ZeroInstallPlaygroundPage() {
             parsed.code.trim()
           ) {
             setOaMode(false);
-            setBankMode(false);
             setLang(parsed.lang);
             setCodeByLang((prev) => ({ ...prev, [parsed.lang!]: parsed.code! }));
             if (parsed.title) setHandoffLessonTitle(parsed.title);
@@ -315,8 +356,8 @@ export default function ZeroInstallPlaygroundPage() {
         }
       }
       if (sp.get("tab") === "interview60") {
-        setBankMode(true);
-        setOaMode(false);
+        window.location.replace("/challenges");
+        return;
       }
     } catch {
       // ignore URL search error
@@ -336,8 +377,22 @@ export default function ZeroInstallPlaygroundPage() {
       fetch("/api/tools/state")
         .then((r) => (r.ok ? r.json() : null))
         .catch(() => null),
+      fetch("/api/playground/oa")
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
     ])
-      .then(([dailyData, t]: [{ user?: User } | null, { workspace?: { playgroundSnippets?: SavedSnippet[]; oaResults?: OaChallengeResult[]; interviewBankAttempts?: Record<string, InterviewBankAttempt> } } | null]) => {
+      .then(
+        ([dailyData, t, oaCatalogData]: [
+          { user?: User } | null,
+          { workspace?: { playgroundSnippets?: SavedSnippet[]; oaResults?: OaChallengeResult[] } } | null,
+          { challenges?: PublicOaChallenge[]; totalArenaCount?: number } | null,
+        ]) => {
+          if (Array.isArray(oaCatalogData?.challenges) && oaCatalogData.challenges.length > 0) {
+            setOaChallenges(oaCatalogData.challenges);
+          }
+          if (typeof oaCatalogData?.totalArenaCount === "number") {
+            setTotalArenaCount(oaCatalogData.totalArenaCount);
+          }
         const uid = dailyData?.user?.id || "anon";
         setUserIdScope(uid);
         if (dailyData?.user) {
@@ -379,23 +434,6 @@ export default function ZeroInstallPlaygroundPage() {
         if (cloudOa.length > 0) {
           setOaResults(cloudOa);
         }
-        let localAttempts: Record<string, InterviewBankAttempt> = {};
-        try {
-          const rawAtt = localStorage.getItem(`roleloop_pg_bank_${uid}`);
-          if (rawAtt) {
-            const parsed = JSON.parse(rawAtt) as Record<string, InterviewBankAttempt>;
-            if (parsed && typeof parsed === "object") localAttempts = parsed;
-          }
-        } catch {
-          // ignore storage errors
-        }
-        const cloudAttempts =
-          t?.workspace?.interviewBankAttempts &&
-          typeof t.workspace.interviewBankAttempts === "object"
-            ? t.workspace.interviewBankAttempts
-            : {};
-        const mergedAttempts = { ...localAttempts, ...cloudAttempts };
-        setInterviewBankAttempts(mergedAttempts);
         const cloudSnippets = Array.isArray(t?.workspace?.playgroundSnippets)
           ? t!.workspace!.playgroundSnippets!
           : [];
@@ -418,14 +456,14 @@ export default function ZeroInstallPlaygroundPage() {
   const filteredOaChallenges = useMemo(
     () =>
       oaLangFilter === "all"
-        ? OA_CHALLENGES
-        : OA_CHALLENGES.filter((c) => c.lang === oaLangFilter),
-    [oaLangFilter]
+        ? oaChallenges
+        : oaChallenges.filter((c) => c.lang === oaLangFilter),
+    [oaChallenges, oaLangFilter]
   );
 
   const activeChallenge = useMemo(
-    () => OA_CHALLENGES.find((c) => c.id === selectedOaId) ?? OA_CHALLENGES[0],
-    [selectedOaId]
+    () => oaChallenges.find((c) => c.id === selectedOaId) ?? oaChallenges[0] ?? FALLBACK_OA_CHALLENGE,
+    [oaChallenges, selectedOaId]
   );
 
   const currentCode = oaMode
@@ -433,6 +471,9 @@ export default function ZeroInstallPlaygroundPage() {
     : codeByLang[lang];
 
   function updateCode(next: string) {
+    setTraceResult(null);
+    setActiveStepIdx(0);
+    setAutoPlaying(false);
     if (oaMode) {
       setOaCodeById((prev) => ({ ...prev, [activeChallenge.id]: next }));
       return;
@@ -639,10 +680,121 @@ export default function ZeroInstallPlaygroundPage() {
     }).catch(() => {});
   }
 
+  async function handleFreeAiCodeCheck() {
+    if (aiReviewLoading || !currentCode.trim()) return;
+    setAiReviewLoading(true);
+    const hasErr = Boolean(output && !output.ok);
+    const tutorLang = lang === "html" ? "js" : lang;
+    const topicTitle = oaMode ? activeChallenge.title : STARTERS[lang].label;
+    try {
+      const res = await fetch("/api/ai-tutor", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: hasErr ? "debug_code" : "review_code",
+          lang: tutorLang,
+          title: topicTitle,
+          prompt: oaMode
+            ? activeChallenge.prompt
+            : `Review and improve this ${lang.toUpperCase()} sandbox code clearly for a beginner.`,
+          userCode: currentCode.slice(0, 3500),
+          errorOutput: hasErr ? output?.text.slice(0, 900) : undefined,
+        }),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          reply?: {
+            headline: string;
+            analogy: string;
+            examples: Array<{ label: string; detail: string }>;
+            complexityTip: string;
+            source?: string;
+          };
+        };
+        if (json.reply) {
+          setAiReview(json.reply);
+          return;
+        }
+      }
+    } catch {
+      // fallback below keeps ₹0 cost and works offline
+    } finally {
+      setAiReviewLoading(false);
+    }
+
+    setAiReview({
+      headline: hasErr
+        ? `Quick Fix Guide (${lang.toUpperCase()})`
+        : `Clean Code & Speed Check (${lang.toUpperCase()})`,
+      analogy: hasErr
+        ? "Look closely at line indentation, spelling, and missing brackets/quotes around text values."
+        : "Keep logic inside small helper functions, avoid nested loops over huge lists when a lookup map works, and handle empty input safely first.",
+      examples: [
+        {
+          label: "Step 1 · Input Check",
+          detail: "Always test empty or single-item inputs first before indexing items[0].",
+        },
+        {
+          label: "Step 2 · Speed Check",
+          detail: "One single loop runs in O(n) time — fast even on 100,000+ records.",
+        },
+      ],
+      complexityTip:
+        lang === "sql"
+          ? "Filter rows with indexed WHERE clauses and pick explicit columns instead of SELECT *."
+          : "Run with small test inputs first, then verify edge cases cleanly.",
+      source: "fallback",
+    });
+  }
+
   const liveHtmlDoc = useMemo(
     () => (lang === "html" ? buildUiPreviewSrcdoc(currentCode) : ""),
     [lang, currentCode]
   );
+
+  const explainerLang = lang === "js" ? "javascript" : lang;
+  const explainedLines = useMemo(
+    () => explainCodeSnippet(currentCode, explainerLang),
+    [currentCode, explainerLang]
+  );
+  const activeExplainedLine = useMemo(() => {
+    if (explainedLines.length === 0) return null;
+    return (
+      explainedLines.find((item) => item.lineNumber === selectedExplainLine) ??
+      explainedLines[0]
+    );
+  }, [explainedLines, selectedExplainLine]);
+
+  useEffect(() => {
+    if (oaMode) {
+      setRightPanelTab("console");
+      setAutoPlaying(false);
+    }
+  }, [oaMode]);
+
+  useEffect(() => {
+    if (!autoPlaying || !traceResult?.supported || traceResult.steps.length === 0) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setActiveStepIdx((prev) => {
+        if (prev >= traceResult.steps.length - 1) {
+          setAutoPlaying(false);
+          return prev;
+        }
+        return prev + 1;
+      });
+    }, 750);
+    return () => window.clearInterval(timer);
+  }, [autoPlaying, traceResult]);
+
+  function handleStartStepTrace() {
+    const debugLang: StepDebugLanguage = lang === "js" ? "javascript" : lang;
+    const res = buildStepTrace(currentCode, debugLang);
+    setTraceResult(res);
+    setActiveStepIdx(0);
+    setAutoPlaying(false);
+  }
 
   return (
     <AppShell
@@ -651,26 +803,102 @@ export default function ZeroInstallPlaygroundPage() {
       sprintNumber={1}
       currentUser={playgroundUser}
     >
-      <div className="space-y-4">
-        <div className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-[6px] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Mark color="cyan">Interactive IDE</Mark>
-            </div>
-            <h1 className="headline text-xl sm:text-2xl flex items-center gap-2">
-              <Code2 className="h-5 w-5 shrink-0" />
-              Coding Playground &amp; {OA_CHALLENGES.length} Timed Exams
-            </h1>
-            <p className="text-xs font-medium text-[var(--ink-2)]">
-              Write and run quick snippets here, or open{" "}
-              <Link href="/challenges" className="font-extrabold text-[var(--accent)] underline">
-                Coding Arena ({INTERVIEW_BANK_ALL.length} Problems)
-              </Link>{" "}
-              for 120 Basic-to-Pro challenges per language.
-            </p>
+      <div className="space-y-3">
+        {/* Clean Top Lab Mode Switch (Code Debugger | Git & Linux Lab | System Design Sim) */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            role="tablist"
+            aria-label="Playground lab mode"
+            className="flex flex-nowrap overflow-x-auto no-scrollbar max-w-full items-center gap-1 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-1 shadow-[var(--sh-sm)]"
+          >
+            {(
+              [
+                { id: "code", label: "Code Debugger" },
+                { id: "git_linux", label: "Git & Linux Lab" },
+                { id: "sysdesign", label: "System Design Sim" },
+              ] as const
+            ).map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="tab"
+                aria-selected={playgroundLabMode === m.id}
+                onClick={() => setPlaygroundLabMode(m.id)}
+                className={`min-h-[38px] sm:min-h-0 sm:h-8 px-3 rounded-lg text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  playgroundLabMode === m.id
+                    ? "bg-[var(--accent)] text-white"
+                    : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Link href="/challenges" className="btn press !h-9 text-xs">
+          <Link
+            href="/challenges"
+            className="h-8 px-3 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--accent)] inline-flex items-center text-xs font-extrabold text-[var(--accent)] no-underline whitespace-nowrap"
+          >
+            Coding Arena &amp; 1v1 Duels →
+          </Link>
+        </div>
+
+        {playgroundLabMode === "git_linux" ? (
+          <GitLinuxLabPanel />
+        ) : playgroundLabMode === "sysdesign" ? (
+          <SystemDesignSimPanel />
+        ) : (
+        <>
+        {/* Ultra-Clean Screenshot-1 Top Language Icon Strip + Quick Starters (Zero Stacked Cards) */}
+        <div
+          data-tour="pg-controls"
+          className="md:sticky md:top-[64px] z-30 rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-md px-3.5 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 shadow-[var(--sh-sm)]"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 className="sr-only">Browser Code Playground</h1>
+            <LanguageIconBar
+              ariaLabel="Pick Language"
+              activeId={lang}
+              onSelect={(nextLang: LangIconId) => {
+                setOaMode(false);
+                setLang(nextLang as PlaygroundLang);
+                setOutput(null);
+                setOaOutcome(null);
+                setTraceResult(null);
+                setActiveStepIdx(0);
+                setAutoPlaying(false);
+                setSelectedExplainLine(1);
+              }}
+              options={[
+                { id: "python", label: "Python 3.12 (WASM)", shortLabel: "Python" },
+                { id: "java", label: "Java 17", shortLabel: "Java" },
+                { id: "js", label: "JavaScript / TypeScript", shortLabel: "JS" },
+                { id: "sql", label: "SQL (PostgreSQL)", shortLabel: "SQL" },
+                { id: "html", label: "HTML / CSS", shortLabel: "HTML" },
+              ]}
+            />
+          </div>
+
+          <div
+            data-tour="pg-starters"
+            className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 pb-0.5 md:pb-0"
+          >
+            {getFiveLineStarters(lang).map((item) => (
+              <button
+                key={item.title}
+                type="button"
+                onClick={() => {
+                  updateCode(item.code);
+                  setOutput(null);
+                }}
+                className="shrink-0 h-8 px-2.5 rounded-[8px] border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[var(--accent)] text-[11px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {item.title}
+              </button>
+            ))}
+            <Link
+              href="/challenges"
+              className="shrink-0 h-8 px-2.5 rounded-[8px] border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--accent)] inline-flex items-center text-[11px] font-extrabold text-[var(--accent)] no-underline whitespace-nowrap"
+            >
               Coding Arena →
             </Link>
             <LobbyTourButton
@@ -680,99 +908,21 @@ export default function ZeroInstallPlaygroundPage() {
           </div>
         </div>
 
-        {/* Tier 2: Classic Rich Dropdown Switcher */}
-        <div
-          data-tour="pg-controls"
-          className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 sm:p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end shadow-[var(--sh-sm)]"
-        >
-          <div className={oaMode || bankMode ? "md:col-span-12" : "md:col-span-6"}>
-            <label
-              htmlFor="playground-mode-select"
-              className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1.5"
-            >
-              Practice Workspace
-            </label>
-            <select
-              id="playground-mode-select"
-              aria-label="Practice Workspace"
-              value={bankMode ? "bank" : oaMode ? "exam" : "console"}
-              onChange={(e) => {
-                const mode = e.target.value;
-                setOutput(null);
-                setOaOutcome(null);
-                if (mode === "bank") {
-                  setOaMode(false);
-                  setBankMode(true);
-                } else if (mode === "exam") {
-                  setBankMode(false);
-                  setOaMode(true);
-                  setLang(activeChallenge.lang);
-                } else {
-                  setOaMode(false);
-                  setBankMode(false);
-                }
-              }}
-              className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs sm:text-sm font-extrabold text-[var(--ink)] outline-none shadow-[var(--sh-sm)] focus:bg-[var(--canvas)] cursor-pointer"
-            >
-              <option value="console">
-                Code Consoles · Java 17, Python 3.12, JS/TS, SQL &amp; HTML
-              </option>
-              <option value="exam">
-                Coding Exam · Auto-Graded ({oaResults.filter((r) => r.passed === r.total).length}/{OA_CHALLENGES.length} Passed){!proExamsAllowed ? " · 🔒 Pro" : ""}
-              </option>
-              <option value="bank">
-                Coding Arena Bank ({Object.values(interviewBankAttempts).filter((a) => a.solvedIndependently && !a.solutionViewed).length}/{INTERVIEW_BANK_ALL.length} Solved){!proExamsAllowed ? " · 🔒 Pro" : ""}
-              </option>
-            </select>
-          </div>
-
-          {!oaMode && !bankMode && (
-            <div className="md:col-span-6">
-              <label
-                htmlFor="playground-runtime-select"
-                className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1.5"
-              >
-                Pick Language
-              </label>
-              <select
-                id="playground-runtime-select"
-                aria-label="Pick Language"
-                value={lang}
-                onChange={(e) => {
-                  const nextLang = e.target.value as PlaygroundLang;
-                  setOaMode(false);
-                  setBankMode(false);
-                  setLang(nextLang);
-                  setOutput(null);
-                  setOaOutcome(null);
-                }}
-                className="h-10 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3 text-xs sm:text-sm font-extrabold text-[var(--ink)] outline-none shadow-[var(--sh-sm)] focus:bg-[var(--canvas)] cursor-pointer"
-              >
-                {(["java", "python", "js", "sql", "html"] as PlaygroundLang[]).map((k) => (
-                  <option key={k} value={k}>
-                    {STARTERS[k].label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-        </div>
-
-        {!proExamsAllowed && (bankMode || oaMode) ? (
+        {!proExamsAllowed && oaMode ? (
           <div className="space-y-4">
             <Card variant="accent" accentColor="surface" className="p-6 sm:p-8 space-y-4 shadow-[var(--sh-lg)]">
               <div className="flex flex-wrap items-center gap-2">
-                <Mark color="yellow">RoleLoop Pro Feature</Mark>
+                <Mark color="surface">RoleLoop Pro Feature</Mark>
                 <Mark color="coral">
                   <span className="line-through opacity-70 mr-1">₹300</span> ₹199/mo
                 </Mark>
               </div>
               <h2 className="headline text-xl sm:text-2xl text-[var(--ink)]">
-                Unlock 120 Interview Coding Questions &amp; 40 Auto-Graded Exams
+                Unlock All {oaChallenges.length} Auto-Graded Coding Exams
               </h2>
               <p className="text-xs sm:text-sm text-[var(--ink-2)] leading-relaxed max-w-2xl">
                 All 5 Browser IDE consoles (Java 17, Python 3.12, JS/TS, SQL &amp; HTML/CSS) stay
-                free on your 5-Day Starter plan. Browse every exam &amp; interview problem below — click any locked item to unlock for{" "}
+                free on your 5-Day Starter plan. Browse all {oaChallenges.length} exams below — unlock Pro for{" "}
                 <strong>₹199/mo</strong>.
               </p>
               <div className="flex flex-wrap gap-3 pt-1">
@@ -782,7 +932,6 @@ export default function ZeroInstallPlaygroundPage() {
                 <Button
                   type="button"
                   onClick={() => {
-                    setBankMode(false);
                     setOaMode(false);
                   }}
                 >
@@ -794,9 +943,7 @@ export default function ZeroInstallPlaygroundPage() {
             <Card className="p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Label>
-                  {oaMode
-                    ? `All ${OA_CHALLENGES.length} Auto-Graded Coding Exams (Locked on Free)`
-                    : `All ${INTERVIEW_BANK_ALL.length} Interview Coding Questions (Locked on Free)`}
+                  All {oaChallenges.length} Auto-Graded Coding Exams (Locked on Free)
                 </Label>
                 <Link href="/pricing?upgrade=pro" className="text-xs font-extrabold text-[var(--accent)] underline">
                   Upgrade to Unlock All →
@@ -806,106 +953,52 @@ export default function ZeroInstallPlaygroundPage() {
                 <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="search"
+                  enterKeyHint="search"
                   value={catalogSearch}
                   onChange={(e) => setCatalogSearch(e.target.value)}
-                  aria-label={oaMode ? "Search 40 coding exams" : "Search 120 interview questions"}
-                  placeholder={
-                    oaMode
-                      ? "Search 40 exams by title, language (JS, Python, Java, SQL) or #..."
-                      : "Search 120 interview questions by topic, language or #..."
-                  }
-                  className="rl-input !pl-8 !py-1.5 text-xs"
+                  aria-label="Search 40 coding exams"
+                  placeholder="Search 40 exams by title, language (JS, Python, Java, SQL) or #..."
+                  className="rl-input !pl-8 !py-1.5 text-base sm:text-xs"
                 />
               </div>
               {(() => {
                 const qTerm = catalogSearch.trim().toLowerCase();
-                if (oaMode) {
-                  const filteredExams = OA_CHALLENGES.map((ex, idx) => ({ ex, num: idx + 1 })).filter(
-                    ({ ex, num }) =>
-                      !qTerm ||
-                      ex.title.toLowerCase().includes(qTerm) ||
-                      ex.lang.toLowerCase().includes(qTerm) ||
-                      ex.difficulty.toLowerCase().includes(qTerm) ||
-                      `#${num}`.includes(qTerm) ||
-                      String(num) === qTerm
-                  );
-                  const visibleExams =
-                    qTerm || showAllCatalog ? filteredExams : filteredExams.slice(0, 18);
-                  return (
-                    <>
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
-                        {visibleExams.map(({ ex, num }) => (
-                          <Link
-                            key={ex.id}
-                            href="/pricing?upgrade=pro"
-                            className="rounded-[var(--r-sm)] border border-[var(--line-mid)] hover:border-[var(--ink)] bg-[var(--paper-2)] p-3 flex items-start justify-between gap-2 no-underline transition-colors"
-                          >
-                            <div className="min-w-0 space-y-1">
-                              <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
-                                Exam #{num} · {ex.lang.toUpperCase()} · {ex.difficulty}
-                              </span>
-                              <p className="text-xs font-extrabold text-[var(--ink)] truncate">
-                                {ex.title}
-                              </p>
-                            </div>
-                            <span className="inline-flex items-center gap-1 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9.5px] font-black text-[#111] shrink-0">
-                              <Lock className="h-3 w-3" />
-                              Pro
-                            </span>
-                          </Link>
-                        ))}
-                      </div>
-                      {!qTerm && filteredExams.length > 18 && (
-                        <div className="pt-1 flex justify-center">
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => setShowAllCatalog((v) => !v)}
-                          >
-                            {showAllCatalog
-                              ? "Show First 18 Exams"
-                              : `Show All ${filteredExams.length} Exams (${filteredExams.length - 18} more) →`}
-                          </Button>
-                        </div>
-                      )}
-                    </>
-                  );
-                }
-                const filteredQs = INTERVIEW_BANK_ALL.filter(
-                  (q) =>
+                const filteredExams = oaChallenges.map((ex, idx) => ({ ex, num: idx + 1 })).filter(
+                  ({ ex, num }) =>
                     !qTerm ||
-                    q.title.toLowerCase().includes(qTerm) ||
-                    q.lang.toLowerCase().includes(qTerm) ||
-                    q.difficulty.toLowerCase().includes(qTerm) ||
-                    `#${q.number}`.includes(qTerm) ||
-                    String(q.number) === qTerm
+                    ex.title.toLowerCase().includes(qTerm) ||
+                    ex.lang.toLowerCase().includes(qTerm) ||
+                    ex.difficulty.toLowerCase().includes(qTerm) ||
+                    `#${num}`.includes(qTerm) ||
+                    String(num) === qTerm
                 );
-                const visibleQs = qTerm || showAllCatalog ? filteredQs : filteredQs.slice(0, 18);
+                const visibleExams =
+                  qTerm || showAllCatalog ? filteredExams : filteredExams.slice(0, 18);
                 return (
                   <>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[420px] overflow-y-auto pr-1">
-                      {visibleQs.map((q) => (
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {visibleExams.map(({ ex, num }) => (
                         <Link
-                          key={q.id}
+                          key={ex.id}
                           href="/pricing?upgrade=pro"
                           className="rounded-[var(--r-sm)] border border-[var(--line-mid)] hover:border-[var(--ink)] bg-[var(--paper-2)] p-3 flex items-start justify-between gap-2 no-underline transition-colors"
                         >
                           <div className="min-w-0 space-y-1">
                             <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
-                              Q#{q.number} · {q.lang.toUpperCase()} · {q.difficulty}
+                              Exam #{num} · {ex.lang.toUpperCase()} · {ex.difficulty}
                             </span>
                             <p className="text-xs font-extrabold text-[var(--ink)] truncate">
-                              {q.title}
+                              {ex.title}
                             </p>
                           </div>
-                          <span className="inline-flex items-center gap-1 rounded bg-[var(--yellow)] border border-[var(--ink)] px-1.5 py-0.5 font-mono text-[9.5px] font-black text-[#111] shrink-0">
+                          <span className="inline-flex items-center gap-1 rounded bg-[var(--paper-2)] border border-[var(--line-mid)] px-1.5 py-0.5 font-mono text-[9.5px] font-black text-[var(--ink)] shrink-0">
                             <Lock className="h-3 w-3" />
                             Pro
                           </span>
                         </Link>
                       ))}
                     </div>
-                    {!qTerm && filteredQs.length > 18 && (
+                    {!qTerm && filteredExams.length > 18 && (
                       <div className="pt-1 flex justify-center">
                         <Button
                           type="button"
@@ -913,8 +1006,8 @@ export default function ZeroInstallPlaygroundPage() {
                           onClick={() => setShowAllCatalog((v) => !v)}
                         >
                           {showAllCatalog
-                            ? "Show First 18 Questions"
-                            : `Show All ${filteredQs.length} Interview Questions (${filteredQs.length - 18} more) →`}
+                            ? "Show First 18 Exams"
+                            : `Show All ${filteredExams.length} Exams (${filteredExams.length - 18} more) →`}
                         </Button>
                       </div>
                     )}
@@ -923,34 +1016,11 @@ export default function ZeroInstallPlaygroundPage() {
               })()}
             </Card>
           </div>
-        ) : bankMode ? (
-          <InterviewBankPanel
-            attempts={interviewBankAttempts}
-            onUpdateAttempts={(next) => {
-              setInterviewBankAttempts(next);
-              try {
-                localStorage.setItem(
-                  `roleloop_pg_bank_${userIdScope}`,
-                  JSON.stringify(next)
-                );
-              } catch {
-                // ignore storage errors
-              }
-              void fetch("/api/tools/state", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  action: "save_state",
-                  patch: { interviewBankAttempts: next },
-                }),
-              }).catch(() => {});
-            }}
-          />
         ) : (
         <>
 
         {oaMode && (
-          <Card variant="accent" accentColor="yellow" className="p-4 space-y-3">
+          <Card variant="accent" accentColor="surface" className="p-4 space-y-3 border-l-4 border-l-[var(--accent)]">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
               <div className="lg:col-span-5">
                 <Label>
@@ -968,8 +1038,8 @@ export default function ZeroInstallPlaygroundPage() {
                     setOaLangFilter(k);
                     const firstMatch =
                       k === "all"
-                        ? OA_CHALLENGES[0]
-                        : OA_CHALLENGES.find((x) => x.lang === k);
+                        ? oaChallenges[0]
+                        : oaChallenges.find((x) => x.lang === k);
                     if (firstMatch && firstMatch.id !== selectedOaId && k !== "all") {
                       setSelectedOaId(firstMatch.id);
                       setLang(firstMatch.lang);
@@ -979,7 +1049,7 @@ export default function ZeroInstallPlaygroundPage() {
                   }}
                   className="sm:col-span-4 h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold cursor-pointer"
                 >
-                  <option value="all">All Languages ({OA_CHALLENGES.length})</option>
+                  <option value="all">All Languages ({oaChallenges.length})</option>
                   <option value="js">JavaScript / TS</option>
                   <option value="python">Python 3.12</option>
                   <option value="java">Java 17</option>
@@ -990,7 +1060,7 @@ export default function ZeroInstallPlaygroundPage() {
                   value={selectedOaId}
                   onChange={(e) => {
                     const ch =
-                      OA_CHALLENGES.find((x) => x.id === e.target.value) ?? OA_CHALLENGES[0];
+                      oaChallenges.find((x) => x.id === e.target.value) ?? oaChallenges[0];
                     setSelectedOaId(ch.id);
                     setLang(ch.lang);
                     setOutput(null);
@@ -1036,8 +1106,8 @@ export default function ZeroInstallPlaygroundPage() {
           </Card>
         )}
 
-        {!oaMode && !bankMode && handoffLessonTitle && (
-          <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--acid)]/35 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+        {!oaMode && handoffLessonTitle && (
+          <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] border-l-4 border-l-[var(--accent)] bg-[var(--paper-2)] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-extrabold text-[var(--ink)]">
               Loaded practice code from Visual Lesson: {handoffLessonTitle}
             </span>
@@ -1051,36 +1121,8 @@ export default function ZeroInstallPlaygroundPage() {
           </div>
         )}
 
-        {!oaMode && !bankMode && (
-          <div
-            data-tour="pg-starters"
-            className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-[var(--sh-sm)]"
-          >
-            <span className="text-xs font-extrabold text-[var(--ink)]">
-              First 5-Line Programs (Tap &rarr; Run):
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {getFiveLineStarters(lang).map((item) => (
-                <Button
-                  key={item.title}
-                  type="button"
-                  size="sm"
-                  variant="accent"
-                  accentColor="yellow"
-                  onClick={() => {
-                    updateCode(item.code);
-                    setOutput(null);
-                  }}
-                  className="!h-8 text-xs"
-                >
-                  {item.title}
-                </Button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div data-tour="pg-editor" className="grid grid-cols-1 md:grid-cols-12 gap-4 lg:gap-5 items-start">
+        {/* Clean 2-Pane Split Input | Output Workbench */}
+        <div data-tour="pg-editor" className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
           {/* Left Editor */}
           <Card className="md:col-span-7 min-w-0 p-3 sm:p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1098,12 +1140,13 @@ export default function ZeroInstallPlaygroundPage() {
                   {pastedChars > 0 ? ` · Pasted: ${pastedChars} chars` : ""}
                 </p>
               </div>
-              <div className="flex flex-wrap gap-1.5">
+              <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5 w-full sm:w-auto pb-0.5">
                 {!oaMode &&
                   STARTERS[lang].templates.map((tpl) => (
                   <Button
                     key={tpl.title}
                     size="sm"
+                    className="shrink-0 whitespace-nowrap"
                     onClick={() => {
                       updateCode(tpl.code);
                       setOutput(null);
@@ -1114,6 +1157,7 @@ export default function ZeroInstallPlaygroundPage() {
                 ))}
                 <Button
                   size="sm"
+                  className="shrink-0 whitespace-nowrap"
                   onClick={() => {
                     updateCode(
                       oaMode ? activeChallenge.starterCode : STARTERS[lang].code
@@ -1128,9 +1172,10 @@ export default function ZeroInstallPlaygroundPage() {
               </div>
             </div>
 
-            <div className="rounded-[var(--r)] border-2 border-[var(--ink)] overflow-hidden">
+            <div className="rounded-[12px] border-2 border-[var(--ink)] overflow-hidden">
               <CodeEditorBox
                 rows={13}
+                language={lang}
                 value={currentCode}
                 onChange={updateCode}
                 onPasteChars={(chars) => setPastedChars((p) => p + chars)}
@@ -1150,41 +1195,350 @@ export default function ZeroInstallPlaygroundPage() {
                   value={stdinInput}
                   onChange={(e) => setStdinInput(e.target.value)}
                   placeholder="Optional: line 1 for first input(), line 2 for second..."
-                  className="w-full rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2 font-mono text-xs"
+                  className="w-full rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2 font-mono text-base sm:text-xs"
                 />
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                variant="primary"
-                disabled={running}
-                onClick={() => void handleRun()}
-                className="flex-1 sm:flex-none !min-h-[42px]"
-              >
-                <Play className="h-4 w-4" />
-                {running
-                  ? "Running..."
-                  : oaMode
-                    ? "Submit Exam Solution"
-                    : "Run Code"}
-              </Button>
-              <input
-                value={snippetTitle}
-                onChange={(e) => setSnippetTitle(e.target.value)}
-                placeholder="Name snippet to bookmark..."
-                className="rl-input !w-full sm:!w-auto sm:flex-1 min-w-0 !py-1.5 text-xs"
-              />
-              <Button type="button" size="sm" onClick={handleSaveSnippet} className="shrink-0">
-                <BookmarkPlus className="h-3.5 w-3.5" />
-                Save
-              </Button>
+            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="primary"
+                  disabled={running}
+                  onClick={() => void handleRun()}
+                  className="flex-1 sm:flex-none !min-h-[42px]"
+                >
+                  <Play className="h-4 w-4" />
+                  {running
+                    ? "Running..."
+                    : oaMode
+                      ? "Submit Exam Solution"
+                      : "Run Code"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={aiReviewLoading}
+                  onClick={() => void handleFreeAiCodeCheck()}
+                  className="!min-h-[42px] shrink-0"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
+                  {aiReviewLoading ? "Checking..." : "Free AI Bug & Speed Check"}
+                </Button>
+              </div>
+              <div className="flex items-center gap-2 w-full sm:flex-1 min-w-0">
+                <input
+                  value={snippetTitle}
+                  onChange={(e) => setSnippetTitle(e.target.value)}
+                  placeholder="Name snippet to bookmark..."
+                  className="rl-input flex-1 min-w-0 !py-1.5 min-h-[38px] sm:min-h-0 text-base sm:text-xs"
+                />
+                <Button type="button" size="sm" onClick={handleSaveSnippet} className="shrink-0 min-h-[38px] sm:min-h-0">
+                  <BookmarkPlus className="h-3.5 w-3.5" />
+                  Save
+                </Button>
+              </div>
             </div>
           </Card>
 
-          {/* Right Console / Live Preview & Bookmarks (fits both landscape and portrait cleanly) */}
+          {/* Right Console / Explain Lines / Step Debugger & Bookmarks (fits both 360px mobile and desktop cleanly) */}
           <div className="md:col-span-5 min-w-0 md:sticky md:top-[72px] space-y-4">
-            {lang === "html" && !oaMode ? (
+            {!oaMode && (
+              <div
+                role="tablist"
+                aria-label="Playground output and learning tools"
+                className="grid grid-cols-3 gap-1 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightPanelTab === "console"}
+                  onClick={() => {
+                    setAutoPlaying(false);
+                    setRightPanelTab("console");
+                  }}
+                  className={`min-h-[40px] sm:min-h-0 sm:h-9 px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    rightPanelTab === "console"
+                      ? "bg-[var(--ink)] text-white"
+                      : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  <Terminal className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sm:hidden truncate">Console</span>
+                  <span className="hidden sm:inline truncate">Console</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightPanelTab === "explain"}
+                  onClick={() => {
+                    setAutoPlaying(false);
+                    setRightPanelTab("explain");
+                  }}
+                  className={`min-h-[40px] sm:min-h-0 sm:h-9 px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    rightPanelTab === "explain"
+                      ? "bg-[var(--ink)] text-white"
+                      : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  <ListTree className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sm:hidden truncate">Explain</span>
+                  <span className="hidden sm:inline truncate">Explain Lines</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rightPanelTab === "debug"}
+                  onClick={() => setRightPanelTab("debug")}
+                  className={`min-h-[40px] sm:min-h-0 sm:h-9 px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                    rightPanelTab === "debug"
+                      ? "bg-[var(--ink)] text-white"
+                      : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  <Bug className="h-3.5 w-3.5 shrink-0" />
+                  <span className="sm:hidden truncate">Debug</span>
+                  <span className="hidden sm:inline truncate">Step Debugger</span>
+                </button>
+              </div>
+            )}
+
+            {!oaMode && rightPanelTab === "explain" ? (
+              <Card className="p-3 sm:p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label>Click Any Line to Translate ($0)</Label>
+                  <Mark color="surface" className="text-[10px] font-mono">
+                    {explainedLines.length} lines
+                  </Mark>
+                </div>
+
+                <div className="max-h-[230px] sm:max-h-[260px] overflow-y-auto rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#1B1B1A] divide-y divide-white/10">
+                  {explainedLines.map((item) => {
+                    const isSelected = activeExplainedLine?.lineNumber === item.lineNumber;
+                    return (
+                      <button
+                        key={item.lineNumber}
+                        type="button"
+                        onClick={() => setSelectedExplainLine(item.lineNumber)}
+                        className={`min-h-[34px] w-full text-left flex items-start gap-2 px-2.5 py-1.5 cursor-pointer transition-colors ${
+                          isSelected
+                            ? "bg-[var(--accent)]/30 text-white border-l-4 border-l-[var(--accent)]"
+                            : "text-[#E5E7EB] hover:bg-white/5"
+                        }`}
+                      >
+                        <span className="w-6 shrink-0 text-right font-mono text-[11px] text-[#9CA3AF] select-none pt-0.5">
+                          {item.lineNumber}
+                        </span>
+                        <span className="min-w-0 flex-1 overflow-x-auto font-mono text-xs whitespace-pre">
+                          {item.code.length > 0 ? item.code : " "}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {activeExplainedLine && (
+                  <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-[var(--ink)]">
+                        Line {activeExplainedLine.lineNumber}
+                      </span>
+                      <Mark color="indigo" className="text-[10px]">
+                        {activeExplainedLine.roleTag}
+                      </Mark>
+                    </div>
+                    <pre className="rounded border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1.5 font-mono text-[11px] text-[var(--ink)] overflow-x-auto whitespace-pre-wrap break-words">
+                      {activeExplainedLine.code.trim() || "(empty line)"}
+                    </pre>
+                    <p className="text-xs sm:text-sm font-medium text-[var(--ink)] leading-relaxed">
+                      {activeExplainedLine.summary}
+                    </p>
+                  </div>
+                )}
+              </Card>
+            ) : !oaMode && rightPanelTab === "debug" ? (
+              <Card className="p-3 sm:p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label>Step-by-Step Variable Debugger</Label>
+                  {traceResult?.supported && traceResult.steps.length > 0 && (
+                    <Mark color="mint" className="text-[10px] font-mono">
+                      Step {Math.min(activeStepIdx, traceResult.steps.length - 1) + 1} /{" "}
+                      {traceResult.steps.length}
+                    </Mark>
+                  )}
+                </div>
+
+                {!traceResult ? (
+                  <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3.5 space-y-3">
+                    <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+                      Walk through your code line by line and watch variables and console output
+                      update live in your browser ($0, zero server calls).
+                    </p>
+                    <Button
+                      type="button"
+                      variant="primary"
+                      onClick={handleStartStepTrace}
+                      className="w-full sm:w-auto !min-h-[40px]"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      Start Step Trace
+                    </Button>
+                  </div>
+                ) : !traceResult.supported || traceResult.steps.length === 0 ? (
+                  <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3.5 space-y-3">
+                    <p className="text-xs font-medium text-[var(--ink)] leading-relaxed">
+                      {traceResult.reason ?? "No traceable lines found in this snippet."}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <Button type="button" size="sm" onClick={handleStartStepTrace}>
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        Re-try Trace
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="primary"
+                        onClick={() => setRightPanelTab("explain")}
+                      >
+                        <ListTree className="h-3.5 w-3.5" />
+                        Open Explain Lines
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  (() => {
+                    const safeIdx = Math.min(activeStepIdx, traceResult.steps.length - 1);
+                    const step = traceResult.steps[safeIdx];
+                    const varEntries = Object.entries(step.variables);
+                    return (
+                      <div className="space-y-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={safeIdx <= 0}
+                            onClick={() => {
+                              setAutoPlaying(false);
+                              setActiveStepIdx((p) => Math.max(0, p - 1));
+                            }}
+                            className="!min-h-[34px]"
+                          >
+                            <ChevronLeft className="h-3.5 w-3.5" />
+                            Prev
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="primary"
+                            disabled={safeIdx >= traceResult.steps.length - 1}
+                            onClick={() => {
+                              setAutoPlaying(false);
+                              setActiveStepIdx((p) =>
+                                Math.min(traceResult.steps.length - 1, p + 1)
+                              );
+                            }}
+                            className="!min-h-[34px]"
+                          >
+                            Next Line
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant={autoPlaying ? "accent" : "default"}
+                            onClick={() => {
+                              if (safeIdx >= traceResult.steps.length - 1) {
+                                setActiveStepIdx(0);
+                              }
+                              setAutoPlaying((v) => !v);
+                            }}
+                            className="!min-h-[34px]"
+                          >
+                            {autoPlaying ? (
+                              <Pause className="h-3.5 w-3.5" />
+                            ) : (
+                              <Play className="h-3.5 w-3.5" />
+                            )}
+                            {autoPlaying ? "Pause" : "Auto Play"}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              setAutoPlaying(false);
+                              setActiveStepIdx(0);
+                            }}
+                            className="!min-h-[34px]"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                            Reset
+                          </Button>
+                        </div>
+
+                        {traceResult.reason && (
+                          <Mark color="yellow" className="text-[11px] block">
+                            {traceResult.reason}
+                          </Mark>
+                        )}
+
+                        <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#1B1B1A] text-white p-2.5 space-y-1">
+                          <span className="text-[10px] font-mono font-bold uppercase text-[#93C5FD]">
+                            Line {step.lineNumber}
+                          </span>
+                          <pre className="font-mono text-xs whitespace-pre-wrap break-words">
+                            Line {step.lineNumber}: {step.codeLine || "(blank)"}
+                          </pre>
+                        </div>
+
+                        <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2.5 space-y-1">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wide text-[var(--ink-3)]">
+                            What Just Happened
+                          </span>
+                          <p className="text-xs font-medium text-[var(--ink)] leading-relaxed">
+                            {step.note}
+                          </p>
+                        </div>
+
+                        <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 space-y-2">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wide text-[var(--ink-3)]">
+                            Live Variables Watch ({varEntries.length})
+                          </span>
+                          {varEntries.length === 0 ? (
+                            <p className="text-xs text-[var(--ink-2)]">
+                              No variables assigned yet at this step.
+                            </p>
+                          ) : (
+                            <div className="flex flex-wrap gap-1.5">
+                              {varEntries.map(([name, val]) => (
+                                <span
+                                  key={name}
+                                  className="inline-flex flex-wrap items-baseline gap-1 max-w-full rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-1 font-mono text-[11px] break-all"
+                                >
+                                  <strong className="text-[var(--accent)]">{name}</strong>
+                                  <span className="text-[var(--ink-3)]">=</span>
+                                  <span className="text-[var(--ink)]">{val}</span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="space-y-1">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wide text-[var(--ink-3)]">
+                            Console Output So Far
+                          </span>
+                          <pre className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#102218] text-[#6EE7B7] p-2.5 font-mono text-xs max-h-28 overflow-auto whitespace-pre-wrap break-words">
+                            {step.outputSoFar.length > 0
+                              ? step.outputSoFar.join("\n")
+                              : "(No output printed yet at this step)"}
+                          </pre>
+                        </div>
+                      </div>
+                    );
+                  })()
+                )}
+              </Card>
+            ) : lang === "html" && !oaMode ? (
               <Card className="p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Label className="flex items-center gap-1.5">
@@ -1248,7 +1602,7 @@ export default function ZeroInstallPlaygroundPage() {
                           setCopiedOutput(true);
                           setTimeout(() => setCopiedOutput(false), 1500);
                         }}
-                        className="!h-7 !px-2 text-[10px]"
+                        className="min-h-[36px] sm:min-h-0 sm:!h-7 !px-2.5 sm:!px-2 text-[10px]"
                       >
                         <Copy className="h-3 w-3" />
                         {copiedOutput ? "Copied!" : "Copy"}
@@ -1257,7 +1611,7 @@ export default function ZeroInstallPlaygroundPage() {
                         type="button"
                         size="sm"
                         onClick={() => setOutput(null)}
-                        className="!h-7 !px-2 text-[10px]"
+                        className="min-h-[36px] sm:min-h-0 sm:!h-7 !px-2.5 sm:!px-2 text-[10px]"
                       >
                         Clear
                       </Button>
@@ -1284,6 +1638,41 @@ export default function ZeroInstallPlaygroundPage() {
               </Card>
             )}
 
+            {aiReview && (
+              <Card className="p-4 space-y-2 border-l-4 border-l-[var(--accent)]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--ink)]">
+                    <Sparkles className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+                    {aiReview.headline}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                      {aiReview.source === "groq" ? "AI Tutor (Free)" : "Guided Feedback"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setAiReview(null)}
+                      className="text-[11px] font-bold text-[var(--ink-3)] hover:text-[var(--ink)] underline cursor-pointer"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+                <p className="text-xs text-[var(--ink-2)] leading-relaxed">{aiReview.analogy}</p>
+                <div className="space-y-1">
+                  {aiReview.examples.map((ex) => (
+                    <p key={ex.label} className="text-xs text-[var(--ink-2)] break-words">
+                      <strong className="text-[var(--ink)]">{ex.label}:</strong> {ex.detail}
+                    </p>
+                  ))}
+                </div>
+                <p className="text-[11px] text-[var(--ink-2)] pt-1 border-t border-[var(--line-soft)]">
+                  <strong className="text-[var(--ink)]">Speed &amp; Clean Tip:</strong>{" "}
+                  {aiReview.complexityTip}
+                </p>
+              </Card>
+            )}
+
             <Card variant="flat" className="p-4 space-y-2.5 bg-[var(--paper-2)]">
               <Label>Saved Browser Snippets ({savedSnippets.length})</Label>
               {savedSnippets.length === 0 ? (
@@ -1306,6 +1695,10 @@ export default function ZeroInstallPlaygroundPage() {
                           setCodeByLang((p) => ({ ...p, [s.lang]: s.code }));
                           setOutput(null);
                           setOaOutcome(null);
+                          setTraceResult(null);
+                          setActiveStepIdx(0);
+                          setAutoPlaying(false);
+                          setSelectedExplainLine(1);
                         }}
                         className="text-left min-w-0 flex-1"
                       >
@@ -1318,7 +1711,7 @@ export default function ZeroInstallPlaygroundPage() {
                         type="button"
                         aria-label={`Delete ${s.title}`}
                         onClick={() => handleDeleteSnippet(s.id)}
-                        className="p-1 text-[var(--danger)] hover:opacity-80"
+                        className="inline-flex items-center justify-center h-9 w-9 sm:h-auto sm:w-auto sm:p-1 text-[var(--danger)] hover:opacity-80 shrink-0"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1331,12 +1724,14 @@ export default function ZeroInstallPlaygroundPage() {
         </div>
         </>
         )}
+        </>
+        )}
       </div>
       <LobbyWalkthrough
         open={pgTourOpen}
         steps={PLAYGROUND_WALKTHROUGH_STEPS}
         dialogLabel="Coding Playground Walkthrough"
-        onClose={() => setPgTourOpen(false)}
+        onClose={() => closePgTour()}
       />
     </AppShell>
   );

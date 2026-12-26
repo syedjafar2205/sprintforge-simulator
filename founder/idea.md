@@ -1,4 +1,4 @@
-# RoleLoop (formerly SprintForge Simulator)
+# RoleLoop
 
 - What it is: An online 14-role IT engineering sprint simulator (`https://roleloop.vercel.app`) where students work inside simulated agile squads across 100 multi-sprint projects (BA, PO, UI/UX, Architect, Scrum Master, Frontend, Backend, Data Eng, Security, QA, Auto QA, Test Lead, DevOps, Prod Ops), complete daily deliverables in a zero-install browser IDE (Pyodide Python, JS, SQLite/Postgres sandbox, HTML/CSS), learn across 280 interactive topics (`/learn`), and build verified `/portfolio/[username]` transcripts + ATS resume bullets while colleges get an `/institute` oversight, plagiarism detection, exam-pause, and recruiter shortlisting portal.
 - Who it is for: Dual funnel — (1) B2B Indian Tier-2/3 engineering colleges, Training & Placement Officers (TPOs), and faculty managing 100–2,000+ student cohorts; (2) B2C Indian CS/IT college students and freshers preparing for campus placements and off-campus software roles.

@@ -11,10 +11,10 @@ export const metadata: Metadata = {
 };
 
 const METRICS = [
-  { value: "100", label: "Real-World Projects", note: "Beginner -> Production Scale" },
+  { value: "125", label: "Real-World Projects", note: "100 Core + 25 Live AI Labs" },
   { value: "14", label: "Engineering Team Roles", note: "BA, Design, Dev, QA & Ops" },
-  { value: "414", label: "Visual Learning Lessons", note: "12 Interactive Tech Tracks" },
-  { value: "160", label: "Interview Qs & Timed Exams", note: "120 Coding Qs + 40 Audits" },
+  { value: "430", label: "Visual Learning Lessons", note: "13 Interactive Tech Tracks (incl. Core CS)" },
+  { value: "400", label: "Coding Arena & Timed Exams", note: "360 Coding Qs + 40 Auto-Graded Exams" },
 ];
 
 const PILLARS = [
@@ -44,7 +44,7 @@ export default function AboutPage() {
       <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-10 sm:py-14 space-y-10">
         {/* Hero */}
         <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] space-y-5">
-          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink)]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink)]">
             <Sparkles className="h-3.5 w-3.5" />
             About RoleLoop
           </span>
@@ -52,10 +52,10 @@ export default function AboutPage() {
             Stop studying software like a spectator. Start shipping like an engineering squad.
           </h1>
           <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
-            Millions of computer science students graduate knowing syntax, yet freeze on Day 1 at their
+            Millions of students graduate knowing syntax, yet freeze on Day 1 at their
             first engineering job—because college syllabi rarely teach ticket triage, pull-request reviews,
-            database concurrency bugs, QA edge testing, or production deployments. RoleLoop exists to close
-            that exact gap.
+            database concurrency bugs, QA edge testing, or production deployments. RoleLoop (roleloop.in)
+            exists to close that exact gap.
           </p>
         </section>
 
@@ -128,12 +128,12 @@ export default function AboutPage() {
         </section>
 
         {/* CTA Banner */}
-        <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--yellow)] p-6 sm:p-8 shadow-[var(--sh)] flex flex-wrap items-center justify-between gap-4">
+        <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] border-l-4 border-l-[var(--accent)] bg-[var(--surface)] p-6 sm:p-8 shadow-[var(--sh)] flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
-            <h2 className="text-xl sm:text-2xl font-extrabold text-[#181816]">
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--ink)]">
               Ready to step inside your first sprint team?
             </h2>
-            <p className="text-xs sm:text-sm font-semibold text-[#2b2a27]">
+            <p className="text-xs sm:text-sm font-semibold text-[var(--ink-2)]">
               Inspect a live verified student portfolio or compare plans directly.
             </p>
           </div>

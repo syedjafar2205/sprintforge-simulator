@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import {
   FLOW_WALKTHROUGH_STEPS,
   LEARN_WALKTHROUGH_STEPS,
-  LOBBY_WALKTHROUGH_STEPS,
   PLAYGROUND_WALKTHROUGH_STEPS,
   PORTFOLIO_WALKTHROUGH_STEPS,
   TOOLS_WALKTHROUGH_STEPS,
@@ -12,9 +11,8 @@ import {
 } from "../../src/components/roleloop/LobbyWalkthrough";
 
 describe("LobbyWalkthrough & All Page Walkthrough configurations", () => {
-  it("defines sequential unique steps covering Lobby, Workspace, Learn, Playground, Flow, Tools, and Portfolio targets", () => {
-    expect(LOBBY_WALKTHROUGH_STEPS.length).toBe(7);
-    expect(WORKSPACE_WALKTHROUGH_STEPS.length).toBe(5);
+  it("defines sequential unique steps covering Workspace, Learn, Playground, Flow, Tools, and Portfolio targets", () => {
+    expect(WORKSPACE_WALKTHROUGH_STEPS.length).toBe(3);
     expect(LEARN_WALKTHROUGH_STEPS.length).toBe(4);
     expect(PLAYGROUND_WALKTHROUGH_STEPS.length).toBe(3);
     expect(FLOW_WALKTHROUGH_STEPS.length).toBe(2);
@@ -36,7 +34,6 @@ describe("LobbyWalkthrough & All Page Walkthrough configurations", () => {
       .join("\n");
 
     for (const group of [
-      LOBBY_WALKTHROUGH_STEPS,
       WORKSPACE_WALKTHROUGH_STEPS,
       LEARN_WALKTHROUGH_STEPS,
       PLAYGROUND_WALKTHROUGH_STEPS,

@@ -1,11 +1,41 @@
 {
+  "id": "/",
   "name": "RoleLoop — Learn in a Real Work Environment",
   "short_name": "RoleLoop",
   "description": "Start from zero and learn software development by working through realistic projects, step-by-step visuals, and team workflows in a simulated workplace.",
-  "start_url": "/",
+  "start_url": "/learn",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#eee9df",
-  "theme_color": "#fadd7c",
+  "orientation": "portrait-primary",
+  "background_color": "#f7f8fc",
+  "theme_color": "#ffffff",
+  "categories": ["education", "productivity", "developer tools"],
+  "shortcuts": [
+    {
+      "name": "Visual Learning Hub",
+      "short_name": "Learn",
+      "url": "/learn",
+      "icons": [{ "src": "/favicon-96x96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "My Work & Sprint IDE",
+      "short_name": "My Work",
+      "url": "/workspace",
+      "icons": [{ "src": "/favicon-96x96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Coding Playground",
+      "short_name": "Code",
+      "url": "/playground",
+      "icons": [{ "src": "/favicon-96x96.png", "sizes": "96x96", "type": "image/png" }]
+    },
+    {
+      "name": "Qualifier Test",
+      "short_name": "Tests",
+      "url": "/qualifier",
+      "icons": [{ "src": "/favicon-96x96.png", "sizes": "96x96", "type": "image/png" }]
+    }
+  ],
   "icons": [
     {
       "src": "/favicon-48x48.png",

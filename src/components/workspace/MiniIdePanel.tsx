@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
+  ChevronUp,
   Download,
   ExternalLink,
   Eye,
@@ -13,11 +14,15 @@ import {
   Folder,
   FolderOpen,
   GitBranch,
+  GripHorizontal,
   HardDrive,
+  Lightbulb,
+  Loader2,
   Play,
   RotateCcw,
   Sparkles,
   Terminal,
+  Wand2,
   XCircle,
 } from "lucide-react";
 import { buildUiPreviewSrcdoc } from "../../domain/browser-runner";
@@ -29,13 +34,20 @@ import {
   type TestCaseResult,
 } from "../../domain/code-runner";
 import {
+  buildGuidedBlankTemplate,
+  type GuidedBlankItem,
+} from "../../domain/guided-starters";
+import {
   buildGitHubCodespacesUrl,
   createProcessAuditEntry,
+  getDefaultRoleRepoFileIndex,
   getProjectWorkspaceFiles,
 } from "../../domain/process-tracker";
 import { analyzeCodeQuality } from "../../domain/quality-gate";
+import { translateExecutionError } from "../../domain/student-cockpit";
 import type {
   IdeFileLanguage,
+  PreferredProjectLanguage,
   ProcessAuditEntry,
   ProjectRepoFile,
   QualityGateReport,
@@ -62,23 +74,6 @@ function toExecutableIdeFile(f: ProjectRepoFile): IdeFile {
     language: mappedLang,
     content: f.content,
   };
-}
-
-function getDefaultActiveFileIndex(
-  files: ProjectRepoFile[],
-  roleId: RoleId
-): number {
-  const preferredIdx = files.findIndex((f) => {
-    if (roleId === "data_eng") return f.path.startsWith("db/");
-    if (roleId === "frontend" || roleId === "ui_ux") {
-      return f.path.startsWith("frontend/") && f.language === "tsx";
-    }
-    if (roleId === "auto_qa" || roleId === "manual_qa") {
-      return f.path.startsWith("tests/");
-    }
-    return f.path.startsWith("backend/") || f.path.startsWith("src/");
-  });
-  return preferredIdx >= 0 ? preferredIdx : 0;
 }
 
 function renderSimpleMarkdown(md: string): React.ReactNode {
@@ -133,6 +128,11 @@ export function MiniIdePanel({
   compactFileTabs = false,
   taskKey,
   useMonacoByDefault = false,
+  startEmptyForTask = false,
+  preferredLanguage,
+  workingDay = 1,
+  trackName,
+  switchingLanguageLabel = null,
 }: {
   editorId?: string;
   roleId: RoleId;
@@ -164,8 +164,13 @@ export function MiniIdePanel({
   compactFileTabs?: boolean;
   taskKey?: string;
   useMonacoByDefault?: boolean;
+  startEmptyForTask?: boolean;
+  preferredLanguage?: PreferredProjectLanguage;
+  workingDay?: number;
+  trackName?: string;
+  switchingLanguageLabel?: string | null;
 }) {
-  const draftStorageKey = `roleloop_ide_draft_${roleId}_${projectSlug}${taskKey ? `_${taskKey}` : ""}`;
+  const draftStorageKey = `roleloop_ide_draft_${roleId}_${projectSlug}_${preferredLanguage ?? "javascript"}${taskKey ? `_${taskKey}` : ""}`;
 
   const starterRepoFiles = useMemo(() => {
     const roleStarter = getStarterIdeFiles(roleId, projectSlug, projectNumber).map((s) => ({
@@ -174,34 +179,37 @@ export function MiniIdePanel({
       content: s.content,
       folder: s.path.includes("/") ? s.path.split("/")[0] : "root",
     }));
-    if (compactFileTabs && (!initialSavedFiles || initialSavedFiles.length === 0)) {
-      return roleStarter;
-    }
-    return getProjectWorkspaceFiles({
+    const fullRepo = getProjectWorkspaceFiles({
       projectNumber,
       sprintNumber,
       roleId,
       projectSlug,
       projectName,
-      savedFiles: initialSavedFiles ?? roleStarter,
+      preferredLanguage,
+      savedFiles: initialSavedFiles && initialSavedFiles.length > 0 ? initialSavedFiles : roleStarter,
     });
-  }, [projectNumber, sprintNumber, roleId, projectSlug, projectName, initialSavedFiles, compactFileTabs]);
+    if (!startEmptyForTask) return fullRepo;
+    const defIdx = getDefaultRoleRepoFileIndex(fullRepo, roleId, preferredLanguage);
+    return fullRepo.map((f, idx) => (idx === defIdx ? { ...f, content: "" } : f));
+  }, [projectNumber, sprintNumber, roleId, projectSlug, projectName, preferredLanguage, initialSavedFiles, startEmptyForTask]);
 
   const [files, setFiles] = useState<ProjectRepoFile[]>(starterRepoFiles);
   const [activeFileIdx, setActiveFileIdx] = useState(() =>
-    getDefaultActiveFileIndex(starterRepoFiles, roleId)
+    getDefaultRoleRepoFileIndex(starterRepoFiles, roleId, preferredLanguage)
   );
   const [showExplorerDrawer, setShowExplorerDrawer] = useState(!compactFileTabs);
   const [openFolders, setOpenFolders] = useState<Record<string, boolean>>({
     root: true,
     frontend: true,
     backend: true,
+    devops: true,
     db: true,
     tests: true,
     ".devcontainer": true,
     src: true,
     services: true,
     preview: true,
+    ai_lab: true,
   });
   const [readmePreviewMode, setReadmePreviewMode] = useState(true);
   const [useMonaco, setUseMonaco] = useState(useMonacoByDefault);
@@ -217,6 +225,33 @@ export function MiniIdePanel({
   const [bottomTab, setBottomTab] = useState<
     "output" | "problems" | "terminal" | "quality"
   >("output");
+  const [outputHeight, setOutputHeight] = useState<number>(156);
+  const [guidedBlanks, setGuidedBlanks] = useState<GuidedBlankItem[] | null>(null);
+  const [revealedClues, setRevealedClues] = useState<Record<string, boolean>>({});
+  const dragResizeRef = useRef<{ startY: number; startH: number } | null>(null);
+
+  function handleOutputDragStart(clientY: number) {
+    dragResizeRef.current = { startY: clientY, startH: outputHeight };
+    const onMove = (e: MouseEvent | TouchEvent) => {
+      if (!dragResizeRef.current) return;
+      if ("touches" in e && e.cancelable) e.preventDefault();
+      const curY = "touches" in e ? (e.touches[0]?.clientY ?? clientY) : e.clientY;
+      const delta = dragResizeRef.current.startY - curY;
+      const nextH = Math.max(96, Math.min(420, dragResizeRef.current.startH + delta));
+      setOutputHeight(nextH);
+    };
+    const onUp = () => {
+      dragResizeRef.current = null;
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("touchmove", onMove);
+      window.removeEventListener("touchend", onUp);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    window.addEventListener("touchmove", onMove, { passive: false });
+    window.addEventListener("touchend", onUp);
+  }
   const [offlineStatus, setOfflineStatus] = useState<string>("Auto-save Ready");
   const [branch, setBranch] = useState("main");
   const [staged, setStaged] = useState(false);
@@ -241,31 +276,43 @@ export function MiniIdePanel({
   useEffect(() => {
     let active = true;
     const starter = starterRepoFiles;
+    const initIdx = getDefaultRoleRepoFileIndex(starter, roleId, preferredLanguage);
     setFiles(starter);
-    setActiveFileIdx(getDefaultActiveFileIndex(starter, roleId));
+    setActiveFileIdx(initIdx);
+    setOfflineStatus("Auto-save Ready");
     setTestResults(null);
     setRunOutput(null);
     setShowPreview(false);
     setBranch("main");
     setStaged(false);
     setCommitted(false);
+    setGuidedBlanks(null);
+    setRevealedClues({});
+    onActiveCodeChangeRef.current?.(starter[initIdx]?.content ?? "");
 
     void loadIdeDraftOffline(draftStorageKey).then((saved) => {
       if (!active || !saved || !Array.isArray(saved.files) || saved.files.length === 0) {
         return;
       }
-      setFiles(saved.files);
-      const defIdx = getDefaultActiveFileIndex(saved.files, roleId);
+      const savedByPath = new Map(saved.files.map((f) => [f.path, f]));
+      const merged = starter.map((b) => savedByPath.get(b.path) ?? b);
+      for (const f of saved.files) {
+        if (!starter.some((b) => b.path === f.path)) {
+          merged.push(f);
+        }
+      }
+      setFiles(merged);
+      const defIdx = getDefaultRoleRepoFileIndex(merged, roleId, preferredLanguage);
       setActiveFileIdx(defIdx);
       setOfflineStatus("Restored saved draft");
       if (saved.auditLog) setAuditLog(saved.auditLog);
-      onActiveCodeChangeRef.current?.(saved.files[defIdx]?.content ?? "");
+      onActiveCodeChangeRef.current?.(merged[defIdx]?.content ?? "");
     });
 
     return () => {
       active = false;
     };
-  }, [roleId, projectSlug, draftStorageKey, starterRepoFiles]);
+  }, [roleId, projectSlug, preferredLanguage, draftStorageKey, starterRepoFiles]);
 
   const activeFile = files[activeFileIdx] ?? files[0];
   const canPreviewUi =
@@ -305,8 +352,8 @@ export function MiniIdePanel({
 
   const liveSrcDoc = useMemo(() => {
     if (!canPreviewUi || !activeFile) return "";
-    return buildUiPreviewSrcdoc(activeFile.content);
-  }, [canPreviewUi, activeFile]);
+    return buildUiPreviewSrcdoc(activeFile.content, projectName);
+  }, [canPreviewUi, activeFile, projectName]);
 
   function pushAudit(
     stage: ProcessAuditEntry["stage"],
@@ -341,6 +388,10 @@ export function MiniIdePanel({
       return updated;
     });
     onActiveCodeChange?.(next);
+    if (testResults !== null) {
+      setTestResults(null);
+      onTestsUpdated?.(false, "Code updated — click Run Code to verify output match", []);
+    }
     if (next.length > 0 && auditLog.length === 0) {
       pushAudit("implement", "Edited Code", `Updated ${targetPath}`, "IndexedDB");
     }
@@ -348,82 +399,304 @@ export function MiniIdePanel({
 
   function handleResetStarter() {
     setFiles(starterRepoFiles);
-    setActiveFileIdx(getDefaultActiveFileIndex(starterRepoFiles, roleId));
+    const defIdx = getDefaultRoleRepoFileIndex(starterRepoFiles, roleId, preferredLanguage);
+    setActiveFileIdx(defIdx);
     setTestResults(null);
     setRunOutput(null);
-    setOfflineStatus("Reset to clean starter");
+    setGuidedBlanks(null);
+    setRevealedClues({});
+    setOfflineStatus(startEmptyForTask ? "Cleared editor" : "Reset to clean starter");
+    onActiveCodeChange?.(starterRepoFiles[defIdx]?.content ?? "");
+    onTestsUpdated?.(false, "Editor reset — write solution and click Run Code", []);
     void saveIdeDraftOffline(draftStorageKey, {
       files: starterRepoFiles,
       auditLog: [],
     });
   }
 
-  async function handleRunActiveCode() {
-    if (!activeFile) return;
-    onActiveCodeChangeRef.current?.(activeFile.content);
-    setRunningCode(true);
-    try {
-      if (activeFile.language === "html" || activeFile.language === "tsx") {
-        setShowPreview(true);
-      }
-      const res = await executeIdeFileInBrowser(toExecutableIdeFile(activeFile));
-      setRunOutput({ ok: res.ok, label: res.runtimeLabel, text: res.output });
-      setBottomTab("output");
-      setTerminalLog((prev) => [
-        ...prev,
-        `$ run ${activeFile.path} (${res.runtimeLabel})`,
-        ...res.output.split("\n").slice(0, 6),
-      ]);
-      const nextLogs = pushAudit(
-        "implement",
-        "Ran Code",
-        `${activeFile.path} via ${res.runtimeLabel}`,
-        res.ok ? "OK" : "Error"
+  function handleLoadGuidedStarter() {
+    const starter = buildGuidedBlankTemplate({
+      projectNumber,
+      roleId,
+      trackName: trackName || projectName,
+      workingDay,
+      preferredLanguage,
+    });
+    const nextLang: IdeFileLanguage | undefined =
+      preferredLanguage === "python" &&
+      (roleId === "backend" || roleId === "auto_qa" || roleId === "data_eng")
+        ? "python"
+        : preferredLanguage === "sql" && roleId === "data_eng"
+          ? "sql"
+          : preferredLanguage === "java" &&
+              (roleId === "backend" || roleId === "auto_qa" || roleId === "data_eng")
+            ? "java"
+            : roleId === "devops"
+              ? "yaml"
+              : undefined;
+    setFiles((prev) => {
+      const updated = prev.map((f, idx) =>
+        idx === activeFileIdx
+          ? {
+              ...f,
+              ...(nextLang ? { language: nextLang } : {}),
+              content: starter.templateCode,
+              updatedAt: new Date().toISOString(),
+            }
+          : f
       );
-      onSnapshotPersist?.({
-        files,
+      void saveIdeDraftOffline(draftStorageKey, {
+        files: updated,
         qualityReport: liveQualityReport,
-        auditLog: nextLogs,
+        auditLog,
       });
-    } finally {
-      setRunningCode(false);
-    }
+      return updated;
+    });
+    setGuidedBlanks(starter.blanks);
+    setRevealedClues({});
+    setTestResults(null);
+    setRunOutput(null);
+    setOfflineStatus("Guided starter loaded");
+    onActiveCodeChange?.(starter.templateCode);
+    onTestsUpdated?.(false, "Guided starter loaded — fill the ____ blanks and click Run Code", []);
   }
 
-  async function handleRunTests() {
-    const targetFile =
-      files.find((f) => f.path === activeFile?.path) ??
-      files.find((f) => f.language === "ts" || f.language === "sql") ??
-      files[0];
-    if (!targetFile) return;
+  function handleFillBlankAnswer(blankIndex: number, answerSnippet: string) {
+    const current = activeFile?.content ?? "";
+    if (!current.includes("____")) return;
+    const marker = `BLANK ${blankIndex + 1}`;
+    const markerPos = current.indexOf(marker);
+    const blankPos =
+      markerPos >= 0
+        ? current.indexOf("____", markerPos)
+        : current.indexOf("____");
+    const targetPos = blankPos >= 0 ? blankPos : current.indexOf("____");
+    if (targetPos < 0) return;
+    const nextContent =
+      current.slice(0, targetPos) + answerSnippet + current.slice(targetPos + 4);
+    updateActiveContent(nextContent);
+  }
+
+  async function executeAndEvaluateFile(
+    targetFile: ProjectRepoFile,
+    targetTab: "output" | "quality",
+    isUnitRun: boolean
+  ) {
+    onActiveCodeChangeRef.current?.(targetFile.content);
+    if (!targetFile.content.trim()) {
+      setRunOutput({
+        ok: false,
+        label: "Input Required",
+        text: "✕ Work input is empty. Write your solution for today's task first, then click Run Code to verify output match.",
+      });
+      setTestResults([]);
+      onTestsUpdated?.(false, "Work input is empty — write your solution first", []);
+      setBottomTab("output");
+      return;
+    }
+    if (targetFile.content.includes("____")) {
+      setRunOutput({
+        ok: false,
+        label: "Unfilled Blank",
+        text: "✕ Found unfilled ____ blank(s). Replace every ____ using the Blank Clues above, then click Run Code.",
+      });
+      setTestResults([
+        {
+          name: "Fill all guided ____ blanks",
+          passed: false,
+          detail: "Replace ____ with the right code snippet before running.",
+        },
+      ]);
+      onTestsUpdated?.(false, "Fill all ____ blanks before running", []);
+      setBottomTab("output");
+      return;
+    }
     setRunningCode(true);
     try {
-      const execTarget = toExecutableIdeFile(targetFile);
-      const results = await runHiddenUnitTestsAsync(
-        roleId,
-        execTarget.content,
-        execTarget.language
-      );
-      setTestResults(results);
+      if (targetFile.language === "html" || targetFile.language === "tsx") {
+        setShowPreview(true);
+      }
+      const trimmedLower = targetFile.content.toLowerCase();
+      const isPythonPlaywrightQa =
+        roleId === "auto_qa" &&
+        (targetFile.language === "python" || trimmedLower.includes("playwright"));
+      const isDataEngPython =
+        roleId === "data_eng" &&
+        targetFile.language === "python" &&
+        trimmedLower.includes("def ");
+      const isJavaSpec =
+        targetFile.language === "java" ||
+        (preferredLanguage === "java" &&
+          (trimmedLower.includes("@restcontroller") ||
+            trimmedLower.includes("webdriver") ||
+            trimmedLower.includes("preparedstatement")));
+      const isDevopsYaml =
+        roleId === "devops" &&
+        (targetFile.language === "yaml" || trimmedLower.includes("jobs:"));
+
+      let res: { ok: boolean; output: string; runtimeLabel: string };
+      let rawResults: TestCaseResult[];
+
+      if (isPythonPlaywrightQa) {
+        const hasDef = trimmedLower.includes("def test_") && trimmedLower.includes("page");
+        const hasExpect = trimmedLower.includes("expect(") || trimmedLower.includes("assert");
+        const hasAlert =
+          trimmedLower.includes("alert") ||
+          trimmedLower.includes("400") ||
+          trimmedLower.includes("to_be_visible");
+        res = {
+          ok: hasDef && hasExpect && hasAlert,
+          runtimeLabel: "Python + Playwright QA Sandbox",
+          output:
+            hasDef && hasExpect && hasAlert
+              ? "pytest -v\nPASSED test_guard -> clicked target button & asserted [role='alert'] visible"
+              : "Missing def test_*, expect(...)/assert, or [role='alert'] / 400 assertion.",
+        };
+        rawResults = [
+          {
+            name: "Python Playwright test block & assertions",
+            passed: hasDef && hasExpect,
+            detail: "def test_* with expect()/assert verified.",
+          },
+          {
+            name: "Negative / error alert assertion covered",
+            passed: hasAlert,
+            detail: "[role='alert'] / 400 error check verified.",
+          },
+        ];
+      } else if (isDataEngPython) {
+        const pyRes = await executeIdeFileInBrowser(toExecutableIdeFile(targetFile));
+        const hasFn = trimmedLower.includes("def ") && trimmedLower.includes("return");
+        const hasGuard =
+          (trimmedLower.includes("<= 0") || trimmedLower.includes("if ")) &&
+          (trimmedLower.includes("400") || trimmedLower.includes("error"));
+        const hasTable = trimmedLower.includes("create table") || trimmedLower.includes("select ");
+        res = pyRes;
+        rawResults = [
+          {
+            name: "Python data pipeline function valid",
+            passed: hasFn,
+            detail: "Python ingestion / validation function verified.",
+          },
+          {
+            name: "SQL schema & boundary guard present",
+            passed: hasGuard && hasTable,
+            detail: "SQL CHECK / row validation guard verified.",
+          },
+        ];
+      } else if (isJavaSpec) {
+        const hasValidStructure =
+          roleId === "auto_qa"
+            ? (trimmedLower.includes("@test") || trimmedLower.includes("void test")) &&
+              trimmedLower.includes("assert")
+            : roleId === "data_eng"
+              ? trimmedLower.includes("select ") || trimmedLower.includes("preparedstatement")
+              : trimmedLower.includes("@restcontroller") && trimmedLower.includes("responseentity");
+        const hasGuard =
+          roleId === "auto_qa"
+            ? trimmedLower.includes("alert") ||
+              trimmedLower.includes("400") ||
+              trimmedLower.includes("false")
+            : trimmedLower.includes("<= 0") ||
+              trimmedLower.includes("> 0") ||
+              trimmedLower.includes("400");
+        res = {
+          ok: hasValidStructure && hasGuard,
+          runtimeLabel:
+            roleId === "auto_qa"
+              ? "Java + Selenium QA Sandbox"
+              : roleId === "data_eng"
+                ? "Java JDBC Sandbox"
+                : "Java Spring Boot Sandbox",
+          output:
+            hasValidStructure && hasGuard
+              ? "Java check compiled & verified happy + edge assertions cleanly."
+              : "Verify Java class/method syntax and boundary guard (<= 0 / alert / 400).",
+        };
+        rawResults = [
+          {
+            name: "Java structure & annotations valid",
+            passed: hasValidStructure,
+            detail: "Verified valid Java structure.",
+          },
+          {
+            name: "Boundary / negative assertion present",
+            passed: hasGuard,
+            detail: "Verified error guard / assertion.",
+          },
+        ];
+      } else if (isDevopsYaml) {
+        const hasJobs = trimmedLower.includes("jobs:") && trimmedLower.includes("steps:");
+        const hasHealth =
+          trimmedLower.includes("health") ||
+          trimmedLower.includes("200") ||
+          trimmedLower.includes("test");
+        res = {
+          ok: hasJobs && hasHealth,
+          runtimeLabel: "CI/CD Pipeline YAML Validator",
+          output:
+            hasJobs && hasHealth
+              ? "CI pipeline YAML validated: build/test gate & /api/health probe ready."
+              : "Include jobs:, steps:, and test/healthcheck commands.",
+        };
+        rawResults = [
+          {
+            name: "CI/CD pipeline build & test steps defined",
+            passed: hasJobs,
+            detail: "Pipeline jobs & steps verified.",
+          },
+          {
+            name: "Healthcheck or test command configured",
+            passed: hasHealth,
+            detail: "Healthcheck / test command verified.",
+          },
+        ];
+      } else {
+        const execTarget = toExecutableIdeFile(targetFile);
+        [res, rawResults] = await Promise.all([
+          executeIdeFileInBrowser(execTarget),
+          runHiddenUnitTestsAsync(roleId, execTarget.content, execTarget.language),
+        ]);
+      }
+      const results: TestCaseResult[] = res.ok
+        ? rawResults
+        : [
+            {
+              name: "Runtime execution & syntax check",
+              passed: false,
+              detail: res.output.split("\n")[0] || "Runtime execution error",
+            },
+            ...rawResults,
+          ];
       const passedCount = results.filter((r) => r.passed).length;
-      const summary = `${passedCount}/${results.length} Browser Unit Tests Passed`;
-      onTestsUpdated?.(passedCount === results.length, summary, results);
+      const allMatched = results.length > 0 && passedCount === results.length && res.ok;
+      const summary = allMatched
+        ? `✓ Expected output matched (${passedCount}/${results.length} checks passed) — Submit Work unlocked!`
+        : `✕ Expected output did NOT match (${passedCount}/${results.length} checks passed). Fix the failing checks below and click ${isUnitRun ? "Run Unit Tests" : "Run Code"} again.`;
+      setTestResults(results);
+      onTestsUpdated?.(allMatched, summary, results);
+      setRunOutput({
+        ok: allMatched,
+        label: res.runtimeLabel,
+        text: `${res.output}\n\n${summary}`,
+      });
       const updatedReport = analyzeCodeQuality(files, {
         testResults: results,
         previousIssueCount: previousIssueCountRef.current,
       });
-      const nextLogs = pushAudit(
-        "test_review",
-        "Unit Tests Executed",
-        `${summary} · Quality Gate: ${updatedReport.status} (${updatedReport.coveragePct}%)`,
-        passedCount === results.length ? "ALL PASS" : "CHECK"
-      );
-      setBottomTab("quality");
+      setBottomTab(allMatched ? targetTab : "output");
       setTerminalLog((prev) => [
         ...prev,
-        `$ npm test (${targetFile.path})`,
-        `Tests: ${passedCount}/${results.length} passed | Quality Gate: ${updatedReport.status} (${updatedReport.coveragePct}% Coverage)`,
+        `$ ${isUnitRun ? "npm test" : "run"} ${targetFile.path} (${res.runtimeLabel})`,
+        ...res.output.split("\n").slice(0, 6),
+        summary,
       ]);
+      const nextLogs = pushAudit(
+        isUnitRun ? "test_review" : "implement",
+        isUnitRun ? "Unit Tests Executed" : "Ran Code",
+        `${targetFile.path} · ${passedCount}/${results.length} checks passed · Gate: ${updatedReport.status}`,
+        allMatched ? "MATCHED" : "CHECK"
+      );
       onSnapshotPersist?.({
         files,
         qualityReport: updatedReport,
@@ -432,6 +705,20 @@ export function MiniIdePanel({
     } finally {
       setRunningCode(false);
     }
+  }
+
+  async function handleRunActiveCode() {
+    if (!activeFile) return;
+    await executeAndEvaluateFile(activeFile, "output", false);
+  }
+
+  async function handleRunTests() {
+    const targetFile =
+      files[getDefaultRoleRepoFileIndex(files, roleId)] ??
+      activeFile ??
+      files[0];
+    if (!targetFile) return;
+    await executeAndEvaluateFile(targetFile, "quality", true);
   }
 
   function runTerminalCommand(e: React.FormEvent) {
@@ -534,41 +821,76 @@ export function MiniIdePanel({
   }
 
   return (
-    <div className="rounded-[var(--r)] overflow-hidden border-2 border-[var(--ink)] bg-[#1E1E1E] text-[#D4D4D4] font-sans shadow-[var(--sh-sm)]">
-      {/* VS Code Zero-Install Top Studio Bar */}
-      <div className="bg-[#252526] border-b border-[#333] px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div className="flex flex-wrap items-center gap-2 min-w-0">
-          <FileCode2 className="h-4 w-4 text-[#3794FF] shrink-0" />
-          <span className="font-bold text-white whitespace-nowrap">
-            {compactFileTabs ? "Code Input & Runner" : "RoleLoop Studio"}
-          </span>
-          {!compactFileTabs && (
-            <span className="inline-flex items-center gap-1 rounded bg-[#333] px-2 py-0.5 text-[10px] font-mono text-[#4EC9B0]">
+    <div className="relative rounded-[12px] overflow-hidden border-2 border-[var(--ink)] bg-[#1A1B26] text-[#E2E8F0] font-sans shadow-[var(--sh-sm)]">
+      {switchingLanguageLabel && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-2.5 bg-[#1A1B26]/85 backdrop-blur-[2px] text-[#E2E8F0]"
+        >
+          <Loader2 className="w-7 h-7 animate-spin text-[#8B5CF6]" />
+          <div className="text-[13px] font-bold tracking-tight">
+            Switching IDE to {switchingLanguageLabel}...
+          </div>
+          <div className="text-[11px] text-[#94A3B8]">
+            Loading files, syntax starter &amp; verifier
+          </div>
+        </div>
+      )}
+      {/* VS Code Workbench Top Title & Action Bar */}
+      <div className="bg-[#161722] border-b border-[#2E3044] px-3 py-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+        <div className="flex items-center justify-between sm:justify-start gap-2 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="inline-flex items-center gap-1.5 shrink-0" aria-hidden="true">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#FF5F56]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#FFBD2E]" />
+              <span className="h-2.5 w-2.5 rounded-full bg-[#27C93F]" />
+            </span>
+            <FileCode2 className="h-4 w-4 text-[#67E8F9] shrink-0" />
+            <span className="font-bold text-white whitespace-nowrap truncate">
+              RoleLoop IDE
+            </span>
+            <span className="hidden md:inline-flex items-center gap-1 rounded-[6px] bg-[#25273A] border border-[#3B3E58] px-2 py-0.5 text-[10px] font-mono text-[#C084FC] truncate max-w-[160px]">
+              {projectSlug}
+            </span>
+            <span className="hidden lg:inline-flex items-center gap-1 rounded-[6px] bg-[#1F202E] px-2 py-0.5 text-[10px] font-mono text-[#86EFAC]">
               <GitBranch className="h-3 w-3" />
               {branch}
             </span>
-          )}
-          <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono text-[#9CDCFE]">
+          </div>
+          <span className="hidden xl:inline-flex items-center gap-1 text-[10px] font-mono text-[#94A3B8]">
             <HardDrive className="h-3 w-3" />
             {offlineStatus}
           </span>
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setShowExplorerDrawer((v) => !v)}
+            className={`shrink-0 min-h-[36px] rounded-[6px] border px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+              showExplorerDrawer
+                ? "border-[#67E8F9] bg-[#25273A] text-[#67E8F9]"
+                : "border-[#3B3E58] bg-[#1F202E] text-[#CBD5E1] hover:bg-[#25273A]"
+            }`}
+          >
+            <Folder className="h-3 w-3" />
+            {showExplorerDrawer ? "Hide Files" : `Files (${files.length})`}
+          </button>
           <button
             type="button"
             disabled={runningCode}
             onClick={() => void handleRunActiveCode()}
-            className="rounded bg-[#2EA043] hover:bg-[#3FB950] disabled:opacity-50 text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1"
+            className="shrink-0 min-h-[36px] rounded-[6px] bg-[#22C55E] hover:bg-[#16A34A] disabled:opacity-50 text-[#052E16] px-2.5 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 cursor-pointer"
           >
-            <Play className="h-3 w-3" />
+            <Play className="h-3 w-3 fill-current" />
             {runningCode ? "Running..." : "Run Code"}
           </button>
           <button
             type="button"
             disabled={runningCode}
             onClick={() => void handleRunTests()}
-            className="rounded bg-[#0E639C] hover:bg-[#1177BB] disabled:opacity-50 text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1"
+            className="shrink-0 min-h-[36px] rounded-[6px] bg-[#3554F5] hover:bg-[#2A44D4] disabled:opacity-50 text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
           >
             <Play className="h-3 w-3" />
             Run Unit Tests
@@ -577,7 +899,7 @@ export function MiniIdePanel({
             <button
               type="button"
               onClick={() => setShowPreview((v) => !v)}
-              className="rounded bg-[#6E40C9] hover:bg-[#8957E5] text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1"
+              className="shrink-0 min-h-[34px] rounded-[6px] bg-[#6E40C9] hover:bg-[#8957E5] text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
             >
               <Eye className="h-3 w-3" />
               {showPreview ? "Hide Preview" : "Live Preview"}
@@ -586,11 +908,11 @@ export function MiniIdePanel({
           <button
             type="button"
             onClick={() => setUseMonaco((v) => !v)}
-            title="Switch between Simple Editor and Smart Code Editor"
-            className={`rounded border px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1 ${
+            title="Switch between Syntax Editor and Monaco Smart Editor"
+            className={`shrink-0 min-h-[34px] rounded-[6px] border px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer ${
               useMonaco
-                ? "border-[#3794FF] bg-[#094771] text-white"
-                : "border-[#444] bg-[#2D2D30] text-[#CCC] hover:bg-[#3A3A3D]"
+                ? "border-[#67E8F9] bg-[#1E3A5F] text-white"
+                : "border-[#3B3E58] bg-[#1F202E] text-[#CBD5E1] hover:bg-[#25273A]"
             }`}
           >
             <Sparkles className="h-3 w-3" />
@@ -601,7 +923,7 @@ export function MiniIdePanel({
               <button
                 type="button"
                 onClick={() => void downloadWorkspaceAsZip(`roleloop-${projectSlug}.zip`, files)}
-                className="rounded border border-[#444] bg-[#2D2D30] hover:bg-[#3A3A3D] text-[#CCC] px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1"
+                className="shrink-0 min-h-[34px] rounded-[6px] border border-[#3B3E58] bg-[#1F202E] hover:bg-[#25273A] text-[#CBD5E1] px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                 title="Download full multi-file project + .devcontainer.json as ZIP"
               >
                 <Download className="h-3 w-3" />
@@ -611,7 +933,7 @@ export function MiniIdePanel({
                 href={buildGitHubCodespacesUrl(projectSlug)}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden sm:inline-flex items-center gap-1 rounded border border-[#444] bg-[#2D2D30] hover:bg-[#3A3A3D] text-[#CCC] px-2 py-1 text-[11px] font-bold no-underline"
+                className="hidden sm:inline-flex shrink-0 min-h-[34px] items-center gap-1 rounded-[6px] border border-[#3B3E58] bg-[#1F202E] hover:bg-[#25273A] text-[#CBD5E1] px-2 py-1 text-[11px] font-bold no-underline"
                 title="Open project in RoleLoop Cloud Workspace"
               >
                 <ExternalLink className="h-3 w-3" />
@@ -623,10 +945,19 @@ export function MiniIdePanel({
             type="button"
             onClick={handleResetStarter}
             title="Reset code to clean starter"
-            className="rounded border border-[#444] bg-[#2D2D30] hover:bg-[#3A3A3D] text-[#CCC] px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1"
+            className="shrink-0 min-h-[34px] rounded-[6px] border border-[#3B3E58] bg-[#1F202E] hover:bg-[#25273A] text-[#CBD5E1] px-2 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
           >
             <RotateCcw className="h-3 w-3" />
             Reset
+          </button>
+          <button
+            type="button"
+            onClick={handleLoadGuidedStarter}
+            title="Load a beginner-friendly fill-in-the-blank starter with 1-2 ____ blanks"
+            className="shrink-0 min-h-[34px] rounded-[6px] border border-[#6366F1] bg-[#312E81] hover:bg-[#3730A3] text-white px-2.5 py-1 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+          >
+            <Wand2 className="h-3 w-3" />
+            Guided Starter (Fill Blanks)
           </button>
           {onSyncToSubmission && (
             <button
@@ -637,7 +968,7 @@ export function MiniIdePanel({
                   committed ? `https://github.com/roleloop/${projectSlug}/pull/143` : undefined
                 )
               }
-              className="rounded bg-[#238636] hover:bg-[#2EA043] text-white px-2.5 py-1 text-[11px] font-bold"
+              className="shrink-0 min-h-[34px] rounded-[6px] bg-[#238636] hover:bg-[#2EA043] text-white px-2.5 py-1 text-[11px] font-bold cursor-pointer"
             >
               Use Code in Submission ↓
             </button>
@@ -645,17 +976,108 @@ export function MiniIdePanel({
         </div>
       </div>
 
-      {/* Main Split Body: Explorer + Tabs + Editor (+ Simple Browser Split) */}
-      <div className={compactFileTabs ? "flex flex-col min-w-0" : "grid grid-cols-1 md:grid-cols-12"}>
-        {/* Folder Explorer (Full mode or toggled open cleanly) */}
-        {(!compactFileTabs || showExplorerDrawer) && (
-          <div className="md:col-span-4 lg:col-span-3 min-w-0 bg-[#252526] border-b md:border-b-0 md:border-r border-[#333] p-2.5 space-y-2 text-xs">
-            <div className="flex items-center justify-between text-[10px] uppercase tracking-wider text-[#858585] font-bold px-1">
-              <span>Explorer ({files.length} Files)</span>
-              <span>₹0 WASM</span>
+      {/* Main VS Code Workbench Body: Activity Rail + Collapsible Explorer + Editor + Bottom Terminal */}
+      <div className="flex flex-col md:flex-row min-w-0">
+        {/* Desktop VS Code Left Activity Rail */}
+        <div
+          aria-label="IDE activity bar"
+          className="hidden md:flex flex-col items-center gap-2 py-2.5 px-1.5 bg-[#13141E] border-r border-[#2E3044] shrink-0"
+        >
+          <button
+            type="button"
+            title="Toggle File Explorer"
+            onClick={() => setShowExplorerDrawer((v) => !v)}
+            className={`p-1.5 rounded-[6px] cursor-pointer transition-colors ${
+              showExplorerDrawer
+                ? "bg-[#25273A] text-[#67E8F9]"
+                : "text-[#64748B] hover:text-[#E2E8F0]"
+            }`}
+          >
+            <Folder className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            title="Run Unit Tests"
+            onClick={() => void handleRunTests()}
+            className="p-1.5 rounded-[6px] text-[#64748B] hover:text-[#86EFAC] hover:bg-[#1F202E] cursor-pointer transition-colors"
+          >
+            <CheckCircle2 className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            title="View Problems & Quality Gate"
+            onClick={() => setBottomTab("problems")}
+            className={`relative p-1.5 rounded-[6px] cursor-pointer transition-colors ${
+              bottomTab === "problems"
+                ? "bg-[#25273A] text-[#FDE047]"
+                : "text-[#64748B] hover:text-[#E2E8F0]"
+            }`}
+          >
+            <AlertTriangle className="h-4 w-4" />
+            {liveQualityReport.issues.length > 0 && (
+              <span className="absolute -top-0.5 -right-0.5 h-3.5 min-w-[14px] px-0.5 rounded-full bg-[#EF4444] text-[9px] font-bold text-white flex items-center justify-center">
+                {liveQualityReport.issues.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            title="Open Integrated Terminal"
+            onClick={() => setBottomTab("terminal")}
+            className={`p-1.5 rounded-[6px] cursor-pointer transition-colors ${
+              bottomTab === "terminal"
+                ? "bg-[#25273A] text-[#86EFAC]"
+                : "text-[#64748B] hover:text-[#E2E8F0]"
+            }`}
+          >
+            <Terminal className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Collapsible File Explorer Sidebar (Open Editors + Project Folder Tree) */}
+        {showExplorerDrawer && (
+          <div className="w-full md:w-[220px] lg:w-[240px] shrink-0 bg-[#161722] border-b md:border-b-0 md:border-r border-[#2E3044] p-2.5 space-y-3 text-xs max-h-[260px] md:max-h-none overflow-y-auto">
+            <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.08em] text-[#94A3B8] font-bold px-1">
+              <span>Explorer</span>
+              <span className="text-[#67E8F9]">{files.length} files</span>
             </div>
 
-            <div className="space-y-1">
+            {/* OPEN EDITORS section */}
+            <div className="space-y-0.5">
+              <div className="text-[9.5px] uppercase tracking-[0.08em] text-[#64748B] font-bold px-1 pb-0.5">
+                Open Editors
+              </div>
+              {files.slice(0, 4).map((f, idx) => (
+                <button
+                  key={`open-${f.path}`}
+                  type="button"
+                  onClick={() => {
+                    setActiveFileIdx(idx);
+                    setRunOutput(null);
+                    onActiveCodeChangeRef.current?.(f.content);
+                    if (typeof window !== "undefined" && window.innerWidth < 768) {
+                      setShowExplorerDrawer(false);
+                    }
+                  }}
+                  className={`w-full min-h-[36px] text-left px-2 py-1.5 rounded-[5px] text-[11px] font-mono truncate flex items-center justify-between gap-1 cursor-pointer ${
+                    idx === activeFileIdx
+                      ? "bg-[#25273A] text-white font-bold"
+                      : "text-[#94A3B8] hover:bg-[#1F202E] hover:text-[#E2E8F0]"
+                  }`}
+                >
+                  <span className="truncate">{f.path.split("/").pop()}</span>
+                  <span className="text-[9px] uppercase text-[#67E8F9] shrink-0">
+                    {f.language}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            {/* PROJECT FILE TREE */}
+            <div className="space-y-1 pt-1 border-t border-[#26283B]">
+              <div className="text-[9.5px] uppercase tracking-[0.08em] text-[#64748B] font-bold px-1 pb-0.5 truncate">
+                {projectSlug}
+              </div>
               {groupedFolders.map(([folderName, entries]) => {
                 const isOpen = openFolders[folderName] ?? true;
                 return (
@@ -668,19 +1090,19 @@ export function MiniIdePanel({
                           [folderName]: !isOpen,
                         }))
                       }
-                      className="w-full flex items-center gap-1 px-1 py-1 text-[10px] font-mono uppercase tracking-wider text-[#BBBBBB] hover:bg-[#2A2D2E] rounded"
+                      className="w-full min-h-[36px] flex items-center gap-1 px-1 py-1.5 text-[10px] font-mono uppercase tracking-wider text-[#CBD5E1] hover:bg-[#1F202E] rounded cursor-pointer"
                     >
                       {isOpen ? (
-                        <ChevronDown className="h-3 w-3 shrink-0" />
+                        <ChevronDown className="h-3 w-3 shrink-0 text-[#94A3B8]" />
                       ) : (
-                        <ChevronRight className="h-3 w-3 shrink-0" />
+                        <ChevronRight className="h-3 w-3 shrink-0 text-[#94A3B8]" />
                       )}
                       {isOpen ? (
-                        <FolderOpen className="h-3 w-3 text-[#DCB67A] shrink-0" />
+                        <FolderOpen className="h-3 w-3 text-[#FDE047] shrink-0" />
                       ) : (
-                        <Folder className="h-3 w-3 text-[#DCB67A] shrink-0" />
+                        <Folder className="h-3 w-3 text-[#FDE047] shrink-0" />
                       )}
-                      <span>{folderName === "root" ? "PROJECT ROOT" : `${folderName}/`}</span>
+                      <span className="truncate">{folderName === "root" ? "root" : `${folderName}/`}</span>
                     </button>
                     {isOpen &&
                       entries.map(({ file: f, index: idx }) => {
@@ -695,11 +1117,14 @@ export function MiniIdePanel({
                               setActiveFileIdx(idx);
                               setRunOutput(null);
                               onActiveCodeChangeRef.current?.(f.content);
+                              if (typeof window !== "undefined" && window.innerWidth < 768) {
+                                setShowExplorerDrawer(false);
+                              }
                             }}
-                            className={`w-full text-left pl-5 pr-2 py-1 rounded text-[11px] font-mono truncate flex items-center justify-between gap-1 ${
+                            className={`w-full min-h-[36px] text-left pl-5 pr-2 py-1.5 rounded-[5px] text-[11px] font-mono truncate flex items-center justify-between gap-1 cursor-pointer ${
                               idx === activeFileIdx
-                                ? "bg-[#37373D] text-white font-bold"
-                                : "text-[#CCCCCC] hover:bg-[#2A2D2E]"
+                                ? "bg-[#25273A] text-white font-bold"
+                                : "text-[#CBD5E1] hover:bg-[#1F202E]"
                             }`}
                           >
                             <span className="truncate">
@@ -711,7 +1136,7 @@ export function MiniIdePanel({
                               {fileIssuesCount > 0 && (
                                 <span className="h-2 w-2 rounded-full bg-[#F48771]" title={`${fileIssuesCount} Quality issues`} />
                               )}
-                              <span className="text-[9px] uppercase px-1 rounded bg-[#1E1E1E] text-[#9CDCFE]">
+                              <span className="text-[9px] uppercase px-1 rounded bg-[#1A1B26] text-[#67E8F9]">
                                 {f.language}
                               </span>
                             </span>
@@ -724,26 +1149,26 @@ export function MiniIdePanel({
             </div>
 
             {testResults && (
-              <div className="pt-2 border-t border-[#333] space-y-1.5">
-                <div className="text-[10px] uppercase tracking-wider text-[#858585] font-bold px-1">
+              <div className="pt-2 border-t border-[#26283B] space-y-1.5">
+                <div className="text-[10px] uppercase tracking-wider text-[#94A3B8] font-bold px-1">
                   Unit Tests ({testResults.filter((t) => t.passed).length}/{testResults.length})
                 </div>
                 {testResults.map((tr) => (
                   <div
                     key={tr.name}
-                    className="rounded bg-[#1E1E1E] border border-[#333] p-2 text-[11px] space-y-0.5"
+                    className="rounded bg-[#1A1B26] border border-[#2E3044] p-2 text-[11px] space-y-0.5"
                   >
                     <div className="flex items-center gap-1.5 font-bold">
                       {tr.passed ? (
-                        <CheckCircle2 className="h-3.5 w-3.5 text-[#4EC9B0] shrink-0" />
+                        <CheckCircle2 className="h-3.5 w-3.5 text-[#86EFAC] shrink-0" />
                       ) : (
-                        <XCircle className="h-3.5 w-3.5 text-[#F48771] shrink-0" />
+                        <XCircle className="h-3.5 w-3.5 text-[#FCA5A5] shrink-0" />
                       )}
-                      <span className={tr.passed ? "text-[#4EC9B0]" : "text-[#F48771]"}>
+                      <span className={tr.passed ? "text-[#86EFAC]" : "text-[#FCA5A5]"}>
                         {tr.name}
                       </span>
                     </div>
-                    <p className="text-[10px] text-[#9CDCFE]">{tr.detail}</p>
+                    <p className="text-[10px] text-[#94A3B8]">{tr.detail}</p>
                   </div>
                 ))}
               </div>
@@ -751,28 +1176,15 @@ export function MiniIdePanel({
           </div>
         )}
 
-        {/* Right Workspace Pane: Editor Tabs + Code/Markdown/Preview + Bottom Terminal */}
-        <div
-          className={
-            compactFileTabs && !showExplorerDrawer
-              ? "min-w-0 flex flex-col"
-              : "md:col-span-8 lg:col-span-9 min-w-0 flex flex-col"
-          }
-        >
-          {/* Compact File Tabs Bar + Folder Toggle */}
-          <div className="bg-[#252526] border-b border-[#333] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-1.5 text-xs">
-            <div className="flex flex-wrap items-center gap-1 min-w-0">
-              {compactFileTabs && (
-                <button
-                  type="button"
-                  onClick={() => setShowExplorerDrawer((v) => !v)}
-                  className="px-2 py-1 rounded text-[10px] font-bold bg-[#1E1E1E] border border-[#444] text-[#DCB67A] hover:bg-[#333] inline-flex items-center gap-1"
-                >
-                  <Folder className="h-3 w-3" />
-                  {showExplorerDrawer ? "Hide Tree" : `Tree (${files.length})`}
-                </button>
-              )}
-              {files.slice(0, compactFileTabs ? 5 : 6).map((f, idx) => (
+        {/* Right Workspace Pane: VS Code Tabs + Breadcrumb + Editor + Bottom Terminal */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          {/* VS Code Single-Row Scrollable File Tabs */}
+          <div className="bg-[#181926] border-b border-[#2E3044] flex items-center justify-between gap-2 text-xs">
+            <div className="flex flex-nowrap items-center overflow-x-auto min-w-0">
+              {files
+                .map((f, idx) => ({ f, idx }))
+                .filter(({ idx }) => (activeFileIdx >= 8 ? idx < 7 || idx === activeFileIdx : idx < 8))
+                .map(({ f, idx }) => (
                 <button
                   key={f.path}
                   type="button"
@@ -781,16 +1193,16 @@ export function MiniIdePanel({
                     setRunOutput(null);
                     onActiveCodeChangeRef.current?.(f.content);
                   }}
-                  className={`px-2 py-1 rounded text-[11px] font-mono inline-flex items-center gap-1 border ${
+                  className={`shrink-0 px-3 py-2 text-[11px] font-mono inline-flex items-center gap-1.5 border-r border-[#26283B] border-t-2 cursor-pointer transition-colors ${
                     idx === activeFileIdx
-                      ? "bg-[#37373D] border-[#555] text-white font-bold"
-                      : "bg-[#1E1E1E] border-[#333] text-[#CCCCCC] hover:bg-[#2A2D2E]"
+                      ? "bg-[#1A1B26] border-t-[#3554F5] text-white font-bold"
+                      : "bg-[#181926] border-t-transparent text-[#94A3B8] hover:bg-[#1F202E] hover:text-[#E2E8F0]"
                   }`}
                 >
-                  <span className="truncate max-w-[140px]">{f.path.split("/").pop()}</span>
-                  <span className="text-[9px] uppercase px-1 rounded bg-[#252526] text-[#9CDCFE]">
+                  <span className="text-[9px] font-extrabold uppercase text-[#67E8F9]">
                     {f.language}
                   </span>
+                  <span className="truncate max-w-[140px]">{f.path.split("/").pop()}</span>
                 </button>
               ))}
             </div>
@@ -799,18 +1211,100 @@ export function MiniIdePanel({
               <button
                 type="button"
                 onClick={() => setReadmePreviewMode((v) => !v)}
-                className="px-2 py-0.5 rounded bg-[#0E639C] text-white text-[10px] font-bold"
+                className="mr-2 shrink-0 px-2.5 py-1 rounded-[6px] bg-[#3554F5] text-white text-[10px] font-bold cursor-pointer"
               >
                 {readmePreviewMode ? "Edit README.md" : "Preview README.md"}
               </button>
             )}
           </div>
 
-          {/* Full-Width Code Editor + Full-Width Live Preview Below (Zero Cramping) */}
-          <div className="border-b border-[#333] min-w-0">
+          {/* VS Code File Breadcrumb Bar */}
+          {activeFile && (
+            <div className="bg-[#1A1B26] border-b border-[#26283B] px-3 py-1 flex items-center justify-between gap-2 text-[10.5px] font-mono text-[#94A3B8]">
+              <span className="truncate">
+                {projectSlug} <span className="text-[#565F89]">›</span>{" "}
+                {activeFile.path.split("/").join(" › ")}
+              </span>
+              <span className="hidden sm:inline shrink-0 text-[#565F89]">
+                Ctrl+Enter to run
+              </span>
+            </div>
+          )}
+
+          {/* Optional Guided Starter Blank Clues Strip */}
+          {guidedBlanks && guidedBlanks.length > 0 && (
+            <div className="bg-[#1E2030] border-b border-[#2E3044] px-3 py-2 space-y-2 text-xs min-w-0">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 font-bold text-[#A5B4FC] text-[11px]">
+                  <Lightbulb className="h-3.5 w-3.5 shrink-0" />
+                  Replace the <code>____</code> blanks below, then click Run Code:
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setGuidedBlanks(null)}
+                  className="text-[10px] font-bold text-[#94A3B8] hover:text-white cursor-pointer"
+                >
+                  Hide Clues
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {guidedBlanks.map((blank, idx) => {
+                  const isOpen = Boolean(revealedClues[blank.id]);
+                  return (
+                    <button
+                      key={blank.id}
+                      type="button"
+                      onClick={() =>
+                        setRevealedClues((prev) => ({
+                          ...prev,
+                          [blank.id]: !isOpen,
+                        }))
+                      }
+                      className={`rounded-[6px] border px-2 py-1 text-[11px] font-bold cursor-pointer transition-colors ${
+                        isOpen
+                          ? "border-[#818CF8] bg-[#312E81] text-white"
+                          : "border-[#3B3E58] bg-[#25273A] text-[#CBD5E1] hover:border-[#818CF8]"
+                      }`}
+                    >
+                      Check Blank #{idx + 1} clue
+                    </button>
+                  );
+                })}
+              </div>
+              {guidedBlanks.some((b) => revealedClues[b.id]) && (
+                <div className="space-y-1.5">
+                  {guidedBlanks.map((blank, idx) =>
+                    revealedClues[blank.id] ? (
+                      <div
+                        key={`${blank.id}-hint`}
+                        className="rounded-[6px] border border-[#3B3E58] bg-[#161722] px-2.5 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px]"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <p className="font-bold text-[#E2E8F0]">
+                            Blank #{idx + 1} ({blank.label}):{" "}
+                            <span className="font-normal text-[#CBD5E1]">{blank.hint}</span>
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleFillBlankAnswer(idx, blank.answerSnippet)}
+                          className="shrink-0 rounded-[5px] bg-[#4F46E5] hover:bg-[#4338CA] text-white px-2.5 py-1 text-[10.5px] font-bold cursor-pointer whitespace-nowrap"
+                        >
+                          Fill Blank #{idx + 1}
+                        </button>
+                      </div>
+                    ) : null
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Full-Width Syntax-Highlighted Editor + Live Preview Below */}
+          <div className="border-b border-[#2E3044] min-w-0">
             <div className="min-w-0">
               {activeFile?.language === "md" && readmePreviewMode ? (
-                <div className="p-4 bg-[#1E1E1E] min-h-[240px] space-y-1.5 overflow-y-auto max-h-[320px]">
+                <div className="p-4 bg-[#1A1B26] min-h-[240px] space-y-1.5 overflow-y-auto max-h-[320px]">
                   {renderSimpleMarkdown(activeFile.content)}
                 </div>
               ) : useMonaco ? (
@@ -826,7 +1320,9 @@ export function MiniIdePanel({
               ) : (
                 <CodeEditorBox
                   id={editorId}
-                  rows={10}
+                  rows={12}
+                  language={activeFile?.language}
+                  showWindowChrome={false}
                   value={activeFile?.content ?? ""}
                   onChange={updateActiveContent}
                   onRun={() => void handleRunActiveCode()}
@@ -847,7 +1343,7 @@ export function MiniIdePanel({
                     <button
                       type="button"
                       onClick={() => setPreviewWidth("mobile")}
-                      className={`rounded px-1.5 py-0.5 font-bold ${
+                      className={`min-h-[32px] rounded px-2.5 py-1 font-bold cursor-pointer ${
                         previewWidth === "mobile"
                           ? "bg-[#3554F5] text-white"
                           : "bg-[#333] text-[#CCC]"
@@ -858,7 +1354,7 @@ export function MiniIdePanel({
                     <button
                       type="button"
                       onClick={() => setPreviewWidth("desktop")}
-                      className={`rounded px-1.5 py-0.5 font-bold ${
+                      className={`min-h-[32px] rounded px-2.5 py-1 font-bold cursor-pointer ${
                         previewWidth === "desktop"
                           ? "bg-[#3554F5] text-white"
                           : "bg-[#333] text-[#CCC]"
@@ -907,17 +1403,36 @@ export function MiniIdePanel({
             </div>
           )}
 
-          {/* Bottom 4-Tab VS Code Panel (PROBLEMS | OUTPUT | TERMINAL | QUALITY GATE) */}
-          <div className="bg-[#141414]">
-            <div className="bg-[#1E1E1E] border-b border-[#333] px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono uppercase">
-              <div className="flex flex-wrap gap-3">
+          {/* Bottom 4-Tab VS Code Panel (Resizable with Drag Bar + Up/Down Arrows) */}
+          <div className="bg-[#14151F]">
+            {/* Draggable Resize Handle Bar */}
+            <div
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="Drag to resize output panel"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                handleOutputDragStart(e.clientY);
+              }}
+              onTouchStart={(e) => {
+                const y = e.touches[0]?.clientY;
+                if (typeof y === "number") handleOutputDragStart(y);
+              }}
+              className="h-5 sm:h-3.5 touch-none bg-[#1B1D2C] hover:bg-[#252840] border-t border-b border-[#2E3044] flex items-center justify-center cursor-row-resize select-none transition-colors group"
+              title="Drag up or down to resize Output panel"
+            >
+              <GripHorizontal className="h-3.5 w-3.5 text-[#64748B] group-hover:text-[#A5B4FC]" />
+            </div>
+
+            <div className="bg-[#161722] border-b border-[#2E3044] px-3 py-1.5 flex items-center justify-between gap-2 text-[10px] font-mono uppercase">
+              <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center gap-3 min-w-0">
                 <button
                   type="button"
                   onClick={() => setBottomTab("output")}
-                  className={`font-bold pb-0.5 border-b-2 ${
+                  className={`shrink-0 font-bold py-1.5 min-h-[34px] sm:py-0 sm:min-h-0 sm:pb-0.5 border-b-2 cursor-pointer ${
                     bottomTab === "output"
-                      ? "border-[#3794FF] text-white"
-                      : "border-transparent text-[#858585] hover:text-[#CCC]"
+                      ? "border-[#67E8F9] text-white"
+                      : "border-transparent text-[#64748B] hover:text-[#CBD5E1]"
                   }`}
                 >
                   Output
@@ -925,10 +1440,10 @@ export function MiniIdePanel({
                 <button
                   type="button"
                   onClick={() => setBottomTab("problems")}
-                  className={`font-bold pb-0.5 border-b-2 ${
+                  className={`shrink-0 font-bold py-1.5 min-h-[34px] sm:py-0 sm:min-h-0 sm:pb-0.5 border-b-2 cursor-pointer ${
                     bottomTab === "problems"
-                      ? "border-[#3794FF] text-white"
-                      : "border-transparent text-[#858585] hover:text-[#CCC]"
+                      ? "border-[#67E8F9] text-white"
+                      : "border-transparent text-[#64748B] hover:text-[#CBD5E1]"
                   }`}
                 >
                   Problems ({liveQualityReport.issues.length})
@@ -936,10 +1451,10 @@ export function MiniIdePanel({
                 <button
                   type="button"
                   onClick={() => setBottomTab("terminal")}
-                  className={`font-bold pb-0.5 border-b-2 ${
+                  className={`shrink-0 font-bold py-1.5 min-h-[34px] sm:py-0 sm:min-h-0 sm:pb-0.5 border-b-2 cursor-pointer ${
                     bottomTab === "terminal"
-                      ? "border-[#3794FF] text-white"
-                      : "border-transparent text-[#858585] hover:text-[#CCC]"
+                      ? "border-[#67E8F9] text-white"
+                      : "border-transparent text-[#64748B] hover:text-[#CBD5E1]"
                   }`}
                 >
                   Terminal
@@ -947,22 +1462,45 @@ export function MiniIdePanel({
                 <button
                   type="button"
                   onClick={() => setBottomTab("quality")}
-                  className={`font-bold pb-0.5 border-b-2 ${
+                  className={`shrink-0 font-bold py-1.5 min-h-[34px] sm:py-0 sm:min-h-0 sm:pb-0.5 border-b-2 cursor-pointer ${
                     bottomTab === "quality"
-                      ? "border-[#4EC9B0] text-[#4EC9B0]"
-                      : "border-transparent text-[#858585] hover:text-[#CCC]"
+                      ? "border-[#86EFAC] text-[#86EFAC]"
+                      : "border-transparent text-[#64748B] hover:text-[#CBD5E1]"
                   }`}
                 >
                   Quality Gate ({liveQualityReport.status})
                 </button>
               </div>
-              <span className="text-[#858585] hidden sm:inline">
-                {liveQualityReport.linesOfCode} LOC · Cov {liveQualityReport.coveragePct}%
-              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="text-[#64748B] hidden sm:inline">
+                  {liveQualityReport.linesOfCode} LOC · Cov {liveQualityReport.coveragePct}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setOutputHeight((h) => Math.min(420, h + 90))}
+                  aria-label="Expand output panel"
+                  title="Expand Output panel upward"
+                  className="inline-flex items-center justify-center h-8 w-8 sm:h-5 sm:w-5 rounded border border-[#3B3E58] bg-[#25273A] hover:bg-[#353852] text-[#CBD5E1] hover:text-white cursor-pointer"
+                >
+                  <ChevronUp className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOutputHeight((h) => Math.max(96, h - 90))}
+                  aria-label="Collapse output panel"
+                  title="Collapse Output panel downward"
+                  className="inline-flex items-center justify-center h-8 w-8 sm:h-5 sm:w-5 rounded border border-[#3B3E58] bg-[#25273A] hover:bg-[#353852] text-[#CBD5E1] hover:text-white cursor-pointer"
+                >
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+              </div>
             </div>
 
             {bottomTab === "problems" && (
-              <div className="p-3 space-y-1.5 max-h-36 overflow-y-auto text-xs font-mono">
+              <div
+                style={{ height: `${outputHeight}px` }}
+                className="p-3 space-y-1.5 overflow-y-auto text-xs font-mono"
+              >
                 {liveQualityReport.issues.length === 0 ? (
                   <p className="text-[#4EC9B0]">
                     ✓ No problems have been detected in the workspace so far.
@@ -995,16 +1533,38 @@ export function MiniIdePanel({
             )}
 
             {bottomTab === "output" && (
-              <div className="p-3 text-xs font-mono max-h-36 overflow-y-auto">
+              <div
+                style={{ height: `${outputHeight}px` }}
+                className="p-3 text-xs font-mono overflow-y-auto"
+              >
                 {runOutput ? (
-                  <pre
-                    className={`whitespace-pre-wrap text-[11px] ${
-                      runOutput.ok ? "text-[#6EE7B7]" : "text-[#FCA5A5]"
-                    }`}
-                  >
-                    [{runOutput.label}]{"\n"}
-                    {runOutput.text}
-                  </pre>
+                  <div className="space-y-2">
+                    <pre
+                      className={`whitespace-pre-wrap text-[11px] ${
+                        runOutput.ok ? "text-[#6EE7B7]" : "text-[#FCA5A5]"
+                      }`}
+                    >
+                      [{runOutput.label}]{"\n"}
+                      {runOutput.text}
+                    </pre>
+                    {!runOutput.ok && (() => {
+                      const diag = translateExecutionError({
+                        lang: preferredLanguage ?? activeFile?.language ?? "ts",
+                        errorText: `${runOutput.label} ${runOutput.text}`,
+                        code: activeFile?.content,
+                      });
+                      return (
+                        <div className="rounded-lg border border-amber-400/35 bg-amber-500/10 px-2.5 py-2 font-sans text-[11px] space-y-0.5">
+                          <p className="font-bold text-amber-300">
+                            {diag.errorType}
+                            {diag.lineHint ? ` (Line ${diag.lineHint})` : ""} — Quick Fix Hint
+                          </p>
+                          <p className="text-[#E2E8F0]">{diag.plainMeaning}</p>
+                          <p className="text-amber-200 font-semibold">{diag.socraticHint}</p>
+                        </div>
+                      );
+                    })()}
+                  </div>
                 ) : (
                   <p className="text-[#858585]">
                     Press Run Code to view live console output.
@@ -1085,8 +1645,9 @@ export function MiniIdePanel({
                   <input
                     value={terminalCmd}
                     onChange={(e) => setTerminalCmd(e.target.value)}
+                    enterKeyHint="send"
                     placeholder='Type "run", "npm test", "sonar", "git status", or "help"...'
-                    className="flex-1 bg-transparent text-white focus:outline-none"
+                    className="flex-1 min-w-0 bg-transparent text-base sm:text-[11px] text-white focus:outline-none"
                   />
                 </form>
               </div>

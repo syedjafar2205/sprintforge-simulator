@@ -83,9 +83,9 @@ const ROLE_PROMPT_BANK: Record<RoleId, RoleQuestionBank> = {
       {
         prompt: "What quantitative metrics prove your Sprint Goal actually improved user outcomes?",
         whyAsked: "Distinguishes outcome-driven POs from output-only ticket managers.",
-        conceptDeepDive: "Track activation %, drop-off funnel steps, p95 response time, and 5xx error rate instead of counting closed Jira tickets alone.",
+        conceptDeepDive: "Track activation %, drop-off funnel steps, p95 response time, and 5xx error rate instead of counting closed Sprint Board tickets alone.",
         keywords: ["metric", "outcome", "funnel", "rate", "5xx", "latency", "pass", "user"],
-        sample: "Measured drop-off reduction, zero 5xx errors in Sentry, and 99%+ successful order conversion rather than just story count.",
+        sample: "Measured drop-off reduction, zero 5xx errors in Bug Monitor, and 99%+ successful order conversion rather than just story count.",
       },
     ],
     q2Variants: [
@@ -99,9 +99,9 @@ const ROLE_PROMPT_BANK: Record<RoleId, RoleQuestionBank> = {
       {
         prompt: "How do you run Sprint Backlog Refinement so engineering estimates stay accurate?",
         whyAsked: "Assesses backlog clarity and dependency management.",
-        conceptDeepDive: "Stories need API dependencies resolved, Figma states attached, and clear edge-case AC 48 hours before Sprint Planning.",
-        keywords: ["dependency", "figma", "api", "estimate", "points", "refinement", "ready"],
-        sample: "Ensured API schemas and Figma error states were attached before planning so the team sized stories accurately in story points.",
+        conceptDeepDive: "Stories need API dependencies resolved, UI Spec states attached, and clear edge-case AC 48 hours before Sprint Planning.",
+        keywords: ["dependency", "ui spec", "api", "estimate", "points", "refinement", "ready"],
+        sample: "Ensured API schemas and UI Spec error states were attached before planning so the team sized stories accurately in story points.",
       },
     ],
   },
@@ -124,11 +124,11 @@ const ROLE_PROMPT_BANK: Record<RoleId, RoleQuestionBank> = {
     ],
     q2Variants: [
       {
-        prompt: "How did your Figma Dev Mode specs save Frontend engineers guesswork during handoff?",
+        prompt: "How did your UI Spec Dev Mode tokens save Frontend engineers guesswork during handoff?",
         whyAsked: "Checks real designer-to-engineer workflow discipline.",
         conceptDeepDive: "Deliver spacing tokens, responsive breakpoints (360/768/1280), border/radius tokens, and interactive states—not flat static images.",
-        keywords: ["figma", "token", "breakpoint", "tailwind", "spacing", "aria", "state"],
-        sample: "Published exact spacing/color tokens, 360/768/1280 frames, and Tailwind snippets in Figma Dev Inspect for direct 1:1 implementation.",
+        keywords: ["ui spec", "token", "breakpoint", "tailwind", "spacing", "aria", "state"],
+        sample: "Published exact spacing/color tokens, 360/768/1280 frames, and Tailwind snippets in UI Spec Inspect for direct 1:1 implementation.",
       },
       {
         prompt: "How would you test accessibility for keyboard-only and screen-reader users on this flow?",
@@ -183,10 +183,10 @@ const ROLE_PROMPT_BANK: Record<RoleId, RoleQuestionBank> = {
         sample: "Capped WIP, paired engineers to clear In-Review bottlenecks, and trimmed P2 polish cleanly while keeping QA & CI gates mandatory.",
       },
       {
-        prompt: "What patterns in Jira cycle time or standups signal a silent failure before demo day?",
+        prompt: "What patterns in Sprint Board cycle time or standups signal a silent failure before demo day?",
         whyAsked: "Checks proactive agile delivery diagnostics.",
         conceptDeepDive: "Tickets stuck >48h in 'In Progress' or repeated 'same update' standups without PRs point to hidden blockers needing pairing.",
-        keywords: ["cycle", "jira", "pr", "48h", "standup", "blocker", "retro"],
+        keywords: ["cycle", "sprint board", "pr", "48h", "standup", "blocker", "retro"],
         sample: "Watched tickets aging in Review >24h and repetitive standup updates with no linked PRs, intervening early via pair sessions.",
       },
     ],
@@ -277,8 +277,8 @@ const ROLE_PROMPT_BANK: Record<RoleId, RoleQuestionBank> = {
         prompt: "How do you design API error responses and observability so SREs debug a P0 5xx alert in under 5 minutes?",
         whyAsked: "Checks logging hygiene & structured debugging.",
         conceptDeepDive: "Log structured request context (route, correlationId, safe userId) without leaking secrets/stack traces to clients; return clean 400/404/500 JSON envelopes.",
-        keywords: ["log", "structured", "400", "500", "sentry", "stack", "safe", "trace"],
-        sample: "Returned clean client JSON errors without raw stack dumps while logging structured error codes and commit tags to Sentry.",
+        keywords: ["log", "structured", "400", "500", "monitor", "stack", "safe", "trace"],
+        sample: "Returned clean client JSON errors without raw stack dumps while logging structured error codes and commit tags to Bug Monitor.",
       },
       {
         prompt: "Explain how your automated tests prove both positive paths (200/201) and hostile/boundary inputs (400/401/403).",
@@ -369,9 +369,9 @@ const ROLE_PROMPT_BANK: Record<RoleId, RoleQuestionBank> = {
       {
         prompt: "How do you verify client-side validation wasn't trusted alone without server-side API guards?",
         whyAsked: "Checks full-stack QA awareness across browser + API.",
-        conceptDeepDive: "Use Postman/cURL to bypass disabled UI buttons and send raw invalid JSON (`qty: -5`, empty fields) directly to confirm HTTP 400 rejection.",
-        keywords: ["postman", "bypass", "400", "api", "server", "negative", "json"],
-        sample: "Bypassed frontend UI limits via Postman sending qty=-5 and malformed JSON directly to confirm the API returned HTTP 400 cleanly.",
+        conceptDeepDive: "Use API Sandbox/cURL to bypass disabled UI buttons and send raw invalid JSON (`qty: -5`, empty fields) directly to confirm HTTP 400 rejection.",
+        keywords: ["api sandbox", "bypass", "400", "api", "server", "negative", "json"],
+        sample: "Bypassed frontend UI limits via API Sandbox sending qty=-5 and malformed JSON directly to confirm the API returned HTTP 400 cleanly.",
       },
     ],
     q2Variants: [
@@ -430,8 +430,8 @@ const ROLE_PROMPT_BANK: Record<RoleId, RoleQuestionBank> = {
       {
         prompt: "Define your non-negotiable Go / No-Go Release Gate checklist before signing off a production deploy.",
         whyAsked: "Tests senior QA leadership & production risk ownership.",
-        conceptDeepDive: "Require: 0 open P0/P1 defects, 100% green CI (typecheck + unit + E2E + next build), security/IDOR spot checks, and clean Sentry baseline.",
-        keywords: ["p0", "p1", "ci", "sentry", "security", "0", "gate", "sign-off"],
+        conceptDeepDive: "Require: 0 open P0/P1 defects, 100% green CI (typecheck + unit + E2E + next build), security/IDOR spot checks, and clean Bug Monitor baseline.",
+        keywords: ["p0", "p1", "ci", "monitor", "security", "0", "gate", "sign-off"],
         sample: "Enforced 0 open P0/P1 bugs, 100% green typecheck/unit/build CI, cross-tenant IDOR verification, and clean mobile/tablet/desktop smoke checks.",
       },
       {
@@ -496,11 +496,11 @@ const ROLE_PROMPT_BANK: Record<RoleId, RoleQuestionBank> = {
   prod_ops: {
     q1Variants: [
       {
-        prompt: "At 2 AM a P0 5xx alert fires in Sentry affecting 12% of checkouts. What are your exact first 10 minutes?",
+        prompt: "At 2 AM a P0 5xx alert fires in Bug Monitor affecting 12% of checkouts. What are your exact first 10 minutes?",
         whyAsked: "Classic SRE / Production Ops triage test.",
         conceptDeepDive: "Stabilize users before root-causing: check deploy timeline/health endpoint -> roll back recent bad commit if correlated -> isolate noisy endpoint -> communicate status cleanly.",
-        keywords: ["sentry", "rollback", "health", "deploy", "triage", "blast", "stabilize", "5xx"],
-        sample: "Checked blast radius and recent commit tag in Sentry, rolled back offending release to restore 200 health immediately, then triaged stack trace safely.",
+        keywords: ["monitor", "rollback", "health", "deploy", "triage", "blast", "stabilize", "5xx"],
+        sample: "Checked blast radius and recent commit tag in Bug Monitor, rolled back offending release to restore 200 health immediately, then triaged stack trace safely.",
       },
       {
         prompt: "Explain the difference between Symptoms (latency/5xx spikes) vs Root Causes in SRE monitoring.",
@@ -516,14 +516,14 @@ const ROLE_PROMPT_BANK: Record<RoleId, RoleQuestionBank> = {
         whyAsked: "Checks engineering culture & operational reliability.",
         conceptDeepDive: "Document timeline, detection gap, root cause, and concrete action items (CI regression test, alert threshold, runbook link) with owners and due dates.",
         keywords: ["postmortem", "blameless", "timeline", "action", "test", "alert", "runbook"],
-        sample: "Wrote a blameless timeline detailing root cause, recovery steps, and locked two action items: automated regression test + Sentry p95 alert.",
+        sample: "Wrote a blameless timeline detailing root cause, recovery steps, and locked two action items: automated regression test + Bug Monitor p95 alert.",
       },
       {
         prompt: "What synthetic checks and health endpoints prove production is healthy right after a release?",
         whyAsked: "Tests automated post-deploy verification.",
-        conceptDeepDive: "Verify `/api/health` DB `SELECT 1` status 200, key public pages returning 200, protected APIs returning 401 when unauth, and zero new Sentry spikes.",
-        keywords: ["health", "200", "401", "db", "synthetic", "sentry", "smoke"],
-        sample: "Verified /api/health DB connectivity (200), unauth route protection (401/307), core page renders (200), and flat 0-error Sentry baseline.",
+        conceptDeepDive: "Verify `/api/health` DB `SELECT 1` status 200, key public pages returning 200, protected APIs returning 401 when unauth, and zero new Bug Monitor spikes.",
+        keywords: ["health", "200", "401", "db", "synthetic", "monitor", "smoke"],
+        sample: "Verified /api/health DB connectivity (200), unauth route protection (401/307), core page renders (200), and flat 0-error Bug Monitor baseline.",
       },
     ],
   },

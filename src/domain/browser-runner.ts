@@ -441,14 +441,17 @@ export function prepareJavaForSandbox(code: string): { ok: true; js: string } | 
       "let $1 ="
     )
     .replace(
-      /\b(?:final\s+)?(?:int|long|double|float|String|boolean|char|var|List<[^>]+>|Map<[^>]+>|Set<[^>]+>|ArrayList<[^>]*>|HashMap<[^>]*>|HashSet<[^>]*>|Stack<[^>]*>|Queue<[^>]*>)\s+(\w+)\s*([=;])/g,
+      /\b(?:final\s+)?(?:int|long|double|float|String|StringBuilder|boolean|char|var|List<[^>]+>|Map<[^>]+>|Set<[^>]+>|Deque<[^>]+>|ArrayList<[^>]*>|HashMap<[^>]*>|HashSet<[^>]*>|Stack<[^>]*>|Queue<[^>]*>|ArrayDeque<[^>]*>|LinkedList<[^>]*>|PriorityQueue<[^>]*>)\s+(\w+)\s*([=;])/g,
       "let $1 $2"
     )
-    // Collection constructors & common Java stdlib bridges
+    // Collection & builder constructors + common Java stdlib bridges
     .replace(/new\s+ArrayList(?:<[^>]*>)?\s*\(\s*\)/g, "new ArrayList()")
     .replace(/new\s+HashMap(?:<[^>]*>)?\s*\(\s*\)/g, "new HashMap()")
     .replace(/new\s+HashSet(?:<[^>]*>)?\s*\(\s*\)/g, "new HashSet()")
     .replace(/new\s+Stack(?:<[^>]*>)?\s*\(\s*\)/g, "new Stack()")
+    .replace(/new\s+(?:ArrayDeque|LinkedList)(?:<[^>]*>)?\s*\(\s*\)/g, "new ArrayDeque()")
+    .replace(/new\s+PriorityQueue(?:<[^>]*>)?\s*\(([^)]*)\)/g, "new PriorityQueue($1)")
+    .replace(/new\s+StringBuilder\s*\(([^)]*)\)/g, "new StringBuilder($1)")
     .replace(/\.length\(\)/g, ".length")
     .replace(/\.toCharArray\(\)/g, '.split("")')
     .replace(/\.charAt\(/g, ".charAt(")
@@ -519,6 +522,63 @@ export function runJavaInSandbox(code: string, stdinText = ""): Promise<BrowserR
           },
           toString: (arr) => JSON.stringify(arr),
           fill: (arr, val) => arr.fill(val),
+          asList: (...items) => new ArrayList(...items),
+        };
+        class StringBuilder {
+          constructor(init = "") { this._s = String(init ?? ""); }
+          append(v) { this._s += String(v); return this; }
+          reverse() { this._s = this._s.split("").reverse().join(""); return this; }
+          charAt(i) { return this._s.charAt(i); }
+          setCharAt(i, c) { this._s = this._s.slice(0, i) + String(c) + this._s.slice(i + 1); }
+          deleteCharAt(i) { this._s = this._s.slice(0, i) + this._s.slice(i + 1); return this; }
+          toString() { return this._s; }
+          get length() { return this._s.length; }
+        }
+        class ArrayDeque extends Array {
+          offer(v) { this.push(v); return true; }
+          add(v) { this.push(v); return true; }
+          addLast(v) { this.push(v); }
+          addFirst(v) { this.unshift(v); }
+          offerFirst(v) { this.unshift(v); return true; }
+          poll() { return this.shift(); }
+          pollFirst() { return this.shift(); }
+          removeFirst() { return this.shift(); }
+          pollLast() { return super.pop(); }
+          removeLast() { return super.pop(); }
+          peek() { return this[0]; }
+          peekFirst() { return this[0]; }
+          peekLast() { return this[this.length - 1]; }
+          push(v) { this.unshift(v); }
+          pop() { return this.shift(); }
+          isEmpty() { return this.length === 0; }
+          size() { return this.length; }
+        }
+        class PriorityQueue {
+          constructor(cmp) {
+            this._items = [];
+            this._cmp = typeof cmp === "function" ? cmp : (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+          }
+          offer(v) { this._items.push(v); this._items.sort(this._cmp); return true; }
+          add(v) { return this.offer(v); }
+          poll() { return this._items.shift(); }
+          peek() { return this._items[0]; }
+          isEmpty() { return this._items.length === 0; }
+          size() { return this._items.length; }
+        }
+        const Collections = {
+          sort: (list, cmp) => Array.isArray(list) ? list.sort(cmp || ((a, b) => a - b)) : list,
+          reverse: (list) => Array.isArray(list) ? list.reverse() : list,
+          max: (list) => Math.max(...list),
+          min: (list) => Math.min(...list),
+          swap: (list, i, j) => { const t = list[i]; list[i] = list[j]; list[j] = t; },
+        };
+        const Character = {
+          isDigit: (c) => /^\\d$/.test(String(c)),
+          isLetter: (c) => /^[A-Za-z]$/.test(String(c)),
+          isLetterOrDigit: (c) => /^[A-Za-z0-9]$/.test(String(c)),
+          isWhitespace: (c) => /^\\s$/.test(String(c)),
+          toLowerCase: (c) => String(c).toLowerCase(),
+          toUpperCase: (c) => String(c).toUpperCase(),
         };
         class ArrayList extends Array {
           add(v) { this.push(v); return true; }
@@ -560,10 +620,15 @@ export function runJavaInSandbox(code: string, stdinText = ""): Promise<BrowserR
         try {
           const fn = new Function(
             "System", "Arrays", "ArrayList", "Stack", "HashMap", "HashSet", "Integer", "Double", "Scanner",
+            "StringBuilder", "ArrayDeque", "PriorityQueue", "Collections", "Character",
             "nums", "arr", "target",
             code + "\\n; if (typeof main === 'function') { const __res = main([]); if (__res !== undefined) System.out.println('Returned: ' + JSON.stringify(__res)); }"
           );
-          const __top = fn(System, Arrays, ArrayList, Stack, HashMap, HashSet, Integer, Double, Scanner, nums, arr, target);
+          const __top = fn(
+            System, Arrays, ArrayList, Stack, HashMap, HashSet, Integer, Double, Scanner,
+            StringBuilder, ArrayDeque, PriorityQueue, Collections, Character,
+            nums, arr, target
+          );
           if (__top !== undefined) System.out.println("Returned: " + JSON.stringify(__top));
           flushLine();
           const durationMs = Math.max(1, Math.round(performance.now() - startTime));
@@ -635,6 +700,7 @@ declare global {
   interface Window {
     loadPyodide?: (opts: { indexURL: string }) => Promise<PyodideInstance>;
     __roleloopPyodide?: PyodideInstance;
+    __roleloopPyodidePromise?: Promise<PyodideInstance | null>;
     initSqlJs?: (opts?: { locateFile?: (file: string) => string }) => Promise<{
       Database: new () => {
         run: (sql: string) => void;
@@ -643,30 +709,87 @@ declare global {
       };
     }>;
     __roleloopSqlJs?: Awaited<ReturnType<NonNullable<Window["initSqlJs"]>>>;
+    __roleloopSqlJsPromise?: Promise<Awaited<ReturnType<NonNullable<Window["initSqlJs"]>>> | null>;
   }
+}
+
+const PYODIDE_MIRROR_BASES = [
+  "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/",
+  "https://fastly.jsdelivr.net/pyodide/v0.27.2/full/",
+  "https://unpkg.com/pyodide@0.27.2/",
+];
+
+const SQLJS_MIRROR_BASES = [
+  "https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/",
+  "https://fastly.jsdelivr.net/npm/sql.js@1.10.3/dist/",
+  "https://unpkg.com/sql.js@1.10.3/dist/",
+];
+
+/**
+ * Loads an external browser runtime script across multiple CDN mirrors with timeout failover.
+ */
+async function loadScriptFromMirrors(
+  mirrorBases: string[],
+  scriptFile: string,
+  errorLabel: string,
+  timeoutMs = 12_000
+): Promise<string> {
+  for (const base of mirrorBases) {
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = `${base}${scriptFile}`;
+        script.async = true;
+        const timer = window.setTimeout(() => {
+          script.remove();
+          reject(new Error(`${errorLabel} timeout (${base})`));
+        }, timeoutMs);
+        script.onload = () => {
+          window.clearTimeout(timer);
+          resolve();
+        };
+        script.onerror = () => {
+          window.clearTimeout(timer);
+          script.remove();
+          reject(new Error(`${errorLabel} (${base})`));
+        };
+        document.head.appendChild(script);
+      });
+      return base;
+    } catch {
+      // Try next CDN mirror cleanly
+    }
+  }
+  throw new Error(errorLabel);
 }
 
 async function getPyodide(): Promise<PyodideInstance | null> {
   if (typeof window === "undefined") return null;
   if (window.__roleloopPyodide) return window.__roleloopPyodide;
+  if (window.__roleloopPyodidePromise) return window.__roleloopPyodidePromise;
 
-  if (!window.loadPyodide) {
-    await new Promise<void>((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js";
-      script.async = true;
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error("Pyodide CDN unavailable"));
-      document.head.appendChild(script);
-    });
+  const loadPromise = (async () => {
+    let activeBase = PYODIDE_MIRROR_BASES[0];
+    if (!window.loadPyodide) {
+      activeBase = await loadScriptFromMirrors(
+        PYODIDE_MIRROR_BASES,
+        "pyodide.js",
+        "Pyodide CDN unavailable"
+      );
+    }
+    if (!window.loadPyodide) return null;
+    const pyodide = await window.loadPyodide({ indexURL: activeBase });
+    window.__roleloopPyodide = pyodide;
+    return pyodide;
+  })();
+
+  window.__roleloopPyodidePromise = loadPromise;
+  try {
+    return await loadPromise;
+  } catch (err) {
+    window.__roleloopPyodidePromise = undefined;
+    throw err;
   }
-
-  if (!window.loadPyodide) return null;
-  const pyodide = await window.loadPyodide({
-    indexURL: "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/",
-  });
-  window.__roleloopPyodide = pyodide;
-  return pyodide;
 }
 
 /**
@@ -726,23 +849,32 @@ export async function runPythonInPyodide(
 async function getSqlJs() {
   if (typeof window === "undefined") return null;
   if (window.__roleloopSqlJs) return window.__roleloopSqlJs;
+  if (window.__roleloopSqlJsPromise) return window.__roleloopSqlJsPromise;
 
-  if (!window.initSqlJs) {
-    await new Promise<void>((resolve, reject) => {
-      const script = document.createElement("script");
-      script.src = "https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/sql-wasm.js";
-      script.async = true;
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error("sql.js CDN unavailable"));
-      document.head.appendChild(script);
+  const loadPromise = (async () => {
+    let activeBase = SQLJS_MIRROR_BASES[0];
+    if (!window.initSqlJs) {
+      activeBase = await loadScriptFromMirrors(
+        SQLJS_MIRROR_BASES,
+        "sql-wasm.js",
+        "sql.js CDN unavailable"
+      );
+    }
+    if (!window.initSqlJs) return null;
+    const SQL = await window.initSqlJs({
+      locateFile: (file) => `${activeBase}${file}`,
     });
+    window.__roleloopSqlJs = SQL;
+    return SQL;
+  })();
+
+  window.__roleloopSqlJsPromise = loadPromise;
+  try {
+    return await loadPromise;
+  } catch (err) {
+    window.__roleloopSqlJsPromise = undefined;
+    throw err;
   }
-  if (!window.initSqlJs) return null;
-  const SQL = await window.initSqlJs({
-    locateFile: (file) => `https://cdn.jsdelivr.net/npm/sql.js@1.10.3/dist/${file}`,
-  });
-  window.__roleloopSqlJs = SQL;
-  return SQL;
 }
 
 /**
@@ -828,8 +960,14 @@ export async function runSqlInBrowserWasm(sql: string): Promise<BrowserRunResult
  */
 const PREVIEW_CSP_META = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;" />`;
 
-export function buildUiPreviewSrcdoc(source: string): string {
+export function buildUiPreviewSrcdoc(source: string, previewTitle?: string): string {
   const trimmed = source.trim().slice(0, MAX_SANDBOX_CODE_CHARS);
+  const compMatch = trimmed.match(/(?:export\s+)?function\s+([A-Z]\w*)\s*\(/);
+  const resolvedPreviewLabel = (
+    previewTitle?.trim() ||
+    compMatch?.[1] ||
+    "Live Component"
+  ).replace(/[<>]/g, "");
   const isFullHtml = /^<!doctype html|<html[\s>]/i.test(trimmed);
   if (isFullHtml) {
     if (/<head[^>]*>/i.test(trimmed)) {
@@ -891,6 +1029,7 @@ ${PREVIEW_CSP_META}
   <div id="root" class="rl-preview-box"></div>
   <script>
     const src = ${JSON.stringify(trimmed)};
+    const previewLabel = ${JSON.stringify(resolvedPreviewLabel)};
     function renderState(stockVal) {
       const root = document.getElementById("root");
       const handlesZero = /<=\\s*0|===\\s*0|out of stock|disabled/i.test(src);
@@ -899,8 +1038,8 @@ ${PREVIEW_CSP_META}
         root.innerHTML = '<span role="status" class="badge-error">Out of Stock (stock=' + stockVal + ')</span>' +
           '<button type="button" disabled>Notify When Available</button>';
       } else {
-        root.innerHTML = '<div style="font-weight:800">ShopFast Component Preview (stock=' + stockVal + ')</div>' +
-          (hasBtn ? '<button type="button" onclick="this.textContent=\\'Added!\\'">Add to Cart</button>' : '<p>Component rendered cleanly.</p>');
+        root.innerHTML = '<div style="font-weight:800">' + previewLabel + ' Preview (stock=' + stockVal + ')</div>' +
+          (hasBtn ? '<button type="button" onclick="this.textContent=\\'Verified ✓\\'">Save / Add Action</button>' : '<p>Component rendered cleanly.</p>');
       }
     }
     renderState(5);

@@ -6,7 +6,7 @@ import { AppShell } from "../roleloop/AppShell";
 import { BackButton } from "../roleloop/BackButton";
 import { RoleLoopBrand } from "../roleloop/RoleLoopLogo";
 import { useScreenReady } from "../roleloop/ScreenLoader";
-import { Mark, ThemeToggle } from "../roleloop/ui";
+import { ThemeToggle } from "../roleloop/ui";
 
 export function PortfolioShell({
   username,
@@ -46,7 +46,7 @@ export function PortfolioShell({
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
       <header
-        className="sticky top-0 z-40 w-full border-b-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)]"
+        className="sticky top-0 z-40 w-full border-b border-[var(--line-soft)] bg-[var(--surface)]/95 backdrop-blur-md pt-[env(safe-area-inset-top)]"
       >
         <div className="max-w-6xl mx-auto w-full h-[56px] px-3 sm:px-5 lg:px-8 flex flex-nowrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -56,10 +56,10 @@ export function PortfolioShell({
               hideLabelOnMobile
             />
             <RoleLoopBrand size={22} />
-            <Mark color="acid" className="hidden md:inline-flex !text-[11px] !py-1 !px-2.5 truncate">
+            <span className="hidden md:inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 truncate">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
               Verified Portfolio Only (Read-Only)
-            </Mark>
+            </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <ThemeToggle />

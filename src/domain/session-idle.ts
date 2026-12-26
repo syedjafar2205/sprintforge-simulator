@@ -1,4 +1,6 @@
-export const IDLE_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes strict inactivity logoff AFTER login
+export const IDLE_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes strict inactivity check AFTER login
+export const IDLE_HEARTBEAT_INTERVAL_MS = 2 * 60 * 1000; // 2-minute active heartbeat refresh
+export const SESSION_COOKIE_TTL_MS = 15 * 60 * 1000; // 15-minute server cookie grace so 5m popup can refresh cleanly
 
 export function isPublicUnauthenticatedPath(pathname: string): boolean {
   return (

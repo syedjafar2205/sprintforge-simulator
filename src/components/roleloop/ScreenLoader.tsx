@@ -16,11 +16,7 @@ import { Loader2 } from "lucide-react";
 import { RouteHistoryTracker } from "./BackButton";
 import { SessionGuard } from "./SessionGuard";
 
-const MIN_LOADER_DURATION_MS = 50;
-const OVERLAY_DEBOUNCE_MS = 220;
-const SAFETY_TIMEOUT_MS = 2000;
-const GATE_SAFETY_TIMEOUT_MS = 12000;
-const EXIT_TRANSITION_MS = 100;
+const GATE_SAFETY_TIMEOUT_MS = 8000;
 
 export function shouldResetPendingGatesOnRouteChange(args: {
   nextPathname: string;
@@ -33,6 +29,14 @@ export function shouldResetPendingGatesOnRouteChange(args: {
     args.nextPathname === "/" &&
     args.prevTrackedPath === "/"
   );
+}
+
+export function shouldDisplayLoaderOverlay(args: {
+  pathChangedThisRender: boolean;
+  hasPendingGates: boolean;
+  navigatingHold: boolean;
+}): boolean {
+  return args.pathChangedThisRender || args.hasPendingGates || args.navigatingHold;
 }
 
 interface PendingGate {
@@ -54,16 +58,29 @@ export function ScreenLoaderCard({
 }) {
   return (
     <div
-      className="card p-5 w-56 flex flex-col items-center gap-3.5"
-      style={{ boxShadow: "var(--sh)" }}
+      className="rounded-2xl border border-[#4F46E5]/20 bg-[var(--surface)]/95 backdrop-blur-md p-6 w-64 flex flex-col items-center gap-4 shadow-[0_20px_50px_rgba(27,27,75,0.18)]"
     >
-      <span className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] text-[#111]">
-        <Loader2 className="h-5 w-5 animate-spin motion-reduce:animate-none" />
-      </span>
-      <div className="h-2.5 w-full rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] overflow-hidden">
-        <div className="screen-loader-progress" />
+      <div className="relative flex h-12 w-12 items-center justify-center">
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 rounded-full border-2 border-[#4F46E5]/20"
+        />
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 rounded-full border-2 border-transparent border-t-[#4F46E5] border-r-[#6366F1] animate-spin motion-reduce:animate-none"
+        />
+        <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#1B1B4B] to-[#4F46E5] text-white shadow-sm">
+          <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+        </span>
       </div>
-      <span className="sr-only">{label}</span>
+      <div className="w-full space-y-2 text-center">
+        <p className="text-xs font-bold tracking-tight text-[var(--ink)] truncate">
+          {label}
+        </p>
+        <div className="h-1.5 w-full rounded-full bg-[#4F46E5]/15 overflow-hidden">
+          <div className="screen-loader-progress rounded-full" />
+        </div>
+      </div>
     </div>
   );
 }
@@ -78,36 +95,17 @@ export function ScreenLoaderProvider({
   const routeKey = `${pathname}?${searchParams?.toString() ?? ""}`;
   const [trackedPath, setTrackedPath] = useState(pathname);
   const [trackedRouteKey, setTrackedRouteKey] = useState(routeKey);
-  const [cycleId, setCycleId] = useState(0);
-  const [minHoldActive, setMinHoldActive] = useState(false);
-  const [exiting, setExiting] = useState(false);
-  const [mountedOverlay, setMountedOverlay] = useState(false);
+  const [navigatingHold, setNavigatingHold] = useState(false);
   const [overrideLabel, setOverrideLabel] = useState<string | undefined>(undefined);
   const [pendingGates, setPendingGates] = useState<Record<string, PendingGate>>({});
 
-  const minTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const exitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const safetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const gateSafetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastCycleStartRef = useRef<number>(Date.now());
+  const navSafetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearTimers = useCallback(() => {
-    if (minTimerRef.current) {
-      clearTimeout(minTimerRef.current);
-      minTimerRef.current = null;
-    }
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-    if (exitTimerRef.current) {
-      clearTimeout(exitTimerRef.current);
-      exitTimerRef.current = null;
-    }
-    if (safetyTimerRef.current) {
-      clearTimeout(safetyTimerRef.current);
-      safetyTimerRef.current = null;
+    if (navSafetyTimerRef.current) {
+      clearTimeout(navSafetyTimerRef.current);
+      navSafetyTimerRef.current = null;
     }
     if (gateSafetyTimerRef.current) {
       clearTimeout(gateSafetyTimerRef.current);
@@ -118,23 +116,15 @@ export function ScreenLoaderProvider({
   const startLoadCycle = useCallback(
     (label?: string) => {
       clearTimers();
-      lastCycleStartRef.current = Date.now();
-      setMinHoldActive(true);
-      setExiting(false);
+      setNavigatingHold(true);
       if (label) {
         setOverrideLabel(label);
-        setMountedOverlay(true);
       }
-      setCycleId((c) => c + 1);
-
-      minTimerRef.current = setTimeout(() => {
-        setMinHoldActive(false);
-      }, MIN_LOADER_DURATION_MS);
-
-      safetyTimerRef.current = setTimeout(() => {
-        setMinHoldActive(false);
-      }, SAFETY_TIMEOUT_MS);
-
+      // Failsafe only if a clicked route does not transition or register gates
+      navSafetyTimerRef.current = setTimeout(() => {
+        setNavigatingHold(false);
+        setOverrideLabel(undefined);
+      }, 2500);
       gateSafetyTimerRef.current = setTimeout(() => {
         setPendingGates({});
       }, GATE_SAFETY_TIMEOUT_MS);
@@ -142,11 +132,7 @@ export function ScreenLoaderProvider({
     [clearTimers]
   );
 
-  // Initial mount safety cleanup without blocking render with a flash
   useEffect(() => {
-    safetyTimerRef.current = setTimeout(() => {
-      setMinHoldActive(false);
-    }, SAFETY_TIMEOUT_MS);
     gateSafetyTimerRef.current = setTimeout(() => {
       setPendingGates({});
     }, GATE_SAFETY_TIMEOUT_MS);
@@ -165,22 +151,23 @@ export function ScreenLoaderProvider({
       });
       setTrackedRouteKey(routeKey);
       if (shouldReset) {
-        setMinHoldActive(false);
+        setNavigatingHold(false);
         setPendingGates({});
       }
     }
   }, [routeKey, trackedRouteKey, pathname, trackedPath]);
 
-  // Trigger whenever the route pathname changes
+  // Route arrival clears navigation hold immediately; loader stays visible strictly while page gates load
   useEffect(() => {
     if (pathname === trackedPath) return;
     setTrackedPath(pathname);
-    // Avoid double-restarting the 2.2s timer if triggerScreenLoad already started it within 500ms
-    const msSinceLast = Date.now() - lastCycleStartRef.current;
-    if (msSinceLast > 500) {
-      startLoadCycle();
+    setNavigatingHold(false);
+    setOverrideLabel(undefined);
+    if (navSafetyTimerRef.current) {
+      clearTimeout(navSafetyTimerRef.current);
+      navSafetyTimerRef.current = null;
     }
-  }, [pathname, trackedPath, startLoadCycle]);
+  }, [pathname, trackedPath]);
 
   const setGateState = useCallback(
     (id: string, ready: boolean, label?: string) => {
@@ -195,6 +182,12 @@ export function ScreenLoaderProvider({
         if (existing && existing.label === label) return prev;
         return { ...prev, [id]: { label } };
       });
+      if (!ready && gateSafetyTimerRef.current === null) {
+        gateSafetyTimerRef.current = setTimeout(() => {
+          setPendingGates({});
+          gateSafetyTimerRef.current = null;
+        }, GATE_SAFETY_TIMEOUT_MS);
+      }
     },
     []
   );
@@ -211,40 +204,11 @@ export function ScreenLoaderProvider({
   const pathChangedThisRender = trackedPath !== pathname;
   const gateEntries = Object.values(pendingGates);
   const hasPendingGates = gateEntries.length > 0;
-  const shouldHoldOpen = pathChangedThisRender || minHoldActive || hasPendingGates;
-
-  useEffect(() => {
-    if (shouldHoldOpen) {
-      if (exitTimerRef.current) {
-        clearTimeout(exitTimerRef.current);
-        exitTimerRef.current = null;
-      }
-      setExiting(false);
-      if (!mountedOverlay && !debounceTimerRef.current) {
-        debounceTimerRef.current = setTimeout(() => {
-          debounceTimerRef.current = null;
-          setMountedOverlay(true);
-        }, OVERLAY_DEBOUNCE_MS);
-      }
-      return;
-    }
-
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-      debounceTimerRef.current = null;
-    }
-    if (mountedOverlay) {
-      setExiting(true);
-      exitTimerRef.current = setTimeout(() => {
-        setMountedOverlay(false);
-        setExiting(false);
-        setOverrideLabel(undefined);
-      }, EXIT_TRANSITION_MS);
-    } else {
-      setExiting(false);
-      setOverrideLabel(undefined);
-    }
-  }, [shouldHoldOpen, mountedOverlay]);
+  const shouldHoldOpen = shouldDisplayLoaderOverlay({
+    pathChangedThisRender,
+    hasPendingGates,
+    navigatingHold,
+  });
 
   const activeLabel =
     gateEntries.find((g) => Boolean(g.label))?.label ??
@@ -260,7 +224,7 @@ export function ScreenLoaderProvider({
     [startLoadCycle, setGateState, removeGate]
   );
 
-  const showOverlay = mountedOverlay;
+  const showOverlay = shouldHoldOpen;
 
   return (
     <ScreenLoaderContext.Provider value={ctxValue}>
@@ -282,11 +246,7 @@ export function ScreenLoaderProvider({
           role="status"
           aria-live="polite"
           aria-label={activeLabel}
-          className={`fixed inset-0 z-[100] flex items-center justify-center p-6 screen-loader-backdrop pointer-events-none ${
-            exiting && !shouldHoldOpen
-              ? "opacity-0 scale-[0.985]"
-              : "opacity-100 scale-100"
-          }`}
+          className="fixed inset-0 z-[100] flex items-center justify-center p-6 screen-loader-backdrop pointer-events-none opacity-100 scale-100"
         >
           <ScreenLoaderCard label={activeLabel} />
         </div>

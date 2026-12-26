@@ -95,41 +95,39 @@ export default function PricingPage() {
   const pageBody = (
     <div className="max-w-5xl w-full mx-auto space-y-3">
       {pricingCtx?.authenticated && (
-        <Card
-          variant="accent"
-          accentColor={
+        <div
+          className={`rounded-2xl border px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-[var(--sh-sm)] ${
             pricingCtx.planStatus.trialExpired
-              ? "coral"
+              ? "border-rose-500/35 bg-rose-500/10"
               : pricingCtx.planStatus.planSelectionPending
-                ? "yellow"
-                : "mint"
-          }
-          className="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2"
+                ? "border-[#4F46E5]/35 bg-[#4F46E5]/10"
+                : "border-emerald-500/35 bg-emerald-500/10"
+          }`}
         >
           <div className="flex flex-wrap items-center gap-2 min-w-0">
-            <Label className="!text-[10px] shrink-0">
+            <span className="inline-flex items-center rounded-md bg-[var(--surface)] border border-[var(--line-soft)] px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--ink-2)] shrink-0">
               {pricingCtx.planStatus.proExpired
                 ? "Pro Ended"
                 : pricingCtx.planStatus.trialExpired
                   ? "Trial Ended"
                   : pricingCtx.planStatus.planSelectionPending
                     ? "Step 2 of 2"
-                    : "Plan"}
-            </Label>
-            <p className="headline text-sm sm:text-base truncate">
+                    : "Active Plan"}
+            </span>
+            <p className="headline text-sm sm:text-base truncate text-[var(--ink)]">
               {pricingCtx.planStatus.badgeLabel}
               {user?.name ? ` · ${user.name}` : ""}
             </p>
             {pricingCtx.planStatus.proExpired ? (
-              <span className="text-[11px] font-semibold text-[var(--ink)]">
-                · Renew Pro (₹199/mo) below
+              <span className="text-[11px] font-semibold text-[var(--ink-2)]">
+                · Renew Pro (₹199/mo or ₹1,199/yr) below
               </span>
             ) : pricingCtx.planStatus.trialExpired ? (
-              <span className="text-[11px] font-semibold text-[var(--ink)]">
-                · Choose RoleLoop Pro (₹199/mo) to restore access
+              <span className="text-[11px] font-semibold text-[var(--ink-2)]">
+                · Choose RoleLoop Pro (₹199/mo or ₹1,199/yr) to restore access
               </span>
             ) : pricingCtx.planStatus.planSelectionPending ? (
-              <span className="text-[11px] font-semibold text-[var(--ink)]">
+              <span className="text-[11px] font-semibold text-[var(--ink-2)]">
                 · Choose Free Starter or Pro below
               </span>
             ) : null}
@@ -138,15 +136,16 @@ export default function PricingPage() {
             <Button
               type="button"
               size="sm"
-              className="!h-7 !px-2.5 text-[11px] shrink-0"
+              variant="primary"
+              className="!h-7 !px-3 text-[11px] shrink-0"
               onClick={() => {
-                window.location.href = user?.roleSelected === false ? "/" : "/workspace";
+                window.location.href = "/learn";
               }}
             >
-              {user?.roleSelected === false ? "Choose Role in Lobby →" : "Go to Workspace →"}
+              Go to Learning Hub →
             </Button>
           )}
-        </Card>
+        </div>
       )}
 
       <PricingPlansSection
@@ -159,16 +158,6 @@ export default function PricingPage() {
           router.push("/?mode=register");
         }}
       />
-
-      <div className="rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--ink-2)]">
-        <span>
-          <strong className="text-[var(--ink)]">Starter:</strong> 5 days free inside Project 1 (no card required).{" "}
-          <strong className="text-[var(--ink)]">Pro (₹199/mo):</strong> 100 projects, 14 roles, 414 visuals &amp; verified portfolio.
-        </span>
-        <Link href="/?portal=institute" className="font-bold underline text-[var(--accent)] min-w-0 max-w-full whitespace-normal">
-          Onboarding a College Batch (100–2,000+ students)? Institute Portal &rarr;
-        </Link>
-      </div>
     </div>
   );
 
@@ -188,9 +177,9 @@ export default function PricingPage() {
 
   return (
     <div className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex flex-col overflow-x-clip">
-      <header className="sticky top-0 z-40 w-full border-b-2 border-[var(--ink)] bg-[var(--surface)] pt-[env(safe-area-inset-top)]">
-        <div className="max-w-7xl mx-auto w-full h-[48px] px-3 sm:px-5 lg:px-8 flex flex-nowrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+      <header className="sticky top-0 z-40 w-full border-b border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-sm pt-[env(safe-area-inset-top)]">
+        <div className="max-w-7xl mx-auto w-full h-[48px] px-2.5 sm:px-5 lg:px-8 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
             <BackButton fallbackHref="/" label="Home" hideLabelOnMobile />
             <Link
               href="/"
@@ -200,9 +189,13 @@ export default function PricingPage() {
               <RoleLoopBrand size={22} />
             </Link>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Link href="/?login=required" className="btn btn-primary press !h-8 text-xs">
-              Sign In / Register
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <Link
+              href="/?login=required"
+              className="btn btn-primary press !h-8 !px-2.5 sm:!px-3 text-[11px] sm:text-xs whitespace-nowrap"
+            >
+              <span className="sm:hidden">Sign In</span>
+              <span className="hidden sm:inline">Sign In / Register</span>
             </Link>
             <ThemeToggle />
           </div>

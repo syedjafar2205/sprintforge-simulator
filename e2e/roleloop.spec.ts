@@ -99,7 +99,7 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await page.getByRole("button", { name: /Close pricing popup/i }).click();
   await expect(pricingDialog).toHaveCount(0);
 
-  // Mobile Portrait (360x800, 375x812), Mobile Landscape (844x390), & Tablet (768x1024): clean hero video on top with zero overflow
+  // Mobile Portrait (360x800, 375x812), Mobile Landscape (844x390), & Tablet (768x1024): hero branding on top, video below, zero overflow
   const heroHeading = page.locator("h1");
   for (const vp of [
     { width: 360, height: 800 },
@@ -116,8 +116,8 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
     const vBox = await heroVideo.boundingBox();
     expect(hBox).not.toBeNull();
     expect(vBox).not.toBeNull();
-    expect(vBox!.y).toBeLessThan(hBox!.y);
-    expect(vBox!.y).toBeLessThan(vp.height * 0.55);
+    expect(hBox!.y).toBeLessThan(vBox!.y);
+    expect(hBox!.y).toBeLessThan(vp.height * 0.55);
     expect(vBox!.width).toBeGreaterThan(260);
     expect(vBox!.width).toBeLessThanOrEqual(vp.width);
     expect(vBox!.height).toBeLessThanOrEqual(vp.height * 0.72);

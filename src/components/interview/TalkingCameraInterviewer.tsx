@@ -677,18 +677,38 @@ export function TalkingCameraInterviewer() {
     setPhase("loading_prompt");
     setInterviewerState("thinking");
 
-    // Request camera/mic ONLY inside user gesture for 4GB lab PCs & iOS Safari
+    // Launch camera/mic permission request AND server prompt/TTS generation in parallel!
+    const constraints: MediaStreamConstraints = cameraOn
+      ? {
+          video: { width: { ideal: 640, max: 854 }, height: { ideal: 480 }, facingMode: "user" },
+          audio: { echoCancellation: true, noiseSuppression: true },
+        }
+      : {
+          audio: { echoCancellation: true, noiseSuppression: true },
+          video: false,
+        };
+
+    const form = new FormData();
+    form.set("mode", INTERVIEW_PERSONAS[personaId].mode);
+    form.set("confidenceLevel", useLevel);
+    form.set("focusTopics", JSON.stringify(focusTopics));
+    form.set("difficulty", difficulty);
+    if (targetRole.trim()) form.set("targetRole", targetRole.trim());
+    form.set("questionCount", String(options?.retryCard ? 3 : questionCount));
+    if (resumeText.trim()) form.set("resumeText", resumeText.trim());
+    if (resumeFile) form.set("resumeFile", resumeFile);
+    if (options?.retryCard) {
+      setPendingRetryCard(null);
+      form.set("retryPromptText", options.retryCard.retryPrompt);
+      form.set("retryTrackId", options.retryCard.linkedTrackId);
+      form.set("retryLessonSlug", options.retryCard.linkedLessonSlug);
+    }
+
+    const mediaPromise = navigator.mediaDevices.getUserMedia(constraints);
+    const promptPromise = fetch("/api/camera/prompt", { method: "POST", body: form });
+
     try {
-      const constraints: MediaStreamConstraints = cameraOn
-        ? {
-            video: { width: { ideal: 640, max: 854 }, height: { ideal: 480 }, facingMode: "user" },
-            audio: { echoCancellation: true, noiseSuppression: true },
-          }
-        : {
-            audio: { echoCancellation: true, noiseSuppression: true },
-            video: false,
-          };
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
+      const stream = await mediaPromise;
       streamRef.current = stream;
       if (cameraOn && liveVideoRef.current) {
         liveVideoRef.current.srcObject = stream;
@@ -710,6 +730,7 @@ export function TalkingCameraInterviewer() {
       fullRecorderRef.current = fr;
       sessionStartMsRef.current = Date.now();
     } catch {
+      void promptPromise.catch(() => null);
       setError(
         cameraOn
           ? "Could not access camera/microphone. Check browser permissions or start with Audio-Only Practice."
@@ -721,23 +742,7 @@ export function TalkingCameraInterviewer() {
     }
 
     try {
-      const form = new FormData();
-      form.set("mode", INTERVIEW_PERSONAS[personaId].mode);
-      form.set("confidenceLevel", useLevel);
-      form.set("focusTopics", JSON.stringify(focusTopics));
-      form.set("difficulty", difficulty);
-      if (targetRole.trim()) form.set("targetRole", targetRole.trim());
-      form.set("questionCount", String(options?.retryCard ? 3 : questionCount));
-      if (resumeText.trim()) form.set("resumeText", resumeText.trim());
-      if (resumeFile) form.set("resumeFile", resumeFile);
-      if (options?.retryCard) {
-        setPendingRetryCard(null);
-        form.set("retryPromptText", options.retryCard.retryPrompt);
-        form.set("retryTrackId", options.retryCard.linkedTrackId);
-        form.set("retryLessonSlug", options.retryCard.linkedLessonSlug);
-      }
-
-      const res = await fetch("/api/camera/prompt", { method: "POST", body: form });
+      const res = await promptPromise;
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         nonceId?: string;
@@ -813,7 +818,7 @@ export function TalkingCameraInterviewer() {
         } catch {
           done();
         }
-        window.setTimeout(done, 450);
+        window.setTimeout(done, 200);
       });
     }
 

@@ -187,9 +187,10 @@ export async function getOrStoreCachedTtsAudio(options: {
   }
 
   if (cfg) {
-    try {
-      const client = getClient(cfg);
-      await client.send(
+    // Return audio immediately so student never waits on R2 upload; cache in background.
+    const client = getClient(cfg);
+    void client
+      .send(
         new PutObjectCommand({
           Bucket: cfg.bucketName,
           Key: safeKey,
@@ -197,15 +198,8 @@ export async function getOrStoreCachedTtsAudio(options: {
           ContentType: "audio/mpeg",
           CacheControl: "public, max-age=2592000, immutable",
         })
-      );
-      const url = await createR2PlaybackUrl(safeKey, {
-        isPublic: Boolean(cfg.publicBaseUrl),
-        expiresInSec: 3600,
-      });
-      if (url) return { url, dataUrl: null, source: "live" };
-    } catch {
-      // Fall through to inline base64 data URL for immediate playback
-    }
+      )
+      .catch(() => null);
   }
 
   const b64 = Buffer.from(audio).toString("base64");

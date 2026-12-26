@@ -67,7 +67,7 @@ const deepgramAura2Provider: TtsProvider = {
             "Content-Type": "application/json",
           },
           body: JSON.stringify({ text: text.slice(0, 1200) }),
-          signal: AbortSignal.timeout(12_000),
+          signal: AbortSignal.timeout(4_500),
         }
       );
       if (!res.ok) return null;
@@ -98,8 +98,19 @@ export async function transcribeAudioTurn(options: {
 }): Promise<SttResult> {
   const apiKey = process.env.DEEPGRAM_API_KEY?.trim();
   const fallbackText = (options.clientFallbackTranscript ?? "").trim().slice(0, 4000);
+  const fallbackWords = fallbackText ? fallbackText.split(/\s+/).length : 0;
 
-  if (apiKey && options.audioBytes && options.audioBytes.byteLength > 100) {
+  // Fast path: when browser Web Speech already captured a clear multi-word answer, return immediately
+  // instead of blocking 2–4s on Deepgram upload. Deepgram handles short/blank/unsupported browser answers.
+  if (fallbackWords >= 4) {
+    return {
+      transcript: fallbackText,
+      provider: "client_fallback",
+      confidence: 0.85,
+    };
+  }
+
+  if (apiKey && options.audioBytes && options.audioBytes.byteLength >= 4_000) {
     try {
       const params = new URLSearchParams({
         model: "nova-3",
@@ -117,7 +128,7 @@ export async function transcribeAudioTurn(options: {
           "Content-Type": (options.mimeType || "audio/webm").split(";")[0].trim(),
         },
         body: options.audioBytes,
-        signal: AbortSignal.timeout(20_000),
+        signal: AbortSignal.timeout(6_500),
       });
       if (res.ok) {
         const json = (await res.json()) as {

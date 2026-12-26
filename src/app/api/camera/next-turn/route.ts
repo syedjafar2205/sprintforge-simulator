@@ -23,6 +23,7 @@ import {
 import {
   ensurePostgresSeededOnce,
   hydrateStudentWorkspaceFromPostgres,
+  listUsers,
 } from "../../../../repositories/store";
 
 export async function POST(request: Request) {
@@ -97,7 +98,10 @@ export async function POST(request: Request) {
     );
   }
 
-  const nonce = await getCameraNonceById(nonceId);
+  const [nonce, existingTurns] = await Promise.all([
+    getCameraNonceById(nonceId),
+    listTurnsByNonce(nonceId),
+  ]);
   if (!nonce || nonce.userId !== session.id) {
     return NextResponse.json({ error: "Interview session not found" }, { status: 404 });
   }
@@ -113,29 +117,33 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Interview prompt not found" }, { status: 404 });
   }
 
-  const ok = await hydrateStudentWorkspaceFromPostgres(session.id);
-  if (!ok) await ensurePostgresSeededOnce();
-
-  // Transcribe current turn audio (Deepgram Nova-3 en-IN, dev fallback to browser transcript)
-  const stt = await transcribeAudioTurn({
-    audioBytes,
-    mimeType: audioMime,
-    clientFallbackTranscript,
-  });
+  // Run workspace hydration (only if cold), STT, and AI access lookup in parallel!
+  const warmUser = listUsers().find((u) => u.id === session.id);
+  const [, stt, aiAccess] = await Promise.all([
+    warmUser
+      ? Promise.resolve()
+      : hydrateStudentWorkspaceFromPostgres(session.id).then((ok) =>
+          ok ? undefined : ensurePostgresSeededOnce()
+        ),
+    transcribeAudioTurn({
+      audioBytes,
+      mimeType: audioMime,
+      clientFallbackTranscript,
+    }),
+    resolveUserAiAccess(session),
+  ]);
   const cleanAnswer = sanitizeText(stt.transcript, 3500);
 
-  const existingTurns = await listTurnsByNonce(nonceId);
   const currentTurn = existingTurns.find((t) => t.turnNumber === turnNumber);
   const currentPrompt =
     (currentTurn?.promptId && getCameraPromptById(currentTurn.promptId)) || prompt;
   const currentQuestion = currentTurn?.questionText ?? currentPrompt.promptText;
 
-  // Pick a fresh, unasked prompt for the NEXT question so all 10 turns feel like a real interview!
+  // Pick a fresh, unasked prompt for the NEXT question so all turns feel like a real interview!
   const askedIds = existingTurns
     .map((t) => t.promptId)
     .filter((id): id is string => Boolean(id));
   if (turnNumber === 1) {
-    // Allow Turn 2 to use the personalized resume topic OR the first fresher Java OOPs question
     askedIds.push("self-intro");
   }
   const nextPromptObj = pickNextDistinctPrompt({
@@ -146,7 +154,6 @@ export async function POST(request: Request) {
     difficulty: nonce.difficulty,
   });
 
-  const aiAccess = await resolveUserAiAccess(session);
   const isFinalTurn = turnNumber >= nonce.maxTurns;
   const nextTurnNumber = turnNumber + 1;
 
@@ -195,7 +202,7 @@ export async function POST(request: Request) {
     })),
   });
 
-  await upsertInterviewTurn({
+  const saveCurrent = upsertInterviewTurn({
     id: currentTurn?.id,
     submissionId: currentTurn?.submissionId ?? null,
     nonceId,
@@ -209,6 +216,7 @@ export async function POST(request: Request) {
   });
 
   if (isFinalTurn) {
+    await saveCurrent;
     return NextResponse.json({
       ok: true,
       done: true,
@@ -221,24 +229,26 @@ export async function POST(request: Request) {
   }
 
   const nextTimestampPlaceholder = Math.round(timestampSec + durationSec);
-  await upsertInterviewTurn({
-    submissionId: null,
-    nonceId,
-    turnNumber: nextTurnNumber,
-    promptId: nextPromptObj.id,
-    questionText: nextQuestion,
-    answerText: "",
-    evaluation: null,
-    durationSec: 0,
-    timestampSec: nextTimestampPlaceholder,
-  });
-
   const persona = INTERVIEW_PERSONAS[nonce.personaId];
-  const tts = await synthesizeInterviewerSpeech({
-    text: nextQuestion,
-    voice: persona.ttsVoice,
-    cacheable: false,
-  });
+  const [, , tts] = await Promise.all([
+    saveCurrent,
+    upsertInterviewTurn({
+      submissionId: null,
+      nonceId,
+      turnNumber: nextTurnNumber,
+      promptId: nextPromptObj.id,
+      questionText: nextQuestion,
+      answerText: "",
+      evaluation: null,
+      durationSec: 0,
+      timestampSec: nextTimestampPlaceholder,
+    }),
+    synthesizeInterviewerSpeech({
+      text: nextQuestion,
+      voice: persona.ttsVoice,
+      cacheable: false,
+    }),
+  ]);
 
   return NextResponse.json({
     ok: true,

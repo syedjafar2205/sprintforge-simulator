@@ -51,10 +51,12 @@ export async function POST(request: Request) {
     );
   }
 
-  const ok = await hydrateStudentWorkspaceFromPostgres(session.id);
-  if (!ok) await ensurePostgresSeededOnce();
-
-  const user = listUsers().find((u) => u.id === session.id);
+  let user = listUsers().find((u) => u.id === session.id);
+  if (!user) {
+    const ok = await hydrateStudentWorkspaceFromPostgres(session.id);
+    if (!ok) await ensurePostgresSeededOnce();
+    user = listUsers().find((u) => u.id === session.id);
+  }
   if (!user) {
     return NextResponse.json({ error: "Account not found" }, { status: 404 });
   }
@@ -238,23 +240,24 @@ export async function POST(request: Request) {
     resumeContext,
   });
 
-  await upsertInterviewTurn({
-    submissionId: null,
-    nonceId: nonce.id,
-    turnNumber: 1,
-    promptId: input.mode === "hr_interview" ? "hr-intro-01" : "self-intro",
-    questionText: openingQuestion,
-    answerText: "",
-    evaluation: null,
-    durationSec: 0,
-    timestampSec: 0,
-  });
-
-  const tts = await synthesizeInterviewerSpeech({
-    text: openingQuestion,
-    voice: persona.ttsVoice,
-    cacheable: !input.retryPromptText && !hasResume,
-  });
+  const [, tts] = await Promise.all([
+    upsertInterviewTurn({
+      submissionId: null,
+      nonceId: nonce.id,
+      turnNumber: 1,
+      promptId: input.mode === "hr_interview" ? "hr-intro-01" : "self-intro",
+      questionText: openingQuestion,
+      answerText: "",
+      evaluation: null,
+      durationSec: 0,
+      timestampSec: 0,
+    }),
+    synthesizeInterviewerSpeech({
+      text: openingQuestion,
+      voice: persona.ttsVoice,
+      cacheable: !input.retryPromptText && !hasResume,
+    }),
+  ]);
 
   return NextResponse.json({
     ok: true,

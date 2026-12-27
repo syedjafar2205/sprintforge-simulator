@@ -142,16 +142,6 @@ const PROVIDER_OPTIONS: Array<{
   },
 ];
 
-function detectClientProvider(rawKey: string): PersonalAiProviderId | null {
-  const k = rawKey.trim();
-  if (k.startsWith("nvapi-")) return "nvidia";
-  if (k.startsWith("gsk_")) return "groq";
-  if (k.startsWith("AIza")) return "gemini";
-  if (k.startsWith("sk-or-")) return "openrouter";
-  if (k.startsWith("sk-")) return "openai";
-  return null;
-}
-
 function getProviderLabel(provider: PersonalAiProviderId | null): string {
   return PROVIDER_OPTIONS.find((p) => p.id === provider)?.label ?? "AI Provider";
 }
@@ -263,7 +253,7 @@ export function PersonalAiKeyModal({
     setApiKey(val);
     setErrorMsg(null);
     setSuccessMsg(null);
-    const detected = detectClientProvider(val);
+    const detected = detectPersonalAiProviderClient(val, provider);
     if (detected) {
       setProvider(detected);
       setAutoDetected(true);

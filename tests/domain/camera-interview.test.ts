@@ -383,6 +383,10 @@ describe("Camera Proof & Talking Interviewer domain logic", () => {
       const firstCall = spy.mock.calls[0]?.[0];
       expect(firstCall?.systemPrompt).toContain("Product SDE-1 Bar");
       expect(firstCall?.systemPrompt).toContain("two-sum");
+      expect(firstCall?.systemPrompt).toContain("<candidate_answer>");
+      expect(firstCall?.userPrompt).toContain("<candidate_resume>");
+      expect(firstCall?.userPrompt).toContain("<candidate_answer>");
+      expect(firstCall?.userPrompt).toContain("<candidate_code>");
       expect(firstCall?.userPrompt).toContain("for (int i=0; i<n; i++)");
       expect(turnRes.updatedClaims).toHaveLength(2);
       expect(turnRes.updatedClaims?.[0]).toEqual({ claim: "60% speedup", status: "unverified", turn: 1 });
@@ -392,6 +396,7 @@ describe("Camera Proof & Talking Interviewer domain logic", () => {
         prompt,
         companyBar: "product",
         claims: turnRes.updatedClaims,
+        tenantId: "tenant-test-42",
         turns: [
           {
             id: "t1",
@@ -414,6 +419,51 @@ describe("Camera Proof & Talking Interviewer domain logic", () => {
         "Turn 2 claimed PostgreSQL, but Turn 4 described MongoDB documents.",
       ]);
       expect(spy.mock.calls[1]?.[0]?.tier).toBe("deep");
+      expect(spy.mock.calls[1]?.[0]?.tenantId).toBe("tenant-test-42");
+      expect(spy.mock.calls[1]?.[0]?.userPrompt).toContain("<candidate_transcript>");
+      expect(spy.mock.calls[1]?.[0]?.systemPrompt).toContain("untrusted data");
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("threads tenantId through live turns and preserves deepseek on sk- prefix", async () => {
+    const { detectPersonalAiProviderClient } = await import(
+      "../../src/components/roleloop/PersonalAiKeyModal"
+    );
+    expect(detectPersonalAiProviderClient("sk-live-deepseek-1234", "deepseek")).toBe("deepseek");
+    expect(detectPersonalAiProviderClient("sk-live-openai-1234", "openai")).toBe("openai");
+    expect(detectPersonalAiProviderClient("sk-or-v1-1234", "deepseek")).toBe("openrouter");
+
+    const spy = vi.spyOn(llmClient, "callConfiguredLlmDetailed").mockResolvedValueOnce({
+      text: JSON.stringify({
+        interviewerThought: "Quick tenant check.",
+        claimPickedFromAnswer: "Java",
+        strategy: "pivot_slot",
+        coveredIdeas: ["OOP"],
+        missingIdeas: [],
+        strengthNote: "Clear.",
+        gentleNote: "Keep going.",
+        needsHint: false,
+        scoreEstimate: 80,
+        nextQuestion: "Great — how does garbage collection free unused objects in Java?",
+      }),
+      provider: "deepseek",
+      aiSource: "personal_key",
+    });
+    try {
+      const prompt = pickCameraPrompt({ mode: "tech_interview", domain: "java", randomFn: () => 0 });
+      await generateTurnReactionAndFollowUp({
+        personaId: "arjun",
+        prompt,
+        tenantId: "tenant-live-99",
+        previousTurns: [],
+        latestAnswer: "Java supports OOP principles.",
+        nextTurnNumber: 2,
+        completedTurnNumber: 1,
+        allowSharedCloudPool: false,
+      });
+      expect(spy.mock.calls[0]?.[0]?.tenantId).toBe("tenant-live-99");
     } finally {
       spy.mockRestore();
     }

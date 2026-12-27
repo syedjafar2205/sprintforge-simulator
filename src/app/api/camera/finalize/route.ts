@@ -104,6 +104,8 @@ export async function POST(request: Request) {
     companyBar: consumed.companyBar,
     claims: consumed.claims,
     targetRole: submission.targetRole,
+    tenantId: aiAccess.tenantId,
+    signal: request.signal,
     allowSharedCloudPool: aiAccess.isPro,
     userOverride: aiAccess.personalKey
       ? {

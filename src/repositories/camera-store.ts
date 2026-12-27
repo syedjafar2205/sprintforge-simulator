@@ -404,6 +404,26 @@ export async function attachTurnsToSubmission(
   }
 }
 
+/** Deletes unanswered placeholder turns after `turnNumber` when a student retries a turn. */
+export async function deleteTurnsAfter(
+  nonceId: string,
+  turnNumber: number
+): Promise<void> {
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    await pool.query(
+      `DELETE FROM sf_interview_turns WHERE nonce_id = $1 AND turn_number > $2`,
+      [nonceId, turnNumber]
+    );
+  } else {
+    const state = loadLocalState();
+    state.turns = state.turns.filter(
+      (t) => !(t.nonceId === nonceId && t.turnNumber > turnNumber)
+    );
+    persistLocalState(state);
+  }
+}
+
 export async function createVideoSubmission(
   input: Omit<VideoSubmissionRecord, "createdAt" | "updatedAt">
 ): Promise<VideoSubmissionRecord> {

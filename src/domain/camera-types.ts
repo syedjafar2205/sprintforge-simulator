@@ -291,7 +291,7 @@ export interface CameraQuotaInfo {
 export const CAMERA_LIMITS = {
   MAX_TURNS: 10,
   PREP_SECONDS: 5,
-  SILENCE_AUTO_STOP_MS: 4_500,
+  SILENCE_AUTO_STOP_MS: 2_400,
   NONCE_EXPIRY_MS: 20 * 60 * 1000,
   MAX_UPLOAD_BYTES: 20 * 1024 * 1024, // 20 MB hard cap
   MAX_PINNED_VIDEOS: 5,

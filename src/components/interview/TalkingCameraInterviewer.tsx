@@ -186,6 +186,11 @@ export function TalkingCameraInterviewer() {
   const silenceRafRef = useRef<number>(0);
   const silenceCtxRef = useRef<AudioContext | null>(null);
   const finishTurnFnRef = useRef<() => Promise<void>>(async () => {});
+  const turnAbortRef = useRef<AbortController | null>(null);
+  const isRetryRef = useRef<boolean>(false);
+  const deepgramAvailableRef = useRef<boolean>(false);
+  const showCodePadRef = useRef<boolean>(false);
+  showCodePadRef.current = showCodePad;
 
   const stopMouthAnimation = useCallback(() => {
     if (rafRef.current) {
@@ -199,6 +204,10 @@ export function TalkingCameraInterviewer() {
     if (activeAudioElRef.current) {
       activeAudioElRef.current.pause();
       activeAudioElRef.current = null;
+    }
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => null);
+      audioCtxRef.current = null;
     }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       window.speechSynthesis.cancel();
@@ -221,6 +230,10 @@ export function TalkingCameraInterviewer() {
 
   const stopAllMedia = useCallback(() => {
     isAnsweringRef.current = false;
+    if (turnAbortRef.current) {
+      turnAbortRef.current.abort();
+      turnAbortRef.current = null;
+    }
     stopSilenceMonitor();
     stopMouthAnimation();
     try {
@@ -645,17 +658,20 @@ export function TalkingCameraInterviewer() {
             setSilenceCountdown(null);
           }
         } else if (hasCapturedWords) {
-          // Only auto-submit on silence when real words were actually captured!
+          // Only auto-submit on silence when real words were actually captured; grant extra time when Code/SQL pad is open
+          const silenceLimitMs = showCodePadRef.current
+            ? 8_000
+            : CAMERA_LIMITS.SILENCE_AUTO_STOP_MS;
           const silentMs = now - lastSpeechMs;
-          if (silentMs >= CAMERA_LIMITS.SILENCE_AUTO_STOP_MS) {
+          if (silentMs >= silenceLimitMs) {
             setSilenceCountdown(null);
             void finishTurnFnRef.current();
             return;
           }
-          if (silentMs >= 1500) {
+          if (silentMs >= 1_200) {
             const leftSec = Math.max(
               1,
-              Math.ceil((CAMERA_LIMITS.SILENCE_AUTO_STOP_MS - silentMs) / 1000)
+              Math.ceil((silenceLimitMs - silentMs) / 1000)
             );
             if (leftSec !== lastShownSec) {
               lastShownSec = leftSec;
@@ -737,10 +753,10 @@ export function TalkingCameraInterviewer() {
     const constraints: MediaStreamConstraints = cameraOn
       ? {
           video: { width: { ideal: 640, max: 854 }, height: { ideal: 480 }, facingMode: "user" },
-          audio: { echoCancellation: true, noiseSuppression: true },
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         }
       : {
-          audio: { echoCancellation: true, noiseSuppression: true },
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
           video: false,
         };
 
@@ -808,6 +824,7 @@ export function TalkingCameraInterviewer() {
         prompt?: { prepSeconds?: number };
         tts?: { audioUrl?: string | null; audioDataUrl?: string | null; provider?: string };
         resumeDetected?: { skillsCount: number; projectsCount: number; skills: string[] } | null;
+        capabilities?: { deepgramConfigured?: boolean; r2Configured?: boolean };
         error?: string;
       };
       if (!res.ok || !data.nonceId || !data.questionText) {
@@ -821,6 +838,8 @@ export function TalkingCameraInterviewer() {
         return;
       }
 
+      deepgramAvailableRef.current = Boolean(data.capabilities?.deepgramConfigured);
+      isRetryRef.current = false;
       setNonceId(data.nonceId);
       setMaxTurns(data.maxTurns ?? CAMERA_LIMITS.MAX_TURNS);
       setTurnNumber(1);
@@ -905,16 +924,31 @@ export function TalkingCameraInterviewer() {
       form.set("durationSec", String(Math.max(1, answerSec)));
       form.set("timestampSec", String(turnStartOffsetRef.current));
       form.set("clientTranscript", capturedTranscript);
+      if (isRetryRef.current) {
+        form.set("isRetry", "true");
+        isRetryRef.current = false;
+      }
       if (codeSnippet.trim()) {
         form.set("codeSnippet", codeSnippet.trim().slice(0, 1500));
       }
-      // Skip uploading raw turn audio when browser Web Speech already captured >= 4 words (cuts mobile latency!)
+      // On tech rounds with Deepgram configured, send audio so Nova-3 keyterms boost technical jargon;
+      // otherwise skip raw upload when browser Web Speech already captured >= 4 words to cut latency.
       const capturedWords = capturedTranscript ? capturedTranscript.split(/\s+/).length : 0;
-      if (turnBlob && turnBlob.size > 0 && capturedWords < 4) {
+      const shouldSendAudio =
+        (personaId === "arjun" && deepgramAvailableRef.current) || capturedWords < 4;
+      if (turnBlob && turnBlob.size > 0 && shouldSendAudio) {
         form.set("audio", turnBlob, `turn-${turnNumber}.webm`);
       }
 
-      const res = await fetch("/api/camera/next-turn", { method: "POST", body: form });
+      if (turnAbortRef.current) turnAbortRef.current.abort();
+      const abortCtrl = new AbortController();
+      turnAbortRef.current = abortCtrl;
+      const res = await fetch("/api/camera/next-turn", {
+        method: "POST",
+        body: form,
+        signal: abortCtrl.signal,
+      });
+      if (turnAbortRef.current === abortCtrl) turnAbortRef.current = null;
       const data = (await res.json()) as {
         ok?: boolean;
         done?: boolean;
@@ -923,11 +957,14 @@ export function TalkingCameraInterviewer() {
         usedLlm?: boolean;
         aiProvider?: string | null;
         aiError?: string;
+        aiKeyWarning?: string;
         evaluation?: { needsHint?: boolean; gentleNote?: string; scoreEstimate?: number };
         tts?: { audioUrl?: string | null; audioDataUrl?: string | null; provider?: string };
         error?: string;
       };
-      if (data.usedLlm && data.aiProvider) {
+      if (data.aiKeyWarning) {
+        setActiveAiLabel(`Cloud Fallback · ${data.aiKeyWarning.slice(0, 42)}`);
+      } else if (data.usedLlm && data.aiProvider) {
         setActiveAiLabel(`Live AI · ${data.aiProvider.toUpperCase()}`);
       } else if (data.usedLlm === false) {
         setActiveAiLabel(
@@ -953,16 +990,16 @@ export function TalkingCameraInterviewer() {
 
       // Instant Coaching Rewind (Audio-Only Practice only): let student re-attempt weak turns immediately
       const score = data.evaluation?.scoreEstimate ?? 100;
-      if (
+      const offerRewind =
         confidenceLevel === "audio_only" &&
-        data.evaluation?.needsHint &&
+        Boolean(data.evaluation?.needsHint) &&
         score < 55 &&
-        data.evaluation.gentleNote
-      ) {
+        Boolean(data.evaluation?.gentleNote);
+      if (offerRewind) {
         setRewindPrompt({
           turnNumber,
           questionText: currentQuestion,
-          hint: data.evaluation.gentleNote,
+          hint: data.evaluation!.gentleNote!,
           prevScore: score,
         });
       } else {
@@ -972,6 +1009,13 @@ export function TalkingCameraInterviewer() {
       setShowCodePad(false);
 
       if (data.done || !data.nextQuestionText) {
+        // On final turn in Audio-Only Practice, pause so the student can retry before finalizing
+        if (offerRewind) {
+          setPhase("prep");
+          setInterviewerState("idle");
+          setPrepLeft(0);
+          return;
+        }
         await finalizeSession();
         return;
       }
@@ -981,16 +1025,19 @@ export function TalkingCameraInterviewer() {
       setCurrentQuestion(data.nextQuestionText);
       const nextTs = Math.max(0, Math.round((Date.now() - sessionStartMsRef.current) / 1000));
       setTurnHistory((prev) => [
-        ...prev,
+        ...prev.filter((t) => t.turnNumber < nextNum),
         { turnNumber: nextNum, questionText: data.nextQuestionText!, timestampSec: nextTs },
       ]);
       setPhase("ai_speaking");
+      // Remove dead air on Turn 2+: transition straight to answering once TTS ends
       void speakQuestion(data.nextQuestionText, data.tts, () => {
-        setPrepLeft(CAMERA_LIMITS.PREP_SECONDS);
-        setPhase("prep");
-        setInterviewerState("idle");
+        startAnsweringTurn();
       });
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        finishingTurnRef.current = false;
+        return;
+      }
       finishingTurnRef.current = false;
       setError("Network error sending turn.");
       setPhase("answering");
@@ -1572,23 +1619,41 @@ export function TalkingCameraInterviewer() {
                     <span className="font-bold">Gentle Note:</span> {liveTip}
                   </p>
                   {rewindPrompt && confidenceLevel === "audio_only" && phase !== "processing_turn" && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        stopMouthAnimation();
-                        setTurnNumber(rewindPrompt.turnNumber);
-                        setCurrentQuestion(rewindPrompt.questionText);
-                        setRewindPrompt(null);
-                        setLiveTranscript("");
-                        liveTranscriptRef.current = "";
-                        committedTranscriptRef.current = "";
-                        finishingTurnRef.current = false;
-                        startAnsweringTurn();
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--ink)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--accent)] cursor-pointer"
-                    >
-                      Retry Turn {rewindPrompt.turnNumber} (+Hint · prev {rewindPrompt.prevScore}/100)
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          stopMouthAnimation();
+                          isRetryRef.current = true;
+                          setTurnNumber(rewindPrompt.turnNumber);
+                          setCurrentQuestion(rewindPrompt.questionText);
+                          setTurnHistory((prev) =>
+                            prev.filter((t) => t.turnNumber <= rewindPrompt.turnNumber)
+                          );
+                          setRewindPrompt(null);
+                          setLiveTranscript("");
+                          liveTranscriptRef.current = "";
+                          committedTranscriptRef.current = "";
+                          finishingTurnRef.current = false;
+                          startAnsweringTurn();
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[var(--ink)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--accent)] cursor-pointer"
+                      >
+                        Retry Turn {rewindPrompt.turnNumber} (+Hint · prev {rewindPrompt.prevScore}/100)
+                      </button>
+                      {rewindPrompt.turnNumber >= maxTurns && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setRewindPrompt(null);
+                            void finalizeSession();
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[var(--accent)] bg-[var(--accent)] px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+                        >
+                          Finish &amp; Grade
+                        </button>
+                      )}
+                    </div>
                   )}
                 </div>
               )}
@@ -1620,6 +1685,17 @@ export function TalkingCameraInterviewer() {
                   <Loader2 className="h-4 w-4 animate-spin" />
                   Preparing your personalized opening question...
                 </p>
+              )}
+
+              {phase === "ai_speaking" && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3.5 py-2">
+                  <span className="text-xs font-semibold text-[var(--ink-2)]">
+                    {INTERVIEW_PERSONAS[personaId].name} is speaking...
+                  </span>
+                  <Button type="button" size="sm" onClick={startAnsweringTurn}>
+                    Interrupt &amp; Answer
+                  </Button>
+                </div>
               )}
 
               {phase === "prep" && (

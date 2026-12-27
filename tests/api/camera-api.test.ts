@@ -423,4 +423,70 @@ describe("Camera Proof API security, nonce, quota, pin cap & privacy", () => {
     expect(detailJson.submission.rubricJson.missingAreas?.length ?? 0).toBeGreaterThanOrEqual(1);
     expect(detailJson.submission.rubricJson.improvementPlan?.length ?? 0).toBeGreaterThanOrEqual(1);
   });
+
+  it("enforces nonce.maxTurns (HTTP 400) and cleans ghost Turn N+1 rows on isRetry", async () => {
+    const student = upsertOAuthStudent({
+      provider: "google",
+      oauthId: "cam-retry-1",
+      email: "retry_cam@vit.ac.in",
+      name: "Retry Tester",
+      emailVerified: true,
+    });
+    const cookie = `roleloop_session=${signSessionToken({ id: student.id, type: "student" })}`;
+
+    const pRes = await postPrompt(
+      reqJson(
+        "http://localhost/api/camera/prompt",
+        "POST",
+        { mode: "tech_interview", confidenceLevel: "audio_only", questionCount: 5 },
+        cookie
+      )
+    );
+    expect(pRes.status).toBe(200);
+    const pJson = (await pRes.json()) as { nonceId: string; maxTurns: number };
+    expect(pJson.maxTurns).toBe(5);
+
+    // Reject turnNumber > nonce.maxTurns (6 > 5) even though 6 <= 10
+    const overRes = await postNextTurn(
+      reqJson(
+        "http://localhost/api/camera/next-turn",
+        "POST",
+        { nonceId: pJson.nonceId, turnNumber: 6, durationSec: 5, timestampSec: 0, clientTranscript: "hello" },
+        cookie
+      )
+    );
+    expect(overRes.status).toBe(400);
+
+    // Submit Turn 1 (creates blank Turn 2 placeholder)
+    const t1 = await postNextTurn(
+      reqJson(
+        "http://localhost/api/camera/next-turn",
+        "POST",
+        { nonceId: pJson.nonceId, turnNumber: 1, durationSec: 8, timestampSec: 0, clientTranscript: "Hi I am Retry" },
+        cookie
+      )
+    );
+    expect(t1.status).toBe(200);
+
+    // Retry Turn 1 with isRetry: true -> deletes ghost Turn 2 before recreating cleanly
+    const t1Retry = await postNextTurn(
+      reqJson(
+        "http://localhost/api/camera/next-turn",
+        "POST",
+        {
+          nonceId: pJson.nonceId,
+          turnNumber: 1,
+          durationSec: 12,
+          timestampSec: 0,
+          isRetry: true,
+          clientTranscript: "Hi I am Retry, final year CS student working on Java and SQL.",
+        },
+        cookie
+      )
+    );
+    expect(t1Retry.status).toBe(200);
+    const { listTurnsByNonce } = await import("../../src/repositories/camera-store");
+    const turns = await listTurnsByNonce(pJson.nonceId);
+    expect(turns.map((t) => t.turnNumber)).toEqual([1, 2]);
+  });
 });

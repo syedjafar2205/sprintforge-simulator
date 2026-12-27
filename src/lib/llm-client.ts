@@ -236,7 +236,7 @@ async function tryGemini(
     temperature = 0.45,
     jsonMode = false,
   } = opts;
-  const geminiModels = PERSONAL_AI_PROVIDERS.gemini.fastModels;
+  const geminiModels = getModelsForTier("gemini", opts.tier);
   let lastStatus: number | undefined;
   let lastAuthError = false;
   let lastRateLimited = false;
@@ -285,6 +285,14 @@ async function tryGemini(
         };
       }
       if (res.status === 400 || res.status === 401 || res.status === 403) {
+        if (res.status === 400) {
+          const errText = await res.text().catch(() => "");
+          const isBadKey = /api[_ -]?key|API_KEY_INVALID|invalid.*key/i.test(errText);
+          if (!isBadKey) {
+            lastMsg = `Google Gemini rejected the request (HTTP 400).`;
+            continue;
+          }
+        }
         lastAuthError = true;
         lastMsg = `Google Gemini rejected the API key (HTTP ${res.status}).`;
         break;
@@ -430,14 +438,16 @@ async function runSingleProviderWithKey(
     const res = await tryGemini(apiKey, opts, recordCooldown);
     return { ...res, model: res.model ?? cfg.architectModels[0] };
   }
-  const models = getModelsForTier(providerId, opts.tier);
+  const candidateModels = [...getModelsForTier(providerId, opts.tier)];
+  let discoveredOnce = false;
   let lastRes: ProviderAttemptResult = { text: null, rateLimited: false, authError: false };
   const extraHeaders =
     providerId === "openrouter"
       ? { "HTTP-Referer": "https://www.roleloop.in", "X-Title": "RoleLoop" }
       : undefined;
 
-  for (const model of models) {
+  for (let i = 0; i < candidateModels.length; i += 1) {
+    const model = candidateModels[i]!;
     const res = await tryOpenAiCompatible(
       {
         providerId,
@@ -452,6 +462,18 @@ async function runSingleProviderWithKey(
     if (res.text) return { ...res, model };
     lastRes = res;
     if (res.rateLimited || res.authError) break;
+    if (
+      res.status === 404 &&
+      i === candidateModels.length - 1 &&
+      !discoveredOnce &&
+      providerId !== "openrouter"
+    ) {
+      discoveredOnce = true;
+      const found = await discoverActiveProviderModel(providerId, apiKey);
+      if (found.modelId && !candidateModels.includes(found.modelId)) {
+        candidateModels.push(found.modelId);
+      }
+    }
   }
   return lastRes;
 }
@@ -510,7 +532,10 @@ export async function callConfiguredLlmDetailed(
 
     for (const entry of singleOrRing) {
       const { provider, apiKey, credentialId, label } = entry;
-      const res = await runSingleProviderWithKey(provider, apiKey, options, false);
+      if (singleOrRing.length > 1 && isKeyCoolingDown(provider, apiKey)) {
+        continue;
+      }
+      const res = await runSingleProviderWithKey(provider, apiKey, options, true);
       if (res.text) {
         const quota =
           options.tenantId && credentialId

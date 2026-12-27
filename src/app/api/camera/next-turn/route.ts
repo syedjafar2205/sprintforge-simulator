@@ -16,6 +16,7 @@ import {
 } from "../../../../lib/speech-providers";
 import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import {
+  deleteTurnsAfter,
   getCameraNonceById,
   listTurnsByNonce,
   updateCameraNonceState,
@@ -47,6 +48,7 @@ export async function POST(request: Request) {
   let timestampSec = 0;
   let clientFallbackTranscript = "";
   let codeSnippet = "";
+  let isRetry = false;
   let audioBytes: ArrayBuffer | null = null;
   let audioMime = "audio/webm";
 
@@ -60,6 +62,7 @@ export async function POST(request: Request) {
       timestampSec = Math.max(0, Math.min(420, Number(form.get("timestampSec") ?? 0)));
       clientFallbackTranscript = String(form.get("clientTranscript") ?? "").slice(0, 4000);
       codeSnippet = String(form.get("codeSnippet") ?? "").slice(0, 1500);
+      isRetry = String(form.get("isRetry") ?? "") === "true";
       const audio = form.get("audio");
       if (audio instanceof File && audio.size > 0) {
         if (audio.size > 6 * 1024 * 1024) {
@@ -79,6 +82,7 @@ export async function POST(request: Request) {
         timestampSec?: number;
         clientTranscript?: string;
         codeSnippet?: string;
+        isRetry?: boolean;
       };
       nonceId = String(json.nonceId ?? "").trim();
       turnNumber = Number(json.turnNumber ?? 1);
@@ -86,6 +90,7 @@ export async function POST(request: Request) {
       timestampSec = Math.max(0, Math.min(420, Number(json.timestampSec ?? 0)));
       clientFallbackTranscript = String(json.clientTranscript ?? "").slice(0, 4000);
       codeSnippet = String(json.codeSnippet ?? "").slice(0, 1500);
+      isRetry = Boolean(json.isRetry);
     }
   } catch {
     return NextResponse.json({ error: "Invalid turn payload" }, { status: 400 });
@@ -116,6 +121,19 @@ export async function POST(request: Request) {
   if (Date.parse(nonce.expiresAt) <= Date.now()) {
     return NextResponse.json({ error: "Interview session expired. Please start a new round." }, { status: 410 });
   }
+  if (turnNumber > nonce.maxTurns) {
+    return NextResponse.json(
+      { error: `Turn number exceeds this session's limit (${nonce.maxTurns}).` },
+      { status: 400 }
+    );
+  }
+
+  // On explicit retry, remove any unanswered future placeholder turns so history stays clean
+  let activeTurns = existingTurns;
+  if (isRetry) {
+    await deleteTurnsAfter(nonceId, turnNumber);
+    activeTurns = existingTurns.filter((t) => t.turnNumber <= turnNumber);
+  }
 
   const prompt = getCameraPromptById(nonce.promptId);
   if (!prompt) {
@@ -134,18 +152,19 @@ export async function POST(request: Request) {
       audioBytes,
       mimeType: audioMime,
       clientFallbackTranscript,
+      preferDeepgram: nonce.mode === "tech_interview",
     }),
     resolveUserAiAccess(session),
   ]);
   const cleanAnswer = sanitizeText(stt.transcript, 3500);
 
-  const currentTurn = existingTurns.find((t) => t.turnNumber === turnNumber);
+  const currentTurn = activeTurns.find((t) => t.turnNumber === turnNumber);
   const currentPrompt =
     (currentTurn?.promptId && getCameraPromptById(currentTurn.promptId)) || prompt;
   const currentQuestion = currentTurn?.questionText ?? currentPrompt.promptText;
 
   // Pick a fresh, unasked prompt for the NEXT question so all turns feel like a real interview!
-  const askedIds = existingTurns
+  const askedIds = activeTurns
     .map((t) => t.promptId)
     .filter((id): id is string => Boolean(id));
   if (turnNumber === 1) {
@@ -162,7 +181,7 @@ export async function POST(request: Request) {
   const isFinalTurn = turnNumber >= nonce.maxTurns;
   const nextTurnNumber = turnNumber + 1;
 
-  const { evaluation, nextQuestion, updatedClaims, usedLlm, aiProvider, aiError } = await generateTurnReactionAndFollowUp({
+  const { evaluation, nextQuestion, updatedClaims, usedLlm, aiProvider, aiError, aiKeyWarning } = await generateTurnReactionAndFollowUp({
     personaId: nonce.personaId,
     prompt: currentPrompt,
     nextPrompt: nextPromptObj,
@@ -180,7 +199,7 @@ export async function POST(request: Request) {
     maxTurns: nonce.maxTurns,
     completedTurnNumber: turnNumber,
     previousTurns: [
-      ...existingTurns.filter((t) => t.turnNumber !== turnNumber),
+      ...activeTurns.filter((t) => t.turnNumber !== turnNumber && t.turnNumber < turnNumber),
       {
         id: currentTurn?.id ?? "tmp",
         submissionId: null,
@@ -197,6 +216,8 @@ export async function POST(request: Request) {
     ],
     latestAnswer: cleanAnswer,
     nextTurnNumber: Math.min(nonce.maxTurns, nextTurnNumber),
+    tenantId: aiAccess.tenantId,
+    signal: request.signal,
     allowSharedCloudPool: aiAccess.isPro,
     userOverride: aiAccess.personalKey
       ? {
@@ -243,11 +264,14 @@ export async function POST(request: Request) {
       usedLlm,
       aiProvider: aiProvider ?? null,
       ...(aiError ? { aiError } : {}),
+      ...(aiKeyWarning ? { aiKeyWarning } : {}),
     });
   }
 
   const nextTimestampPlaceholder = Math.round(timestampSec + durationSec);
   const persona = INTERVIEW_PERSONAS[nonce.personaId];
+  const isClaimFollowUp =
+    evaluation.strategy === "follow_claim" || evaluation.strategy === "stress_test";
   const [, , , tts] = await Promise.all([
     saveCurrent,
     saveClaims,
@@ -255,7 +279,8 @@ export async function POST(request: Request) {
       submissionId: null,
       nonceId,
       turnNumber: nextTurnNumber,
-      promptId: nextPromptObj.id,
+      // Do not pin an unrelated Java/SQL promptId onto resume/claim follow-up turns
+      promptId: isClaimFollowUp ? undefined : nextPromptObj.id,
       questionText: nextQuestion,
       answerText: "",
       evaluation: null,
@@ -280,6 +305,7 @@ export async function POST(request: Request) {
     usedLlm,
     aiProvider: aiProvider ?? null,
     ...(aiError ? { aiError } : {}),
+    ...(aiKeyWarning ? { aiKeyWarning } : {}),
     nextQuestionText: nextQuestion,
     tts,
   });

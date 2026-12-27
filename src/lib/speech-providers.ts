@@ -95,14 +95,15 @@ export async function transcribeAudioTurn(options: {
   audioBytes?: ArrayBuffer | null;
   mimeType?: string;
   clientFallbackTranscript?: string;
+  preferDeepgram?: boolean;
 }): Promise<SttResult> {
   const apiKey = process.env.DEEPGRAM_API_KEY?.trim();
   const fallbackText = (options.clientFallbackTranscript ?? "").trim().slice(0, 4000);
   const fallbackWords = fallbackText ? fallbackText.split(/\s+/).length : 0;
 
-  // Fast path: when browser Web Speech already captured words (even short wrong answers like "I don't know"),
-  // return immediately instead of stalling 4–6.5s on Deepgram upload. Deepgram handles blank/unsupported mics.
-  if (fallbackWords >= 2) {
+  // Fast path: when Deepgram is unconfigured (or non-tech round with captured words), return immediately
+  // instead of stalling on STT upload. On tech rounds with DEEPGRAM_API_KEY set, prefer Nova-3 keyterm boosting.
+  if ((!apiKey || !options.preferDeepgram) && fallbackWords >= 2) {
     return {
       transcript: fallbackText,
       provider: "client_fallback",

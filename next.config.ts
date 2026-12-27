@@ -4,7 +4,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname),
   outputFileTracingExcludes: {
-    "*": ["./.data/**"],
+    "/*": ["./.data/**", ".data/**"],
+    "/**/*": ["./.data/**", ".data/**"],
   },
   productionBrowserSourceMaps: false,
   async headers() {

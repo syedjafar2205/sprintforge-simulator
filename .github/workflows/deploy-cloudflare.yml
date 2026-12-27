@@ -1,0 +1,55 @@
+name: Deploy to Cloudflare Workers
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_env:
+        description: "Confirm secrets are configured in Cloudflare before deploying"
+        required: true
+        type: choice
+        options:
+          - staging
+          - production
+        default: staging
+
+concurrency:
+  group: cloudflare-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Build OpenNext Cloudflare Worker
+        env:
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'https://www.roleloop.in' }}
+          NEXT_PUBLIC_RAZORPAY_KEY_ID: ${{ vars.NEXT_PUBLIC_RAZORPAY_KEY_ID || '' }}
+        run: npm run cf:build
+
+      - name: Verify bundle excludes local .data files
+        run: |
+          if [ -d ".open-next/server-functions/default/.data" ]; then
+            echo "::error::Local .data directory leaked into .open-next bundle."
+            exit 1
+          fi
+          echo "Verified no .data directory in Worker bundle."
+
+      - name: Deploy Worker via Wrangler
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || 'd30133785c369d9a2da581541cba425a' }}
+        run: npx wrangler deploy

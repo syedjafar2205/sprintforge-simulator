@@ -54,6 +54,7 @@ import {
   type PersonalAiKeyQuotaClient,
 } from "../roleloop/PersonalAiKeyModal";
 import { AiStudioKeyGate } from "./AiStudioKeyGate";
+import { AiChatLanding } from "./AiChatLanding";
 import { GlassIrisOrb } from "./GlassIrisOrb";
 import { SmartSearchInput } from "../roleloop/SmartSearchInput";
 import { getSmartAutocomplete, parseSmartQuery, removeSmartSpan, SMART_CHIP_KINDS } from "../../lib/smart-search";
@@ -161,13 +162,6 @@ function getProviderDisplayName(provider: string | null | undefined): string {
   if (provider === "openrouter") return "OpenRouter";
   if (provider === "openai") return "OpenAI";
   return "AI Key";
-}
-
-function getGreetingPrefix(): string {
-  const hour = new Date().getHours();
-  if (hour < 12) return "Good Morning";
-  if (hour < 17) return "Good Afternoon";
-  return "Good Evening";
 }
 
 function readFirstNameFromCache(): string {
@@ -637,40 +631,6 @@ function SafeMarkdownView({
     </div>
   );
 }
-
-const HERO_QUICK_CARDS: Array<{
-  title: string;
-  subtitle: string;
-  mode: ArchitectMode;
-  prompt: string;
-  icon: React.ComponentType<{ className?: string }>;
-  iconClass: string;
-}> = [
-  {
-    title: "Full Architecture",
-    subtitle: "Design system flow & boundaries",
-    mode: "architecture",
-    prompt: "Build an AI RAG PDF Chat app architecture using free Gemini/Groq APIs",
-    icon: GitBranch,
-    iconClass: "text-[#4f46e5] dark:text-indigo-300 bg-[#4f46e5]/10 border-[#4f46e5]/25",
-  },
-  {
-    title: "DB Schema & APIs",
-    subtitle: "PostgreSQL DDL & REST contracts",
-    mode: "schema_api",
-    prompt: "Design a complete end-to-end E-Commerce backend & database schema",
-    icon: Database,
-    iconClass: "text-[#7c48f0] dark:text-violet-300 bg-[#7c48f0]/10 border-[#7c48f0]/25",
-  },
-  {
-    title: "Project Ideas & Code",
-    subtitle: "Unique capstones + starter code",
-    mode: "ideas",
-    prompt: "Give me 3 unique full-stack project ideas with architecture & tech stack",
-    icon: Sparkles,
-    iconClass: "text-[#2f6bff] dark:text-sky-300 bg-[#2f6bff]/10 border-[#2f6bff]/25",
-  },
-];
 
 export function AiArchitectConsole() {
   const router = useRouter();
@@ -2000,133 +1960,44 @@ export function AiArchitectConsole() {
             className="gi-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 py-4 sm:px-5"
           >
             {isEmptyWelcome ? (
-              <div className="mx-auto flex w-full max-w-[708px] flex-col items-center py-4 text-center sm:py-8">
-                <GlassIrisOrb size={132} className="-my-5" />
-
-                <p className="mt-2 text-[15px] font-medium text-[var(--ink-2)] sm:text-[17px] gi-enter-up">
-                  {getGreetingPrefix()}, {firstName}
-                </p>
-                <h2
-                  style={{ animationDelay: "50ms" }}
-                  className="mt-1 text-[22px] font-extrabold uppercase tracking-[0.02em] text-[var(--ink)] sm:text-[30px] gi-enter-up"
-                >
-                  What&rsquo;s on your mind?
-                </h2>
-                <p
-                  style={{ animationDelay: "90ms" }}
-                  className="mt-1.5 max-w-md text-xs text-[var(--ink-3)] sm:text-[13px] gi-enter-up"
-                >
-                  Ask anything about architecture, databases, APIs, or code — expand Projects or
-                  Blueprint anytime from the top bar.
-                </p>
-
-                <div
-                  style={{ animationDelay: "130ms" }}
-                  className="mt-5 w-full text-left gi-enter-up"
-                >
-                  {renderComposer("hero")}
-                </div>
-
-                {/* 3 Quick-Action Cards */}
-                <div
-                  style={{ animationDelay: "170ms" }}
-                  className="mt-3.5 grid w-full grid-cols-1 gap-2.5 sm:grid-cols-3 gi-enter-up"
-                >
-                  {HERO_QUICK_CARDS.map((card) => {
-                    const Icon = card.icon;
-                    return (
-                      <button
-                        key={card.title}
-                        type="button"
-                        onClick={() =>
-                          void sendPrompt(card.prompt, { modeOverride: card.mode })
-                        }
-                        className="gi-press gi-card-hover flex items-start gap-2.5 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)]/95 p-3 text-left shadow-[var(--sh-sm)] cursor-pointer"
-                      >
-                        <span
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border ${card.iconClass}`}
-                        >
-                          <Icon className="h-4 w-4" />
-                        </span>
-                        <div className="min-w-0">
-                          <div className="truncate text-xs font-bold text-[var(--ink)]">
-                            {card.title}
-                          </div>
-                          <div className="mt-0.5 text-[10.5px] leading-snug text-[var(--ink-3)]">
-                            {card.subtitle}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Secondary Starter Chips */}
-                <div
-                  style={{ animationDelay: "210ms" }}
-                  className="mt-3 flex flex-wrap items-center justify-center gap-1.5 gi-enter-up"
-                >
-                  {ARCHITECT_STARTER_PROMPTS.filter(
-                    (p) => !HERO_QUICK_CARDS.some((c) => c.prompt === p.prompt)
-                  ).map((item) => (
-                    <button
-                      key={item.label}
-                      type="button"
-                      onClick={() =>
-                        void sendPrompt(item.prompt, { modeOverride: item.mode })
-                      }
-                      className="gi-press rounded-full border border-[var(--line-soft)] bg-[var(--surface)] px-3 py-1 text-[11px] font-semibold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
-                    >
-                      {item.label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Recent Conversations Tree */}
-                {recentNonEmptyThreads.length > 0 && (
-                  <div
-                    style={{ animationDelay: "250ms" }}
-                    className="mt-6 w-full text-left gi-enter-up"
-                  >
-                    <p className="mb-2 text-[10.5px] font-bold uppercase tracking-[0.1em] text-[var(--ink-3)]">
-                      Recent Conversations
-                    </p>
-                    <div className="relative ml-2 border-l border-[var(--line-mid)] pl-4 space-y-2">
-                      {recentNonEmptyThreads.map((t, idx) => (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => {
-                            setActiveThreadId(t.id);
-                            setSelectedCodeId(null);
-                          }}
-                          style={{ opacity: Math.max(0.45, 1 - idx * 0.16) }}
-                          className="gi-press flex w-full flex-col items-start justify-between gap-0.5 rounded-lg px-2 py-1 text-left hover:bg-[var(--hover)] sm:flex-row sm:items-center cursor-pointer"
-                        >
-                          <span className="min-w-0 max-w-full truncate text-xs font-medium text-[var(--ink)]">
-                            {t.title}
-                          </span>
-                          <span className="shrink-0 font-mono text-[10px] text-[var(--ink-3)]">
-                            {formatRelativeTime(t.updatedAt)}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        typeof window !== "undefined" && window.innerWidth < 1024
-                          ? setMobileSidebarOpen(true)
-                          : setSidebarOpen(true)
-                      }
-                      className="mt-2 inline-flex items-center gap-1 pl-2 text-[11px] font-bold text-[var(--accent)] hover:underline cursor-pointer"
-                    >
-                      See More
-                      <ArrowRight className="h-3 w-3" />
-                    </button>
-                  </div>
-                )}
-              </div>
+              <AiChatLanding
+                firstName={firstName}
+                promptInput={promptInput}
+                onPromptChange={setPromptInput}
+                onSubmit={(prompt, opts) => void sendPrompt(prompt, opts)}
+                streaming={streaming}
+                onStopStreaming={handleStopStreaming}
+                activeMode={activeThread?.mode ?? "architecture"}
+                onModeChange={(nextMode) =>
+                  updateActiveThread((t) => ({ ...t, mode: nextMode }))
+                }
+                tier={tier}
+                onTierChange={setTier}
+                harnessMode={harnessMode}
+                onToggleHarness={() => setHarnessMode((v) => !v)}
+                attachActiveProject={Boolean(activeThread?.attachActiveProject)}
+                onToggleAttachProject={() =>
+                  updateActiveThread((t) => ({
+                    ...t,
+                    attachActiveProject: !t.attachActiveProject,
+                  }))
+                }
+                useLocalOllama={useLocalOllama}
+                onToggleLocalOllama={() => setUseLocalOllama((v) => !v)}
+                onManageKeys={dispatchOpenAiKeyModal}
+                lowQuotaBanner={renderLowQuotaBanner()}
+                recentThreads={recentNonEmptyThreads}
+                onSelectThread={(threadId) => {
+                  setActiveThreadId(threadId);
+                  setSelectedCodeId(null);
+                }}
+                onSeeMoreThreads={() =>
+                  typeof window !== "undefined" && window.innerWidth < 1024
+                    ? setMobileSidebarOpen(true)
+                    : setSidebarOpen(true)
+                }
+                formatRelativeTime={formatRelativeTime}
+              />
             ) : (
               <div
                 className={`mx-auto space-y-4 ${

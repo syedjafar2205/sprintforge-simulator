@@ -1157,9 +1157,15 @@ export function TalkingCameraInterviewer() {
       }
 
       setUploadProgress(45);
-      // Never lose the student's completed interview report if R2 PUT fails CORS or firewall!
-      let mediaUploadSkipped = false;
-      if (upJson.uploadUrl && fullBlob.size > 0 && fullBlob.size <= CAMERA_LIMITS.MAX_UPLOAD_BYTES) {
+      // Skip R2 upload for audio-only practice (keeps ₹0 storage, instant save, Q&A report only).
+      // For verified camera videos, never lose the report if R2 PUT fails CORS or firewall!
+      let mediaUploadSkipped = !cameraOn;
+      if (
+        cameraOn &&
+        upJson.uploadUrl &&
+        fullBlob.size > 0 &&
+        fullBlob.size <= CAMERA_LIMITS.MAX_UPLOAD_BYTES
+      ) {
         try {
           const putRes = await fetch(upJson.uploadUrl, {
             method: "PUT",

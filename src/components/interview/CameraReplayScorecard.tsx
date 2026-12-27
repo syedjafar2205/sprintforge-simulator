@@ -221,7 +221,6 @@ export function CameraReplayScorecard({
   const [playingModelTurn, setPlayingModelTurn] = useState<number | null>(null);
   const [sharingOpen, setSharingOpen] = useState(false);
 
-  const src = localPreviewUrl || playbackUrl;
   const isVideo =
     submission.confidenceLevel === "camera_verified" && !submission.mimeType.startsWith("audio/");
   const persona = INTERVIEW_PERSONAS[submission.personaId];
@@ -494,38 +493,7 @@ export function CameraReplayScorecard({
           </div>
         )}
 
-        {/* Video replay ONLY for verified camera videos (audio-only tape removed) */}
-        {isVideo && src && (
-          <div className="space-y-2 pt-3 border-t border-[var(--line-soft)]">
-            <video
-              ref={(el) => {
-                mediaRef.current = el;
-              }}
-              src={src}
-              controls
-              playsInline
-              preload="metadata"
-              className="w-full max-w-2xl aspect-video rounded-xl border border-[var(--line-mid)] bg-[#0f1020]"
-            />
-            {turns.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {turns.map((t) => (
-                  <button
-                    key={t.turnNumber}
-                    type="button"
-                    onClick={() => jumpToSec(t.timestampSec)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] cursor-pointer transition-colors"
-                  >
-                    Turn {t.turnNumber}
-                    <span className="font-mono text-[10.5px] text-[var(--ink-3)]">
-                      {formatSec(t.timestampSec)}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+        {/* Video/audio replay removed from report — display clean scores, Q&A & correct answers only */}
       </Card>
 
       {/* 2. Three-Column Executive Report: Where Good | What's Missing | How to Improve */}

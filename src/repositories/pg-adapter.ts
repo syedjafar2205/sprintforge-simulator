@@ -50,9 +50,14 @@ const UNNEST_BATCH_SIZE = 500;
 const globalForPg = globalThis as unknown as {
   __roleloopPgPool?: Pool;
   __roleloopPgInit?: Promise<void>;
+  __roleloopPgSchemaReady?: boolean;
+  __roleloopPgScope?: { getStore: () => { pool?: Pool } | undefined };
   __roleloopPgHashes?: Map<string, string>;
   __roleloopPgWriteQueue?: Promise<void>;
 };
+
+const IS_CLOUDFLARE_WORKERS =
+  typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
 
 const MAX_PG_HASH_CACHE_ENTRIES = 50_000;
 
@@ -184,27 +189,41 @@ export function getDefaultPgPoolMax(
 
 let lastRateLimitCleanupMs = 0;
 
+function createPool(url: string, workersMode: boolean): Pool {
+  const caCert = process.env.PGSSL_CA_CERT?.replace(/\\n/g, "\n");
+  const allowInsecureSsl = process.env.PGSSL_REJECT_UNAUTHORIZED === "false";
+  const ssl = caCert
+    ? { ca: caCert, rejectUnauthorized: true }
+    : url.includes("localhost") || url.includes("127.0.0.1")
+      ? undefined
+      : { rejectUnauthorized: !allowInsecureSsl };
+  return new Pool({
+    connectionString: url,
+    ssl,
+    max: workersMode ? 2 : getDefaultPgPoolMax(),
+    idleTimeoutMillis: workersMode ? 1_000 : 15_000,
+    connectionTimeoutMillis: 5_000,
+    statement_timeout: 8_000,
+    idle_in_transaction_session_timeout: 10_000,
+    keepAlive: !workersMode,
+  });
+}
+
 function getPool(): Pool | null {
   const url = process.env.DATABASE_URL;
   if (!url) return null;
+  if (IS_CLOUDFLARE_WORKERS) {
+    const reqStore = globalForPg.__roleloopPgScope?.getStore();
+    if (reqStore) {
+      if (!reqStore.pool) {
+        reqStore.pool = createPool(url, true);
+      }
+      return reqStore.pool;
+    }
+    return createPool(url, true);
+  }
   if (!globalForPg.__roleloopPgPool) {
-    const caCert = process.env.PGSSL_CA_CERT?.replace(/\\n/g, "\n");
-    const allowInsecureSsl = process.env.PGSSL_REJECT_UNAUTHORIZED === "false";
-    const ssl = caCert
-      ? { ca: caCert, rejectUnauthorized: true }
-      : url.includes("localhost") || url.includes("127.0.0.1")
-        ? undefined
-        : { rejectUnauthorized: !allowInsecureSsl };
-    globalForPg.__roleloopPgPool = new Pool({
-      connectionString: url,
-      ssl,
-      max: getDefaultPgPoolMax(),
-      idleTimeoutMillis: 15_000,
-      connectionTimeoutMillis: 5_000,
-      statement_timeout: 8_000,
-      idle_in_transaction_session_timeout: 10_000,
-      keepAlive: true,
-    });
+    globalForPg.__roleloopPgPool = createPool(url, false);
   }
   return globalForPg.__roleloopPgPool;
 }
@@ -221,6 +240,24 @@ export async function closePostgresPool(): Promise<void> {
 const SCHEMA_MIGRATION_VERSION = "v9_audit_log";
 
 async function ensureTables(pool: Pool): Promise<void> {
+  if (globalForPg.__roleloopPgSchemaReady) return;
+  if (IS_CLOUDFLARE_WORKERS) {
+    try {
+      const fastCheck = await pool.query<{ data: unknown }>(
+        `SELECT data FROM sf_collections WHERE key = 'schemaMigrationVersion' LIMIT 1`
+      );
+      if (
+        fastCheck.rows.length > 0 &&
+        decryptAtRest<string>(fastCheck.rows[0].data) === SCHEMA_MIGRATION_VERSION
+      ) {
+        globalForPg.__roleloopPgSchemaReady = true;
+        return;
+      }
+    } catch {
+      // Fall through to full migration below
+    }
+    globalForPg.__roleloopPgInit = undefined;
+  }
   if (!globalForPg.__roleloopPgInit) {
     globalForPg.__roleloopPgInit = (async () => {
       try {

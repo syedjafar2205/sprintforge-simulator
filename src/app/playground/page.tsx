@@ -1738,9 +1738,10 @@ export default function ZeroInstallPlaygroundPage() {
                     <HairlineFigure
                       name="phosphor"
                       theme="dark"
+                      plateColor="#1B1B1A"
                       size="sm"
                       label="Interactive code playground console ready"
-                      className="!w-[152px] opacity-90"
+                      className="!w-[152px] opacity-95"
                     />
                     <p className="text-xs font-mono leading-relaxed max-w-sm">
                       Tap &ldquo;Run Code&rdquo; to execute this program right in your browser with zero setup.

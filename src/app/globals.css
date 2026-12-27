@@ -1107,6 +1107,26 @@ html[data-theme=dark] .q-chip[data-hover] { --chip-a: 42%; }
   stroke-linecap: round;
 }
 
+/* @lucasmarkes/hairline: map strokes & plates to RoleLoop's crisp indigo/ink palette */
+[data-hairline] {
+  --hairline-plate: var(--surface, #ffffff);
+  --hairline-hi: #4f46e5;
+  --hairline-edge: #3f4362;
+  --hairline-mid: #7d83a6;
+  --hairline-lo: #b8bdd6;
+  --hairline-stroke: 1.25;
+}
+
+html[data-theme="dark"] [data-hairline],
+[data-hairline][data-hairline-theme="dark"] {
+  --hairline-plate: var(--surface, #1a1c33);
+  --hairline-hi: #818cf8;
+  --hairline-edge: #a5accf;
+  --hairline-mid: #636991;
+  --hairline-lo: #393d60;
+  --hairline-stroke: 1.25;
+}
+
 @media (hover: hover) and (pointer: fine) {
   .learn-hover-lift:hover {
     transform: translate3d(0, -1px, 0);

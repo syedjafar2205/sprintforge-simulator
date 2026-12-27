@@ -82,6 +82,7 @@ export interface HairlineFigureProps {
   intensity?: number;
   play?: boolean;
   theme?: "auto" | "light" | "dark";
+  plateColor?: string;
   className?: string;
 }
 
@@ -103,9 +104,13 @@ export function HairlineFigure({
   intensity = 0.5,
   play = true,
   theme = "auto",
+  plateColor,
   className = "",
 }: HairlineFigureProps) {
   const Component = FIGURES[name];
+  const style = plateColor
+    ? ({ "--hairline-plate": plateColor } as React.CSSProperties)
+    : undefined;
   return (
     <div
       className={`mx-auto aspect-[4/3] max-w-full select-none ${SIZE_CLASSES[size]} ${className}`}
@@ -115,6 +120,7 @@ export function HairlineFigure({
         play={play}
         theme={theme}
         label={label}
+        style={style}
         className="h-full w-full"
       />
     </div>

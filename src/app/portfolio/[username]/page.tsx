@@ -227,9 +227,10 @@ export default async function PortfolioPage({
               <HairlineFigure
                 name="terrain"
                 theme="dark"
+                plateColor="#232163"
                 size="sm"
                 label="Verified engineering proof-of-work terrain"
-                className="hidden lg:block !mx-0 !w-[136px] shrink-0 opacity-90"
+                className="hidden lg:block !mx-0 !w-[136px] shrink-0 opacity-95"
               />
               <div className="flex items-center justify-between sm:justify-center sm:flex-col sm:items-center gap-3 sm:gap-1.5 w-full sm:w-auto shrink-0 rounded-2xl bg-white/[0.06] border border-white/10 px-4 py-3">
               <div className="relative h-[96px] w-[96px] flex items-center justify-center shrink-0">

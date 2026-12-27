@@ -54,7 +54,7 @@ export default function PublicTracksHubPage() {
             name="branches"
             size="md"
             label="18 interactive engineering learning tracks branching outward"
-            className="hidden md:block !mx-0 shrink-0"
+            className="mx-auto md:!mx-0 !w-[190px] sm:!w-[240px] md:!w-[260px] shrink-0"
           />
         </section>
 

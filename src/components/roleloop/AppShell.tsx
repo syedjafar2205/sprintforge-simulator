@@ -2435,7 +2435,7 @@ export function AppShell({
           projectNumber: phaseNumber,
           isPro: !isProLocked,
         }}
-        hideFloatingTrigger={mobileOpen}
+        hideFloatingTrigger={mobileOpen || pathname.startsWith("/ai-studio")}
         hideFloatingOnMobile
         onOpenSupport={() => setHelpModalOpen(true)}
         onOpenPricing={() => void openUpgradeModal()}

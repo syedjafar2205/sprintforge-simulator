@@ -1999,43 +1999,41 @@ export function AiArchitectConsole() {
                 formatRelativeTime={formatRelativeTime}
               />
             ) : (
-              <div
-                className={`mx-auto space-y-4 ${
-                  !artifactOpen && !sidebarOpen
-                    ? "max-w-6xl"
-                    : !artifactOpen || !sidebarOpen
-                      ? "max-w-5xl"
-                      : "max-w-3xl"
-                }`}
-              >
+              <div className="mx-auto w-full max-w-[720px] space-y-6 py-2 sm:py-4">
                 {activeThread.messages.map((msg, idx) => {
                   const isUser = msg.role === "user";
                   const isLastAssistant = !isUser && idx === activeThread.messages.length - 1;
+                  const msgBlueprint = !isUser && msg.content ? parseArchitectBlueprint(msg.content) : null;
+                  const showFollowUps =
+                    isLastAssistant && !streaming && msg.content.trim().length > 260;
 
                   if (isUser) {
                     return (
-                      <div key={msg.id} className="flex justify-end">
-                        <div className="max-w-[90%] rounded-2xl rounded-tr-sm bg-[var(--accent)] px-4 py-2.5 text-[13px] font-medium text-white shadow-[var(--sh-sm)] sm:max-w-[82%]">
+                      <div key={msg.id} className="flex flex-col items-end gap-1">
+                        <div className="max-w-[88%] rounded-[18px] rounded-tr-[4px] bg-[var(--accent)] px-4 py-2.5 text-[14px] font-medium leading-relaxed text-[var(--accent-fg)] shadow-[var(--sh-sm)] sm:max-w-[78%]">
                           <p className="whitespace-pre-wrap break-words">{msg.content}</p>
                         </div>
+                        <span className="px-1 font-mono text-[10px] text-[var(--ink-3)]">
+                          {formatRelativeTime(msg.createdAt)}
+                        </span>
                       </div>
                     );
                   }
 
                   return (
-                    <div
-                      key={msg.id}
-                      className="min-w-0 rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-sm)] sm:p-5"
-                    >
-                      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line-soft)] pb-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-[#4f46e5] to-[#2f6bff] text-white">
-                            <Sparkles className="h-3.5 w-3.5" />
-                          </span>
-                          <span className="text-xs font-extrabold text-[var(--ink)]">
-                            AI Architect
-                          </span>
-                          <span className="inline-flex items-center gap-1 rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-2 py-0.5 font-mono text-[9.5px] font-bold text-[var(--accent)]">
+                    <article key={msg.id} className="flex min-w-0 items-start gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--accent)]/25 bg-[var(--accent)]/10 text-[var(--accent)]"
+                      >
+                        <Sparkles className="h-3.5 w-3.5" />
+                      </span>
+
+                      <div className="min-w-0 flex-1 space-y-2.5">
+                        {/* Clean metadata header */}
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+                          <span className="font-bold text-[var(--ink)]">AI Architect</span>
+                          <span className="inline-flex items-center rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[9.5px] font-semibold text-[var(--ink-2)]">
                             {msg.provider === "ollama"
                               ? "Local Ollama"
                               : msg.keyLabel
@@ -2045,8 +2043,8 @@ export function AiArchitectConsole() {
                                   : "Your AI Key"}
                           </span>
                           {(msg.failoverFromLabel || msg.failoverFrom) && (msg.keyLabel || msg.provider) && (
-                            <span className="rounded-full border border-violet-500/35 bg-violet-500/10 px-2 py-0.5 font-mono text-[9px] font-bold text-violet-700 dark:text-violet-300">
-                              Auto-switched:{" "}
+                            <span className="rounded-full border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-2 py-0.5 font-mono text-[9px] font-semibold text-[var(--accent)]">
+                              Switched:{" "}
                               {msg.failoverFromLabel || getProviderDisplayName(msg.failoverFrom)} →{" "}
                               {msg.keyLabel || getProviderDisplayName(msg.provider)}
                             </span>
@@ -2057,79 +2055,129 @@ export function AiArchitectConsole() {
                             </span>
                           )}
                           {msg.matchedProjectNumber && (
-                            <span className="rounded-full border border-[var(--line-soft)] bg-[var(--paper)] px-2 py-0.5 font-mono text-[9.5px] font-bold text-[var(--ink-2)]">
+                            <span className="rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[9.5px] font-semibold text-[var(--ink-2)]">
                               Project #{msg.matchedProjectNumber}
                             </span>
                           )}
                           {typeof msg.harnessPassed === "number" && typeof msg.harnessTotal === "number" && (
-                            <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[9.5px] font-bold text-emerald-700 dark:text-emerald-300">
+                            <span className="rounded-full border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 font-mono text-[9.5px] font-semibold text-emerald-700 dark:text-emerald-300">
                               ✓ {msg.harnessPassed}/{msg.harnessTotal} verified
                             </span>
                           )}
+                          <span className="font-mono text-[10px] text-[var(--ink-3)]">
+                            {formatRelativeTime(msg.createdAt)}
+                          </span>
                         </div>
 
-                        {isLastAssistant && !streaming && (
+                        {msg.personalKeyError && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--r)] border border-[var(--danger)]/35 bg-[var(--danger)]/10 px-3 py-2 text-[11.5px] text-[var(--danger)]">
+                            <span className="flex min-w-0 items-center gap-1.5">
+                              <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                              <span className="break-words">{msg.personalKeyError.message}</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={dispatchOpenAiKeyModal}
+                              className="shrink-0 rounded-[var(--r-sm)] border border-[var(--danger)]/40 bg-[var(--surface)] px-2 py-1 text-[10px] font-bold cursor-pointer"
+                            >
+                              Update AI Key
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Borderless editorial reading body */}
+                        <div className="text-[14px] leading-relaxed text-[var(--ink)]">
+                          {msg.content ? (
+                            <SafeMarkdownView
+                              markdown={msg.content}
+                              onOpenInPlayground={handleOpenInPlayground}
+                            />
+                          ) : (
+                            <div className="flex items-center gap-2 py-1 text-xs text-[var(--ink-3)]">
+                              <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[var(--accent)]" />
+                              Thinking...
+                            </div>
+                          )}
+                          {isLastAssistant && streaming && msg.content && (
+                            <span
+                              aria-hidden="true"
+                              className="ml-1 inline-block h-4 w-1.5 animate-pulse bg-[var(--accent)] align-middle"
+                            />
+                          )}
+                        </div>
+
+                        {/* Astryx-style clickable artifact card (only when a structured blueprint was generated) */}
+                        {msgBlueprint?.hasStructuredBlueprint && (
                           <button
                             type="button"
-                            onClick={handleRegenerate}
-                            className="gi-press inline-flex items-center gap-1 rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] px-2.5 py-1 text-[10.5px] font-bold text-[var(--ink-2)] hover:border-[var(--line-mid)] hover:text-[var(--ink)] cursor-pointer"
+                            onClick={() => {
+                              setArtifactOpen(true);
+                              if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                                setMobilePane("artifact");
+                              }
+                            }}
+                            className="group flex w-full items-center justify-between gap-3 rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--paper-2)]/70 hover:border-[var(--accent)]/45 hover:bg-[var(--surface)] px-3.5 py-2.5 text-left transition-colors cursor-pointer"
                           >
-                            <RefreshCw className="h-3 w-3" />
-                            Regenerate
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--r)] border border-[var(--accent)]/25 bg-[var(--accent)]/10 text-[var(--accent)]">
+                                <Layers className="h-4 w-4" />
+                              </span>
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-bold text-[var(--ink)] group-hover:text-[var(--accent)] transition-colors">
+                                  Blueprint Artifact · {msgBlueprint.sectionCount}/8 sections
+                                </p>
+                                <p className="truncate text-[11px] text-[var(--ink-3)]">
+                                  {msgBlueprint.codeFiles.length > 0
+                                    ? `${msgBlueprint.codeFiles.length} starter file(s) ready to inspect & export`
+                                    : "Click to open split-pane inspector"}
+                                </p>
+                              </div>
+                            </div>
+                            <ArrowRight className="h-4 w-4 shrink-0 text-[var(--ink-3)] group-hover:translate-x-0.5 group-hover:text-[var(--accent)] transition-transform" />
                           </button>
                         )}
-                      </div>
 
-                      {msg.personalKeyError && (
-                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-500/35 bg-red-500/10 px-3 py-2 text-[11.5px] text-red-700 dark:text-red-300">
-                          <span className="flex min-w-0 items-center gap-1.5">
-                            <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
-                            <span className="break-words">{msg.personalKeyError.message}</span>
-                          </span>
-                          <button
-                            type="button"
-                            onClick={dispatchOpenAiKeyModal}
-                            className="gi-press shrink-0 rounded-md border border-red-500/40 bg-[var(--surface)] px-2 py-1 text-[10px] font-bold cursor-pointer"
-                          >
-                            Update AI Key
-                          </button>
-                        </div>
-                      )}
-
-                      {msg.content ? (
-                        <SafeMarkdownView
-                          markdown={msg.content}
-                          onOpenInPlayground={handleOpenInPlayground}
-                        />
-                      ) : (
-                        <div className="flex items-center gap-2 py-2 text-xs text-[var(--ink-3)]">
-                          <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[var(--accent)]" />
-                          Designing verified blueprint...
-                        </div>
-                      )}
-
-                      {isLastAssistant && streaming && msg.content && (
-                        <span
-                          aria-hidden="true"
-                          className="ml-1 inline-block h-4 w-1.5 animate-pulse bg-[var(--accent)] align-middle"
-                        />
-                      )}
-
-                      {isLastAssistant && !streaming && msg.content && (
-                        <div className="mt-3.5 flex flex-wrap items-center gap-1.5 border-t border-[var(--line-soft)] pt-3">
-                          {ARCHITECT_FOLLOWUP_CHIPS.map((chip) => (
+                        {/* Quiet 1-row action bar */}
+                        {!streaming && msg.content && (
+                          <div className="flex flex-wrap items-center gap-1 pt-0.5">
                             <button
-                              key={chip}
                               type="button"
-                              onClick={() => void sendPrompt(chip)}
-                              className="gi-press rounded-full border border-[var(--line-soft)] bg-[var(--paper)] px-2.5 py-1 text-[10.5px] font-semibold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                              onClick={() => void navigator.clipboard?.writeText(msg.content)}
+                              className="inline-flex h-7 items-center gap-1 rounded-[var(--r-sm)] px-2 text-[11px] font-medium text-[var(--ink-3)] hover:bg-[var(--hover)] hover:text-[var(--ink)] cursor-pointer transition-colors"
                             >
-                              + {chip}
+                              <Copy className="h-3 w-3" />
+                              Copy
                             </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                            {isLastAssistant && (
+                              <button
+                                type="button"
+                                onClick={handleRegenerate}
+                                className="inline-flex h-7 items-center gap-1 rounded-[var(--r-sm)] px-2 text-[11px] font-medium text-[var(--ink-3)] hover:bg-[var(--hover)] hover:text-[var(--ink)] cursor-pointer transition-colors"
+                              >
+                                <RefreshCw className="h-3 w-3" />
+                                Regenerate
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Follow-up chips ONLY on substantive technical replies (never after "Hi") */}
+                        {showFollowUps && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                            {ARCHITECT_FOLLOWUP_CHIPS.slice(0, 4).map((chip) => (
+                              <button
+                                key={chip}
+                                type="button"
+                                onClick={() => void sendPrompt(chip)}
+                                className="rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink-2)] hover:border-[var(--accent)]/45 hover:text-[var(--accent)] cursor-pointer transition-colors"
+                              >
+                                {chip}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </article>
                   );
                 })}
               </div>
@@ -2137,16 +2185,8 @@ export function AiArchitectConsole() {
           </div>
 
           {!isEmptyWelcome && (
-            <div className="shrink-0 border-t border-[var(--line-soft)] bg-[var(--surface)]/90 p-2.5 backdrop-blur-md sm:p-3">
-              <div
-                className={`mx-auto ${
-                  !artifactOpen && !sidebarOpen
-                    ? "max-w-6xl"
-                    : !artifactOpen || !sidebarOpen
-                      ? "max-w-5xl"
-                      : "max-w-3xl"
-                }`}
-              >
+            <div className="shrink-0 border-t border-[var(--line-soft)] bg-[var(--surface)]/95 px-2.5 py-2.5 backdrop-blur-md sm:px-4 sm:py-3">
+              <div className="mx-auto w-full max-w-[720px]">
                 {renderComposer("docked")}
               </div>
             </div>

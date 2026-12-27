@@ -294,62 +294,86 @@ export async function POST(request: Request) {
 
   // Step 1: Create stateless Live Interaction (v1beta, store: false) using student's Gemini key
   let interactionId = "";
+  const buildCreateBody = (minimalFallback: boolean) => ({
+    model: "gemini-live-1",
+    store: false,
+    system_instruction: systemInstruction,
+    tools: [
+      {
+        type: "function",
+        name: "record_turn_feedback",
+        description:
+          "Silently record the score, mistake/gap, and concise correct answer right after a student answers each interview question.",
+        parameters: {
+          type: "object",
+          properties: {
+            turn_number: { type: "integer" },
+            question: { type: "string" },
+            student_answer: { type: "string" },
+            score: { type: "integer" },
+            mistake: { type: "string" },
+            correct_answer: { type: "string" },
+          },
+          required: ["turn_number", "question", "score", "correct_answer"],
+        },
+      },
+    ],
+    generation_config: minimalFallback
+      ? {
+          thinking_level: "minimal",
+          speech_config: [{ voice: "Fola", language: "en-US" }],
+        }
+      : {
+          thinking_level: "minimal",
+          speech_config: [{ voice: personaId === "arjun" ? "Charon" : "Fola", language: "en-IN" }],
+          audio_config: {
+            vad_mode: "auto",
+            start_of_speech_sensitivity: "low",
+          },
+        },
+  });
+
   try {
-    const createRes = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+    let createRes = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "x-goog-api-key": userGeminiKey,
       },
-      body: JSON.stringify({
-        model: "gemini-live-1",
-        store: false,
-        system_instruction: systemInstruction,
-        tools: [
-          {
-            type: "function",
-            name: "record_turn_feedback",
-            description:
-              "Silently record the score, mistake/gap, and concise correct answer right after a student answers each interview question.",
-            parameters: {
-              type: "object",
-              properties: {
-                turn_number: { type: "integer" },
-                question: { type: "string" },
-                student_answer: { type: "string" },
-                score: { type: "integer" },
-                mistake: { type: "string" },
-                correct_answer: { type: "string" },
-              },
-              required: ["turn_number", "question", "score", "correct_answer"],
-            },
-          },
-        ],
-        generation_config: {
-          thinking_level: "minimal",
-          speech_config: [{ voice: personaId === "arjun" ? "Charon" : "Fola", language: "en-IN" }],
-        },
-        audio_config: {
-          input_stream: "audio/pcm;rate=16000",
-          vad_mode: "auto",
-          start_of_speech_sensitivity: "low",
-        },
-      }),
+      body: JSON.stringify(buildCreateBody(false)),
       signal: AbortSignal.timeout(8_000),
     });
+    // If Gemini rejects optional voice/language/audio_config with HTTP 400, retry once with the minimal guaranteed payload
+    if (createRes.status === 400) {
+      createRes = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": userGeminiKey,
+        },
+        body: JSON.stringify(buildCreateBody(true)),
+        signal: AbortSignal.timeout(8_000),
+      });
+    }
     if (!createRes.ok) {
       const errText = await createRes.text().catch(() => "");
+      let shortReason = "";
+      try {
+        const parsedErr = JSON.parse(errText) as { error?: { message?: string } };
+        shortReason = String(parsedErr.error?.message ?? "").replace(/AIza[A-Za-z0-9_-]+/g, "[REDACTED]").slice(0, 140);
+      } catch {
+        shortReason = errText.replace(/AIza[A-Za-z0-9_-]+/g, "[REDACTED]").replace(/\s+/g, " ").slice(0, 140);
+      }
       const statusHint =
         createRes.status === 401 || createRes.status === 403
           ? "Your Gemini API key was rejected. Check it in AI Key settings."
           : createRes.status === 429
             ? "Gemini Live rate limit reached. Try Standard Turns or wait a moment."
-            : `Gemini Live unavailable (HTTP ${createRes.status}). Switch to Standard Turns.`;
+            : `Gemini Live unavailable (HTTP ${createRes.status}${shortReason ? `: ${shortReason}` : ""}).`;
       return NextResponse.json(
         {
           error: statusHint,
           code: createRes.status === 429 ? "GEMINI_RATE_LIMITED" : "GEMINI_LIVE_FAILED",
-          detail: errText.slice(0, 120) || undefined,
         },
         { status: createRes.status === 429 ? 429 : 502 }
       );

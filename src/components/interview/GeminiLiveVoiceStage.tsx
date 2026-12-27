@@ -37,6 +37,9 @@ function pickSupportedRecorderMime(withVideo: boolean): string {
   return withVideo ? "video/webm" : "audio/webm";
 }
 
+const ROUND_DURATION_SEC = 10 * 60; // 10-minute structured round
+const WRAP_UP_AT_SEC = 8 * 60 + 30; // Cue final question at 8:30 elapsed (1:30 left)
+
 export interface GeminiLiveFinishPayload {
   submission: VideoSubmissionRecord;
   turns: InterviewTurnRecord[];
@@ -97,6 +100,8 @@ export function GeminiLiveVoiceStage({
   const [showCodePad, setShowCodePad] = useState(false);
   const [codeSnippet, setCodeSnippet] = useState("");
   const [codeSentNotice, setCodeSentNotice] = useState(false);
+  const [transcriptLines, setTranscriptLines] = useState<LiveTranscriptSegment[]>([]);
+  const [wrapUpSent, setWrapUpSent] = useState(false);
 
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -114,6 +119,9 @@ export function GeminiLiveVoiceStage({
   const rafRef = useRef<number>(0);
   const endingRef = useRef<boolean>(false);
   const tabSwitchesRef = useRef<number>(0);
+  const wrapUpSentRef = useRef<boolean>(false);
+  const endAndGradeRef = useRef<() => Promise<void>>(async () => {});
+  const transcriptEndRef = useRef<HTMLDivElement | null>(null);
   const liveFeedbackRef = useRef<
     Array<{
       turnNumber: number;
@@ -170,15 +178,43 @@ export function GeminiLiveVoiceStage({
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [status]);
 
-  // Live call duration + student pacing timer
+  // 10-minute round timer: cue final question at 8:30 elapsed, auto-save & show report at 10:00
   useEffect(() => {
     if (status !== "live") return;
     const id = window.setInterval(() => {
-      setElapsedSec(Math.max(0, Math.round((Date.now() - startMsRef.current) / 1000)));
+      const elapsed = Math.max(0, Math.round((Date.now() - startMsRef.current) / 1000));
+      setElapsedSec(elapsed);
       setTurnSec((s) => (interviewerState === "listening" ? s + 1 : 0));
+
+      if (elapsed >= WRAP_UP_AT_SEC && !wrapUpSentRef.current) {
+        wrapUpSentRef.current = true;
+        setWrapUpSent(true);
+        handleRef.current?.sendEvent({
+          event_type: "input",
+          content: [
+            {
+              type: "text",
+              text:
+                persona.mode === "hr_interview"
+                  ? "We have about 90 seconds left in this 10-minute HR round. Wrap up gently and ask one final closing HR question (for example, 'Do you have any questions for me?' or a brief reflection on why you want this role), then thank the candidate."
+                  : "We have about 90 seconds left in this 10-minute technical round. Wrap up smoothly and ask one crisp final technical closing question, then thank the candidate and let them know their report is about to open.",
+            },
+          ],
+          mode: "queue",
+        });
+      }
+
+      if (elapsed >= ROUND_DURATION_SEC && !endingRef.current) {
+        void endAndGradeRef.current();
+      }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [status, interviewerState]);
+  }, [status, interviewerState, persona.mode]);
+
+  // Keep live transcript scrolled to the newest message
+  useEffect(() => {
+    transcriptEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }, [transcriptLines.length]);
 
   // Attach mouth-animation analyser to remote Gemini Live audio stream
   const attachRemoteMouthAnalyser = useCallback((remoteStream: MediaStream) => {
@@ -234,7 +270,9 @@ export function GeminiLiveVoiceStage({
       if (ev.source === "user") {
         const finalTxt = (ev.text || activeUserBufRef.current).trim();
         if (finalTxt) {
-          segmentsRef.current.push({ source: "user", text: finalTxt, timestampSec: tSec });
+          const seg: LiveTranscriptSegment = { source: "user", text: finalTxt, timestampSec: tSec };
+          segmentsRef.current.push(seg);
+          setTranscriptLines((prev) => [...prev, seg]);
           setUserCaption(finalTxt);
         }
         activeUserBufRef.current = "";
@@ -242,7 +280,9 @@ export function GeminiLiveVoiceStage({
       } else {
         const finalTxt = (ev.text || activeModelBufRef.current).trim();
         if (finalTxt) {
-          segmentsRef.current.push({ source: "model", text: finalTxt, timestampSec: tSec });
+          const seg: LiveTranscriptSegment = { source: "model", text: finalTxt, timestampSec: tSec };
+          segmentsRef.current.push(seg);
+          setTranscriptLines((prev) => [...prev, seg]);
           setModelCaption(finalTxt);
         }
         activeModelBufRef.current = "";
@@ -624,8 +664,17 @@ export function GeminiLiveVoiceStage({
     }
   }
 
-  const mins = Math.floor(elapsedSec / 60);
-  const secs = elapsedSec % 60;
+  endAndGradeRef.current = handleEndAndGrade;
+
+  const remainingSec = Math.max(0, ROUND_DURATION_SEC - elapsedSec);
+  const remMins = Math.floor(remainingSec / 60);
+  const remSecs = remainingSec % 60;
+  const timerTone =
+    remainingSec <= 30
+      ? "border-rose-600/50 bg-rose-500/15 text-rose-700 dark:text-rose-300"
+      : remainingSec <= 120
+        ? "border-amber-500/50 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+        : "border-emerald-600/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300";
 
   return (
     <div className="space-y-4">
@@ -639,10 +688,15 @@ export function GeminiLiveVoiceStage({
               Session {sessionNumber}
             </span>
           )}
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+          <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${timerTone}`}>
             <Radio className="h-3 w-3 animate-pulse" />
-            Gemini Live Voice · {mins}:{String(secs).padStart(2, "0")}
+            {persona.mode === "hr_interview" ? "HR Round" : "Tech Round"} · {remMins}:{String(remSecs).padStart(2, "0")} left
           </span>
+          {wrapUpSent && status === "live" && (
+            <span className="inline-flex items-center rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
+              Final Question
+            </span>
+          )}
           {liveScoreStats.good + liveScoreStats.work > 0 && (
             <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[var(--ink-2)]">
               <span className="text-emerald-700 dark:text-emerald-300">Good {liveScoreStats.good}</span>
@@ -852,6 +906,33 @@ export function GeminiLiveVoiceStage({
                   <PhoneOff className="h-3.5 w-3.5" />
                   End &amp; View Report
                 </Button>
+              </div>
+            </div>
+          )}
+
+          {/* Bonus: Live scrolling conversation transcript */}
+          {transcriptLines.length > 0 && (
+            <div className="pt-2 border-t border-[var(--line-soft)] space-y-1.5">
+              <p className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
+                Live Transcript
+              </p>
+              <div className="max-h-44 overflow-y-auto space-y-1.5 pr-1">
+                {transcriptLines.map((line, idx) => (
+                  <div
+                    key={idx}
+                    className={`rounded-lg px-2.5 py-1.5 text-[11.5px] leading-snug ${
+                      line.source === "model"
+                        ? "bg-[var(--paper-2)] text-[var(--ink)]"
+                        : "bg-[var(--accent)]/10 text-[var(--ink)] border border-[var(--accent)]/20"
+                    }`}
+                  >
+                    <span className="font-bold mr-1">
+                      {line.source === "model" ? `${persona.name}:` : "You:"}
+                    </span>
+                    {line.text}
+                  </div>
+                ))}
+                <div ref={transcriptEndRef} />
               </div>
             </div>
           )}

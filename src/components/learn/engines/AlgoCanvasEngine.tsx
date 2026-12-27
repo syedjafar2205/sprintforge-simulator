@@ -494,6 +494,23 @@ interface AlgoInspectorRow {
   itemId?: string;
 }
 
+function formatAlgoVisualModeLabel(lesson: AlgoVisualLesson): string {
+  if (lesson.visualMode !== "hash_buckets") {
+    return lesson.visualMode.replace(/_/g, " ");
+  }
+  const hay = `${lesson.id} ${lesson.title}`.toLowerCase();
+  if (/variable|hello|data.?type|primitive|fstring|f-string/.test(hay)) {
+    return "Variables & Memory";
+  }
+  if (/class|object|oop|generic|decorator|wrapper|thread|async|file|nio|venv|pytest/.test(hay)) {
+    return "Memory Buckets";
+  }
+  if (/dict|hashmap|hash.?map|hash.?table|set|collection|exception/.test(hay)) {
+    return "Key-Value Pairs";
+  }
+  return "Hash Buckets";
+}
+
 function isStackTowerLesson(lesson: AlgoVisualLesson): boolean {
   if (lesson.visualMode !== "stack_queue_heap") return false;
   const hay = `${lesson.id} ${lesson.title}`.toLowerCase();
@@ -1026,7 +1043,7 @@ export function AlgoCanvasEngine({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
       {/* Left 7 Columns: Isometric Stage + Bottom Stepper Rail (sticky on desktop so left diagram stays alongside explanation) */}
-      <div className="lg:col-span-7 min-w-0 space-y-3 lg:sticky lg:top-[66px] lg:max-h-[calc(100dvh-76px)] lg:overflow-y-auto rl-sidebar-scroll">
+      <div className="lg:col-span-7 min-w-0 space-y-3 lg:sticky lg:top-[124px] lg:max-h-[calc(100dvh-134px)] lg:overflow-y-auto rl-sidebar-scroll">
         <div
           ref={stageWrapperRef}
           className={
@@ -1037,15 +1054,15 @@ export function AlgoCanvasEngine({
         >
           {/* Stage Top Toolbar (Fixed height pill slot to prevent hover wrapping/jump) */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 py-2 min-h-[46px]">
-            <div className="flex items-center gap-1.5 min-w-0 h-6 overflow-hidden">
+            <div className="flex flex-wrap items-center gap-1.5 min-w-0">
               <Mark color="blue" className="!text-[10px] shrink-0">
                 Algo Lab Stage
               </Mark>
               <span className="font-mono text-[10px] font-bold text-[var(--ink-2)] truncate">
-                {lesson.visualMode.replace(/_/g, " ")}
+                {formatAlgoVisualModeLabel(lesson)}
               </span>
               {hasHoverActive ? (
-                <Mark color="acid" className="!text-[9.5px] shrink-0 whitespace-nowrap">
+                <Mark color="acid" className="!text-[9.5px] hidden sm:inline-flex shrink-0 whitespace-nowrap">
                   4-Way Algo Hover Active
                 </Mark>
               ) : (

@@ -275,7 +275,7 @@ export function InterviewBankPanel({
               aria-label="Interview Language"
               value={langFilter}
               onChange={(e) => handleSelectLang(e.target.value as "python" | "sql" | "java")}
-              className="h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold cursor-pointer"
+              className="h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-base sm:text-xs font-extrabold cursor-pointer"
             >
               <option value="python">
                 Python ({stats.byLang.python.independent}/{stats.byLang.python.total})
@@ -304,7 +304,7 @@ export function InterviewBankPanel({
               onChange={(e) =>
                 setPackFilter(e.target.value as "all" | "placement" | "systems")
               }
-              className="h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold disabled:opacity-50 cursor-pointer"
+              className="h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-base sm:text-xs font-extrabold disabled:opacity-50 cursor-pointer"
             >
               <option value="all">
                 All Topics ({stats.byLang[langFilter].total})
@@ -335,7 +335,7 @@ export function InterviewBankPanel({
                 setDryRunStep(0);
               }}
               aria-label="Select interview question"
-              className="h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-bold cursor-pointer"
+              className="h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-base sm:text-xs font-bold cursor-pointer"
             >
               {filteredQuestions.map((q) => {
                 const att = attempts[q.id];

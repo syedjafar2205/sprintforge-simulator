@@ -102,7 +102,7 @@ export default async function PortfolioPage({
             href={isInstituteView ? "/institute" : "/"}
             className="inline-flex items-center justify-center h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm no-underline transition-colors"
           >
-            {isInstituteView ? "Back to Institute Hub" : "Back to Cohort Lobby"}
+            {isInstituteView ? "Back to Institute Hub" : "Back to Home"}
           </Link>
         </div>
       </PortfolioShell>
@@ -179,7 +179,7 @@ export default async function PortfolioPage({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 border border-white/15 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-indigo-100">
                   <ShieldCheck className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
-                  My Portfolio · {portfolio.verificationHash}
+                  {isInstituteView ? "Verified Portfolio" : "My Portfolio"} · {portfolio.verificationHash}
                 </span>
                 <span className="inline-flex items-center rounded-full bg-white/10 border border-white/10 px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-indigo-200">
                   {portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0

@@ -825,7 +825,7 @@ export function AppliedTechCanvasEngine({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         {/* Left 7 Columns: 7-Layer 3D Isometric Animated Stage + Scrubber + Focus Inspector */}
-        <div className="lg:col-span-7 min-w-0 space-y-3 lg:sticky lg:top-[66px] lg:max-h-[calc(100dvh-76px)] lg:overflow-y-auto rl-sidebar-scroll">
+        <div className="lg:col-span-7 min-w-0 space-y-3 lg:sticky lg:top-[124px] lg:max-h-[calc(100dvh-134px)] lg:overflow-y-auto rl-sidebar-scroll">
           <div
             ref={stageWrapperRef}
             className={
@@ -1040,9 +1040,9 @@ export function AppliedTechCanvasEngine({
 
               {/* Stage Viewport Frame with Top-Right Frosted KPI Strip + CC Pill + Camera Controls */}
               <div className="relative rounded-2xl border border-[var(--line-mid)] bg-[var(--paper-2)] shadow-inner overflow-hidden">
-                {/* Top-Right Frosted KPI Cards (responsive stack on 360px mobile, overlay on sm+) */}
+                {/* KPI Cards in normal flow above SVG so badges never overlap nodes */}
                 {topRightKpis.length > 0 && (
-                  <div className="sm:absolute sm:top-2.5 sm:right-2.5 z-10 flex flex-wrap items-center justify-end gap-1.5 px-2.5 pt-2 sm:p-0 pointer-events-none">
+                  <div className="flex flex-wrap items-center justify-end gap-1.5 px-2.5 pt-2.5 pb-1">
                     {topRightKpis.map((card, idx) => {
                       const dotColor =
                         card.status === "bad"

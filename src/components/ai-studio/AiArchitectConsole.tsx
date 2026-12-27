@@ -1355,7 +1355,7 @@ export function AiArchitectConsole() {
   if (checkingKey) {
     return (
       <div
-        className="gi-studio flex min-h-[calc(100dvh-var(--header-height))] w-full items-center justify-center p-6"
+        className="gi-studio flex min-h-[calc(100dvh-var(--header-height))] w-full items-center justify-center p-6 pb-[calc(62px+env(safe-area-inset-bottom,0px)+1rem)] lg:pb-6"
         aria-busy="true"
       >
         <div className="gi-top-glow" />

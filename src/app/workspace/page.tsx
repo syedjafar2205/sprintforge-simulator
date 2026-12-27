@@ -1172,8 +1172,8 @@ function StrictRoleDailyWorkspaceContent() {
               </div>
             )}
 
-            {/* Edge-to-edge Sticky Context Strip (solid outer surface so scrolled cards never peek behind corners) */}
-            <div className="sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 py-2 bg-[var(--surface)] border-b border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-xs">
+            {/* Edge-to-edge Context Strip (sticky from md+ so compact phones keep vertical space) */}
+            <div className="md:sticky md:top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 py-2 bg-[var(--surface)] border-b border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <ProjectProductLogo
                   projectNumber={progress.projectNumber}
@@ -1182,7 +1182,7 @@ function StrictRoleDailyWorkspaceContent() {
                   size="xs"
                   showMonogram={false}
                 />
-                <Mark color="surface" className="max-w-[240px] sm:max-w-none truncate">
+                <Mark color="surface" className="!block max-w-full min-w-0 !shrink truncate">
                   Project {progress.projectNumber} · {projectTrack.name}
                 </Mark>
                 <Mark color={needsProjectSelection || needsRoleSelection ? "surface" : roleDef.color}>
@@ -1193,7 +1193,7 @@ function StrictRoleDailyWorkspaceContent() {
                       : `${roleDef.name} · Day ${selectedTask?.calendarDay ?? dailyState.currentCalendarDay}`}
                 </Mark>
               </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
               {availableStacks.length > 1 ? (
                 <div
                   role="group"
@@ -1202,7 +1202,7 @@ function StrictRoleDailyWorkspaceContent() {
                       ? "Automation test stack"
                       : "Workspace build language"
                   }
-                  className="inline-flex flex-wrap items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-extrabold shrink-0"
+                  className="inline-flex flex-wrap items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-extrabold min-w-0 max-w-full"
                 >
                   {availableStacks.map((l) => {
                     const isLangActive = effectiveStackLanguage === l.id;
@@ -1305,7 +1305,7 @@ function StrictRoleDailyWorkspaceContent() {
         {viewTab === "roadmap" ? (
           <div className="space-y-4">
             {/* Sticky Top Search + Build Language Picker + Active Project Spotlight Bar (desktop/tablet; unpinned on compact phones so 277px spotlight never covers cards) */}
-            <div className="md:sticky md:top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-4 lg:-mx-5 px-3 sm:px-4 lg:px-5 pt-1 pb-2 bg-[var(--paper)]">
+            <div className="md:sticky md:top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 pt-1 pb-2 bg-[var(--paper)]">
               <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 sm:p-4 shadow-[var(--sh-sm)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1372,7 +1372,7 @@ function StrictRoleDailyWorkspaceContent() {
             {/* Modern Developer Platform Layout: Left Faceted Filter Rail + Clean Project Cards */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               {/* Faceted Filter Rail (Sidebar on Desktop, Compact Pills on Mobile) */}
-              <aside className="lg:col-span-3 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3 space-y-2 lg:sticky lg:top-[64px]">
+              <aside className="lg:col-span-3 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3 space-y-2 lg:sticky lg:top-[168px]">
                 <div className="flex items-center justify-between px-2">
                   <p className="text-xs font-extrabold text-[var(--ink)]">Tracks</p>
                   <span className="font-mono text-[10px] font-bold text-[var(--ink-3)] tabular-nums">
@@ -2472,11 +2472,11 @@ function StrictRoleDailyWorkspaceContent() {
                           <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
                             Project #{progress.projectNumber} · 5-Day Sprint Progress
                           </span>
-                          <span className="font-mono text-[10.5px] font-extrabold text-[var(--accent)] tabular-nums">
+                          <span className="font-mono text-[10.5px] font-extrabold text-[var(--accent)] tabular-nums shrink-0 whitespace-nowrap">
                             Day {activeDayNum} of 5
                           </span>
                         </div>
-                        <div className="flex overflow-x-auto no-scrollbar gap-1.5 sm:grid sm:grid-cols-5">
+                        <div className="grid grid-cols-5 gap-1 sm:gap-1.5">
                           {[
                             { day: 1, tag: "Setup" },
                             { day: 2, tag: "Core" },
@@ -2508,7 +2508,7 @@ function StrictRoleDailyWorkspaceContent() {
                                     ? `Switch to Day ${d.day} (${d.tag})`
                                     : `Day ${d.day} unlocks after completing earlier days`
                                 }
-                                className={`min-w-[64px] shrink-0 sm:min-w-0 min-h-[42px] sm:min-h-0 rounded-lg border px-1.5 py-1.5 text-center transition-[background-color,border-color,color] ${
+                                className={`min-w-0 min-h-[42px] sm:min-h-0 rounded-lg border px-1 sm:px-1.5 py-1.5 text-center transition-[background-color,border-color,color] ${
                                   isCurrent
                                     ? "border-[#4F46E5] bg-[#4F46E5] text-white shadow-xs cursor-pointer"
                                     : isCompleted

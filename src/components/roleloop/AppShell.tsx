@@ -184,7 +184,7 @@ function getCatalogPathScore(
 
 function SidebarNavLinks({
   navItems,
-  pendingHref,
+  pendingKey,
   onNavigate,
   searchQuery = "",
   onClearSearch,
@@ -192,8 +192,8 @@ function SidebarNavLinks({
   onFirstMatchChange,
 }: {
   navItems: NavItem[];
-  pendingHref?: string | null;
-  onNavigate: (href: string) => void;
+  pendingKey?: string | null;
+  onNavigate: (href: string, key?: string) => void;
   searchQuery?: string;
   onClearSearch?: () => void;
   isProLocked?: boolean;
@@ -310,18 +310,18 @@ function SidebarNavLinks({
   ];
 
   const HOME_TONE = "#818cf8";
-  const toneOf = new Map<string, string>([["/home", HOME_TONE]]);
+  const toneOf = new Map<string, string>([["Home", HOME_TONE]]);
   for (const grp of groups) {
     for (const item of grp.links) {
-      toneOf.set(item.href, grp.tone);
+      toneOf.set(item.label, grp.tone);
     }
   }
 
   const routeActiveKey =
     pathname === "/home"
-      ? "/home"
-      : groups.flatMap((g) => g.links).find((item) => isHrefActive(item.href))?.href ?? null;
-  const activeKey = pendingHref ?? routeActiveKey;
+      ? "Home"
+      : groups.flatMap((g) => g.links).find((item) => isHrefActive(item.href))?.label ?? null;
+  const activeKey = pendingKey ?? routeActiveKey;
 
   const [lastKey, setLastKey] = useState<string | null>(activeKey);
   const [flash, setFlash] = useState(0);
@@ -371,14 +371,14 @@ function SidebarNavLinks({
   const activeTone = (activeKey && toneOf.get(activeKey)) || HOME_TONE;
 
   const renderLink = (item: NavItem, tone: string) => {
-    const isActive = item.href === activeKey;
-    const isPending = pendingHref === item.href;
+    const isActive = item.label === activeKey;
+    const isPending = pendingKey === item.label;
     return (
       <Link
         key={item.href + item.label}
         href={item.href}
-        data-nav-key={item.href}
-        onClick={() => onNavigate(item.href)}
+        data-nav-key={item.label}
+        onClick={() => onNavigate(item.href, item.label)}
         aria-current={isHrefActive(item.href) ? "page" : undefined}
         className={`group relative -ml-[11px] flex h-[34px] items-center justify-between gap-2 rounded-full pl-[24px] pr-3 text-[13px] leading-tight no-underline transition-[background-color,border-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-2 focus-visible:outline-white/70 focus-visible:outline-offset-[-2px] ${
           isActive
@@ -419,8 +419,8 @@ function SidebarNavLinks({
     );
   };
 
-  const isHomeSelected = activeKey === "/home";
-  const isHomePending = pendingHref === "/home";
+  const isHomeSelected = activeKey === "Home";
+  const isHomePending = pendingKey === "Home";
   const trimmedQuery = searchQuery.trim();
   const isFiltering = trimmedQuery.length > 0;
 
@@ -582,8 +582,8 @@ function SidebarNavLinks({
         <div role="group" aria-label="Overview" className="flex flex-col">
           <Link
             href="/home"
-            data-nav-key="/home"
-            onClick={() => onNavigate("/home")}
+            data-nav-key="Home"
+            onClick={() => onNavigate("/home", "Home")}
             aria-current={pathname === "/home" ? "page" : undefined}
             className={`group flex h-9 items-center gap-2.5 rounded-full px-3 text-[15px] font-bold tracking-[-0.01em] leading-tight no-underline transition-[background-color,border-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-2 focus-visible:outline-white/70 focus-visible:outline-offset-[-2px] ${
               isHomeSelected
@@ -769,6 +769,7 @@ export function AppShell({
   }, []);
   const [navigating, setNavigating] = useState(false);
   const [pendingNavHref, setPendingNavHref] = useState<string | null>(null);
+  const [pendingNavKey, setPendingNavKey] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [networkState, setNetworkState] = useState<"online" | "offline" | "reconnected">("online");
   const [signingOut, setSigningOut] = useState(false);
@@ -776,6 +777,7 @@ export function AppShell({
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [headerStudyProfile, setHeaderStudyProfile] = useState<StudyProfile | null>(null);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
+  const notifMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const sync = () => {
@@ -815,14 +817,20 @@ export function AppShell({
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
   useEffect(() => {
-    if (!accountMenuOpen) return;
+    if (!accountMenuOpen && !notifOpen) return;
     function onOutside(e: MouseEvent) {
-      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+      if (accountMenuOpen && accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
         setAccountMenuOpen(false);
+      }
+      if (notifOpen && notifMenuRef.current && !notifMenuRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
       }
     }
     function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") setAccountMenuOpen(false);
+      if (e.key === "Escape") {
+        setAccountMenuOpen(false);
+        setNotifOpen(false);
+      }
     }
     document.addEventListener("mousedown", onOutside);
     window.addEventListener("keydown", onKey);
@@ -830,7 +838,7 @@ export function AppShell({
       document.removeEventListener("mousedown", onOutside);
       window.removeEventListener("keydown", onKey);
     };
-  }, [accountMenuOpen]);
+  }, [accountMenuOpen, notifOpen]);
   const [upgradeModalOpen, setUpgradeModalOpen] = useState(false);
   const [upgradePricingCtx, setUpgradePricingCtx] = useState<{
     planStatus?: UserPlanStatus;
@@ -903,7 +911,7 @@ export function AppShell({
   }, []);
 
   // Restore saved sidebar scroll offset BEFORE paint so clicking bottom menu items
-  // (like Interview Prep or My Portfolio) never jumps the sidebar back to the top.
+  // (like Live Interview or My Portfolio) never jumps the sidebar back to the top.
   useLayoutEffect(() => {
     const scroller = mobileOpen ? mobileSidebarScrollRef.current : sidebarScrollRef.current;
     if (!scroller) return;
@@ -1136,6 +1144,7 @@ export function AppShell({
     appShellMountedOnce = true;
     setNavigating(false);
     setPendingNavHref(null);
+    setPendingNavKey(null);
     let cancelled = false;
     const syncSavedUser = () => {
       if (currentUser) {
@@ -1608,7 +1617,7 @@ export function AppShell({
     },
   ];
 
-  const handleSidebarNavigate = (href: string) => {
+  const handleSidebarNavigate = (href: string, key?: string) => {
     const activeScroller = mobileOpen
       ? mobileSidebarScrollRef.current
       : sidebarScrollRef.current;
@@ -1628,11 +1637,13 @@ export function AppShell({
     const targetPath = href.split("?")[0];
     if (targetPath !== pathname) {
       setPendingNavHref(href);
+      setPendingNavKey(key ?? null);
       setNavigating(true);
       triggerScreenLoad();
       setTimeout(() => {
         setNavigating(false);
         setPendingNavHref(null);
+        setPendingNavKey(null);
       }, 900);
     }
   };
@@ -1723,7 +1734,7 @@ export function AppShell({
           <Suspense fallback={null}>
             <SidebarNavLinks
               navItems={navItems}
-              pendingHref={pendingNavHref}
+              pendingKey={pendingNavKey}
               searchQuery={sidebarSearchQuery}
               isProLocked={isProLocked}
               onClearSearch={() => {
@@ -1821,12 +1832,16 @@ export function AppShell({
         )}
         {/* Native fixed header on mobile (<lg) matching the rock-solid bottom tab bar; sticky on desktop (lg+) */}
         <header
-          className={`fixed top-0 left-0 right-0 lg:sticky lg:top-0 lg:left-auto lg:right-auto ${notifOpen || accountMenuOpen ? "z-[130]" : "z-40"} print:hidden flex flex-nowrap items-center justify-between gap-2 border-b border-[var(--line-soft)] bg-[var(--surface)] px-3 sm:px-6 h-[calc(56px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)]`}
+          className={`fixed top-0 left-0 right-0 lg:sticky lg:top-0 lg:left-auto lg:right-auto ${notifOpen || accountMenuOpen ? "z-[100]" : "z-40"} print:hidden flex flex-nowrap items-center justify-between gap-2 border-b border-[var(--line-soft)] bg-[var(--surface)] px-3 sm:px-6 h-[calc(56px+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)]`}
         >
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <button
               type="button"
-              onClick={() => setMobileOpen(true)}
+              onClick={() => {
+                setNotifOpen(false);
+                setAccountMenuOpen(false);
+                setMobileOpen(true);
+              }}
               className="inline-flex lg:hidden items-center justify-center h-11 w-11 -ml-1.5 rounded-lg text-[var(--ink)] hover:bg-[var(--paper-2)] cursor-pointer shrink-0 transition-colors"
               aria-label="Open navigation"
               title="Open menu"
@@ -1931,45 +1946,47 @@ export function AppShell({
                     : "Ready"}
               </span>
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAccountMenuOpen(false);
-                void handleToggleNotif();
-              }}
-              className="btn press !h-11 !w-11 !p-0 sm:!h-9 sm:!w-auto sm:!px-2.5 relative !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/40 !text-[var(--ink)]"
-              aria-label="Notifications"
-            >
-              <Bell className="h-4 w-4" />
-              {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 rounded-full bg-[#dc2626] text-white px-1 min-w-[16px] h-[16px] text-[10px] leading-[16px] font-bold tabular-nums">
-                  {unreadCount}
-                </span>
-              )}
-            </button>
-            {notifOpen && (
-              <div className="card max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:top-[calc(62px+env(safe-area-inset-top,0px))] sm:absolute sm:right-0 sm:top-11 sm:w-80 p-4 space-y-2.5 z-50 origin-top-right rl-sheet-enter overscroll-contain max-h-[calc(100dvh-8rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] overflow-y-auto">
-                <Label>Notifications</Label>
-                {notifications.length === 0 ? (
-                  <div className="flex flex-col items-center gap-2 py-3 text-center">
-                    <AppIconTile name="empty_inbox" size={48} className="mb-1" />
-                    <p className="text-xs font-medium text-[var(--ink-3)]">
-                      No notifications yet.
-                    </p>
-                  </div>
-                ) : (
-                  notifications.slice(0, 5).map((n) => (
-                    <div
-                      key={n.id}
-                      className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] p-3 text-xs space-y-0.5"
-                    >
-                      <p className="font-bold text-[var(--ink)]">{n.title}</p>
-                      <p className="text-[var(--ink-2)]">{n.message}</p>
-                    </div>
-                  ))
+            <div ref={notifMenuRef} className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setAccountMenuOpen(false);
+                  void handleToggleNotif();
+                }}
+                className="btn press !h-11 !w-11 !p-0 sm:!h-9 sm:!w-auto sm:!px-2.5 relative !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/40 !text-[var(--ink)]"
+                aria-label="Notifications"
+              >
+                <Bell className="h-4 w-4" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 rounded-full bg-[#dc2626] text-white px-1 min-w-[16px] h-[16px] text-[10px] leading-[16px] font-bold tabular-nums">
+                    {unreadCount}
+                  </span>
                 )}
-              </div>
-            )}
+              </button>
+              {notifOpen && (
+                <div className="card max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:top-[calc(62px+env(safe-area-inset-top,0px))] sm:absolute sm:right-0 sm:top-11 sm:w-80 p-4 space-y-2.5 z-50 origin-top-right rl-sheet-enter overscroll-contain max-h-[calc(100dvh-8rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] overflow-y-auto">
+                  <Label>Notifications</Label>
+                  {notifications.length === 0 ? (
+                    <div className="flex flex-col items-center gap-2 py-3 text-center">
+                      <AppIconTile name="empty_inbox" size={48} className="mb-1" />
+                      <p className="text-xs font-medium text-[var(--ink-3)]">
+                        No notifications yet.
+                      </p>
+                    </div>
+                  ) : (
+                    notifications.slice(0, 5).map((n) => (
+                      <div
+                        key={n.id}
+                        className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] p-3 text-xs space-y-0.5"
+                      >
+                        <p className="font-bold text-[var(--ink)]">{n.title}</p>
+                        <p className="text-[var(--ink-2)]">{n.message}</p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
 
             {/* Single Unified Account Menu holding Theme, Plan & Billing, Install App, Copilot, Support, Privacy & Log Out */}
             <div ref={accountMenuRef} className="relative">

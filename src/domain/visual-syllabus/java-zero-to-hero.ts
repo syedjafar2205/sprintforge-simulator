@@ -37,7 +37,7 @@ export const JAVA_FOUNDATION_MODULES: VisualModule<AlgoVisualLesson>[] = [
               "Java is a strongly-typed language used in banking, e-commerce, and Android backends. You write code in a .java file, compile it once into bytecode, and the JVM (Java Virtual Machine) runs it anywhere starting from main(). Inside main(), variables are labeled boxes with fixed types.",
             notice: "Write Once, Run Anywhere: Java compiles to bytecode and checks every variable type before running.",
             readoutLabel: "Stored Values",
-            readoutValue: "age = 21 | price = 149.50 | active = true",
+            readoutValue: 'student = "Aarav" | projectsDone = 3 | rating = 4.9 | ready = true',
             javaCode: `String student = "Aarav";
 int projectsDone = 3;
 double rating = 4.9;

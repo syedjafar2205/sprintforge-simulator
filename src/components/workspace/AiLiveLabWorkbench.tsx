@@ -75,7 +75,7 @@ export function AiLiveLabWorkbench({
         </div>
         <h3 className="headline text-base text-[var(--ink)]">{spec.shortTitle}</h3>
         <p className="text-xs text-[var(--ink-2)] leading-relaxed">
-          Upgrade to RoleLoop Pro (₹199/mo) to run all 10 real-time AI Live Labs in your browser.
+          Upgrade to RoleLoop Pro (₹199/mo) to run all {Object.keys(AI_LIVE_LAB_SPECS).length} real-time AI Live Labs in your browser.
         </p>
       </Card>
     );

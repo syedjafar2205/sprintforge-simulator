@@ -351,7 +351,7 @@ export function TrackCertificateModal({
                 type="button"
                 size="sm"
                 onClick={handleDownloadSvg}
-                className="!h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
+                className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
               >
                 <Download className="h-3.5 w-3.5 shrink-0" />
                 Download SVG
@@ -361,7 +361,7 @@ export function TrackCertificateModal({
                 size="sm"
                 variant="primary"
                 onClick={handlePrintPdf}
-                className="!h-8 !px-3 text-xs font-extrabold whitespace-nowrap"
+                className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-3 text-xs font-extrabold whitespace-nowrap"
               >
                 <Printer className="h-3.5 w-3.5 shrink-0" />
                 Print / Save PDF
@@ -372,7 +372,7 @@ export function TrackCertificateModal({
                 size="sm"
                 onClick={onClose}
                 aria-label="Close Track Certificate"
-                className="!h-8 !w-8 !p-0 shrink-0"
+                className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 sm:!w-8 !p-0 shrink-0"
               >
                 <X className="h-4 w-4" />
               </Button>

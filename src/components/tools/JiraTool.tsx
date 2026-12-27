@@ -1064,7 +1064,8 @@ export function JiraTool({
       ) : (
         <div className="flex flex-col lg:grid lg:grid-cols-12 lg:flex-1 lg:min-h-0 p-3 sm:p-4 gap-4 lg:overflow-y-auto">
           {/* 4 Drag-and-Drop Kanban Columns */}
-          <div className="lg:col-span-7 flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-3 pb-2 md:grid md:grid-cols-2 xl:grid-cols-4 md:overflow-visible items-start">
+          <div className="relative lg:col-span-7 min-w-0">
+          <div className="flex overflow-x-auto no-scrollbar snap-x snap-mandatory gap-3 pb-2 pr-6 md:pr-0 md:grid md:grid-cols-2 xl:grid-cols-4 md:overflow-visible items-start">
             {COLUMN_META.map((colMeta) => {
               const col = colMeta.id;
               const companionsInCol = filteredCompanions.filter((t) => t.col === col);
@@ -1184,6 +1185,8 @@ export function JiraTool({
                 </div>
               );
             })}
+          </div>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[var(--paper)] to-transparent md:hidden" />
           </div>
 
           {/* Interactive Selected Ticket Inspector */}

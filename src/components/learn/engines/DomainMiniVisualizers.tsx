@@ -479,28 +479,39 @@ function CoreCsTcpLab() {
           {dropSim ? "Drop ON (Retry)" : "Simulate Drop"}
         </button>
       </div>
-      <div className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--paper)] px-3 py-3">
+      <div className="rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--paper)] px-3 py-3 space-y-2">
+        <div className="flex justify-center">
+          <div
+            key={`${step}-${dropSim}`}
+            className="learn-row-enter max-w-full rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-black text-center break-words"
+            style={{
+              borderColor: dropSim ? "var(--danger)" : isRight ? "var(--accent)" : "var(--success)",
+              backgroundColor: dropSim
+                ? "color-mix(in srgb, var(--danger) 14%, var(--surface))"
+                : isRight
+                  ? "color-mix(in srgb, var(--accent) 14%, var(--surface))"
+                  : "color-mix(in srgb, var(--success) 14%, var(--surface))",
+              color: dropSim ? "var(--danger)" : isRight ? "var(--accent)" : "var(--success)",
+            }}
+          >
+            {dropSim ? `${cur.label} × lost → retry` : isRight ? `${cur.label} →` : `← ${cur.label}`}
+          </div>
+        </div>
         <div className="grid grid-cols-[64px_1fr_64px] items-center gap-2">
           <div className="rounded-[var(--r-sm)] border border-[var(--blue)]/50 bg-[var(--blue)]/15 py-2 text-center font-mono text-[11px] font-black text-[var(--ink)]">
             Client
           </div>
-          <div className="relative flex flex-col items-center justify-center min-h-[44px]">
+          <div className="relative flex items-center justify-center">
             <div className="w-full h-[2px] bg-[var(--line-mid)]" />
-            <div
-              key={`${step}-${dropSim}`}
-              className="learn-row-enter absolute -top-1 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-black whitespace-nowrap"
+            <span
+              aria-hidden="true"
+              className="absolute text-xs font-black leading-none"
               style={{
-                borderColor: dropSim ? "var(--danger)" : isRight ? "var(--accent)" : "var(--success)",
-                backgroundColor: dropSim
-                  ? "color-mix(in srgb, var(--danger) 14%, var(--surface))"
-                  : isRight
-                    ? "color-mix(in srgb, var(--accent) 14%, var(--surface))"
-                    : "color-mix(in srgb, var(--success) 14%, var(--surface))",
                 color: dropSim ? "var(--danger)" : isRight ? "var(--accent)" : "var(--success)",
               }}
             >
-              {dropSim ? `${cur.label} × lost → retry` : isRight ? `${cur.label} →` : `← ${cur.label}`}
-            </div>
+              {dropSim ? "↻" : isRight ? "→" : "←"}
+            </span>
           </div>
           <div className="rounded-[var(--r-sm)] border border-[var(--success)]/50 bg-[var(--success)]/15 py-2 text-center font-mono text-[11px] font-black text-[var(--ink)]">
             Server

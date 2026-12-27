@@ -316,7 +316,7 @@ export default function SprintDeliveryFlowPage() {
                       : "Click any seat in the 5 sprint stages below to inspect what they build and who they hand off to."}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                   {roadmapRec && (
                     <div
                       role="group"
@@ -347,7 +347,7 @@ export default function SprintDeliveryFlowPage() {
                       </button>
                     </div>
                   )}
-                  <span className="font-mono text-[10.5px] font-bold text-[var(--accent)] whitespace-nowrap">
+                  <span className="font-mono text-[10.5px] font-bold text-[var(--accent)]">
                     Your Seat: {studentStep.roleDef.name} (#{studentStep.stepNumber}/14)
                   </span>
                 </div>

@@ -1523,7 +1523,7 @@ export function WorkflowBuilderShell() {
             aria-label="Select workflow"
             value={activeWorkflow?.id ?? ""}
             onChange={(e) => void loadWorkflowDetails(e.target.value)}
-            className="h-7.5 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 text-xs font-extrabold text-[var(--ink)] max-w-[165px] xl:max-w-[210px] truncate"
+            className="min-h-[38px] sm:min-h-0 sm:h-7.5 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 text-base sm:text-xs font-extrabold text-[var(--ink)] max-w-[165px] xl:max-w-[210px] truncate"
           >
             {workflows.map((w) => (
               <option key={w.id} value={w.id}>
@@ -1823,7 +1823,7 @@ export function WorkflowBuilderShell() {
       )}
 
       {!publishing && activeWorkflow?.status === "published" && webhook && (
-        <div className="shrink-0 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] px-2.5 py-1 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 text-xs">
+        <div className="shrink-0 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] px-2.5 py-1 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2 text-xs">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 text-white px-2 py-0.5 font-mono text-[9.5px] font-extrabold uppercase tracking-wider shrink-0">
               <Globe className="h-3 w-3" />
@@ -1834,7 +1834,7 @@ export function WorkflowBuilderShell() {
               /chat/{webhook.pathToken}
             </span>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto sm:shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 w-full lg:w-auto lg:shrink-0">
             <Link
               href={`/chat/${webhook.pathToken}`}
               target="_blank"

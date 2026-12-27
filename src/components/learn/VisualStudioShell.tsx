@@ -53,6 +53,7 @@ import {
   STUDY_PROFILE_UPDATED_EVENT,
   type StudyProfile,
 } from "../../domain/year-roadmaps";
+import { TrackPickerBar, type TrackPickerGroup, type TrackPickerItem } from "./TrackPickerBar";
 import { RoadmapPickerModal } from "./RoadmapPickerModal";
 import { getUserPlanStatus } from "../../domain/plans";
 import type {
@@ -67,8 +68,6 @@ import {
   mergeAndStoreServerRecentLearning,
   recordRecentLearning,
 } from "../../lib/recent-learning";
-import { computeEvidenceSkillMatrix } from "../../domain/skill-matrix";
-import { computeWeeklyRoleMilestones } from "../../domain/weekly-milestones";
 import {
   LEARN_WALKTHROUGH_STEPS,
   LobbyTourButton,
@@ -85,11 +84,6 @@ import { CoreCsRapidFireQuiz } from "./CoreCsRapidFireQuiz";
 import { DailyWarmupModal } from "./DailyWarmupModal";
 import { LiveSandboxDrawer, type SandboxLang } from "./LiveSandboxDrawer";
 import { TopicMasteryQuiz } from "./TopicMasteryQuiz";
-import {
-  TARGET_ROLE_PACKS,
-  buildDailyStudyPlan,
-  type TargetRolePackId,
-} from "../../domain/student-cockpit";
 import { TrackCertificateModal } from "./TrackCertificateModal";
 import { AlgoCanvasEngine } from "./engines/AlgoCanvasEngine";
 import { AppliedTechCanvasEngine } from "./engines/AppliedTechCanvasEngine";
@@ -256,29 +250,8 @@ export function VisualStudioShell({
   const [planAllowed, setPlanAllowed] = useState(true);
   const [fullHubAllowed, setFullHubAllowed] = useState(true);
   const [completedIds, setCompletedIds] = useState<string[]>([]);
-  const [cloudBugSolvedCount, setCloudBugSolvedCount] = useState(0);
-  const [cloudOaPassedCount, setCloudOaPassedCount] = useState(0);
-  const [cloudSprintDaysCount, setCloudSprintDaysCount] = useState(0);
   const [learnReady, setLearnReady] = useState(false);
   const [learnPageMode, setLearnPageMode] = useState<"lesson" | "quiz">("lesson");
-  const [dailyPlanExpanded, setDailyPlanExpanded] = useState(false);
-  const [rolePackId, setRolePackId] = useState<TargetRolePackId>("fullstack_js");
-  const [dailyDoneMap, setDailyDoneMap] = useState<Record<string, boolean>>({});
-  const [dueReviewCount, setDueReviewCount] = useState(0);
-
-  const todayPlanDateKey = useMemo(() => new Date().toISOString().slice(0, 10), []);
-  const dailyPlan = useMemo(
-    () =>
-      buildDailyStudyPlan({
-        packId: rolePackId,
-        dueReviewCount,
-      }),
-    [rolePackId, dueReviewCount]
-  );
-  const dailyDoneCount = useMemo(
-    () => dailyPlan.tasks.filter((t) => Boolean(dailyDoneMap[t.id])).length,
-    [dailyPlan.tasks, dailyDoneMap]
-  );
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -300,34 +273,10 @@ export function VisualStudioShell({
         ? parsedDone.filter((x): x is string => typeof x === "string")
         : [];
       if (doneArr.length > 0) setCompletedIds(doneArr);
-
-      const savedPack = localStorage.getItem(`roleloop_role_pack_${uid}`) as TargetRolePackId | null;
-      if (savedPack && TARGET_ROLE_PACKS.some((p) => p.id === savedPack)) {
-        setRolePackId(savedPack);
-      }
-      const rawPlanDone = localStorage.getItem(`roleloop_daily_plan_${uid}_${todayPlanDateKey}`);
-      if (rawPlanDone) {
-        const parsedPlan = JSON.parse(rawPlanDone) as Record<string, boolean>;
-        if (parsedPlan && typeof parsedPlan === "object") setDailyDoneMap(parsedPlan);
-      }
-      const rawQ = localStorage.getItem(`roleloop_wrong_queue_${uid}`);
-      if (rawQ) {
-        const qArr = JSON.parse(rawQ) as Array<{ resolved?: boolean; nextReviewAt?: string }>;
-        if (Array.isArray(qArr)) {
-          const now = Date.now();
-          setDueReviewCount(
-            qArr.filter(
-              (item) =>
-                !item.resolved &&
-                (!item.nextReviewAt || Date.parse(item.nextReviewAt) <= now)
-            ).length
-          );
-        }
-      }
     } catch {
       // ignore storage errors
     }
-  }, [todayPlanDateKey]);
+  }, []);
 
   const completedIdsRef = useRef<string[]>([]);
   const postedInFlightRef = useRef<Set<string>>(new Set());
@@ -341,34 +290,6 @@ export function VisualStudioShell({
   }, [completedIds]);
 
   const activeTrack = loadedTracks[trackId] ?? null;
-  const weeklyMilestones = useMemo(
-    () =>
-      computeWeeklyRoleMilestones({
-        masteredLessonsCount: completedIds.length,
-        bugDrillsSolvedCount: cloudBugSolvedCount,
-        completedSprintDaysCount: cloudSprintDaysCount,
-        codingOrQuizCount: cloudOaPassedCount,
-      }),
-    [completedIds.length, cloudBugSolvedCount, cloudSprintDaysCount, cloudOaPassedCount]
-  );
-
-  const skillFocus = useMemo(
-    () =>
-      computeEvidenceSkillMatrix({
-        masteredTopicIds: completedIds,
-        oaPassedCount: cloudOaPassedCount,
-        independentSolves: 0,
-        dailyDeliverablesCount: cloudSprintDaysCount,
-        completedSubtasksCount: 0,
-        bugDrillsSolvedCount: cloudBugSolvedCount,
-        rolesCoveredCount: cloudSprintDaysCount > 0 ? 1 : 0,
-        qualifierQualifiedCount: 0,
-        interviewAverageScore: 0,
-        publishedWorkflowsCount: 0,
-        hasQualityGatePass: false,
-      }).nextRecommendedSkill,
-    [completedIds, cloudOaPassedCount, cloudSprintDaysCount, cloudBugSolvedCount]
-  );
 
   const activeModule = activeTrack
     ? (activeTrack.modules[moduleIdx] ?? activeTrack.modules[0])
@@ -431,17 +352,6 @@ export function VisualStudioShell({
             const ps = getUserPlanStatus(dailyData.user);
             setPlanAllowed(ps.canUseVisualHub || ps.canUseStarterVisualTrack);
             setFullHubAllowed(ps.canUseVisualHub);
-          }
-          setCloudSprintDaysCount(
-            Array.isArray(dailyData?.dailyState?.completedTasks)
-              ? dailyData!.dailyState!.completedTasks!.length
-              : 0
-          );
-          if (Array.isArray(toolState?.workspace?.bugFixSolvedIds)) {
-            setCloudBugSolvedCount(toolState!.workspace!.bugFixSolvedIds!.length);
-          }
-          if (Array.isArray(toolState?.workspace?.oaResults)) {
-            setCloudOaPassedCount(toolState!.workspace!.oaResults!.length);
           }
           if (Array.isArray(toolState?.workspace?.recentLearning)) {
             mergeAndStoreServerRecentLearning(toolState!.workspace!.recentLearning!, uid);
@@ -890,6 +800,8 @@ export function VisualStudioShell({
     courseDrawerOpen,
     sandboxOpen,
     learnTourOpen,
+    warmupOpen,
+    certOpen,
     totalSteps,
     activeLesson?.kind,
     handleToggleAutoplay,
@@ -1052,6 +964,80 @@ export function VisualStudioShell({
     return { lang: "js" as const, code: "", title: activeLesson.title };
   }, [activeLesson, clampedStepIdx, trackId, algoLang]);
 
+  const trackPickerData = useMemo(() => {
+    const base = [...VISUAL_TRACK_CATALOG]
+      .filter((m) => m.id !== "ml" && m.id !== "llm")
+      .sort((a, b) => {
+        if (preferredTrackOrder.length === 0) return 0;
+        const ia = preferredTrackOrder.indexOf(a.id);
+        const ib = preferredTrackOrder.indexOf(b.id);
+        if (ia === -1 && ib === -1) return 0;
+        if (ia === -1) return 1;
+        if (ib === -1) return -1;
+        return ia - ib;
+      });
+
+    const toItem = (meta: (typeof VISUAL_TRACK_CATALOG)[number]): TrackPickerItem => {
+      const isOnPath = preferredTrackOrder.includes(meta.id);
+      const Icon = TRACK_ICONS[meta.id];
+      const langIconId = TRACK_LANG_ICON_ID[meta.id];
+      const badgeColor = TRACK_BADGE_COLORS[meta.id] ?? "bg-[#4F46E5] text-white";
+      const isLocked = !fullHubAllowed && meta.id !== "sql";
+      const shortLabel = TRACK_SHORT_LABELS[meta.id];
+      const orderedLabel =
+        savedRoadmapProfile && isOnPath
+          ? `${preferredTrackOrder.indexOf(meta.id) + 1}. ${shortLabel}`
+          : shortLabel;
+      return {
+        id: meta.id,
+        label: orderedLabel,
+        pillLabel: !showAllTracks ? orderedLabel : shortLabel,
+        ariaLabel: `${shortLabel} (${meta.lessonCount} lessons)`,
+        dotTitle: isOnPath ? "On your roadmap" : undefined,
+        locked: isLocked,
+        icon: (
+          <>
+            {loadingTrackId === meta.id ? (
+              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-[var(--accent)]/15 text-[var(--accent)]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+              </span>
+            ) : langIconId ? (
+              <LangSvgIcon id={langIconId} className="h-5 w-5 shrink-0" />
+            ) : (
+              <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] ${badgeColor}`}>
+                <Icon className="h-3 w-3 shrink-0" />
+              </span>
+            )}
+            {isLocked && <Lock className="h-3 w-3 opacity-60 shrink-0 order-last" />}
+          </>
+        ),
+      };
+    };
+
+    const allItems = base.map(toItem);
+    const hasRoadmap = Boolean(savedRoadmapProfile && preferredTrackOrder.length > 0);
+    const roadmapItems = hasRoadmap
+      ? allItems.filter((item) => preferredTrackOrder.includes(item.id))
+      : [];
+    const otherItems = hasRoadmap
+      ? allItems.filter((item) => !preferredTrackOrder.includes(item.id))
+      : allItems;
+
+    const groups: TrackPickerGroup[] = hasRoadmap
+      ? [
+          { label: "My Roadmap", items: roadmapItems },
+          { label: "All Tracks", items: otherItems },
+        ]
+      : [{ label: "All Tracks", items: allItems }];
+
+    const desktopItems =
+      !showAllTracks && hasRoadmap
+        ? allItems.filter((item) => preferredTrackOrder.includes(item.id) || item.id === trackId)
+        : allItems;
+
+    return { groups, desktopItems };
+  }, [preferredTrackOrder, savedRoadmapProfile, showAllTracks, trackId, fullHubAllowed, loadingTrackId]);
+
   if (!planAllowed) {
     return (
       <AppShell
@@ -1098,83 +1084,20 @@ export function VisualStudioShell({
       sprintNumber={1}
     >
       <div className="space-y-3 min-w-0 pb-6 sm:pb-2">
-        {/* Sleek Top Track Icon Bar + Explore Topics */}
+        {/* Single-row Track Picker Bar (select on mobile, scrollable pills with fade on desktop) */}
         <div
           data-tour="learn-selectors"
-          className="rl-sticky-stable sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)] flex flex-col gap-2"
+          className="rl-sticky-stable sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30"
         >
-          <div className="flex items-center justify-between gap-2 min-w-0">
-            <div
-              role="tablist"
-              aria-label="Select tech track"
-              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1"
-            >
-              {[...VISUAL_TRACK_CATALOG]
-                .filter((m) => m.id !== "ml" && m.id !== "llm")
-                .filter((m) =>
-                  !showAllTracks && savedRoadmapProfile && preferredTrackOrder.length > 0
-                    ? preferredTrackOrder.includes(m.id) || m.id === trackId
-                    : true
-                )
-                .sort((a, b) => {
-                  if (preferredTrackOrder.length === 0) return 0;
-                  const ia = preferredTrackOrder.indexOf(a.id);
-                  const ib = preferredTrackOrder.indexOf(b.id);
-                  if (ia === -1 && ib === -1) return 0;
-                  if (ia === -1) return 1;
-                  if (ib === -1) return -1;
-                  return ia - ib;
-                })
-                .map((meta) => {
-                const isOnPath = preferredTrackOrder.includes(meta.id);
-                const Icon = TRACK_ICONS[meta.id];
-                const langIconId = TRACK_LANG_ICON_ID[meta.id];
-                const badgeColor = TRACK_BADGE_COLORS[meta.id] ?? "bg-[#4F46E5] text-white";
-                const isActive = meta.id === trackId;
-                const isLocked = !fullHubAllowed && meta.id !== "sql";
-                return (
-                  <button
-                    key={meta.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    aria-label={`${TRACK_SHORT_LABELS[meta.id]} (${meta.lessonCount} lessons)`}
-                    onClick={() => handleSelectTrack(meta.id)}
-                    className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:!h-9 px-2.5 sm:px-3 rounded-[8px] border text-xs whitespace-nowrap transition-colors duration-150 shrink-0 cursor-pointer ${
-                      isActive
-                        ? "border-[var(--accent)] bg-[var(--accent)]/12 text-[var(--accent)] font-extrabold shadow-xs"
-                        : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--line-mid)] hover:text-[var(--ink)] font-semibold"
-                    }`}
-                  >
-                    {loadingTrackId === meta.id ? (
-                      <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] bg-[var(--accent)]/15 text-[var(--accent)]">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
-                      </span>
-                    ) : langIconId ? (
-                      <LangSvgIcon id={langIconId} className="h-5 w-5 shrink-0" />
-                    ) : (
-                      <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] ${badgeColor}`}>
-                        <Icon className="h-3 w-3 shrink-0" />
-                      </span>
-                    )}
-                    <span>
-                      {savedRoadmapProfile && !showAllTracks && isOnPath
-                        ? `${preferredTrackOrder.indexOf(meta.id) + 1}. ${TRACK_SHORT_LABELS[meta.id]}`
-                        : TRACK_SHORT_LABELS[meta.id]}
-                    </span>
-                    {isOnPath && !isActive && (
-                      <span
-                        title="On your roadmap"
-                        className="h-1.5 w-1.5 rounded-full bg-[var(--accent)] shrink-0"
-                      />
-                    )}
-                    {isLocked && <Lock className="h-3 w-3 opacity-60 shrink-0" />}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex items-center gap-1.5 shrink-0 pl-1 border-l border-[var(--line-soft)]">
+        <TrackPickerBar
+          sticky={false}
+          ariaLabel="Select tech track"
+          activeId={trackId}
+          onSelect={(id) => handleSelectTrack(id as VisualTrackId)}
+          groups={trackPickerData.groups}
+          desktopItems={trackPickerData.desktopItems}
+          trailing={
+            <>
               {savedRoadmapProfile && (
                 <button
                   type="button"
@@ -1189,15 +1112,15 @@ export function VisualStudioShell({
                 onClick={() => setRoadmapPickerOpen(true)}
                 title="Change your learning roadmap or year"
                 aria-label="Change learning roadmap"
-                className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:!h-8 px-3 rounded-lg border border-[var(--accent)]/45 bg-[var(--accent)]/12 text-[11px] font-extrabold text-[var(--accent)] hover:bg-[var(--accent)]/18 hover:border-[var(--accent)] shadow-[0_1px_6px_-2px_rgba(79,70,229,0.35)] whitespace-nowrap cursor-pointer transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 px-2.5 sm:px-3 rounded-lg border border-[var(--accent)]/45 bg-[var(--accent)]/12 text-[11px] font-extrabold text-[var(--accent)] hover:bg-[var(--accent)]/18 hover:border-[var(--accent)] shadow-[0_1px_6px_-2px_rgba(79,70,229,0.35)] whitespace-nowrap cursor-pointer transition-colors"
               >
                 <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                <span className="max-w-[110px] truncate sm:max-w-none">
+                <span className="hidden sm:inline max-w-[120px] truncate lg:max-w-none">
                   {savedRoadmapProfile
                     ? getRoadmapTrack(savedRoadmapProfile.roadmapTrackId).label
                     : "Choose Roadmap"}
                 </span>
-                <ChevronDown className="h-3.5 w-3.5 shrink-0 opacity-80" />
+                <ChevronDown className="hidden sm:block h-3.5 w-3.5 shrink-0 opacity-80" />
               </button>
               <Button
                 type="button"
@@ -1212,8 +1135,9 @@ export function VisualStudioShell({
                 <span className="sm:hidden">Topics</span>
                 <span className="hidden sm:inline">Explore Topics</span>
               </Button>
-            </div>
-          </div>
+            </>
+          }
+        />
         </div>
 
         {/* Calm first-time Roadmap Picker strip (non-blocking — keeps tracks & deep links safe) */}
@@ -1359,9 +1283,9 @@ export function VisualStudioShell({
             )}
           </div>
         ) : activeTrack && activeModule && activeLesson ? (
-          <div data-tour="learn-canvas" className="space-y-3">
-            {/* Compact inline lesson title + essential controls inside canvas (zero extra header bar clutter) */}
-            <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+          <div data-tour="learn-canvas" className="space-y-3 pt-1">
+            {/* Compact inline lesson title + essential controls in normal flow below sticky picker */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 pt-0.5">
               <div className="flex items-center gap-2 min-w-0 basis-full sm:basis-auto sm:flex-1">
                 <span className="inline-flex items-center rounded-md bg-[var(--paper-2)] border border-[var(--line-soft)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--ink-2)] shrink-0 tabular-nums">
                   M{activeModule.moduleNumber} · {Math.min(lessonIdx + 1, activeModule.lessons.length)}/{activeModule.lessons.length}
@@ -1397,7 +1321,7 @@ export function VisualStudioShell({
                       if (!noteOpen) setNoteDraft(lessonNotes[activeLesson.id] ?? "");
                       setNoteOpen((o) => !o);
                     }}
-                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                    className={`inline-flex min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:h-8 sm:w-8 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
                       lessonBookmarks.includes(activeLesson.id) || lessonNotes[activeLesson.id]
                         ? "border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]"
                         : "border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink-3)] hover:text-[var(--ink)]"
@@ -1413,7 +1337,7 @@ export function VisualStudioShell({
                     <div
                       role="dialog"
                       aria-label="Lesson bookmark and note"
-                      className="absolute right-0 top-10 z-40 w-64 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-3 shadow-xl space-y-2"
+                      className="absolute left-0 sm:left-auto sm:right-0 top-11 sm:top-10 z-40 w-64 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-3 shadow-xl space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <button
@@ -1452,7 +1376,7 @@ export function VisualStudioShell({
                           type="button"
                           aria-label="Close note popover"
                           onClick={() => setNoteOpen(false)}
-                          className="inline-flex h-6 w-6 items-center justify-center rounded text-[var(--ink-3)] hover:text-[var(--ink)] cursor-pointer"
+                          className="inline-flex min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:h-6 sm:w-6 items-center justify-center rounded text-[var(--ink-3)] hover:text-[var(--ink)] cursor-pointer"
                         >
                           <X className="h-3.5 w-3.5" />
                         </button>
@@ -1485,7 +1409,7 @@ export function VisualStudioShell({
                             body: JSON.stringify({ patch: { lessonNotes: nextNotes } }),
                           }).catch(() => {});
                         }}
-                        className="btn btn-primary press !h-7 w-full !text-[11px] font-bold"
+                        className="btn btn-primary press min-h-[40px] sm:min-h-0 sm:!h-7 w-full !text-[11px] font-bold"
                       >
                         Save Note
                       </button>
@@ -1496,7 +1420,7 @@ export function VisualStudioShell({
                   <button
                     type="button"
                     onClick={() => setLearnPageMode("lesson")}
-                    className={`min-h-[34px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
+                    className={`min-h-[40px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
                       learnPageMode === "lesson"
                         ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                         : "text-[var(--ink-3)] hover:text-[var(--ink)]"
@@ -1507,7 +1431,7 @@ export function VisualStudioShell({
                   <button
                     type="button"
                     onClick={() => setLearnPageMode("quiz")}
-                    className={`min-h-[34px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
+                    className={`min-h-[40px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
                       learnPageMode === "quiz"
                         ? "bg-[var(--accent)] text-white shadow-xs"
                         : "text-[var(--ink-3)] hover:text-[var(--ink)]"
@@ -1532,7 +1456,7 @@ export function VisualStudioShell({
                       }
                     }
                   }}
-                  className="btn press min-h-[34px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs whitespace-nowrap"
+                  className="btn press min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs whitespace-nowrap"
                 >
                   <Play className="h-3 w-3 shrink-0" />
                   <span className="hidden sm:inline">Practice Coding</span>
@@ -1547,7 +1471,7 @@ export function VisualStudioShell({
                     prevLessonItem &&
                     handleSelectLesson(prevLessonItem.mIdx, prevLessonItem.lIdx)
                   }
-                  className="min-h-[34px] min-w-[34px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
+                  className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
                   title={prevLessonItem?.title}
                   aria-label="Prev Lesson"
                 >
@@ -1561,7 +1485,7 @@ export function VisualStudioShell({
                     nextLessonItem &&
                     handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
                   }
-                  className="min-h-[34px] min-w-[34px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
+                  className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
                   title={nextLessonItem?.title}
                   aria-label="Next Lesson"
                 >

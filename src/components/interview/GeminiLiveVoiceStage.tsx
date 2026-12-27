@@ -125,6 +125,12 @@ export function GeminiLiveVoiceStage({
   const endAndGradeRef = useRef<() => Promise<void>>(async () => {});
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
   const liveFeedbackRef = useRef<LiveFeedbackEntry[]>([]);
+  const interviewerStateRef = useRef<InterviewerState>(interviewerState);
+  interviewerStateRef.current = interviewerState;
+  const modelCaptionRef = useRef<string>(modelCaption);
+  modelCaptionRef.current = modelCaption;
+  const userCaptionRef = useRef<string>(userCaption);
+  userCaptionRef.current = userCaption;
 
   const cleanupMedia = useCallback(() => {
     if (rafRef.current) {
@@ -176,7 +182,7 @@ export function GeminiLiveVoiceStage({
     const id = window.setInterval(() => {
       const elapsed = Math.max(0, Math.round((Date.now() - startMsRef.current) / 1000));
       setElapsedSec(elapsed);
-      setTurnSec((s) => (interviewerState === "listening" ? s + 1 : 0));
+      setTurnSec((s) => (interviewerStateRef.current === "listening" ? s + 1 : 0));
 
       if (elapsed >= WRAP_UP_AT_SEC && !wrapUpSentRef.current) {
         wrapUpSentRef.current = true;
@@ -201,7 +207,7 @@ export function GeminiLiveVoiceStage({
       }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [status, interviewerState, persona.mode]);
+  }, [status, persona.mode]);
 
   // Keep live transcript scrolled to the newest message
   useEffect(() => {
@@ -320,8 +326,8 @@ export function GeminiLiveVoiceStage({
       const latestUserSeg = [...segmentsRef.current].reverse().find((s) => s.source === "user")?.text || "";
       const entry = {
         turnNumber: tNum,
-        questionText: String(args.question ?? "").trim().slice(0, 1200) || latestModelSeg || modelCaption,
-        answerText: String(args.student_answer ?? "").trim().slice(0, 3500) || latestUserSeg || userCaption,
+        questionText: String(args.question ?? "").trim().slice(0, 1200) || latestModelSeg || modelCaptionRef.current,
+        answerText: String(args.student_answer ?? "").trim().slice(0, 3500) || latestUserSeg || userCaptionRef.current,
         score,
         mistake: String(args.mistake ?? "").trim().slice(0, 400),
         correctAnswer: String(args.correct_answer ?? "").trim().slice(0, 480),
@@ -348,7 +354,7 @@ export function GeminiLiveVoiceStage({
     if (ev.event_type === "error" && ev.error?.message) {
       setError(ev.error.message);
     }
-  }, [flushTranscriptBuffer, modelCaption, questionCount, userCaption]);
+  }, [flushTranscriptBuffer, questionCount]);
 
   useEffect(() => {
     let cancelled = false;
@@ -695,14 +701,14 @@ export function GeminiLiveVoiceStage({
             </span>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {status === "live" && (
             <Button
               type="button"
               variant="primary"
               size="sm"
               onClick={() => void handleEndAndGrade()}
-              className="!h-8 text-xs"
+              className="min-h-[40px] sm:!h-8 text-xs"
             >
               <PhoneOff className="h-3.5 w-3.5" />
               Complete Interview
@@ -715,7 +721,7 @@ export function GeminiLiveVoiceStage({
               cleanupMedia();
               onCancel();
             }}
-            className="!h-8 text-xs"
+            className="min-h-[40px] sm:!h-8 text-xs"
           >
             Cancel Round
           </Button>

@@ -566,8 +566,8 @@ export default function SuperAdminPage() {
             >
               <RoleLoopBrand size={32} />
             </Link>
-            <Mark color="coral" className="hidden sm:inline-flex truncate">
-              <ShieldCheck className="h-3.5 w-3.5" />
+            <Mark color="coral" className="hidden sm:!block max-w-full min-w-0 truncate">
+              <ShieldCheck className="h-3.5 w-3.5 inline-block mr-1 align-[-2px]" />
               Company Super-Admin
             </Mark>
           </div>
@@ -575,7 +575,7 @@ export default function SuperAdminPage() {
             {authorized && (
               <Button size="sm" onClick={() => void handleLogout()} aria-label="Sign Out">
                 <LogOut className="h-3.5 w-3.5 shrink-0" />
-                <span>Sign Out</span>
+                <span className="hidden sm:inline">Sign Out</span>
               </Button>
             )}
           </div>
@@ -1055,6 +1055,7 @@ export default function SuperAdminPage() {
                       min={14}
                       value={seatLimit}
                       onChange={(e) => setSeatLimit(e.target.value)}
+                      className="flex-1 min-w-0"
                       required
                     />
                     <Button type="submit" variant="primary" className="shrink-0">
@@ -1074,7 +1075,7 @@ export default function SuperAdminPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {(overview?.institutions ?? []).map((inst) => (
                   <Card key={inst.id} className="p-4 space-y-2">
-                    <div className="flex items-center justify-between">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <Mark color="yellow">{inst.code}</Mark>
                       <Mark color="mint">
                         Seats: {inst.studentCount} / {inst.seatLimit}
@@ -1249,7 +1250,7 @@ export default function SuperAdminPage() {
                     Reset This Student to Day 1
                   </Button>
                   {confirmKeepAccountsReset ? (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button
                         type="button"
                         size="sm"
@@ -1303,7 +1304,7 @@ export default function SuperAdminPage() {
                   </p>
                 </div>
                 {confirmDay1Reset ? (
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <Button
                       size="sm"
                       onClick={() => setConfirmDay1Reset(false)}

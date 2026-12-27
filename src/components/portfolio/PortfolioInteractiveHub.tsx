@@ -674,7 +674,7 @@ export function PortfolioInteractiveHub({
                   value={roleFilter}
                   onChange={(e) => setRoleFilter(e.target.value)}
                   aria-label="Filter by role"
-                  className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 h-9 text-xs font-semibold text-[var(--ink)] focus:outline-none focus:border-[#4F46E5] cursor-pointer"
+                  className="w-full sm:w-auto max-w-full min-w-0 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 h-9 text-xs font-semibold text-[var(--ink)] focus:outline-none focus:border-[#4F46E5] cursor-pointer"
                 >
                   <option value="all">All Roles</option>
                   {roleOptionNames.map((rn) => (
@@ -1030,7 +1030,7 @@ export function PortfolioInteractiveHub({
                 No Mock Interview Rounds Completed Yet
               </p>
               <p className="text-xs text-[var(--ink-2)]">
-                Open the Mock Interview tab inside your Workspace to score your first role interview and publish it here.
+                Open Live Interview to score your first role interview and publish it here.
               </p>
             </div>
           ) : (

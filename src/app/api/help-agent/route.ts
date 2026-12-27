@@ -13,6 +13,7 @@ import {
   resolveUserAiAccess,
   type PersonalAiProvider,
 } from "../../../lib/personal-ai-key";
+import { hydrateUserByIdFromPostgres } from "../../../repositories/store";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -27,7 +28,7 @@ Respond ONLY in valid JSON with these keys:
   "suggestedRoute": "optional route path from [/learn, /ai-academy, /challenges, /playground, /workspace, /interviews, /workflows, /agent-guide, /, /flow, /tools, /qualifier, /portfolio/priya_strict]"
 }
 Real RoleLoop facts (NEVER invent fake features):
-- Sidebar groups: Learn (Visual Learning Hub /learn with 582 animated lessons across 18 tracks, AI & Agentic AI /ai-academy with 176 lessons + 25 live labs, Coding Playground /playground with 5 browser IDEs + 40 exams), Practice (Coding Arena /challenges with 360 Python/Java/SQL problems + Top 75 Placement Ladder, My Projects /workspace?tab=roadmap with 125 real projects, My Team /flow, My Work /workspace across 14 roles + AI teammates, Work Tools /tools), Create (AI Workflows /workflows, Agent Guide /agent-guide), Get Hired (Qualifier Test /qualifier with 10 MNC mocks, Interview Prep /interviews, My Portfolio /portfolio/... with 1-page A4 ATS Resume PDF builder + Digital Certificate).
+- Sidebar groups: Learn (Visual Learning Hub /learn with 582 animated lessons across 18 tracks, AI & Agentic AI /ai-academy with 176 lessons + 25 live labs, Coding Playground /playground with 5 browser IDEs + 40 exams), Practice (Coding Arena /challenges with 360 Python/Java/SQL problems + Top 75 Placement Ladder, My Projects /workspace?tab=roadmap with 125 real projects, My Team /flow, My Work /workspace across 14 roles + AI teammates, Work Tools /tools), AI Suite (AI Workflows /workflows, Agent Guide /agent-guide), Get Hired (Qualifier Test /qualifier with 10 MNC mocks, Live Interview /interviews, My Portfolio /portfolio/... with 1-page A4 ATS Resume PDF builder + Digital Certificate).
 - Rules for Plan Awareness:
   * If Plan is "Pro (ACTIVE)": The user ALREADY owns full Pro access. NEVER suggest upgrading, NEVER mention ₹199/mo pricing, NEVER tell them features are locked, and NEVER suggest /pricing!
   * Only if Plan is "Free Starter": Mention briefly that Free includes Track 1 SQL (57 lessons), Project #1 Days 1-5, 15 Easy Coding Arena Qs, and Playground consoles, while Pro unlocks everything.`;
@@ -201,8 +202,13 @@ export async function POST(request: Request) {
   const pathname = (parsed.data.pathname ?? "/").trim().slice(0, 120);
   const aiAccess = await resolveUserAiAccess(session);
   const effectiveIsPro = aiAccess.isPro;
+  const sessionUser =
+    !parsed.data.context?.username && session.type === "student"
+      ? await hydrateUserByIdFromPostgres(session.id).catch(() => null)
+      : null;
   const ctx: HelpUserContext = {
     ...(parsed.data.context ?? {}),
+    ...(sessionUser?.githubUsername ? { username: sessionUser.githubUsername } : {}),
     isPro: effectiveIsPro,
   };
 

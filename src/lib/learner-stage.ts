@@ -34,7 +34,7 @@ export const LEARNER_STAGES: Record<LearnerStageId, LearnerStageMeta> = {
     nextStepHref: "/learn",
     secondaryCta: "Try 5-Line Code Sandbox",
     secondaryHref: "/playground",
-    coreHrefs: ["/", "/learn", "/playground", "/workspace"],
+    coreHrefs: ["/home", "/learn", "/playground", "/workspace"],
   },
   builder: {
     id: "builder",
@@ -48,7 +48,7 @@ export const LEARNER_STAGES: Record<LearnerStageId, LearnerStageMeta> = {
     nextStepHref: "/workspace",
     secondaryCta: "Practice Company Tools",
     secondaryHref: "/tools",
-    coreHrefs: ["/", "/workspace", "/learn", "/tools"],
+    coreHrefs: ["/home", "/workspace", "/learn", "/tools"],
   },
   interview: {
     id: "interview",
@@ -58,11 +58,11 @@ export const LEARNER_STAGES: Record<LearnerStageId, LearnerStageMeta> = {
     nextStepTitle: "Practice All 4 Fresher Interview Rounds",
     nextStepDesc:
       "Master real-time Aptitude, Technical (Java/Python/SQL/CS), Managerial, and HR questions, then test yourself in Coding Arena.",
-    nextStepCta: "Open 4-Round Interview Prep →",
+    nextStepCta: "Open Live Interview →",
     nextStepHref: "/interviews",
     secondaryCta: "Solve Must-Do Coding Arena",
     secondaryHref: "/challenges",
-    coreHrefs: ["/", "/interviews", "/challenges", "/qualifier", "/portfolio"],
+    coreHrefs: ["/home", "/interviews", "/challenges", "/qualifier"],
   },
 };
 

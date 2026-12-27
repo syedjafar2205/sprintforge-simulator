@@ -1328,7 +1328,7 @@ export function TalkingCameraInterviewer() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1 rounded-full border border-[var(--ink)] bg-[var(--yellow)] px-2.5 py-0.5 text-[11px] font-bold text-[#16182e]">
             <Camera className="h-3.5 w-3.5" />
-            Camera Proof
+            Live Interview
           </span>
           <h2 className="headline text-base sm:text-lg text-[var(--ink)]">
             Live Interview Studio
@@ -1605,9 +1605,9 @@ export function TalkingCameraInterviewer() {
             <div className="space-y-2 pt-2 border-t border-[var(--line-soft)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="btn press !h-9 text-xs inline-flex items-center gap-1.5 cursor-pointer">
-                    <Upload className="h-3.5 w-3.5" />
-                    {resumeFile ? resumeFile.name : "Upload Resume (Optional)"}
+                  <label className="btn press !h-9 max-w-full min-w-0 text-xs inline-flex items-center gap-1.5 cursor-pointer">
+                    <Upload className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{resumeFile ? resumeFile.name : "Upload Resume (Optional)"}</span>
                     <input
                       type="file"
                       accept=".pdf,.txt,.md,application/pdf,text/plain"
@@ -1650,7 +1650,9 @@ export function TalkingCameraInterviewer() {
                 <FileText className="h-3.5 w-3.5" />
                 {hasGeminiKey
                   ? "Live AI Voice ready · Private by default"
-                  : "Needs a free Google Gemini (AIza...) key"}
+                  : aiKeyMeta?.configured
+                    ? "Standard AI turns ready · Gemini unlocks live voice"
+                    : "Needs a free Google Gemini (AIza...) key"}
               </span>
               {hasGeminiKey ? (
                 <Button
@@ -1671,6 +1673,33 @@ export function TalkingCameraInterviewer() {
                   )}
                   Start Live AI Interview
                 </Button>
+              ) : aiKeyMeta?.configured ? (
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="lg"
+                    onClick={() => {
+                      setError(null);
+                      void startSession();
+                    }}
+                    className="w-full sm:w-auto justify-center"
+                  >
+                    {confidenceLevel === "camera_verified" ? (
+                      <Video className="h-4 w-4" />
+                    ) : (
+                      <Mic className="h-4 w-4" />
+                    )}
+                    Start Standard AI Interview
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={() => setShowKeyEditor(true)}
+                    className="text-[11px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                  >
+                    Or Connect Free Gemini Live Key
+                  </button>
+                </div>
               ) : (
                 <Button
                   type="button"
@@ -1704,7 +1733,7 @@ export function TalkingCameraInterviewer() {
       {phase !== "setup" && phase !== "review" && (
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               {activeSessionNumber && (
                 <span className="inline-flex items-center rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[var(--ink)]">
                   Session {activeSessionNumber}
@@ -1816,7 +1845,7 @@ export function TalkingCameraInterviewer() {
               )}
 
               {phase === "ai_speaking" && (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3.5 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3.5 py-2">
                   <span className="text-xs font-semibold text-[var(--ink-2)]">
                     {INTERVIEW_PERSONAS[personaId].name} is speaking...
                   </span>
@@ -1827,7 +1856,7 @@ export function TalkingCameraInterviewer() {
               )}
 
               {phase === "prep" && (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-3.5 py-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent)]/30 bg-[var(--accent)]/10 px-3.5 py-2.5">
                   <span className="text-xs font-bold text-[var(--ink)]">
                     Prep countdown: <span className="font-mono text-base text-[var(--accent)]">{prepLeft}s</span>
                   </span>
@@ -1965,7 +1994,15 @@ export function TalkingCameraInterviewer() {
                 Open Full Report Page
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
-              <Button type="button" size="sm" variant="primary" onClick={() => setPhase("setup")}>
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                onClick={() => {
+                  setError(null);
+                  setPhase("setup");
+                }}
+              >
                 Start Another Round
               </Button>
             </div>

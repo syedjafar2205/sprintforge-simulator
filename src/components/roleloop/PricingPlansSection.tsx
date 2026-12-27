@@ -95,7 +95,6 @@ export function PricingPlansSection({
       !effectiveStatus.trialExpired
   );
   const isTrialExpired = Boolean(isSignedInStudent && effectiveStatus?.trialExpired);
-  const isIpExceeded = false;
   const freeTrialDisallowed = Boolean(
     isSignedInStudent &&
       effectiveStatus &&
@@ -112,15 +111,7 @@ export function PricingPlansSection({
       return;
     }
     const cleanCampusCode = campusEventCode.trim();
-    if (isIpExceeded && !cleanCampusCode) {
-      setShowCampusCodeInput(true);
-      setStatusMsg({
-        ok: false,
-        text: "Shared college Wi-Fi limit reached on this IP. Enter your Campus Event Code below (e.g. VIT-2026) or purchase RoleLoop Pro (₹199/mo).",
-      });
-      return;
-    }
-    if (freeTrialDisallowed && !(isIpExceeded && cleanCampusCode && !effectiveStatus?.freeTrialUsed)) {
+    if (freeTrialDisallowed) {
       setStatusMsg({
         ok: false,
         text: "Your one-time 5-day Free Trial has already been claimed. Complete RoleLoop Pro checkout below to continue.",
@@ -463,36 +454,6 @@ export function PricingPlansSection({
               >
                 Continue Project 1 Trial ({effectiveStatus?.trialDaysLeft}d left) &rarr;
               </Button>
-            ) : isIpExceeded ? (
-              <div className="rounded-[var(--r)] border border-rose-500/40 bg-rose-500/10 p-3 text-center space-y-2.5">
-                <p className="text-xs font-extrabold text-rose-700 dark:text-rose-300 flex items-center justify-center gap-1.5">
-                  <Lock className="h-3.5 w-3.5" />
-                  Shared Wi-Fi Limit Reached on This IP
-                </p>
-                <p className="text-[11px] font-medium text-rose-800/90 dark:text-rose-200/90">
-                  Joining from a college lab or auditorium? Enter your Campus Event / Demo Code to start Day 1 Free, or unlock RoleLoop Pro (₹199/mo).
-                </p>
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <input
-                    type="text"
-                    value={campusEventCode}
-                    onChange={(e) => setCampusEventCode(e.target.value.toUpperCase())}
-                    placeholder="Campus Event Code (e.g. VIT-2026)"
-                    aria-label="Campus Event Code"
-                    className="flex-1 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--field)] px-2.5 py-2 text-xs font-mono font-bold uppercase text-[var(--ink)] placeholder:text-[var(--ink-3)]"
-                  />
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    disabled={trialBusy || !campusEventCode.trim()}
-                    onClick={handleStartTrial}
-                    className="!h-9 whitespace-nowrap"
-                  >
-                    {trialBusy ? "Activating..." : freePlan.ctaLabel}
-                  </Button>
-                </div>
-              </div>
             ) : (
               <div className="space-y-2">
                 <Button
@@ -599,7 +560,7 @@ export function PricingPlansSection({
                 })}
               </div>
 
-              <div className={compactHeader ? "flex items-center justify-between gap-2 pb-2 border-b border-dashed border-[var(--line-soft)]" : "text-center space-y-1.5 pb-3 border-b border-dashed border-[var(--line-soft)]"}>
+              <div className={compactHeader ? "flex flex-wrap items-center justify-start sm:justify-between gap-2 pb-2 border-b border-dashed border-[var(--line-soft)]" : "text-center space-y-1.5 pb-3 border-b border-dashed border-[var(--line-soft)]"}>
                 <div className="flex items-center gap-1.5 flex-wrap justify-center">
                   <span className="text-xs font-bold line-through text-[var(--ink-3)] tabular-nums">
                     ₹{activeProOption.originalPriceInr.toLocaleString("en-IN")}
@@ -682,7 +643,7 @@ export function PricingPlansSection({
         <strong className="font-extrabold text-[var(--ink)]">
           RoleLoop Pro Unlocks Everything:
         </strong>{" "}
-        580+ Visual Lessons (Core CS, Java, Python, SQL &amp; AI), Interactive Interview Prep Studio, 1-Page ATS Portfolio, 360 Coding Challenges, 12 Skill Assessments &amp; 125 Projects · Instant Razorpay activation.
+        580+ Visual Lessons (Core CS, Java, Python, SQL &amp; AI), Live Interview, 1-Page ATS Portfolio, 360 Coding Challenges, 12 Skill Assessments &amp; 125 Projects · Instant Razorpay activation.
       </div>
     </div>
   );

@@ -176,7 +176,7 @@ export function LeaderboardModal({
               <Award className="h-5 w-5 mx-auto text-[var(--ink-3)]" />
               <p className="font-bold text-[var(--ink)]">No verified Merit Rank entries yet</p>
               <p className="text-[var(--ink-2)]">
-                Pin a Camera Proof interview or pitch + Idea Card to enter Verified Merit Rank (separate from XP).
+                Pin a Verified Live Interview or pitch + Idea Card to enter Verified Merit Rank (separate from XP).
               </p>
             </div>
           ) : (

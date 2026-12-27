@@ -176,7 +176,7 @@ export default function SpotlightPage() {
             <Video className="h-6 w-6 mx-auto text-[var(--ink-3)]" />
             <p className="text-sm font-bold text-[var(--ink)]">No public clips pinned yet</p>
             <p className="text-xs text-[var(--ink-2)]">
-              Record a Camera Proof interview or pitch, attach an Idea Card, pin it, and switch visibility to Public to appear here.
+              Record a Verified Live Interview or pitch, attach an Idea Card, pin it, and switch visibility to Public to appear here.
             </p>
           </Card>
         ) : (

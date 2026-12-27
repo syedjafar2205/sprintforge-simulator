@@ -601,12 +601,12 @@ export default function InstituteDashboardPage() {
           <Link href="/institute" aria-label="Institute Portal Home" className="inline-flex items-center shrink-0 no-underline">
             <RoleLoopBrand size={32} />
           </Link>
-          <Mark color="lavender" className="truncate max-w-[84px] sm:max-w-[200px] lg:max-w-none">
-            <Building2 className="h-3.5 w-3.5 shrink-0" />
-            <span className="truncate">{data?.institution.name ?? "Institute Portal"}</span>
+          <Mark color="lavender" className="!block max-w-full min-w-0 truncate max-w-[84px] sm:max-w-[200px] lg:max-w-none">
+            <Building2 className="h-3.5 w-3.5 shrink-0 inline-block mr-1 align-[-2px]" />
+            {data?.institution.name ?? "Institute Portal"}
           </Mark>
           {data?.institution.code && (
-            <Mark color="surface" className="hidden lg:inline-flex shrink-0">Code: {data.institution.code}</Mark>
+            <Mark color="surface" className="hidden lg:inline-flex shrink-0 whitespace-nowrap">Code: {data.institution.code}</Mark>
           )}
         </div>
         <div className="flex items-center gap-1 sm:gap-2 shrink-0">
@@ -1003,7 +1003,7 @@ export default function InstituteDashboardPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             {data?.projects.map((p) => {
-              const sprintPct = Math.round((p.group.currentPhase / 100) * 100);
+              const sprintPct = Math.round((p.group.currentPhase / 125) * 100);
               const taskPct =
                 p.totalSubtasks === 0
                   ? 0
@@ -1013,7 +1013,7 @@ export default function InstituteDashboardPage() {
                 <Card key={p.group.id} className="p-5 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <Mark color="yellow">
-                      Project {p.group.currentPhase}/100 · Sprint{" "}
+                      Project {p.group.currentPhase}/125 · Sprint{" "}
                       {p.group.currentSprint}/5
                     </Mark>
                     <Mark color="mint">Invite: {p.group.inviteCode}</Mark>
@@ -1139,7 +1139,7 @@ export default function InstituteDashboardPage() {
 
         {/* Searchable, Filterable, Paginated Student Directory (sticky filter dock under navbar) */}
         <section className="space-y-4">
-          <div className="sticky top-[calc(56px+env(safe-area-inset-top,0px))] z-30 -mx-4 lg:-mx-6 px-4 lg:px-6 py-2 bg-[var(--paper)] border-b border-[var(--line-soft)] flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-3">
+          <div className="sticky top-[calc(56px+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-4 lg:-mx-6 px-3 sm:px-4 lg:px-6 py-2 bg-[var(--paper)] border-b border-[var(--line-soft)] flex flex-col md:flex-row md:items-center justify-between gap-2 sm:gap-3">
             <div className="flex items-center gap-2">
               <Users className="h-4 w-4 sm:h-5 sm:w-5 shrink-0" />
               <h2 className="headline text-base sm:text-xl">
@@ -1167,7 +1167,7 @@ export default function InstituteDashboardPage() {
                   setRoleFilter(e.target.value);
                   setPage(1);
                 }}
-                className="h-9 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-bold"
+                className="w-full min-w-0 h-9 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-bold"
               >
                 <option value="all">All 14 Roles</option>
                 {(Object.keys(ROLE_CATALOG) as RoleId[]).map((rId) => (
@@ -1185,7 +1185,7 @@ export default function InstituteDashboardPage() {
                   );
                   setPage(1);
                 }}
-                className="h-9 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-bold"
+                className="w-full min-w-0 h-9 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-bold"
               >
                 <option value="all">All Statuses</option>
                 <option value="active">On Track</option>
@@ -1250,7 +1250,7 @@ export default function InstituteDashboardPage() {
                     {row.roleName}
                   </span>
                   <span className="rounded bg-[var(--paper-2)] px-1.5 py-0.5">
-                    Project {row.projectNumber}/100
+                    Project {row.projectNumber}/125
                   </span>
                   <span className="rounded bg-[var(--paper-2)] px-1.5 py-0.5">
                     Roles {row.rolesCovered}/14

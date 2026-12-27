@@ -848,41 +848,44 @@ export default function ZeroInstallPlaygroundPage() {
       <div className="space-y-3">
         {/* Clean Top Lab Mode Switch (Code Debugger | Git & Linux Lab | System Design Sim) */}
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div
-            role="tablist"
-            aria-label="Playground lab mode"
-            className="flex flex-nowrap overflow-x-auto no-scrollbar max-w-full items-center gap-1 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-1 shadow-[var(--sh-sm)]"
-          >
-            {(
-              [
-                { id: "code", label: "Code Debugger" },
-                { id: "bug_drills", label: "Bug Drills" },
-                { id: "git_linux", label: "Git & Linux Lab" },
-                { id: "sysdesign", label: "System Design Sim" },
-              ] as const
-            ).map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                role="tab"
-                aria-selected={playgroundLabMode === m.id}
-                onClick={() => {
-                  if (playgroundLabMode === m.id) return;
-                  setSwitchingLabId(m.id);
-                  setPlaygroundLabMode(m.id);
-                  window.dispatchEvent(new Event("roleloop:action-pulse"));
-                  window.setTimeout(() => setSwitchingLabId(null), 260);
-                }}
-                className={`min-h-[38px] sm:min-h-0 sm:h-8 px-3 rounded-lg inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  playgroundLabMode === m.id
-                    ? "bg-[var(--accent)] text-white"
-                    : "text-[var(--ink-2)] hover:text-[var(--ink)]"
-                }`}
-              >
-                {switchingLabId === m.id && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
-                {m.label}
-              </button>
-            ))}
+          <div className="relative max-w-full min-w-0">
+            <div
+              role="tablist"
+              aria-label="Playground lab mode"
+              className="flex flex-nowrap overflow-x-auto no-scrollbar max-w-full items-center gap-1 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-1 pr-6 sm:pr-1 shadow-[var(--sh-sm)]"
+            >
+              {(
+                [
+                  { id: "code", label: "Code Debugger" },
+                  { id: "bug_drills", label: "Bug Drills" },
+                  { id: "git_linux", label: "Git & Linux Lab" },
+                  { id: "sysdesign", label: "System Design Sim" },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={playgroundLabMode === m.id}
+                  onClick={() => {
+                    if (playgroundLabMode === m.id) return;
+                    setSwitchingLabId(m.id);
+                    setPlaygroundLabMode(m.id);
+                    window.dispatchEvent(new Event("roleloop:action-pulse"));
+                    window.setTimeout(() => setSwitchingLabId(null), 260);
+                  }}
+                  className={`min-h-[38px] sm:min-h-0 sm:h-8 px-3 rounded-lg inline-flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    playgroundLabMode === m.id
+                      ? "bg-[var(--accent)] text-white"
+                      : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                  }`}
+                >
+                  {switchingLabId === m.id && <Loader2 className="h-3 w-3 animate-spin shrink-0" />}
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            <div aria-hidden="true" className="pointer-events-none absolute inset-y-px right-px w-6 rounded-r-[11px] bg-gradient-to-l from-[var(--surface)] to-transparent sm:hidden" />
           </div>
           <Link
             href="/challenges"
@@ -932,10 +935,11 @@ export default function ZeroInstallPlaygroundPage() {
         </div>
 
         {/* Quick Starters Row (scrolls naturally so phones keep full room for the editor) */}
-        <div
-          data-tour="pg-starters"
-          className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 pb-0.5 md:pb-0"
-        >
+        <div className="relative">
+          <div
+            data-tour="pg-starters"
+            className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 pb-0.5 pr-6 sm:pr-0 md:pb-0"
+          >
           {getFiveLineStarters(lang).map((item) => (
             <button
               key={item.title}
@@ -959,6 +963,8 @@ export default function ZeroInstallPlaygroundPage() {
             onClick={() => setPgTourOpen(true)}
             ariaLabel="Start Coding Playground Tour"
           />
+          </div>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[var(--paper)] to-transparent sm:hidden" />
         </div>
 
         {!proExamsAllowed && oaMode ? (
@@ -1100,7 +1106,7 @@ export default function ZeroInstallPlaygroundPage() {
                       setOaOutcome(null);
                     }
                   }}
-                  className="sm:col-span-4 h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-extrabold cursor-pointer"
+                  className="sm:col-span-4 h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-base sm:text-xs font-extrabold cursor-pointer"
                 >
                   <option value="all">All Languages ({oaChallenges.length})</option>
                   <option value="js">JavaScript / TS</option>
@@ -1119,7 +1125,7 @@ export default function ZeroInstallPlaygroundPage() {
                     setOutput(null);
                     setOaOutcome(null);
                   }}
-                  className="sm:col-span-8 h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-xs font-bold cursor-pointer"
+                  className="sm:col-span-8 h-9 w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] px-2.5 text-base sm:text-xs font-bold cursor-pointer"
                 >
                   {filteredOaChallenges.map((c) => {
                     const done = oaResults.find(
@@ -1193,35 +1199,38 @@ export default function ZeroInstallPlaygroundPage() {
                   {pastedChars > 0 ? ` · Pasted: ${pastedChars} chars` : ""}
                 </p>
               </div>
-              <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5 w-full sm:w-auto pb-0.5">
-                {!oaMode &&
-                  STARTERS[lang].templates.map((tpl) => (
+              <div className="relative w-full sm:w-auto min-w-0">
+                <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5 w-full sm:w-auto pb-0.5 pr-6 sm:pr-0">
+                  {!oaMode &&
+                    STARTERS[lang].templates.map((tpl) => (
+                    <Button
+                      key={tpl.title}
+                      size="sm"
+                      className="shrink-0 whitespace-nowrap"
+                      onClick={() => {
+                        updateCode(tpl.code);
+                        setOutput(null);
+                      }}
+                    >
+                      {tpl.title}
+                    </Button>
+                  ))}
                   <Button
-                    key={tpl.title}
                     size="sm"
                     className="shrink-0 whitespace-nowrap"
                     onClick={() => {
-                      updateCode(tpl.code);
+                      updateCode(
+                        oaMode ? activeChallenge.starterCode : STARTERS[lang].code
+                      );
                       setOutput(null);
+                      setOaOutcome(null);
                     }}
                   >
-                    {tpl.title}
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    Reset
                   </Button>
-                ))}
-                <Button
-                  size="sm"
-                  className="shrink-0 whitespace-nowrap"
-                  onClick={() => {
-                    updateCode(
-                      oaMode ? activeChallenge.starterCode : STARTERS[lang].code
-                    );
-                    setOutput(null);
-                    setOaOutcome(null);
-                  }}
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Reset
-                </Button>
+                </div>
+                <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[var(--surface)] to-transparent sm:hidden" />
               </div>
             </div>
 
@@ -1295,7 +1304,7 @@ export default function ZeroInstallPlaygroundPage() {
           </Card>
 
           {/* Right Console / Explain Lines / Step Debugger & Bookmarks (fits both 360px mobile and desktop cleanly) */}
-          <div className="md:col-span-5 min-w-0 md:sticky md:top-[72px] space-y-4">
+          <div className="md:col-span-5 min-w-0 md:sticky md:top-[120px] space-y-4">
             {!oaMode && (
               <div
                 role="tablist"
@@ -1622,7 +1631,7 @@ export default function ZeroInstallPlaygroundPage() {
                     srcDoc={liveHtmlDoc}
                     className="bg-white rounded border border-[var(--line-mid)] h-72"
                     style={{
-                      width: previewMode === "mobile" ? "330px" : "100%",
+                      width: previewMode === "mobile" ? "360px" : "100%",
                       maxWidth: "100%",
                     }}
                   />

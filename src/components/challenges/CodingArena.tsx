@@ -835,7 +835,7 @@ export function CodingArena({
                   : "All Problems & Skill Assessments"}
             </h1>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
             <div
               role="tablist"
               aria-label="Coding Arena view mode"
@@ -1008,7 +1008,7 @@ export function CodingArena({
                     setDifficultyFilter(diff);
                     setCurrentPage(1);
                   }}
-                  className={`min-h-[40px] px-1.5 rounded-[var(--r-sm)] text-[10.5px] font-extrabold cursor-pointer text-center whitespace-nowrap truncate transition-colors ${
+                  className={`min-h-[40px] px-1 rounded-[var(--r-sm)] text-[10px] sm:text-[10.5px] leading-tight font-extrabold cursor-pointer text-center transition-colors ${
                     selected
                       ? "bg-[var(--accent)] text-white"
                       : "text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
@@ -1121,7 +1121,7 @@ export function CodingArena({
         {/* Clean Screenshot-1 Style: Left Curated Lists Sidebar + Spacious Minimal Problem Table */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
           {/* Desktop Left Rail: Sticky Curated Lists + Progress + Quick Topic Chips */}
-          <aside className="hidden lg:flex lg:flex-col lg:col-span-3 lg:sticky lg:top-[72px] gap-3">
+          <aside className="hidden lg:flex lg:flex-col lg:col-span-3 lg:sticky lg:top-[156px] gap-3">
             <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-sm)] space-y-2">
               <p className="px-2 font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
                 Curated Lists
@@ -1334,7 +1334,7 @@ export function CodingArena({
 
               <nav
                 aria-label="Coding problems pagination"
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5 sm:pr-36 text-xs"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5 lg:pr-36 text-xs"
               >
                 <span className="font-mono text-[11px] font-bold text-[var(--ink-2)]">
                   Showing {pagination.startIndex}–{pagination.endIndex} of {filteredQuestions.length} · Page {pagination.currentPage} of {pagination.totalPages}

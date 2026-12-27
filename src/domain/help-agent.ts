@@ -19,6 +19,7 @@ export interface HelpCodeExample {
 
 export interface HelpUserContext {
   studentName?: string;
+  username?: string;
   activeRoleName?: string;
   projectNumber?: number;
   isPro?: boolean;
@@ -281,7 +282,7 @@ function findRoleGuideAnswer(q: string): HelpReply | null {
       const guide = ROLE_CAREER_GUIDES[roleId];
       if (!def || !guide) continue;
       return {
-        title: `${def.name} — Role Guide & Interview Prep`,
+        title: `${def.name} — Role Guide & Live Interview`,
         answer: `${guide.headline} (${guide.careerPaths}).`,
         steps: [
           `**Day-to-Day Work:** ${guide.dayToDay[0]}`,
@@ -629,12 +630,12 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     boostPaths: ["/workspace", "/playground"],
     title: "Mock Interview & 360 Coding Arena Challenges",
     steps: [
-      "1. Open Interview Prep (/interviews) to practice role-specific behavioral and architecture answers.",
+      "1. Open Live Interview (/interviews) to practice role-specific behavioral and architecture answers.",
       "2. Open Coding Arena (/challenges) to solve 360 real-time Python, Java & SQL problems (120 per language) with hidden test cases.",
       "3. Both unlock completely with RoleLoop Pro (from ₹199/mo) or a Campus license.",
     ],
     actions: [
-      { label: "Open Interview Prep", href: "/interviews" },
+      { label: "Open Live Interview", href: "/interviews" },
       { label: "Open Coding Arena", href: "/challenges" },
       { label: "See Pro Plan", action: "open_pricing" },
     ],
@@ -719,7 +720,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     keywords: ["price", "pro", "free", "lock", "trial", "5-day", "razorpay", "billing", "199"],
     title: "What Is Free vs RoleLoop Pro (₹199/mo)?",
     steps: [
-      "• FREE (5-Day Starter): Project #1 (Days 1–5), Visual Track 1 (57 SQL lessons), 4 AI lessons + AI-101 Lab, 15 Easy Coding Arena problems, and all 5 Coding Playground consoles.",
+      "• FREE (5-Day Starter): Project #1 (Days 1–5), Visual Track 1 (57 SQL lessons), 5 Free AI lessons + AI-101 Lab, 15 Easy Coding Arena problems, and all 5 Coding Playground consoles.",
       "• PRO (₹199/mo · ₹499/3mo · ₹1,199/yr): All 125 real projects & AI live labs, all 14 IT roles, 580+ visual lessons (incl. Core CS & AI), 12 Skill Assessments, 360 Coding Arena Qs, Work Tools, and your live Verified Portfolio.",
       "• Tap 'Switch to Pro' in the top bar anytime to pay safely via Razorpay (UPI/Card).",
     ],
@@ -776,11 +777,11 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     boostPaths: ["/interviews"],
     title: "Technical & Voice Mock Interviewer (Pro)",
     steps: [
-      "1. Open Interview Prep (/interviews) to drill role-specific + STAR questions on your shipped work.",
+      "1. Open Live Interview (/interviews) to drill role-specific + STAR questions on your shipped work.",
       "2. Click 'Speak' above any answer box in Chrome/Edge (HTTPS or localhost) to dictate live with your mic, then click 'Stop Mic'.",
       "3. Submit to receive structured engineering rubric scoring, a realistic Interviewer Follow-Up Probe, and verified portfolio credit.",
     ],
-    actions: [{ label: "Open Interview Prep", href: "/interviews" }],
+    actions: [{ label: "Open Live Interview", href: "/interviews" }],
   },
   {
     id: "core-cs-track",
@@ -802,7 +803,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     title: "Sidebar Groups & Company Tools",
     steps: [
       "1. Learn: Visual Learning Hub, AI & Agentic AI, and Coding Playground. Practice: Coding Arena, My Projects, My Team, My Work, and Work Tools.",
-      "2. Create: AI Workflows & Agent Guide. Get Hired: Qualifier Test, Interview Prep & My Portfolio (plus Plan & Billing).",
+      "2. AI Suite: AI Workflows & Agent Guide. Get Hired: Qualifier Test, Live Interview & My Portfolio (plus Plan & Billing).",
       "3. On mobile phones, tap the menu button (≡) at the top left to switch sections anytime.",
     ],
     actions: [
@@ -990,7 +991,7 @@ function getPageName(pathname: string): string {
   if (pathname.startsWith("/workflows")) return "AI Workflows";
   if (pathname.startsWith("/agent-guide")) return "Agent Guide";
   if (pathname.startsWith("/qualifier")) return "Qualifier Test";
-  if (pathname.startsWith("/interviews")) return "Interview Prep";
+  if (pathname.startsWith("/interviews")) return "Live Interview";
   if (pathname.startsWith("/portfolio")) return "Verified Portfolio";
   if (pathname.startsWith("/pricing")) return "Plans & Billing";
   return "Home";
@@ -1059,7 +1060,7 @@ export function getQuickHelpChipsForPath(
     return [
       { label: "How does XP Rank work?", query: "xp leaderboard" },
       { label: "How do Exams & 360 Qs work?", query: "40 exams 360 questions" },
-      { label: "Open Interview Prep", query: "mock interview" },
+      { label: "Open Live Interview", query: "mock interview" },
     ];
   }
   if (pathname.startsWith("/interviews")) {
@@ -1467,6 +1468,12 @@ export function checkAllMessages(
     if (prob > 0 && entry.boostPaths?.some((p) => pathname.startsWith(p))) {
       prob += 10;
     }
+    const portfolioHref = ctx?.username
+      ? `/portfolio/${encodeURIComponent(ctx.username)}`
+      : "/portfolio/priya_strict";
+    const resolvedActions = entry.actions?.map((a) =>
+      a.href === "/portfolio/priya_strict" ? { ...a, href: portfolioHref } : a
+    );
     candidates.push({
       id: entry.id,
       probability: prob,
@@ -1475,7 +1482,7 @@ export function checkAllMessages(
         answer: entry.answer,
         steps: entry.steps,
         followUps: entry.followUps,
-        actions: entry.actions,
+        actions: resolvedActions,
         mode: "smart_local",
       },
     });

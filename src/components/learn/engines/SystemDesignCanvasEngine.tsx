@@ -535,7 +535,7 @@ export function SystemDesignCanvasEngine({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
       {/* Left 7 Columns: Integrated Telemetry Stage Card + Bottom Timeline Rail (sticky on desktop so reading right explanation never leaves an empty left column) */}
-      <div className="lg:col-span-7 min-w-0 space-y-3 lg:sticky lg:top-[66px] lg:max-h-[calc(100dvh-76px)] lg:overflow-y-auto rl-sidebar-scroll">
+      <div className="lg:col-span-7 min-w-0 space-y-3 lg:sticky lg:top-[124px] lg:max-h-[calc(100dvh-134px)] lg:overflow-y-auto rl-sidebar-scroll">
         <div
           ref={stageWrapperRef}
           className={

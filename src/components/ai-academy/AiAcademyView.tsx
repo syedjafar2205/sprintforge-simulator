@@ -9,6 +9,7 @@ import {
   Bot,
   Brain,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
@@ -33,6 +34,7 @@ import { AI_LIVE_LAB_SPECS } from "../../domain/ai-live-labs";
 import { buildLessonMultiExamples } from "../../domain/deep-teaching";
 import { getDetailedProjectSpec } from "../../domain/projects-100";
 import { CourseDrawer } from "../learn/CourseDrawer";
+import { TrackPickerBar } from "../learn/TrackPickerBar";
 import { DailyWarmupModal } from "../learn/DailyWarmupModal";
 import { LiveSandboxDrawer, type SandboxLang } from "../learn/LiveSandboxDrawer";
 import { AppIconTile } from "../roleloop/AppIconTile";
@@ -337,9 +339,9 @@ export function AiAcademyView({
       {/* Sleek Single-Row Top Bar */}
       <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2.5 shadow-[var(--sh-sm)] flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 min-w-0">
-          <h1 className="headline text-sm sm:text-base text-[var(--ink)] flex items-center gap-2 truncate">
+          <h1 className="headline text-sm sm:text-base text-[var(--ink)] flex items-center gap-2 min-w-0">
             <AppIconTile name="ai_academy" size={32} />
-            <span>AI &amp; Agentic AI Academy</span>
+            <span className="truncate min-w-0">AI &amp; Agentic AI Academy</span>
           </h1>
           <span className="inline-flex items-center rounded-md border border-[#12804a]/30 bg-[#12804a]/10 px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#12804a] dark:text-[#6ee7b7] shrink-0 tabular-nums">
             {masteredAiCount}/{ALL_AI_ACADEMY_LESSONS.length} Done
@@ -444,137 +446,126 @@ export function AiAcademyView({
       {/* TAB 1: VISUAL LESSONS — Exact Visual Learning Hub Top Icon Bar + Explore Topics (Zero Dropdowns) */}
       {tab === "lessons" && (
         <div className="space-y-3">
-          <div
-            data-tour="ai-selectors"
-            className="rl-sticky-stable sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] px-3 py-2 shadow-[var(--sh-sm)] flex flex-col gap-2"
-          >
-            {/* Row 1: Clickable AI Category Icon Pills + Explore Topics Button */}
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              <div
-                role="tablist"
-                aria-label="AI Academy Categories"
-                className="flex items-center gap-1 overflow-x-auto no-scrollbar py-0.5 min-w-0 flex-1"
-              >
-                {AI_ATLAS_CATEGORIES.map((cat) => {
+          {/* Single-row Category Picker Bar (native select on mobile, scrollable pills with fade on desktop) */}
+          <TrackPickerBar
+            dataTour="ai-selectors"
+            ariaLabel="AI Academy Categories"
+            activeId={categoryId}
+            onSelect={(id) => handleSelectCategory(id as AiAtlasCategoryId)}
+            groups={[
+              {
+                label: "Categories",
+                items: AI_ATLAS_CATEGORIES.map((cat) => {
                   const Icon = CATEGORY_ICONS[cat.id];
                   const badgeColor = CATEGORY_BADGE_COLORS[cat.id] ?? "bg-[#4F46E5] text-white";
-                  const isSelected = cat.id === categoryId;
                   const isLockedCat = !effectivePro && cat.id !== "basics" && cat.id !== "stories";
-                  return (
-                    <button
-                      key={cat.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={isSelected}
-                      onClick={() => handleSelectCategory(cat.id)}
-                      className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:!h-9 px-2.5 rounded-[8px] border text-xs whitespace-nowrap transition-colors duration-150 shrink-0 cursor-pointer ${
-                        isSelected
-                          ? "border-[var(--accent)] bg-[var(--accent)]/12 text-[var(--accent)] font-extrabold shadow-xs"
-                          : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--line-mid)] hover:text-[var(--ink)] font-semibold"
-                      }`}
-                    >
-                      <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] ${badgeColor}`}>
-                        <Icon className="h-3 w-3 shrink-0" />
-                      </span>
-                      <span>{cat.shortLabel}</span>
-                      {isLockedCat && <Lock className="h-3 w-3 opacity-60 shrink-0" />}
-                    </button>
-                  );
-                })}
-              </div>
+                  return {
+                    id: cat.id,
+                    label: cat.shortLabel,
+                    locked: isLockedCat,
+                    icon: (
+                      <>
+                        <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-[5px] ${badgeColor}`}>
+                          <Icon className="h-3 w-3 shrink-0" />
+                        </span>
+                        {isLockedCat && <Lock className="h-3 w-3 opacity-60 shrink-0 order-last" />}
+                      </>
+                    ),
+                  };
+                }),
+              },
+            ]}
+            trailing={
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                aria-label="Explore Topics"
+                onClick={() => setCourseDrawerOpen(true)}
+                className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-3 text-xs font-extrabold whitespace-nowrap"
+              >
+                <Layers className="h-3.5 w-3.5 shrink-0" />
+                <span className="sm:hidden">Topics</span>
+                <span className="hidden sm:inline">Explore Topics</span>
+              </Button>
+            }
+          />
 
-              <div className="flex items-center gap-1.5 shrink-0 pl-1 border-l border-[var(--line-soft)]">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="primary"
-                  aria-label="Explore Topics"
-                  onClick={() => setCourseDrawerOpen(true)}
-                  className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-3 text-xs font-extrabold whitespace-nowrap"
-                >
-                  <Layers className="h-3.5 w-3.5 shrink-0" />
-                  <span className="sm:hidden">Topics</span>
-                  <span className="hidden sm:inline">Explore Topics</span>
-                </Button>
-              </div>
+          {/* Lesson Header Row in normal flow below sticky picker */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 pt-0.5">
+            <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto sm:flex-1">
+              <span className="inline-flex items-center rounded-md bg-[var(--paper-2)] border border-[var(--line-mid)] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[var(--ink-2)] shrink-0 tabular-nums">
+                M{activeModule.moduleNumber} · {lessonIdx + 1}/{activeModule.lessons.length}
+              </span>
+              <span className="headline text-sm sm:text-base text-[var(--ink)] truncate">
+                {activeLesson.title}
+              </span>
+              {masteredSet.has(activeLesson.id) && (
+                <span className="inline-flex items-center gap-1 rounded-md border border-[#12804a]/30 bg-[#12804a]/10 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#12804a] dark:text-[#6ee7b7] shrink-0">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Done
+                </span>
+              )}
             </div>
 
-            {/* Row 2: Crisp Lesson Bar + 1. Lesson | 2. Quiz + Prev/Next */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--line-soft)]">
-              <div className="flex items-center gap-2 min-w-0 w-full sm:w-auto sm:flex-1">
-                <span className="inline-flex items-center rounded-md bg-[var(--paper-2)] border border-[var(--line-mid)] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[var(--ink-2)] shrink-0 tabular-nums">
-                  M{activeModule.moduleNumber} · {lessonIdx + 1}/{activeModule.lessons.length}
-                </span>
-                <span className="headline text-sm sm:text-base text-[var(--ink)] truncate">
-                  {activeLesson.title}
-                </span>
-                {masteredSet.has(activeLesson.id) && (
-                  <span className="inline-flex items-center gap-1 rounded-md border border-[#12804a]/30 bg-[#12804a]/10 px-1.5 py-0.5 font-mono text-[10px] font-extrabold text-[#12804a] dark:text-[#6ee7b7] shrink-0">
-                    <CheckCircle2 className="h-3 w-3" />
-                    Done
-                  </span>
-                )}
-              </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {!lessonLocked && (
+                <div className="inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setLessonPageMode("lesson")}
+                    className={`min-h-[40px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
+                      lessonPageMode === "lesson"
+                        ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
+                        : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    1. Lesson
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLessonPageMode("quiz")}
+                    className={`min-h-[40px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
+                      lessonPageMode === "quiz"
+                        ? "bg-[var(--accent)] text-white shadow-xs"
+                        : "text-[var(--ink-3)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    2. Quiz
+                  </button>
+                </div>
+              )}
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                {!lessonLocked && (
-                  <div className="inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-bold">
-                    <button
-                      type="button"
-                      onClick={() => setLessonPageMode("lesson")}
-                      className={`min-h-[38px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
-                        lessonPageMode === "lesson"
-                          ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
-                          : "text-[var(--ink-3)] hover:text-[var(--ink)]"
-                      }`}
-                    >
-                      1. Lesson
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setLessonPageMode("quiz")}
-                      className={`min-h-[38px] sm:min-h-[28px] px-2.5 py-0.5 rounded-md transition-colors cursor-pointer ${
-                        lessonPageMode === "quiz"
-                          ? "bg-[var(--accent)] text-white shadow-xs"
-                          : "text-[var(--ink-3)] hover:text-[var(--ink)]"
-                      }`}
-                    >
-                      2. Quiz
-                    </button>
-                  </div>
-                )}
-
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={moduleIdx === 0 && lessonIdx === 0}
-                  onClick={() => {
-                    if (lessonIdx > 0) {
-                      handleSelectLesson(lessonIdx - 1);
-                    } else if (moduleIdx > 0) {
-                      const prevMod = activeModules[moduleIdx - 1];
-                      setModuleIdx(moduleIdx - 1);
-                      setLessonIdx(Math.max(0, (prevMod?.lessons.length ?? 1) - 1));
-                      setStepIdx(0);
-                      setLessonPageMode("lesson");
-                    }
-                  }}
-                  aria-label="Prev AI Lesson"
-                  className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={!nextLessonTitle}
-                  onClick={handleNextLesson}
-                  aria-label="Next AI Lesson"
-                  className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
-                >
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </Button>
-              </div>
+              <Button
+                type="button"
+                size="sm"
+                disabled={moduleIdx === 0 && lessonIdx === 0}
+                onClick={() => {
+                  if (lessonIdx > 0) {
+                    handleSelectLesson(lessonIdx - 1);
+                  } else if (moduleIdx > 0) {
+                    const prevMod = activeModules[moduleIdx - 1];
+                    setModuleIdx(moduleIdx - 1);
+                    setLessonIdx(Math.max(0, (prevMod?.lessons.length ?? 1) - 1));
+                    setStepIdx(0);
+                    setLessonPageMode("lesson");
+                  }
+                }}
+                aria-label="Prev AI Lesson"
+                className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={!nextLessonTitle}
+                onClick={handleNextLesson}
+                aria-label="Next AI Lesson"
+                className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
             </div>
           </div>
 
@@ -810,23 +801,29 @@ export function AiAcademyView({
                 >
                   Choose Real-Time AI Lab (AI-101 to AI-125)
                 </label>
-                <select
-                  id="ai-lab-select"
-                  aria-label="Choose Interactive AI Lab"
-                  value={selectedLabNum}
-                  onChange={(e) => setSelectedLabNum(Number(e.target.value))}
-                  className="min-h-[44px] w-full rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] px-3 text-base sm:text-sm font-extrabold text-[var(--ink)] shadow-[var(--sh-sm)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)] cursor-pointer"
-                >
-                  {labList.map((spec) => {
-                    const isFreeLab = spec.projectNumber === 101;
-                    return (
-                      <option key={spec.projectNumber} value={spec.projectNumber}>
-                        {!proUnlocked && !isFreeLab ? "Pro · " : ""}
-                        {spec.code} · {spec.shortTitle} {isFreeLab ? "(Free Try)" : ""}
-                      </option>
-                    );
-                  })}
-                </select>
+                <div className="relative">
+                  <select
+                    id="ai-lab-select"
+                    aria-label="Choose Interactive AI Lab"
+                    value={selectedLabNum}
+                    onChange={(e) => setSelectedLabNum(Number(e.target.value))}
+                    className="min-h-[44px] w-full appearance-none rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] pl-3 pr-9 text-base sm:text-sm font-extrabold text-[var(--ink)] shadow-[var(--sh-sm)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)] cursor-pointer"
+                  >
+                    {labList.map((spec) => {
+                      const isFreeLab = spec.projectNumber === 101;
+                      return (
+                        <option key={spec.projectNumber} value={spec.projectNumber}>
+                          {!proUnlocked && !isFreeLab ? "Pro · " : ""}
+                          {spec.code} · {spec.shortTitle} {isFreeLab ? "(Free Try)" : ""}
+                        </option>
+                      );
+                    })}
+                  </select>
+                  <ChevronDown
+                    className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--ink-2)]"
+                    aria-hidden="true"
+                  />
+                </div>
               </div>
             </Card>
 

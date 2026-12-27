@@ -160,14 +160,14 @@ export function GitLinuxLabPanel() {
 
       {/* RIGHT: Interactive Terminal */}
       <Card className="lg:col-span-7 p-0 overflow-hidden border-2 border-[var(--ink)] bg-[#0F111A] text-[#E2E8F0]">
-        <div className="px-3.5 py-2.5 bg-[#161926] border-b border-[#2D3148] flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 font-mono text-xs font-bold text-[#A5B4FC]">
-            <Terminal className="h-3.5 w-3.5" />
-            <span>{puzzle.starterPrompt}</span>
+        <div className="px-3.5 py-2.5 bg-[#161926] border-b border-[#2D3148] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0 font-mono text-xs font-bold text-[#A5B4FC]">
+            <Terminal className="h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0 truncate">{puzzle.starterPrompt}</span>
           </div>
           {allSolved && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 font-mono text-[10.5px] font-extrabold text-emerald-300">
-              <CheckCircle2 className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 px-2.5 py-0.5 font-mono text-[10.5px] font-extrabold text-emerald-300 shrink-0 whitespace-nowrap">
+              <CheckCircle2 className="h-3 w-3 shrink-0" />
               Puzzle Complete!
             </span>
           )}

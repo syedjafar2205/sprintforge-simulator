@@ -239,7 +239,8 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await page.getByRole("group", { name: "Category" }).getByRole("button", { name: /^Architecture$/i }).click();
   await page.getByRole("button", { name: /Design system architecture/i }).click();
   await page.getByRole("button", { name: /Send message/i }).click();
-  await expect(page.getByText("8/8 sections")).toBeVisible({ timeout: 15000 });
+  const artifactPane = page.getByRole("complementary", { name: "Blueprint Artifact Inspector" });
+  await expect(artifactPane.getByText("8/8 sections")).toBeVisible({ timeout: 15000 });
   const chatRegion = page.getByRole("region", { name: "AI Studio conversation" });
   await expect(chatRegion.getByRole("link", { name: /Postgres Docs/i })).toHaveAttribute(
     "href",
@@ -248,7 +249,6 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await expect(chatRegion.getByRole("link", { name: /Blocked XSS/i })).toHaveCount(0);
   await expect(chatRegion.getByText("Blocked XSS")).toBeVisible();
 
-  const artifactPane = page.getByRole("complementary", { name: "Blueprint Artifact Inspector" });
   await artifactPane.getByRole("tab", { name: /Schema & APIs/i }).click();
   await expect(artifactPane.getByRole("heading", { name: "Database Schema & Indexes" })).toBeVisible();
   await artifactPane.getByRole("tab", { name: /Code Files/i }).click();
@@ -268,7 +268,7 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "My Personal AI API Key" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: /^Blueprint Artifact/i }).click();
+  await page.locator("header").filter({ hasText: "RoleLoop AI Studio" }).getByRole("button", { name: /^Blueprint Artifact/i }).click();
   await page.waitForTimeout(250);
   await assertZeroHorizontalOverflow(page, "360x800 /ai-studio artifact");
 

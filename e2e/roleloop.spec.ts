@@ -779,7 +779,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   // Mobile 360px interactive verification for Learning (Zero-Experience Guide & Level Badges), Coding, Exam & Signed-in Workspace
   await page.goto("/learn");
   await expect(page.getByRole("button", { name: /Explore Topics/i })).toBeVisible();
-  await expect(page.getByRole("button", { name: /Take Topic Quiz/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Take Quiz|Take Topic Quiz/i })).toBeVisible();
   await expect(page.locator("body")).toContainText("Plain Symbol Translator");
   await expect(page.locator("body")).toContainText("Quick 10-Second Check");
   await page.goto("/challenges");

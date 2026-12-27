@@ -235,8 +235,10 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await page.getByRole("button", { name: /^Show Blueprint panel$/i }).click();
   await expect(page.getByRole("complementary", { name: "Blueprint Artifact Inspector" })).toBeVisible();
 
-  // 5. Submit prompt & verify Blueprint Artifact tabs, safe links & blocked XSS link
-  await page.getByRole("button", { name: /Audit Project #1 Architecture/i }).click();
+  // 5. Pick Architecture category -> click suggestion -> send -> verify Blueprint Artifact tabs, safe links & blocked XSS link
+  await page.getByRole("group", { name: "Category" }).getByRole("button", { name: /^Architecture$/i }).click();
+  await page.getByRole("button", { name: /Design system architecture/i }).click();
+  await page.getByRole("button", { name: /Send message/i }).click();
   await expect(page.getByText("8/8 sections")).toBeVisible({ timeout: 15000 });
   const chatRegion = page.getByRole("region", { name: "AI Studio conversation" });
   await expect(chatRegion.getByRole("link", { name: /Postgres Docs/i })).toHaveAttribute(

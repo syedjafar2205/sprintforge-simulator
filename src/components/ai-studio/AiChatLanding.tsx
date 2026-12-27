@@ -25,6 +25,8 @@ import {
 } from "lucide-react";
 import {
   ARCHITECT_GOAL_TEMPLATE,
+  ARCHITECT_TIER_CONFIGS,
+  ARCHITECT_TIER_ORDER,
   type ArchitectMode,
   type ArchitectTier,
 } from "../../domain/ai-architect";
@@ -779,6 +781,27 @@ export function AiChatLanding({
                     </div>
                   )}
                 </div>
+
+                {/* Reasoning tier selector (RoleLoop token-saver tiers) */}
+                <label className="relative inline-flex items-center">
+                  <span className="sr-only">Reasoning tier</span>
+                  <select
+                    aria-label="Reasoning tier"
+                    value={tier}
+                    onChange={(ev) => onTierChange(ev.target.value as ArchitectTier)}
+                    className="min-h-[38px] sm:min-h-0 sm:h-8 max-w-[160px] sm:max-w-[200px] appearance-none rounded-[var(--r-sm)] border border-[var(--line-soft)] bg-[var(--paper-2)]/70 pl-2 pr-6 text-base sm:text-[11px] font-semibold text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--focus)] cursor-pointer"
+                  >
+                    {ARCHITECT_TIER_ORDER.map((tid) => (
+                      <option key={tid} value={tid}>
+                        {ARCHITECT_TIER_CONFIGS[tid].label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-1.5 h-3 w-3 text-[var(--ink-3)]" />
+                </label>
+                <span className="hidden sm:inline-flex items-center rounded-[var(--r-sm)] border border-[var(--accent)]/25 bg-[var(--accent)]/10 px-2 py-0.5 text-[10.5px] font-semibold text-[var(--accent)] whitespace-nowrap">
+                  {ARCHITECT_TIER_CONFIGS[tier].badge}
+                </span>
 
                 {/* Settings dropdown */}
                 <div className="relative">

@@ -17,6 +17,7 @@ import {
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../../domain/security";
+import { buildSessionBlueprint } from "../../../../lib/camera-interviewer-llm";
 import { extractPdfResumeText } from "../../../../lib/pdf-text";
 import { isR2Configured } from "../../../../lib/r2-storage";
 import {
@@ -28,6 +29,7 @@ import {
   createCameraNonce,
   getCameraQuotaInfo,
   getCameraTierForUser,
+  listUserVideoSubmissions,
   upsertInterviewTurn,
 } from "../../../../repositories/camera-store";
 import {
@@ -227,6 +229,29 @@ export async function POST(request: Request) {
         focusLabels: selectedFocusLabels,
       });
 
+  // Pull recent weak themes & previously asked questions so every session feels fresh yet targets real gaps
+  const pastSubs = await listUserVideoSubmissions(session.id).catch(() => []);
+  const weakThemeSet = new Set<string>();
+  const pastQuestionList: string[] = [];
+  for (const s of pastSubs.slice(0, 6)) {
+    for (const fc of s.fixItCards ?? []) {
+      if (fc.linkedLessonLabel) weakThemeSet.add(fc.linkedLessonLabel);
+      if (fc.questionText && pastQuestionList.length < 18) {
+        pastQuestionList.push(fc.questionText.slice(0, 140));
+      }
+    }
+  }
+  const weakThemes = Array.from(weakThemeSet).slice(0, 4);
+  const sessionBlueprint = buildSessionBlueprint({
+    mode: input.mode,
+    maxTurns,
+    focusTopics: selectedFocusLabels.length > 0 ? selectedFocusLabels : selectedFocusTopics,
+    difficulty,
+    targetRole,
+    resumeContext,
+    weakThemes,
+  });
+
   const nonce = await createCameraNonce({
     userId: session.id,
     promptId: basePrompt.id,
@@ -237,6 +262,9 @@ export async function POST(request: Request) {
     focusTopics: selectedFocusTopics,
     difficulty,
     targetRole,
+    sessionBlueprint,
+    weakThemes,
+    pastQuestions: pastQuestionList,
     resumeContext,
   });
 

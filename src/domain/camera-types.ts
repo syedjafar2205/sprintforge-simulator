@@ -151,6 +151,9 @@ export interface CameraNonceRecord {
   focusTopics?: string[];
   difficulty?: InterviewDifficulty;
   targetRole?: string;
+  sessionBlueprint?: string[];
+  weakThemes?: string[];
+  pastQuestions?: string[];
   resumeContext: ResumeContext | null;
   issuedAt: string;
   expiresAt: string;
@@ -164,6 +167,9 @@ export interface TurnEvaluation {
   strengthNote: string;
   gentleNote: string;
   scoreEstimate: number; // 0..100
+  interviewerThought?: string;
+  claimPicked?: string;
+  strategy?: string;
 }
 
 export interface InterviewTurnRecord {

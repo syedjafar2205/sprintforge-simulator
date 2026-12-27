@@ -165,6 +165,9 @@ export async function POST(request: Request) {
     focusTopics: nonce.focusTopics,
     difficulty: nonce.difficulty,
     targetRole: nonce.targetRole,
+    sessionBlueprint: nonce.sessionBlueprint,
+    weakThemes: nonce.weakThemes,
+    pastQuestions: nonce.pastQuestions,
     maxTurns: nonce.maxTurns,
     completedTurnNumber: turnNumber,
     previousTurns: [

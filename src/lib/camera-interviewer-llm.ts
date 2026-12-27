@@ -120,6 +120,64 @@ export function isDuplicateQuestion(
   return false;
 }
 
+/** Builds a session-level competency blueprint (goals, not fixed question strings). */
+export function buildSessionBlueprint(options: {
+  mode: "tech_interview" | "hr_interview";
+  maxTurns: number;
+  focusTopics?: string[];
+  difficulty?: InterviewDifficulty;
+  targetRole?: string;
+  resumeContext?: ResumeContext | null;
+  weakThemes?: string[];
+}): string[] {
+  const slots: string[] = ["Warm-up self introduction & current focus"];
+  const projects = (options.resumeContext?.projects ?? []).filter(Boolean);
+  const skills = (options.resumeContext?.skills ?? []).filter(Boolean);
+  const weak = (options.weakThemes ?? []).filter(Boolean);
+  const focus = (options.focusTopics ?? []).filter(Boolean);
+
+  if (options.mode === "hr_interview") {
+    const pool = [
+      ...(projects[0] ? [`Ownership & biggest challenge inside "${projects[0]}"`] : []),
+      ...(weak[0] ? [`Re-test previous communication gap: ${weak[0]}`] : []),
+      "Teamwork conflict & how you handled disagreement",
+      "A real mistake you made and what changed after",
+      "Handling tight deadlines or unclear requirements",
+      "Strength vs honest growth area with a concrete example",
+      "Why this role and how you learn unfamiliar tools fast",
+      "Prioritizing tasks when two things are urgent",
+      "Receiving tough feedback from a mentor or peer",
+      "Long-term curiosity & one question for the interviewer",
+    ];
+    for (const item of pool) {
+      if (slots.length >= options.maxTurns) break;
+      slots.push(item);
+    }
+    return slots.slice(0, options.maxTurns);
+  }
+
+  const role = options.targetRole || "Software Engineer Fresher";
+  const focusLabel = focus.length > 0 ? focus : skills.length > 0 ? skills : ["Java", "SQL", "Core CS"];
+  const pool = [
+    ...(projects[0] ? [`Resume deep-dive: one design choice or trade-off in "${projects[0]}"`] : []),
+    ...(weak[0] ? [`Re-test past gap via a BRAND-NEW scenario: ${weak[0]}`] : []),
+    `Core concept scenario on ${focusLabel[0] ?? "Java"} for a ${role}`,
+    `Debugging / "it broke in production" check on ${focusLabel[1] ?? focusLabel[0] ?? "SQL"}`,
+    ...(projects[1] ? [`Scale or bug-fix probe on "${projects[1]}"`] : []),
+    ...(weak[1] ? [`Fresh angle on past weak topic: ${weak[1]}`] : []),
+    `Trade-off question ("why X instead of Y?") in ${focusLabel[0] ?? "backend design"}`,
+    `Edge case & failure handling scenario (${options.difficulty === "beginner" ? "simple everyday case" : "real load/concurrency"})`,
+    `Data modeling, memory, or performance reasoning in ${focusLabel[2] ?? focusLabel[0] ?? "Core CS"}`,
+    `Testing & verification mindset: how would you prove your fix works?`,
+    `Quick wrap-up: one technical thing you learned recently and why it mattered`,
+  ];
+  for (const item of pool) {
+    if (slots.length >= options.maxTurns) break;
+    slots.push(item);
+  }
+  return slots.slice(0, options.maxTurns);
+}
+
 /** Harness adaptive loop: picks the smartest coaching strategy from resume + live answer quality. */
 export function computeAdaptiveHarnessDirective(options: {
   previousTurns: Array<{ questionText: string; answerText: string; evaluation?: TurnEvaluation | null }>;
@@ -256,6 +314,9 @@ export async function generateTurnReactionAndFollowUp(options: {
   focusTopics?: string[];
   difficulty?: InterviewDifficulty;
   targetRole?: string;
+  sessionBlueprint?: string[];
+  weakThemes?: string[];
+  pastQuestions?: string[];
   maxTurns?: number;
   completedTurnNumber?: number;
   previousTurns: InterviewTurnRecord[];
@@ -331,7 +392,7 @@ export async function generateTurnReactionAndFollowUp(options: {
   }
 
   const historyLines = options.previousTurns
-    .slice(-4)
+    .slice(-5)
     .map(
       (t) =>
         `Turn ${t.turnNumber} Q: ${t.questionText}\nTurn ${t.turnNumber} Student A: ${
@@ -340,9 +401,28 @@ export async function generateTurnReactionAndFollowUp(options: {
     )
     .join("\n\n");
 
-  const alreadyAskedQuestions = options.previousTurns
-    .map((t) => `- Turn ${t.turnNumber}: ${t.questionText.slice(0, 140)}`)
-    .join("\n");
+  const pastQList = (options.pastQuestions ?? []).filter(Boolean).slice(0, 12);
+  const alreadyAskedQuestions = [
+    ...options.previousTurns.map((t) => `- Turn ${t.turnNumber}: ${t.questionText.slice(0, 140)}`),
+    ...pastQList.map((q, i) => `- Earlier session ${i + 1}: ${q.slice(0, 120)}`),
+  ].join("\n");
+
+  // Compute current thread depth so Arjun/Meera chase one claim for up to 2 turns, then pivot to the next blueprint slot
+  let threadDepth = 0;
+  for (let i = options.previousTurns.length - 1; i >= 0; i--) {
+    const strat = options.previousTurns[i]?.evaluation?.strategy;
+    if (strat === "follow_claim" || strat === "stress_test") threadDepth += 1;
+    else break;
+  }
+  const slotIndex = Math.min(
+    Math.max(0, options.nextTurnNumber - 1),
+    Math.max(0, (options.sessionBlueprint?.length ?? 1) - 1)
+  );
+  const nextBlueprintSlot = options.sessionBlueprint?.[slotIndex] ?? `Practical scenario on ${nextTargetPrompt.domain}`;
+  const threadGuidance =
+    options.latestAnswer.trim().split(/\s+/).filter(Boolean).length >= 8 && threadDepth < 2 && options.nextTurnNumber > 2
+      ? `THREAD RULE: You may either chase 1 exact claim/tool from their latest answer (set strategy="follow_claim", depth ${threadDepth + 1}/2) OR pivot to the blueprint slot below (set strategy="pivot_slot").`
+      : `THREAD RULE: Pivot cleanly to this untested session blueprint slot (set strategy="pivot_slot"): "${nextBlueprintSlot}".`;
 
   const hasResumeContext = hasResume || (options.resumeContext?.skills?.length ?? 0) > 0;
   const adaptive = computeAdaptiveHarnessDirective({
@@ -355,79 +435,126 @@ export async function generateTurnReactionAndFollowUp(options: {
     personaId: options.personaId,
   });
 
-  const llm = await callConfiguredLlmDetailed({
-    systemPrompt: `You are ${personaName}, a real, friendly, sharp Indian software interviewer running Turn ${options.nextTurnNumber} of ${totalTurns} with a college graduate.
+  const systemPrompt = `You are ${personaName}, a real, friendly, sharp Indian software interviewer running Turn ${options.nextTurnNumber} of ${totalTurns} with a college graduate.
 
 Candidate setup:
 - Target role: ${options.targetRole || "Software Engineer Fresher"}
 - Focus areas: ${(options.focusTopics ?? []).join(", ") || (modeForPrompt === "hr_interview" ? "HR & behavioral" : "Java, SQL & Core CS")}
 - Difficulty: ${options.difficulty || "beginner"}
+- Next blueprint goal: ${nextBlueprintSlot}
+${options.weakThemes?.length ? `- Past weak themes to re-test freshly (do NOT mention old sessions): ${options.weakThemes.slice(0, 3).join(", ")}` : ""}
 
 HARNESS DIRECTIVE FOR THIS TURN:
 ${adaptive.instruction}
+${threadGuidance}
 
-YOUR JOB (act like a REAL human interviewer — NOT a scripted bot):
-1. Judge the student's latest answer by REAL MEANING (accept simple everyday English and synonyms; do NOT fail someone just for missing exact textbook words).
-   - Strong & factually correct -> scoreEstimate 78-95, praise the exact point they nailed!
-   - Partially right -> scoreEstimate 50-75, confirm what was right and mention 1 missing point politely.
-   - Wrong or blank -> scoreEstimate 15-45, gently correct the mistake in 1 simple sentence (never say "WRONG!" harshly).
-2. INVENT a BRAND-NEW, natural next question dynamically (NEVER repeat any question already asked below!).
-   - Follow the HARNESS DIRECTIVE above so every turn feels genuinely reactive to their resume AND their previous answer.
-   - Use "${nextTargetPrompt.domain}" only as a loose fallback inspiration if you need a fresh topic — DO NOT blindly copy the same textbook question every round.
-3. Keep sentences short, warm, and VERY SIMPLE everyday English (max 42 words total for nextQuestion).
-4. NEVER penalize Indian accent, small grammar slips, camera quality, or background.
+THINK FIRST, THEN SPEAK (act like a REAL human interviewer — NOT a scripted bot):
+1. First fill "interviewerThought" (1 concise private sentence): what exact claim/mistake stood out and WHY your next question tests it.
+2. Judge the student's latest answer by REAL MEANING (accept simple everyday English and synonyms; NEVER punish someone for missing textbook wording).
+   - List 1-4 ideas they actually understood in "coveredIdeas" and 0-3 key gaps in "missingIdeas".
+   - Strong & correct -> scoreEstimate 78-95. Partial -> 50-75. Wrong or blank -> 15-45 (gently correct in 1 simple line, never harsh).
+3. INVENT a BRAND-NEW, original next question dynamically (NEVER repeat any current or earlier-session question listed below!).
+4. Keep "nextQuestion" short, warm, and VERY SIMPLE everyday English (max 42 words total).
+5. NEVER penalize Indian accent, small grammar slips, camera quality, or background.
 
 Respond ONLY with valid JSON:
 {
+  "interviewerThought": "1 short private reasoning sentence about why you are asking the next question",
+  "claimPickedFromAnswer": "short phrase from student answer or blueprint slot",
+  "strategy": "follow_claim" | "stress_test" | "hint_and_step_down" | "pivot_slot",
+  "coveredIdeas": ["idea they got right"],
+  "missingIdeas": ["key idea they missed"],
   "strengthNote": "1 short honest sentence referencing what they actually said",
-  "gentleNote": "1 short plain-English correction or next improvement tip",
+  "gentleNote": "1 short plain-English correction or improvement tip",
   "needsHint": boolean,
   "scoreEstimate": number (0-100),
   "nextQuestion": "1 short natural reaction + 1 fresh dynamic question in simple English (max 42 words)"
-}`,
-    userPrompt: `Resume/portfolio skills: ${(options.resumeContext?.skills ?? []).join(", ") || "none shared"}\nProjects: ${(options.resumeContext?.projects ?? []).join(" | ") || "none shared"}\n\nAlready asked (DO NOT REPEAT):\n${alreadyAskedQuestions || "(none yet)"}\n\nRecent conversation:\n${historyLines}\n\nLatest answer to judge now: ${options.latestAnswer || "(blank / silent)"}`,
+}`;
+
+  const userPrompt = `Resume/portfolio skills: ${(options.resumeContext?.skills ?? []).join(", ") || "none shared"}\nProjects: ${(options.resumeContext?.projects ?? []).join(" | ") || "none shared"}\n\nAlready asked (DO NOT REPEAT):\n${alreadyAskedQuestions || "(none yet)"}\n\nRecent conversation:\n${historyLines}\n\nLatest answer to judge now: ${options.latestAnswer || "(blank / silent)"}`;
+
+  const llm = await callConfiguredLlmDetailed({
+    systemPrompt,
+    userPrompt,
     jsonMode: true,
     tier: "fast",
     preferGroq: true,
     timeoutMs: 6_500,
-    maxTokens: 240,
+    maxTokens: 340,
     allowSharedCloudPool: options.allowSharedCloudPool,
     userOverride: options.userOverride,
     userKeyRing: options.userKeyRing,
   });
 
-  const parsed = safeParseJson<{
+  type TurnLlmPayload = {
+    interviewerThought?: string;
+    claimPickedFromAnswer?: string;
+    strategy?: string;
+    coveredIdeas?: unknown;
+    missingIdeas?: unknown;
     strengthNote?: string;
     gentleNote?: string;
     needsHint?: boolean;
     scoreEstimate?: number;
     nextQuestion?: string;
-  }>(llm.text);
+  };
+  let parsed = safeParseJson<TurnLlmPayload>(llm.text);
 
   if (parsed?.nextQuestion && parsed.nextQuestion.trim().length >= 12) {
-    const candidateQ = parsed.nextQuestion.trim().slice(0, 340);
-    let finalNextQuestion = candidateQ;
-    if (isDuplicateQuestion(candidateQ, options.previousTurns)) {
-      if (!isDuplicateQuestion(fallbackNext, options.previousTurns)) {
+    let finalNextQuestion = parsed.nextQuestion.trim().slice(0, 340);
+    const dedupePool = [
+      ...options.previousTurns,
+      ...pastQList.map((q) => ({ questionText: q })),
+    ];
+
+    // 1-shot AI rewrite retry instead of falling back to a canned question when a repeat is detected
+    if (isDuplicateQuestion(finalNextQuestion, dedupePool)) {
+      const retry = await callConfiguredLlmDetailed({
+        systemPrompt: `You are ${personaName}. Your previous draft question was too similar to an earlier question. Write ONE brand-new, practical, original spoken question (max 38 words, simple everyday English) testing: "${nextBlueprintSlot}". Respond ONLY with JSON: {"interviewerThought":"1 line why this is fresh","nextQuestion":"..."}`,
+        userPrompt: `DO NOT REPEAT ANY OF THESE:\n${alreadyAskedQuestions}\n\nRejected draft: ${finalNextQuestion}`,
+        jsonMode: true,
+        tier: "fast",
+        preferGroq: true,
+        timeoutMs: 4_500,
+        maxTokens: 160,
+        allowSharedCloudPool: options.allowSharedCloudPool,
+        userOverride: options.userOverride,
+        userKeyRing: options.userKeyRing,
+      });
+      const retryParsed = safeParseJson<{ interviewerThought?: string; nextQuestion?: string }>(retry.text);
+      if (retryParsed?.nextQuestion && retryParsed.nextQuestion.trim().length >= 12 && !isDuplicateQuestion(retryParsed.nextQuestion, dedupePool)) {
+        finalNextQuestion = retryParsed.nextQuestion.trim().slice(0, 340);
+        if (retryParsed.interviewerThought) {
+          parsed = { ...parsed, interviewerThought: retryParsed.interviewerThought.trim().slice(0, 240) };
+        }
+      } else if (!isDuplicateQuestion(fallbackNext, dedupePool)) {
         finalNextQuestion = fallbackNext;
       } else {
         const fresh = SEEDED_CAMERA_PROMPTS.find(
-          (p) =>
-            p.isActive &&
-            p.mode === modeForPrompt &&
-            !isDuplicateQuestion(p.promptText, options.previousTurns)
+          (p) => p.isActive && p.mode === modeForPrompt && !isDuplicateQuestion(p.promptText, dedupePool)
         );
         finalNextQuestion = fresh ? `Next question: ${fresh.promptText}` : fallbackNext;
       }
     }
+
+    const llmCovered = Array.isArray(parsed.coveredIdeas)
+      ? parsed.coveredIdeas.filter((x): x is string => typeof x === "string" && x.trim().length > 1).slice(0, 5)
+      : [];
+    const llmMissing = Array.isArray(parsed.missingIdeas)
+      ? parsed.missingIdeas.filter((x): x is string => typeof x === "string" && x.trim().length > 1).slice(0, 5)
+      : [];
+
     return {
       evaluation: {
-        coveredConcepts: detEval.coveredConcepts,
-        missingConcepts: detEval.missingConcepts,
+        coveredConcepts: llmCovered.length > 0 ? llmCovered : detEval.coveredConcepts,
+        missingConcepts: Array.isArray(parsed.missingIdeas) ? llmMissing : detEval.missingConcepts,
         needsHint: typeof parsed.needsHint === "boolean" ? parsed.needsHint : detEval.needsHint,
         strengthNote: parsed.strengthNote?.trim() || detEval.strengthNote,
         gentleNote: parsed.gentleNote?.trim() || detEval.gentleNote,
         scoreEstimate: clampScore(parsed.scoreEstimate, detEval.scoreEstimate),
+        interviewerThought: typeof parsed.interviewerThought === "string" ? parsed.interviewerThought.trim().slice(0, 240) : undefined,
+        claimPicked: typeof parsed.claimPickedFromAnswer === "string" ? parsed.claimPickedFromAnswer.trim().slice(0, 120) : undefined,
+        strategy: typeof parsed.strategy === "string" ? parsed.strategy.trim().slice(0, 32) : adaptive.mode,
       },
       nextQuestion: finalNextQuestion,
       usedLlm: true,

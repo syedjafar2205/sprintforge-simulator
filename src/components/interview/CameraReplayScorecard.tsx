@@ -679,6 +679,12 @@ export function CameraReplayScorecard({
                       </div>
                     </div>
 
+                    {expanded && t.evaluation?.interviewerThought && (
+                      <p className="text-[11px] italic text-[var(--ink-3)] px-0.5 break-words">
+                        Why {persona.name} probed this: {t.evaluation.interviewerThought}
+                      </p>
+                    )}
+
                     <div className="rounded-lg border border-emerald-600/25 bg-emerald-500/[0.08] p-2.5 sm:p-3 space-y-1 min-w-0">
                       <p className="font-bold text-emerald-700 dark:text-emerald-300 text-[11px]">
                         Correct Answer (Easy 30-Second Version)
@@ -744,6 +750,11 @@ export function CameraReplayScorecard({
                   {t.evaluation?.strengthNote && (
                     <p className="text-[11.5px] font-semibold text-emerald-700 dark:text-emerald-300 pl-5">
                       {t.evaluation.strengthNote}
+                    </p>
+                  )}
+                  {expanded && t.evaluation?.interviewerThought && (
+                    <p className="text-[11px] italic text-[var(--ink-3)] pl-5 break-words">
+                      Why {persona.name} probed this: {t.evaluation.interviewerThought}
                     </p>
                   )}
                 </div>

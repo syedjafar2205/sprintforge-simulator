@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   buildPersonalizedOpeningQuestion,
   buildSafeLessonPath,
@@ -8,7 +8,12 @@ import {
   SEEDED_CAMERA_PROMPTS,
 } from "../../src/domain/camera-prompts";
 import { VISUAL_TRACK_CATALOG } from "../../src/domain/visual-syllabus/catalog";
-import { buildDeterministicRubricAndFixIts } from "../../src/lib/camera-interviewer-llm";
+import {
+  buildDeterministicRubricAndFixIts,
+  buildSessionBlueprint,
+  generateTurnReactionAndFollowUp,
+} from "../../src/lib/camera-interviewer-llm";
+import * as llmClient from "../../src/lib/llm-client";
 
 describe("Camera Proof & Talking Interviewer domain logic", () => {
   it("validates every seeded prompt maps to a real RoleLoop visual track and has an accurate model answer", () => {
@@ -135,5 +140,105 @@ describe("Camera Proof & Talking Interviewer domain logic", () => {
     expect(fixItCards[0].whatYouSaid).toContain("No spoken answer");
     expect(fixItCards[0].linkedLessonPath).toContain("/learn?track=");
     expect(fixItCards[0].modelAnswer30s.length).toBeGreaterThan(20);
+  });
+
+  it("builds a distinct session blueprint referencing resume projects and past weak themes", () => {
+    const techBp = buildSessionBlueprint({
+      mode: "tech_interview",
+      maxTurns: 6,
+      focusTopics: ["Java & OOPs", "SQL & DBMS"],
+      difficulty: "placement_ready",
+      targetRole: "Backend Fresher",
+      resumeContext: {
+        source: "resume_upload",
+        skills: ["Java", "Redis"],
+        projects: ["Campus Queue Predictor"],
+        rawSummary: "",
+      },
+      weakThemes: ["SQL Indexing"],
+    });
+    expect(techBp).toHaveLength(6);
+    expect(techBp[0].toLowerCase()).toContain("self introduction");
+    expect(techBp.some((s) => s.includes("Campus Queue Predictor"))).toBe(true);
+    expect(techBp.some((s) => s.includes("SQL Indexing"))).toBe(true);
+
+    const hrBp = buildSessionBlueprint({
+      mode: "hr_interview",
+      maxTurns: 5,
+      resumeContext: null,
+      weakThemes: ["STAR structure"],
+    });
+    expect(hrBp).toHaveLength(5);
+    expect(hrBp.some((s) => s.includes("STAR structure"))).toBe(true);
+  });
+
+  it("uses LLM-owned ideas, preserves interviewerThought, and runs 1-shot rewrite on cross-session duplicate", async () => {
+    const spy = vi.spyOn(llmClient, "callConfiguredLlmDetailed");
+    spy
+      .mockResolvedValueOnce({
+        text: JSON.stringify({
+          interviewerThought: "Candidate said caching helps speed, test stale-cache invalidation.",
+          claimPickedFromAnswer: "Redis cache",
+          strategy: "follow_claim",
+          coveredIdeas: ["in-memory speed benefit"],
+          missingIdeas: ["cache eviction policy"],
+          strengthNote: "Good instinct choosing in-memory caching for hot reads.",
+          gentleNote: "Also mention what happens when the underlying row updates.",
+          needsHint: false,
+          scoreEstimate: 82,
+          nextQuestion: "Explain how HashMap works internally in Java with buckets and collisions.",
+        }),
+        provider: "groq",
+        aiSource: "personal_key",
+        model: "llama-fast",
+      })
+      .mockResolvedValueOnce({
+        text: JSON.stringify({
+          interviewerThought: "Replaced duplicate HashMap question with a live Redis invalidation scenario.",
+          nextQuestion: "If an admin updates a menu price in Postgres, how do you stop Redis from serving the old price?",
+        }),
+        provider: "groq",
+        aiSource: "personal_key",
+        model: "llama-fast",
+      });
+
+    try {
+      const prompt = pickCameraPrompt({ mode: "tech_interview", domain: "java", randomFn: () => 0 });
+      const res = await generateTurnReactionAndFollowUp({
+        personaId: "arjun",
+        prompt,
+        sessionBlueprint: ["Intro", "Redis stale-data debugging"],
+        pastQuestions: ["Explain how HashMap works internally in Java with buckets and collisions."],
+        previousTurns: [
+          {
+            id: "t1",
+            submissionId: null,
+            nonceId: "n1",
+            turnNumber: 1,
+            questionText: "Introduce yourself",
+            answerText: "I built a food app using Postgres and Redis cache for faster menu reads.",
+            evaluation: null,
+            durationSec: 20,
+            timestampSec: 0,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+        latestAnswer: "I built a food app using Postgres and Redis cache for faster menu reads.",
+        nextTurnNumber: 2,
+        completedTurnNumber: 1,
+        allowSharedCloudPool: false,
+      });
+
+      expect(spy).toHaveBeenCalledTimes(2);
+      expect(res.usedLlm).toBe(true);
+      expect(res.evaluation.coveredConcepts).toEqual(["in-memory speed benefit"]);
+      expect(res.evaluation.missingConcepts).toEqual(["cache eviction policy"]);
+      expect(res.evaluation.claimPicked).toBe("Redis cache");
+      expect(res.evaluation.strategy).toBe("follow_claim");
+      expect(res.evaluation.interviewerThought).toContain("Redis invalidation");
+      expect(res.nextQuestion).toContain("menu price in Postgres");
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

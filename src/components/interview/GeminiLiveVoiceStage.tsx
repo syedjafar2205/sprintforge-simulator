@@ -455,6 +455,7 @@ export function GeminiLiveVoiceStage({
       }
       setUploadProgress(40);
 
+      const safeDuration = Math.min(1800, Math.max(1, nowSec));
       const safeBytes = Math.min(CAMERA_LIMITS.MAX_UPLOAD_BYTES, Math.max(1, fullBlob.size));
       const upRes = await fetch("/api/camera/upload-url", {
         method: "POST",
@@ -463,23 +464,30 @@ export function GeminiLiveVoiceStage({
           nonceId,
           mimeType: mime,
           sizeBytes: safeBytes,
-          durationSeconds: nowSec,
+          durationSeconds: safeDuration,
         }),
       });
-      const upJson = (await upRes.json()) as {
+      const upJson = (await upRes.json().catch(() => ({}))) as {
         submissionId?: string;
         uploadUrl?: string | null;
         error?: string;
       };
       if (!upRes.ok || !upJson.submissionId) {
-        throw new Error(upJson.error ?? "Could not prepare upload.");
+        throw new Error(upJson.error ?? `Could not prepare upload (HTTP ${upRes.status}).`);
       }
+      // Never lose the live session report if R2 PUT fails CORS or firewall!
+      let mediaUploadSkipped = false;
       if (upJson.uploadUrl && fullBlob.size > 0 && fullBlob.size <= CAMERA_LIMITS.MAX_UPLOAD_BYTES) {
-        await fetch(upJson.uploadUrl, {
-          method: "PUT",
-          headers: { "Content-Type": mime.split(";")[0].trim() },
-          body: fullBlob,
-        });
+        try {
+          const putRes = await fetch(upJson.uploadUrl, {
+            method: "PUT",
+            headers: { "Content-Type": mime.split(";")[0].trim() },
+            body: fullBlob,
+          });
+          if (!putRes.ok) mediaUploadSkipped = true;
+        } catch {
+          mediaUploadSkipped = true;
+        }
       }
       setUploadProgress(75);
 
@@ -489,9 +497,10 @@ export function GeminiLiveVoiceStage({
         body: JSON.stringify({
           submissionId: upJson.submissionId,
           nonceId,
-          durationSeconds: nowSec,
+          durationSeconds: safeDuration,
           tabSwitches: tabSwitchesRef.current,
           unusualPauses: 0,
+          ...(mediaUploadSkipped ? { mediaUploadSkipped: true } : {}),
           localTranscriptFallback: segmentsRef.current
             .map((s) => `${s.source === "model" ? persona.name : "Student"}: ${s.text}`)
             .join("\n"),

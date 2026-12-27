@@ -1107,9 +1107,19 @@ export function TalkingCameraInterviewer() {
       streamRef.current = null;
     }
 
-    const totalSec = Math.max(1, Math.round((Date.now() - sessionStartMsRef.current) / 1000));
+    const totalSec = Math.min(1800, Math.max(1, Math.round((Date.now() - sessionStartMsRef.current) / 1000)));
     const safeBytes = Math.min(CAMERA_LIMITS.MAX_UPLOAD_BYTES, Math.max(1, fullBlob.size));
     const localUrl = fullBlob.size > 0 ? URL.createObjectURL(fullBlob) : null;
+
+    const readJsonSafe = async <T,>(res: Response): Promise<T | null> => {
+      const txt = await res.text().catch(() => "");
+      if (!txt) return null;
+      try {
+        return JSON.parse(txt) as T;
+      } catch {
+        return null;
+      }
+    };
 
     try {
       const upRes = await fetch("/api/camera/upload-url", {
@@ -1122,25 +1132,32 @@ export function TalkingCameraInterviewer() {
           durationSeconds: totalSec,
         }),
       });
-      const upJson = (await upRes.json()) as {
+      const upJson = await readJsonSafe<{
         submissionId?: string;
         uploadUrl?: string | null;
         error?: string;
-      };
-      if (!upRes.ok || !upJson.submissionId) {
-        setError(upJson.error ?? "Could not prepare upload.");
+      }>(upRes);
+      if (!upRes.ok || !upJson?.submissionId) {
+        setError(upJson?.error ?? `Could not prepare upload (HTTP ${upRes.status}).`);
         setPhase("setup");
         setInterviewerState("idle");
         return;
       }
 
       setUploadProgress(45);
+      // Never lose the student's completed interview report if R2 PUT fails CORS or firewall!
+      let mediaUploadSkipped = false;
       if (upJson.uploadUrl && fullBlob.size > 0 && fullBlob.size <= CAMERA_LIMITS.MAX_UPLOAD_BYTES) {
-        await fetch(upJson.uploadUrl, {
-          method: "PUT",
-          headers: { "Content-Type": fullMime.split(";")[0].trim() },
-          body: fullBlob,
-        });
+        try {
+          const putRes = await fetch(upJson.uploadUrl, {
+            method: "PUT",
+            headers: { "Content-Type": fullMime.split(";")[0].trim() },
+            body: fullBlob,
+          });
+          if (!putRes.ok) mediaUploadSkipped = true;
+        } catch {
+          mediaUploadSkipped = true;
+        }
       }
       setUploadProgress(80);
 
@@ -1154,16 +1171,17 @@ export function TalkingCameraInterviewer() {
           tabSwitches,
           unusualPauses: 0,
           localTranscriptFallback: liveTranscriptRef.current.trim(),
+          ...(mediaUploadSkipped ? { mediaUploadSkipped: true } : {}),
         }),
       });
-      const finJson = (await finRes.json()) as {
+      const finJson = await readJsonSafe<{
         submission?: VideoSubmissionRecord;
         turns?: InterviewTurnRecord[];
         playbackUrl?: string | null;
         error?: string;
-      };
-      if (!finRes.ok || !finJson.submission) {
-        setError(finJson.error ?? "Could not grade interview.");
+      }>(finRes);
+      if (!finRes.ok || !finJson?.submission) {
+        setError(finJson?.error ?? `Could not grade interview (HTTP ${finRes.status}).`);
         setPhase("setup");
         setInterviewerState("idle");
         return;
@@ -1181,8 +1199,12 @@ export function TalkingCameraInterviewer() {
       setPhase("review");
       setInterviewerState("idle");
       void loadMyInterviews();
-    } catch {
-      setError("Upload or grading failed. Please retry.");
+    } catch (err) {
+      setError(
+        err instanceof Error && err.message
+          ? `Could not save report: ${err.message}`
+          : "Upload or grading failed. Please retry."
+      );
       setPhase("setup");
       setInterviewerState("idle");
     }

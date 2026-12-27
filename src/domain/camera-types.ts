@@ -360,17 +360,18 @@ export const CameraUploadUrlSchema = z.object({
   nonceId: z.string().trim().min(6).max(80),
   mimeType: z.string().trim().min(5).max(80),
   sizeBytes: z.number().int().min(1).max(CAMERA_LIMITS.MAX_UPLOAD_BYTES),
-  durationSeconds: z.number().int().min(1).max(420),
+  durationSeconds: z.number().int().min(1).max(1800),
   projectRef: z.string().trim().max(80).optional().nullable(),
 });
 
 export const CameraFinalizeSchema = z.object({
   submissionId: z.string().trim().min(6).max(80),
   nonceId: z.string().trim().min(6).max(80),
-  durationSeconds: z.number().int().min(1).max(420),
+  durationSeconds: z.number().int().min(1).max(1800),
   tabSwitches: z.number().int().min(0).max(200).default(0),
   unusualPauses: z.number().int().min(0).max(200).default(0),
   localTranscriptFallback: z.string().max(12_000).optional(),
+  mediaUploadSkipped: z.boolean().optional(),
 });
 
 export const CameraPatchSchema = z.object({

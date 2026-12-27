@@ -55,6 +55,23 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Recording not found" }, { status: 404 });
   }
 
+  // Verify uploaded object exists in Cloudflare R2 BEFORE consuming the nonce,
+  // so a transient R2/CORS failure never permanently burns the student's session!
+  let verifiedSize = submission.sizeBytes;
+  let mediaMissing = false;
+  if (isR2Configured() && !submission.r2Key.startsWith("local://")) {
+    if (input.mediaUploadSkipped) {
+      mediaMissing = true;
+    } else {
+      const head = await headR2Object(submission.r2Key);
+      if (!head.exists) {
+        mediaMissing = true;
+      } else {
+        verifiedSize = head.contentLength || submission.sizeBytes;
+      }
+    }
+  }
+
   // Single-use nonce check & atomic consume (blocks replay attacks)
   const consumed = await consumeCameraNonceAtomically(input.nonceId, session.id);
   if (!consumed || consumed.promptId !== submission.promptId) {
@@ -62,19 +79,6 @@ export async function POST(request: Request) {
       { error: "Interview nonce is expired, invalid, or already used." },
       { status: 409 }
     );
-  }
-
-  // Verify uploaded object exists in Cloudflare R2 when R2 is configured
-  let verifiedSize = submission.sizeBytes;
-  if (isR2Configured() && !submission.r2Key.startsWith("local://")) {
-    const head = await headR2Object(submission.r2Key);
-    if (!head.exists) {
-      return NextResponse.json(
-        { error: "Uploaded recording was not found in storage. Please retry upload." },
-        { status: 400 }
-      );
-    }
-    verifiedSize = head.contentLength || submission.sizeBytes;
   }
 
   await attachTurnsToSubmission(consumed.id, submission.id);
@@ -141,14 +145,16 @@ export async function POST(request: Request) {
     reviewFlags,
   });
 
-  const playbackUrl = finalized
-    ? await createR2PlaybackUrl(finalized.r2Key, { isPublic: false, expiresInSec: 3600 })
-    : null;
+  const playbackUrl =
+    finalized && !mediaMissing
+      ? await createR2PlaybackUrl(finalized.r2Key, { isPublic: false, expiresInSec: 3600 })
+      : null;
 
   return NextResponse.json({
     ok: true,
     submission: finalized,
     turns,
     playbackUrl,
+    ...(mediaMissing ? { mediaWarning: "Audio/video upload was skipped, but your full report & answers were saved." } : {}),
   });
 }

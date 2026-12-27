@@ -365,6 +365,42 @@ export async function listTurnsByNonce(nonceId: string): Promise<InterviewTurnRe
     .sort((a, b) => a.turnNumber - b.turnNumber);
 }
 
+export async function listTurnsBySubmissionIds(
+  submissionIds: string[]
+): Promise<Map<string, InterviewTurnRecord[]>> {
+  const out = new Map<string, InterviewTurnRecord[]>();
+  const uniqueIds = Array.from(new Set(submissionIds.filter(Boolean)));
+  if (uniqueIds.length === 0) return out;
+  for (const id of uniqueIds) out.set(id, []);
+
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const res = await pool.query<{ submission_id: string; data: InterviewTurnRecord }>(
+      `SELECT submission_id, data
+       FROM sf_interview_turns
+       WHERE submission_id = ANY($1::text[])
+       ORDER BY turn_number ASC`,
+      [uniqueIds]
+    );
+    for (const r of res.rows) {
+      const bucket = out.get(r.submission_id);
+      if (bucket) bucket.push(r.data);
+    }
+    return out;
+  }
+  const wanted = new Set(uniqueIds);
+  const state = loadLocalState();
+  for (const t of state.turns) {
+    if (t.submissionId && wanted.has(t.submissionId)) {
+      out.get(t.submissionId)?.push(t);
+    }
+  }
+  for (const list of out.values()) {
+    list.sort((a, b) => a.turnNumber - b.turnNumber);
+  }
+  return out;
+}
+
 export async function listTurnsBySubmission(submissionId: string): Promise<InterviewTurnRecord[]> {
   const pool = await getWorkflowPgPool();
   if (pool) {
@@ -926,9 +962,9 @@ export async function listAllReadySubmissionsForMerit(): Promise<{
   if (pool) {
     const [subsRes, ideaRes, fbRes] = await Promise.all([
       pool.query<{ data: VideoSubmissionRecord }>(
-        `SELECT data FROM sf_video_submissions WHERE status = 'ready' AND is_pinned = TRUE`
+        `SELECT data FROM sf_video_submissions WHERE status = 'ready' AND is_pinned = TRUE ORDER BY updated_at DESC LIMIT 500`
       ),
-      pool.query<{ submission_id: string }>(`SELECT submission_id FROM sf_idea_cards`),
+      pool.query<{ submission_id: string }>(`SELECT submission_id FROM sf_idea_cards LIMIT 500`),
       pool.query<{ owner_id: string; voter_id: string; chip_type: string }>(
         `SELECT s.user_id AS owner_id, f.voter_id, f.chip_type
          FROM sf_video_feedback f

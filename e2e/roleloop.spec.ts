@@ -1113,7 +1113,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByLabel("Password", { exact: true }).fill("Wrong@Different99");
   await page.getByRole("button", { name: /Sign in to RoleLoop/i }).click();
   await expect(page.getByRole("dialog", { name: /RoleLoop Account Access/i })).toContainText(
-    /Incorrect password/i
+    /Invalid email or password/i
   );
 
   // Sign back in as first student via exact password-only login -> lands cleanly on interactive Home dashboard (/home)!

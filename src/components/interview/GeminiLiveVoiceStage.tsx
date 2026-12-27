@@ -15,8 +15,10 @@ import {
 import {
   buildLiveTurnsFromTranscriptEvents,
   connectGeminiLiveWebRtc,
+  mergeLiveTurnsAndFeedback,
   type GeminiLiveDataEvent,
   type GeminiLiveSessionHandle,
+  type LiveFeedbackEntry,
   type LiveTranscriptSegment,
 } from "../../lib/gemini-live-client";
 import { Button, Card } from "../roleloop/ui";
@@ -122,17 +124,7 @@ export function GeminiLiveVoiceStage({
   const wrapUpSentRef = useRef<boolean>(false);
   const endAndGradeRef = useRef<() => Promise<void>>(async () => {});
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
-  const liveFeedbackRef = useRef<
-    Array<{
-      turnNumber: number;
-      questionText: string;
-      answerText: string;
-      score: number;
-      mistake: string;
-      correctAnswer: string;
-      timestampSec: number;
-    }>
-  >([]);
+  const liveFeedbackRef = useRef<LiveFeedbackEntry[]>([]);
 
   const cleanupMedia = useCallback(() => {
     if (rafRef.current) {
@@ -252,14 +244,33 @@ export function GeminiLiveVoiceStage({
     }
   }, []);
 
+  const flushTranscriptBuffer = useCallback((source: "user" | "model", tSec: number, overrideText?: string) => {
+    const bufRef = source === "user" ? activeUserBufRef : activeModelBufRef;
+    const finalTxt = (overrideText?.trim() || bufRef.current.trim());
+    bufRef.current = "";
+    if (!finalTxt) return;
+    const seg: LiveTranscriptSegment = { source, text: finalTxt, timestampSec: tSec };
+    const last = segmentsRef.current[segmentsRef.current.length - 1];
+    // Avoid duplicating the exact same segment if both delta flush and stop deliver full text
+    if (last && last.source === source && last.text === finalTxt) return;
+    segmentsRef.current.push(seg);
+    setTranscriptLines((prev) => [...prev, seg]);
+    if (source === "user") setUserCaption(finalTxt);
+    else setModelCaption(finalTxt);
+  }, []);
+
   const handleDataEvent = useCallback((ev: GeminiLiveDataEvent) => {
     const tSec = Math.max(0, Math.round((Date.now() - startMsRef.current) / 1000));
     if (ev.event_type === "output.transcript.delta" && ev.text) {
       if (ev.source === "user") {
+        // Close any open model turn before starting user speech (prevents lost turns when stop is skipped)
+        if (activeModelBufRef.current.trim()) flushTranscriptBuffer("model", tSec);
         activeUserBufRef.current += ev.text;
         setUserCaption(activeUserBufRef.current.trim());
         setInterviewerState("listening");
       } else {
+        // Close any open user turn before starting next model question
+        if (activeUserBufRef.current.trim()) flushTranscriptBuffer("user", tSec);
         activeModelBufRef.current += ev.text;
         setModelCaption(activeModelBufRef.current.trim());
         setInterviewerState("speaking");
@@ -268,40 +279,23 @@ export function GeminiLiveVoiceStage({
     }
     if (ev.event_type === "output.transcript.stop") {
       if (ev.source === "user") {
-        const finalTxt = (ev.text || activeUserBufRef.current).trim();
-        if (finalTxt) {
-          const seg: LiveTranscriptSegment = { source: "user", text: finalTxt, timestampSec: tSec };
-          segmentsRef.current.push(seg);
-          setTranscriptLines((prev) => [...prev, seg]);
-          setUserCaption(finalTxt);
-        }
-        activeUserBufRef.current = "";
+        flushTranscriptBuffer("user", tSec, ev.text);
         setInterviewerState("thinking");
       } else {
-        const finalTxt = (ev.text || activeModelBufRef.current).trim();
-        if (finalTxt) {
-          const seg: LiveTranscriptSegment = { source: "model", text: finalTxt, timestampSec: tSec };
-          segmentsRef.current.push(seg);
-          setTranscriptLines((prev) => [...prev, seg]);
-          setModelCaption(finalTxt);
-        }
-        activeModelBufRef.current = "";
+        flushTranscriptBuffer("model", tSec, ev.text);
         setInterviewerState("listening");
       }
       return;
     }
     if (ev.event_type === "output.interrupted") {
-      // Candidate spoke over interviewer — flush buffered model turn cleanly
-      const partial = activeModelBufRef.current.trim();
-      if (partial) {
-        segmentsRef.current.push({ source: "model", text: partial, timestampSec: tSec });
-      }
-      activeModelBufRef.current = "";
+      flushTranscriptBuffer("model", tSec);
       setMouthFrame("closed");
       setInterviewerState("listening");
       return;
     }
     if (ev.event_type === "interaction.status_update" && ev.status === "idle") {
+      flushTranscriptBuffer("model", tSec);
+      flushTranscriptBuffer("user", tSec);
       setInterviewerState("listening");
       return;
     }
@@ -322,10 +316,12 @@ export function GeminiLiveVoiceStage({
         1,
         Math.min(questionCount, Math.round(Number(args.turn_number) || liveFeedbackRef.current.length + 1))
       );
+      const latestModelSeg = [...segmentsRef.current].reverse().find((s) => s.source === "model")?.text || "";
+      const latestUserSeg = [...segmentsRef.current].reverse().find((s) => s.source === "user")?.text || "";
       const entry = {
         turnNumber: tNum,
-        questionText: String(args.question ?? "").trim().slice(0, 1200) || modelCaption,
-        answerText: String(args.student_answer ?? "").trim().slice(0, 3500) || userCaption,
+        questionText: String(args.question ?? "").trim().slice(0, 1200) || latestModelSeg || modelCaption,
+        answerText: String(args.student_answer ?? "").trim().slice(0, 3500) || latestUserSeg || userCaption,
         score,
         mistake: String(args.mistake ?? "").trim().slice(0, 400),
         correctAnswer: String(args.correct_answer ?? "").trim().slice(0, 480),
@@ -352,7 +348,7 @@ export function GeminiLiveVoiceStage({
     if (ev.event_type === "error" && ev.error?.message) {
       setError(ev.error.message);
     }
-  }, [modelCaption, questionCount, userCaption]);
+  }, [flushTranscriptBuffer, modelCaption, questionCount, userCaption]);
 
   useEffect(() => {
     let cancelled = false;
@@ -533,30 +529,11 @@ export function GeminiLiveVoiceStage({
     cleanupMedia();
 
     const transcriptTurns = buildLiveTurnsFromTranscriptEvents(segmentsRef.current, questionCount);
-    const fbByTurn = new Map(liveFeedbackRef.current.map((f) => [f.turnNumber, f]));
-    const mergedTurns =
-      liveFeedbackRef.current.length > 0 && transcriptTurns.length === 0
-        ? liveFeedbackRef.current.map((f) => ({
-            turnNumber: f.turnNumber,
-            questionText: f.questionText,
-            answerText: f.answerText,
-            timestampSec: f.timestampSec,
-            durationSec: 20,
-            score: f.score,
-            mistake: f.mistake,
-            correctAnswer: f.correctAnswer,
-          }))
-        : transcriptTurns.map((t) => {
-            const fb = fbByTurn.get(t.turnNumber);
-            return fb
-              ? {
-                  ...t,
-                  score: fb.score,
-                  mistake: fb.mistake,
-                  correctAnswer: fb.correctAnswer,
-                }
-              : t;
-          });
+    const mergedTurns = mergeLiveTurnsAndFeedback(
+      transcriptTurns,
+      liveFeedbackRef.current,
+      questionCount
+    );
     const fallbackTurns =
       mergedTurns.length > 0
         ? mergedTurns

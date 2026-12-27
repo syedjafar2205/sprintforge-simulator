@@ -2,7 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as postLiveSession } from "../../src/app/api/camera/live-session/route";
 import { POST as postLiveTurns } from "../../src/app/api/camera/live-turns/route";
 import { signSessionToken } from "../../src/domain/security";
-import { buildLiveTurnsFromTranscriptEvents } from "../../src/lib/gemini-live-client";
+import {
+  buildLiveTurnsFromTranscriptEvents,
+  mergeLiveTurnsAndFeedback,
+} from "../../src/lib/gemini-live-client";
 import * as personalAiKey from "../../src/lib/personal-ai-key";
 import {
   listTurnsByNonce,
@@ -47,6 +50,61 @@ describe("Gemini Live Voice API & transcript turn builder", () => {
     expect(turns[0]?.answerText).toBe("I am Priya, CSE final year.");
     expect(turns[1]?.questionText).toBe("Why did you choose PostgreSQL?");
     expect(turns[1]?.answerText).toBe("For ACID transactions on orders.");
+  });
+
+  it("unions AI-graded feedback turns with partial transcript turns so zero wrong answers are dropped", () => {
+    const merged = mergeLiveTurnsAndFeedback(
+      [
+        {
+          turnNumber: 1,
+          questionText: "Introduce yourself.",
+          answerText: "",
+          timestampSec: 0,
+          durationSec: 15,
+        },
+      ],
+      [
+        {
+          turnNumber: 1,
+          questionText: "Introduce yourself.",
+          answerText: "I am Jafar, final-year CSE student.",
+          score: 82,
+          mistake: "",
+          correctAnswer: "Clear intro with name, branch, skills, and one project.",
+          timestampSec: 0,
+        },
+        {
+          turnNumber: 2,
+          questionText: "Explain HashMap internals in Java.",
+          answerText: "It stores key-value pairs.",
+          score: 45,
+          mistake: "Missed hashCode, equals, bucket collision handling, and O(1) lookup.",
+          correctAnswer:
+            "HashMap uses an array of buckets indexed by hashCode, resolves collisions with linked lists or trees, and gives O(1) average lookup.",
+          timestampSec: 32,
+        },
+        {
+          turnNumber: 3,
+          questionText: "What does a SQL index do?",
+          answerText: "It makes table faster.",
+          score: 50,
+          mistake: "Missed B-tree lookup and write overhead trade-off.",
+          correctAnswer:
+            "A SQL index uses a B-tree structure to speed up WHERE/JOIN reads without scanning every row, at the cost of extra disk and write overhead.",
+          timestampSec: 75,
+        },
+      ],
+      10
+    );
+
+    expect(merged).toHaveLength(3);
+    expect(merged[0]?.answerText).toBe("I am Jafar, final-year CSE student.");
+    expect(merged[0]?.score).toBe(82);
+    expect(merged[1]?.questionText).toBe("Explain HashMap internals in Java.");
+    expect(merged[1]?.score).toBe(45);
+    expect(merged[1]?.correctAnswer).toContain("O(1) average lookup");
+    expect(merged[2]?.turnNumber).toBe(3);
+    expect(merged[2]?.correctAnswer).toContain("B-tree");
   });
 
   it("rejects unauthenticated requests and Free students without a personal Gemini key", async () => {

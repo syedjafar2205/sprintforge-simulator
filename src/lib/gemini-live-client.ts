@@ -83,6 +83,61 @@ export function buildLiveTurnsFromTranscriptEvents(
   return turns;
 }
 
+export interface LiveFeedbackEntry {
+  turnNumber: number;
+  questionText: string;
+  answerText: string;
+  score: number;
+  mistake: string;
+  correctAnswer: string;
+  timestampSec: number;
+}
+
+/**
+ * Unions transcript-derived turns and record_turn_feedback tool entries by turnNumber
+ * so missing transcript.stop events can NEVER silently drop AI-graded turns or answers.
+ */
+export function mergeLiveTurnsAndFeedback(
+  transcriptTurns: LiveInterviewTurnPayload[],
+  feedbackEntries: LiveFeedbackEntry[],
+  maxTurns = 10
+): LiveInterviewTurnPayload[] {
+  const byTurn = new Map<number, LiveInterviewTurnPayload>();
+  for (const t of transcriptTurns) {
+    byTurn.set(t.turnNumber, { ...t });
+  }
+  for (const fb of feedbackEntries) {
+    const existing = byTurn.get(fb.turnNumber);
+    if (existing) {
+      byTurn.set(fb.turnNumber, {
+        ...existing,
+        questionText:
+          existing.questionText.trim().length >= fb.questionText.trim().length
+            ? existing.questionText
+            : fb.questionText,
+        answerText: existing.answerText.trim() ? existing.answerText : fb.answerText,
+        score: fb.score,
+        mistake: fb.mistake,
+        correctAnswer: fb.correctAnswer,
+      });
+    } else {
+      byTurn.set(fb.turnNumber, {
+        turnNumber: fb.turnNumber,
+        questionText: fb.questionText.trim() || "Interview question",
+        answerText: fb.answerText.trim(),
+        timestampSec: Math.max(0, Math.round(fb.timestampSec)),
+        durationSec: 20,
+        score: fb.score,
+        mistake: fb.mistake,
+        correctAnswer: fb.correctAnswer,
+      });
+    }
+  }
+  return Array.from(byTurn.values())
+    .sort((a, b) => a.turnNumber - b.turnNumber)
+    .slice(0, maxTurns);
+}
+
 export interface GeminiLiveSessionHandle {
   sendEvent: (payload: Record<string, unknown>) => void;
   setAudioEnabled: (enabled: boolean) => void;

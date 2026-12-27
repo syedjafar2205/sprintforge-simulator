@@ -253,7 +253,7 @@ function SidebarNavLinks({
       const ib = createOrder.indexOf(b.label);
       return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
     });
-  const hiredOrder = ["Qualifier Test", "Interview Prep", "My Portfolio"];
+  const hiredOrder = ["Qualifier Test", "Live Interview", "My Portfolio"];
   const hiredLinks = navItems
     .filter(
       (item) =>
@@ -1581,12 +1581,12 @@ export function AppShell({
     },
     {
       href: "/interviews",
-      label: "Interview Prep",
+      label: "Live Interview",
       icon: Mic,
       isoIcon: "interviews",
       color: "blue",
       section: "MY WORK & REPORTS",
-      badge: "4 Rounds · Tech to HR",
+      badge: "Live AI · Tech & HR",
     },
     {
       href: isProLocked ? "/portfolio/priya_strict" : `/portfolio/${effectivePortfolioUsername}`,

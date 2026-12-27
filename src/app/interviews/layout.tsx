@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 export const metadata: Metadata = {
-  title: "Fresher Interview Prep — 40 Timed Exams & Guides | RoleLoop",
+  title: "Live Interview — Real-Time AI Interviewer | RoleLoop",
   description:
-    "Prepare for fresher and technical interviews with 40 timed exams, role-based question banks across 14 engineering roles, and structured answer practice.",
+    "Practice realistic 10-minute spoken Technical and HR interviews with live AI coaching, instant mistake tracking, and model answers for every missed question.",
   alternates: { canonical: "https://www.roleloop.in/interviews" },
 };
 

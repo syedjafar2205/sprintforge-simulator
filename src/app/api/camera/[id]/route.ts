@@ -40,9 +40,12 @@ export async function GET(
   const isOwner = session?.type === "student" && session.id === sub.userId;
   const isAdmin = session?.type === "superadmin";
   let isInstitute = false;
-  if (session?.type === "institute") {
+  let owner = listUsers().find((u) => u.id === sub.userId);
+  if (!owner) {
     await ensurePostgresSeededOnce();
-    const owner = listUsers().find((u) => u.id === sub.userId);
+    owner = listUsers().find((u) => u.id === sub.userId);
+  }
+  if (session?.type === "institute") {
     isInstitute = Boolean(owner?.institutionId && owner.institutionId === session.id);
   }
 
@@ -78,6 +81,7 @@ export async function GET(
   return NextResponse.json({
     ok: true,
     submission: safeSub,
+    studentName: owner?.name || null,
     sessionNumber,
     turns,
     playbackUrl,

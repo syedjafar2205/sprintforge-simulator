@@ -24,6 +24,7 @@ export default function InterviewDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submission, setSubmission] = useState<VideoSubmissionRecord | null>(null);
+  const [studentName, setStudentName] = useState<string | null>(null);
   const [sessionNumber, setSessionNumber] = useState<number | null>(null);
   const [turns, setTurns] = useState<InterviewTurnRecord[]>([]);
   const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
@@ -38,6 +39,7 @@ export default function InterviewDetailPage() {
       .then(async (res) => {
         const json = (await res.json().catch(() => ({}))) as {
           submission?: VideoSubmissionRecord;
+          studentName?: string | null;
           sessionNumber?: number | null;
           turns?: InterviewTurnRecord[];
           playbackUrl?: string | null;
@@ -51,6 +53,7 @@ export default function InterviewDetailPage() {
           return;
         }
         setSubmission(json.submission);
+        setStudentName(json.studentName ?? null);
         setSessionNumber(json.sessionNumber ?? null);
         setTurns(Array.isArray(json.turns) ? json.turns : []);
         setPlaybackUrl(json.playbackUrl ?? null);
@@ -111,7 +114,7 @@ export default function InterviewDetailPage() {
             </p>
             <div className="pt-2">
               <Link href="/interviews" className="btn btn-primary !h-9 text-xs inline-flex items-center no-underline">
-                Return to Interview Prep
+                Return to Live Interview
               </Link>
             </div>
           </Card>
@@ -120,6 +123,7 @@ export default function InterviewDetailPage() {
         {!loading && !error && submission && (
           <CameraReplayScorecard
             submission={submission}
+            studentName={studentName}
             sessionNumber={sessionNumber}
             turns={turns}
             playbackUrl={playbackUrl}

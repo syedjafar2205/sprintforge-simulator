@@ -191,6 +191,7 @@ function deriveFallbackInsights(
 
 export function CameraReplayScorecard({
   submission,
+  studentName,
   sessionNumber,
   turns,
   playbackUrl,
@@ -203,6 +204,7 @@ export function CameraReplayScorecard({
   onRetryQuestion,
 }: {
   submission: VideoSubmissionRecord;
+  studentName?: string | null;
   sessionNumber?: number | null;
   turns: InterviewTurnRecord[];
   playbackUrl: string | null;
@@ -397,9 +399,11 @@ export function CameraReplayScorecard({
                 )}
               </div>
               <h2 className="headline text-lg sm:text-xl text-[var(--ink)] break-words">
-                {submission.targetRole
-                  ? `${submission.targetRole} · ${persona.name}`
-                  : `${persona.name} (${persona.role}) · ${getFocusTopicLabel(submission.domain)}`}
+                {(() => {
+                  const roleLabel = submission.targetRole || getFocusTopicLabel(submission.domain);
+                  const cleanStudent = studentName?.trim();
+                  return cleanStudent ? `${roleLabel} · ${cleanStudent}` : roleLabel;
+                })()}
               </h2>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-[var(--ink-3)]">
                 <span>{formatSec(submission.durationSeconds)}</span>
@@ -649,7 +653,7 @@ export function CameraReplayScorecard({
 
                     <div className="rounded-lg border border-emerald-600/25 bg-emerald-500/[0.08] p-2.5 sm:p-3 space-y-1 min-w-0">
                       <p className="font-bold text-emerald-700 dark:text-emerald-300 text-[11px]">
-                        Correct Answer (Easy 30-Second Version)
+                        Correct Answer (How to Answer Next Time)
                       </p>
                       <p className="text-xs text-[var(--ink)] leading-relaxed break-words">
                         {card.modelAnswer30s}

@@ -165,6 +165,7 @@ export function TalkingCameraInterviewer() {
   const [turnHistory, setTurnHistory] = useState<Array<{ turnNumber: number; questionText: string; timestampSec: number }>>([]);
 
   // Library / replay
+  const [studentName, setStudentName] = useState<string | null>(null);
   const [quota, setQuota] = useState<CameraQuotaInfo | null>(null);
   const [savedItems, setSavedItems] = useState<SavedInterviewItem[]>([]);
   const [activeResult, setActiveResult] = useState<SavedInterviewItem | null>(null);
@@ -302,9 +303,11 @@ export function TalkingCameraInterviewer() {
       const res = await fetch("/api/camera/mine", { cache: "no-store" });
       if (!res.ok) return;
       const json = (await res.json()) as {
+        studentName?: string | null;
         quota?: CameraQuotaInfo;
         items?: SavedInterviewItem[];
       };
+      if (json.studentName) setStudentName(json.studentName);
       if (json.quota) setQuota(json.quota);
       if (Array.isArray(json.items)) setSavedItems(json.items);
     } catch {
@@ -1969,6 +1972,7 @@ export function TalkingCameraInterviewer() {
           </div>
           <CameraReplayScorecard
             submission={activeResult.submission}
+            studentName={studentName}
             sessionNumber={sessionNumberMap.get(activeResult.submission.id) ?? activeSessionNumber ?? savedItems.length}
             turns={activeResult.turns}
             playbackUrl={activeResult.playbackUrl}
@@ -2023,7 +2027,8 @@ export function TalkingCameraInterviewer() {
               const sessionNum = sessionNumberMap.get(s.id);
               const title = s.targetRole
                 ? `${s.targetRole}`
-                : `${p.name} · ${getFocusTopicLabel(s.domain)}`;
+                : getFocusTopicLabel(s.domain);
+              const roundLabel = s.mode === "hr_interview" ? "HR Round" : "Tech Round";
 
               return (
                 <Link
@@ -2057,7 +2062,13 @@ export function TalkingCameraInterviewer() {
                         )}
                       </div>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--ink-3)]">
-                        <span>{p.name} ({p.role})</span>
+                        {studentName?.trim() && (
+                          <>
+                            <span>{studentName.trim()}</span>
+                            <span>·</span>
+                          </>
+                        )}
+                        <span>{roundLabel}</span>
                         <span>·</span>
                         <span>{item.turns.length} Qs</span>
                         <span>·</span>

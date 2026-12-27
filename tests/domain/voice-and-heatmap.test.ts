@@ -199,27 +199,25 @@ describe("Feature 10: Cohort Skill-Gap Heatmap & CSV Export", () => {
 });
 
 describe("Feature 8 & 10 UI Integration Checks", () => {
-  it("verifies FresherInterviewHub implements free Web Speech API dictation, graceful fallback, and 90s Rapid-Fire timer", () => {
+  it("verifies Live Interview hub removes old tabs and keeps Web Speech API fallback inside TalkingCameraInterviewer", () => {
     const hubPath = path.resolve(
       __dirname,
       "../../src/components/interview/FresherInterviewHub.tsx"
     );
-    const source = fs.readFileSync(hubPath, "utf8");
+    const hubSource = fs.readFileSync(hubPath, "utf8");
+    expect(hubSource).toContain("Live Interview");
+    expect(hubSource).not.toContain("Mock Room");
+    expect(hubSource).not.toContain("Question Bank");
+    expect(hubSource).not.toContain("Resume Matcher");
 
-    expect(source).toContain("SpeechRecognition");
-    expect(source).toContain("webkitSpeechRecognition");
-    expect(source).toContain("Listening...");
-    expect(source).toContain("interimTranscript");
-    expect(source).toContain(
-      "Voice input requires Chrome/Edge speech support — type or paste your answer below cleanly."
+    const camPath = path.resolve(
+      __dirname,
+      "../../src/components/interview/TalkingCameraInterviewer.tsx"
     );
-    // Ensures dictation appends rather than overwriting typed text
-    expect(source).toContain("setDraftAnswer((prev) =>");
-    // Ensures both 90s Rapid-Fire and 2:00 timer presets exist
-    expect(source).toContain("90s Rapid-Fire");
-    expect(source).toContain("2:00");
-    expect(source).toContain("selectTimerPreset(90)");
-    expect(source).toContain("selectTimerPreset(120)");
+    const camSource = fs.readFileSync(camPath, "utf8");
+    expect(camSource).toContain("SpeechRecognition");
+    expect(camSource).toContain("webkitSpeechRecognition");
+    expect(camSource).toContain("GeminiLiveVoiceStage");
   });
 
   it("verifies /institute page renders Cohort Skill-Gap Heatmap and Export Skill Heatmap CSV action", () => {

@@ -6,7 +6,7 @@ import { FresherInterviewHub } from "../../components/interview/FresherInterview
 
 export default function FresherInterviewsPage() {
   return (
-    <AppShell groupName="Fresher Interview Prep" phaseNumber={1} sprintNumber={1}>
+    <AppShell groupName="Live Interview" phaseNumber={1} sprintNumber={1}>
       <FresherInterviewHub />
     </AppShell>
   );

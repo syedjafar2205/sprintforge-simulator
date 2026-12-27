@@ -56,5 +56,10 @@ export async function GET(request: Request) {
     })
   );
 
-  return NextResponse.json({ ok: true, quota, items: enriched });
+  return NextResponse.json({
+    ok: true,
+    studentName: user.name || null,
+    quota,
+    items: enriched,
+  });
 }

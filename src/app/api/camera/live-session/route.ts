@@ -112,7 +112,7 @@ function buildGeminiLiveSystemInstruction(options: {
     `   - Next, politely ask the student to repeat/answer THAT SAME question once in their own words.`,
     `   - If they now match the core idea: warmly appreciate them ("Nice! You nailed it that time!") and move to the next question.`,
     `   - If they still miss it: kindly reassure them ("No worries, I've saved the exact answer in your report so you can revise it later.") and move cleanly to the next question (never trap them on one question twice!).`,
-    `5. After each question cycle finishes, silently call the record_turn_feedback tool once with the question, short summary of what the student said, score (0-100), mistake/gap, and a crisp 20-35 word correct_answer.`,
+    `5. After each question cycle finishes, ALWAYS silently call the record_turn_feedback tool once with: turn_number (1, 2, 3...), the exact question asked, a clear summary of student_answer, accurate score (0-100), mistake (what was wrong or missing), and correct_answer (a crisp 20-35 word answer the student can learn and say next time). Never skip wrong answers!`,
     `6. When you receive a wrap-up notice near the end of the 10 minutes, ask ONE crisp final closing question, thank them warmly, and tell them their mistake & improvement report is ready.`,
     `7. NEVER penalize Indian accent, minor grammar slips, camera quality, or background noise.`,
   ]

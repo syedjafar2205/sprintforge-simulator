@@ -219,7 +219,7 @@ export function CameraReplayScorecard({
   const [consentChecked, setConsentChecked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [playingModelTurn, setPlayingModelTurn] = useState<number | null>(null);
-  const [transcriptOpen, setTranscriptOpen] = useState(expanded);
+  const [sharingOpen, setSharingOpen] = useState(false);
 
   const src = localPreviewUrl || playbackUrl;
   const isVideo =
@@ -444,52 +444,77 @@ export function CameraReplayScorecard({
           )}
         </div>
 
-        {/* Media + 5-Axis Rubric */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <div className="lg:col-span-6 space-y-2.5">
-            {src ? (
-              isVideo ? (
-                <video
-                  ref={(el) => {
-                    mediaRef.current = el;
-                  }}
-                  src={src}
-                  controls
-                  playsInline
-                  preload="metadata"
-                  className="w-full aspect-video rounded-xl border border-[var(--line-mid)] bg-[#0f1020]"
-                />
-              ) : (
-                <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] p-4 space-y-2">
-                  <p className="text-xs font-semibold text-[var(--ink-2)]">Audio-Only Replay</p>
-                  <audio
-                    ref={(el) => {
-                      mediaRef.current = el;
-                    }}
-                    src={src}
-                    controls
-                    preload="metadata"
-                    className="w-full"
-                  />
+        {/* 5-Axis Rubric + Summary (NO audio tape / NO empty R2 placeholder box) */}
+        {rubric && (
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {[
+                { label: "Clarity", value: rubric.clarity },
+                { label: "Structure", value: rubric.structure },
+                { label: "Tech Depth", value: rubric.techDepth },
+                { label: "Originality", value: rubric.originality },
+                { label: "Composure", value: rubric.composure },
+              ].map((m) => (
+                <div
+                  key={m.label}
+                  className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)]/70 p-2.5"
+                >
+                  <p className="text-[11px] font-medium text-[var(--ink-3)]">{m.label}</p>
+                  <p className="font-mono text-lg font-bold text-[var(--ink)] tabular-nums">
+                    {m.value}
+                  </p>
+                  <div className="h-1.5 w-full rounded-full bg-[var(--surface-2)] mt-1 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-300"
+                      style={{ width: `${m.value}%` }}
+                    />
+                  </div>
                 </div>
-              )
-            ) : (
-              <div className="rounded-xl border border-dashed border-[var(--line-mid)] bg-[var(--paper-2)] p-5 text-center space-y-1">
-                <p className="text-xs font-bold text-[var(--ink)]">Transcript &amp; Report Saved</p>
-                <p className="text-[11px] text-[var(--ink-3)]">
-                  Cloud video replay activates when R2 storage is connected on live.
+              ))}
+            </div>
+            <p className="text-xs sm:text-[13px] text-[var(--ink-2)] leading-relaxed">
+              {rubric.summary}
+            </p>
+            {rubric.contradictions && rubric.contradictions.length > 0 && (
+              <div className="rounded-xl border border-amber-500/35 bg-amber-500/[0.08] p-2.5 text-[11.5px] text-[var(--ink)] space-y-1">
+                <p className="font-bold text-amber-800 dark:text-amber-200">
+                  Consistency Notes
                 </p>
+                <ul className="list-disc pl-4 space-y-0.5 text-[var(--ink-2)]">
+                  {rubric.contradictions.map((c, idx) => (
+                    <li key={idx}>{c}</li>
+                  ))}
+                </ul>
               </div>
             )}
+            <p className="inline-flex items-start gap-1.5 text-[11px] text-[var(--ink-3)] leading-snug">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600 mt-0.5" />
+              {rubric.fairnessNote}
+            </p>
+          </div>
+        )}
 
-            {turns.length > 0 && src && (
+        {/* Video replay ONLY for verified camera videos (audio-only tape removed) */}
+        {isVideo && src && (
+          <div className="space-y-2 pt-3 border-t border-[var(--line-soft)]">
+            <video
+              ref={(el) => {
+                mediaRef.current = el;
+              }}
+              src={src}
+              controls
+              playsInline
+              preload="metadata"
+              className="w-full max-w-2xl aspect-video rounded-xl border border-[var(--line-mid)] bg-[#0f1020]"
+            />
+            {turns.length > 0 && (
               <div className="flex flex-wrap gap-1.5">
                 {turns.map((t) => (
                   <button
                     key={t.turnNumber}
                     type="button"
                     onClick={() => jumpToSec(t.timestampSec)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--ink)] cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink)] cursor-pointer transition-colors"
                   >
                     Turn {t.turnNumber}
                     <span className="font-mono text-[10.5px] text-[var(--ink-3)]">
@@ -500,56 +525,7 @@ export function CameraReplayScorecard({
               </div>
             )}
           </div>
-
-          {rubric && (
-            <div className="lg:col-span-6 space-y-3">
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                {[
-                  { label: "Clarity", value: rubric.clarity },
-                  { label: "Structure", value: rubric.structure },
-                  { label: "Tech Depth", value: rubric.techDepth },
-                  { label: "Originality", value: rubric.originality },
-                  { label: "Composure", value: rubric.composure },
-                ].map((m) => (
-                  <div
-                    key={m.label}
-                    className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)]/70 p-2.5"
-                  >
-                    <p className="text-[11px] font-medium text-[var(--ink-3)]">{m.label}</p>
-                    <p className="font-mono text-lg font-bold text-[var(--ink)] tabular-nums">
-                      {m.value}
-                    </p>
-                    <div className="h-1.5 w-full rounded-full bg-[var(--surface-2)] mt-1 overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-300"
-                        style={{ width: `${m.value}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-              <p className="text-xs sm:text-[13px] text-[var(--ink-2)] leading-relaxed">
-                {rubric.summary}
-              </p>
-              {rubric.contradictions && rubric.contradictions.length > 0 && (
-                <div className="rounded-xl border border-amber-500/35 bg-amber-500/[0.08] p-2.5 text-[11.5px] text-[var(--ink)] space-y-1">
-                  <p className="font-bold text-amber-800 dark:text-amber-200">
-                    Bar-Raiser Consistency Notes
-                  </p>
-                  <ul className="list-disc pl-4 space-y-0.5 text-[var(--ink-2)]">
-                    {rubric.contradictions.map((c, idx) => (
-                      <li key={idx}>{c}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-              <p className="inline-flex items-start gap-1.5 text-[11px] text-[var(--ink-3)] leading-snug">
-                <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600 mt-0.5" />
-                {rubric.fairnessNote}
-              </p>
-            </div>
-          )}
-        </div>
+        )}
       </Card>
 
       {/* 2. Three-Column Executive Report: Where Good | What's Missing | How to Improve */}
@@ -703,12 +679,6 @@ export function CameraReplayScorecard({
                       </div>
                     </div>
 
-                    {expanded && t.evaluation?.interviewerThought && (
-                      <p className="text-[11px] italic text-[var(--ink-3)] px-0.5 break-words">
-                        Why {persona.name} probed this: {t.evaluation.interviewerThought}
-                      </p>
-                    )}
-
                     <div className="rounded-lg border border-emerald-600/25 bg-emerald-500/[0.08] p-2.5 sm:p-3 space-y-1 min-w-0">
                       <p className="font-bold text-emerald-700 dark:text-emerald-300 text-[11px]">
                         Correct Answer (Easy 30-Second Version)
@@ -776,11 +746,6 @@ export function CameraReplayScorecard({
                       {t.evaluation.strengthNote}
                     </p>
                   )}
-                  {expanded && t.evaluation?.interviewerThought && (
-                    <p className="text-[11px] italic text-[var(--ink-3)] pl-5 break-words">
-                      Why {persona.name} probed this: {t.evaluation.interviewerThought}
-                    </p>
-                  )}
                 </div>
               );
             })}
@@ -788,114 +753,37 @@ export function CameraReplayScorecard({
         </Card>
       )}
 
-      {/* 4. Collapsible Full Transcript */}
-      {turns.length > 0 && (
-        <Card className="p-4 sm:p-5 bg-[var(--surface)] border border-[var(--line-mid)]">
-          <button
-            type="button"
-            onClick={() => setTranscriptOpen((o) => !o)}
-            className="w-full flex items-center justify-between gap-2 text-left cursor-pointer"
-          >
-            <span className="text-xs font-bold uppercase tracking-wider text-[var(--ink-3)]">
-              Full Turn-by-Turn Transcript ({turns.length})
-            </span>
-            {transcriptOpen ? (
-              <ChevronUp className="h-4 w-4 text-[var(--ink-3)]" />
-            ) : (
-              <ChevronDown className="h-4 w-4 text-[var(--ink-3)]" />
-            )}
-          </button>
-          {transcriptOpen && (
-            <div className="space-y-2 mt-3 pt-3 border-t border-[var(--line-soft)]">
-              {turns.map((t) => (
-                <div
-                  key={t.turnNumber}
-                  className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)]/50 p-3 space-y-1"
-                >
-                  <p className="text-xs font-bold text-[var(--ink)] break-words">
-                    Turn {t.turnNumber}: {t.questionText}
-                  </p>
-                  <p className="text-xs text-[var(--ink-2)] leading-relaxed break-words">
-                    {t.answerText?.trim() || "(No spoken answer captured)"}
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-      )}
-
-      {/* 5. Owner Idea Card & Privacy, Pin & Delete Controls */}
-      {isOwner && expanded && (
+      {/* 4. Idea Card ONLY on verified video proofs */}
+      {isOwner && isVideo && expanded && (
         <IdeaCardEditor
           submissionId={submission.id}
           initialIdeaCard={initialIdeaCard}
         />
       )}
 
+      {/* 5. Clean Owner Controls (Sharing collapsed inside verified video only; compact Delete on practice) */}
       {isOwner && (
-        <Card className="p-4 sm:p-5 bg-[var(--surface)] border border-[var(--line-mid)] space-y-3">
+        <Card className="p-3.5 sm:p-4 bg-[var(--surface)] border border-[var(--line-mid)] space-y-3">
           {error && (
             <p role="alert" className="text-xs font-bold text-[var(--danger)]">
               {error}
             </p>
           )}
-          <label className="flex items-start gap-2 text-[11.5px] font-medium text-[var(--ink-2)] cursor-pointer">
-            <input
-              type="checkbox"
-              checked={consentChecked}
-              onChange={(e) => setConsentChecked(e.target.checked)}
-              className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
-            />
-            <span>
-              I consent to sharing this recording when I switch visibility to Recruiter Only or Public.
-            </span>
-          </label>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(["private", "recruiter", "public"] as const).map((v) => {
-                const active = submission.visibility === v;
-                const needsConsent =
-                  v !== "private" && !consentChecked && submission.visibility !== v;
-                return (
-                  <Button
-                    key={v}
-                    type="button"
-                    size="sm"
-                    disabled={busy || active || needsConsent}
-                    variant={active ? "primary" : "default"}
-                    onClick={() =>
-                      void patchSubmission({
-                        visibility: v,
-                        consentConfirmed: v === "private" ? undefined : true,
-                      })
-                    }
-                    className="!h-8 text-xs capitalize"
-                  >
-                    {active && <CheckCircle2 className="h-3 w-3" />}
-                    {v === "recruiter" ? "Recruiter Only" : v}
-                  </Button>
-                );
-              })}
-              <Button
+            {isVideo ? (
+              <button
                 type="button"
-                size="sm"
-                disabled={busy}
-                onClick={() => void patchSubmission({ isPinned: !submission.isPinned })}
-                className="!h-8 text-xs"
+                onClick={() => setSharingOpen((o) => !o)}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
               >
-                {submission.isPinned ? (
-                  <>
-                    <PinOff className="h-3.5 w-3.5" /> Unpin
-                  </>
-                ) : (
-                  <>
-                    <Pin className="h-3.5 w-3.5" /> Pin to Portfolio
-                  </>
-                )}
-              </Button>
-            </div>
-
+                {sharingOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                Privacy, Portfolio Pin &amp; Sharing
+              </button>
+            ) : (
+              <span className="text-[11.5px] text-[var(--ink-3)]">
+                Private practice report (recruiters never see this).
+              </span>
+            )}
             <Button
               type="button"
               size="sm"
@@ -904,9 +792,68 @@ export function CameraReplayScorecard({
               className="!h-8 text-xs !text-[var(--danger)] hover:!border-[var(--danger)]"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              Delete Permanently
+              Delete Report
             </Button>
           </div>
+
+          {isVideo && sharingOpen && (
+            <div className="space-y-3 pt-2 border-t border-[var(--line-soft)]">
+              <label className="flex items-start gap-2 text-[11.5px] font-medium text-[var(--ink-2)] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={consentChecked}
+                  onChange={(e) => setConsentChecked(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+                />
+                <span>
+                  I consent to sharing this recording when I switch visibility to Recruiter Only or Public.
+                </span>
+              </label>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(["private", "recruiter", "public"] as const).map((v) => {
+                  const active = submission.visibility === v;
+                  const needsConsent =
+                    v !== "private" && !consentChecked && submission.visibility !== v;
+                  return (
+                    <Button
+                      key={v}
+                      type="button"
+                      size="sm"
+                      disabled={busy || active || needsConsent}
+                      variant={active ? "primary" : "default"}
+                      onClick={() =>
+                        void patchSubmission({
+                          visibility: v,
+                          consentConfirmed: v === "private" ? undefined : true,
+                        })
+                      }
+                      className="!h-8 text-xs capitalize"
+                    >
+                      {active && <CheckCircle2 className="h-3 w-3" />}
+                      {v === "recruiter" ? "Recruiter Only" : v}
+                    </Button>
+                  );
+                })}
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void patchSubmission({ isPinned: !submission.isPinned })}
+                  className="!h-8 text-xs"
+                >
+                  {submission.isPinned ? (
+                    <>
+                      <PinOff className="h-3.5 w-3.5" /> Unpin
+                    </>
+                  ) : (
+                    <>
+                      <Pin className="h-3.5 w-3.5" /> Pin to Portfolio
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
       )}
     </div>

@@ -209,7 +209,7 @@ function getPool(): Pool | null {
   return globalForPg.__roleloopPgPool;
 }
 
-const SCHEMA_MIGRATION_VERSION = "v7_camera_proof_p1";
+const SCHEMA_MIGRATION_VERSION = "v8_camera_proof_p2_p4";
 
 async function ensureTables(pool: Pool): Promise<void> {
   if (!globalForPg.__roleloopPgInit) {
@@ -483,6 +483,31 @@ async function ensureTables(pool: Pool): Promise<void> {
           data JSONB NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+        CREATE TABLE IF NOT EXISTS sf_idea_cards (
+          submission_id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL,
+          data JSONB NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS sf_video_feedback (
+          id TEXT PRIMARY KEY,
+          submission_id TEXT NOT NULL,
+          voter_id TEXT NOT NULL,
+          chip_type TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          UNIQUE (submission_id, voter_id, chip_type)
+        );
+        CREATE TABLE IF NOT EXISTS sf_video_reports (
+          id TEXT PRIMARY KEY,
+          submission_id TEXT NOT NULL,
+          reporter_id TEXT NOT NULL,
+          reason TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'open',
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_sf_video_feedback_sub ON sf_video_feedback(submission_id);
+        CREATE INDEX IF NOT EXISTS idx_sf_video_reports_status ON sf_video_reports(status, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_sf_camera_nonces_user ON sf_camera_nonces(user_id, issued_at DESC);
         CREATE INDEX IF NOT EXISTS idx_sf_video_submissions_user_pinned ON sf_video_submissions(user_id, is_pinned) WHERE status <> 'deleted';
         CREATE INDEX IF NOT EXISTS idx_sf_video_submissions_domain_vis ON sf_video_submissions(domain, status, visibility);

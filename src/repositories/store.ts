@@ -5792,3 +5792,30 @@ export function getStudentLeaderboardSnapshot(
     myCollegeTop10: collegeEntries.slice(0, 10).map(toPublicEntry),
   };
 }
+
+/**
+ * Read-only qualifier/task readiness score (0..100) for Verified Merit Rank.
+ * Uses completed sprint tasks + passed OA/Qualifier mocks without mutating state.
+ */
+export function getStudentQualifierScores(userIds: string[]): Map<string, number> {
+  const state = getState();
+  const out = new Map<string, number>();
+  for (const uid of userIds) {
+    const prog = state.studentProgress[uid];
+    const ws = state.toolWorkspaces?.[uid];
+    const completedTasks = prog
+      ? prog.tasks.filter(
+          (t) =>
+            !t.isWeekend &&
+            !/^(saturday|sunday)\s+off$/i.test(t.title) &&
+            t.status === "completed"
+        ).length
+      : 0;
+    const oaList = Array.isArray(ws?.oaResults) ? ws.oaResults : [];
+    const oaPassed = oaList.filter((r) => r && r.total > 0 && r.passed === r.total).length;
+    const taskPct = Math.min(60, completedTasks * 12);
+    const oaPct = Math.min(40, oaPassed * 20);
+    out.set(uid, Math.min(100, taskPct + oaPct));
+  }
+  return out;
+}

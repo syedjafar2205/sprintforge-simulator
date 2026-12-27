@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import type {
   FixItCard,
+  IdeaCardRecord,
   InterviewTurnRecord,
   VideoSubmissionRecord,
 } from "../../../domain/camera-types";
@@ -25,6 +26,7 @@ export default function InterviewDetailPage() {
   const [submission, setSubmission] = useState<VideoSubmissionRecord | null>(null);
   const [turns, setTurns] = useState<InterviewTurnRecord[]>([]);
   const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
+  const [ideaCard, setIdeaCard] = useState<IdeaCardRecord | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -37,6 +39,7 @@ export default function InterviewDetailPage() {
           submission?: VideoSubmissionRecord;
           turns?: InterviewTurnRecord[];
           playbackUrl?: string | null;
+          ideaCard?: IdeaCardRecord | null;
           error?: string;
         };
         if (!active) return;
@@ -48,6 +51,7 @@ export default function InterviewDetailPage() {
         setSubmission(json.submission);
         setTurns(Array.isArray(json.turns) ? json.turns : []);
         setPlaybackUrl(json.playbackUrl ?? null);
+        setIdeaCard(json.ideaCard ?? null);
       })
       .catch(() => {
         if (!active) return;
@@ -115,6 +119,7 @@ export default function InterviewDetailPage() {
             submission={submission}
             turns={turns}
             playbackUrl={playbackUrl}
+            initialIdeaCard={ideaCard}
             isOwner
             expanded
             onUpdated={(updated) => setSubmission(updated)}

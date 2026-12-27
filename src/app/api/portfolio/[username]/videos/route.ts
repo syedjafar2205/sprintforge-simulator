@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { readVerifiedSessionFromRequest } from "../../../../../domain/security";
 import { createR2PlaybackUrl } from "../../../../../lib/r2-storage";
 import {
+  getIdeaCardBySubmissionId,
+  getVideoFeedbackSummary,
   listPortfolioVideosForViewer,
   listTurnsBySubmission,
 } from "../../../../../repositories/camera-store";
@@ -38,12 +40,14 @@ export async function GET(
   const subs = await listPortfolioVideosForViewer(portfolio.user.id, viewerRole);
   const videos = await Promise.all(
     subs.map(async (sub) => {
-      const [turns, playbackUrl] = await Promise.all([
+      const [turns, playbackUrl, ideaCard, feedback] = await Promise.all([
         listTurnsBySubmission(sub.id),
         createR2PlaybackUrl(sub.r2Key, {
           isPublic: sub.visibility === "public",
           expiresInSec: 1800,
         }),
+        getIdeaCardBySubmissionId(sub.id),
+        getVideoFeedbackSummary(sub.id, session?.type === "student" ? session.id : null),
       ]);
       return {
         id: sub.id,
@@ -57,6 +61,8 @@ export async function GET(
         rubricJson: sub.rubricJson,
         transcript: sub.transcript,
         fixItCards: isOwner ? sub.fixItCards : [],
+        ideaCard,
+        feedbackCounts: feedback.counts,
         createdAt: sub.createdAt,
         playbackUrl,
         turns: turns.map((t) => ({

@@ -2,7 +2,8 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Flame, Loader2, Trophy, Users, X } from "lucide-react";
+import { Award, Flame, Loader2, Trophy, Users, X } from "lucide-react";
+import type { MeritRankEntry } from "../../domain/camera-types";
 import { useDialogFocusTrap } from "./useDialogFocusTrap";
 
 interface LeaderboardEntry {
@@ -33,9 +34,10 @@ export function LeaderboardModal({
   open: boolean;
   onClose: () => void;
 }) {
-  const [tab, setTab] = useState<"college" | "campus">("college");
+  const [tab, setTab] = useState<"college" | "campus" | "merit">("college");
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<LeaderboardPayload | null>(null);
+  const [meritEntries, setMeritEntries] = useState<MeritRankEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
 
@@ -46,11 +48,21 @@ export function LeaderboardModal({
     let cancelled = false;
     setLoading(true);
     setError(null);
-    fetch("/api/leaderboard")
-      .then(async (r) => {
+    Promise.all([
+      fetch("/api/leaderboard").then(async (r) => {
         const j = (await r.json()) as LeaderboardPayload & { error?: string };
         if (!r.ok) throw new Error(j.error || "Could not load leaderboard");
-        if (!cancelled) setData(j);
+        return j;
+      }),
+      fetch("/api/leaderboard/merit", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+    ])
+      .then(([lb, merit]: [LeaderboardPayload, { entries?: MeritRankEntry[] } | null]) => {
+        if (!cancelled) {
+          setData(lb);
+          setMeritEntries(Array.isArray(merit?.entries) ? merit.entries : []);
+        }
       })
       .catch((err) => {
         if (!cancelled) {
@@ -112,8 +124,8 @@ export function LeaderboardModal({
           </button>
         </div>
 
-        {/* Clean 2-tab switch */}
-        <div className="grid grid-cols-2 gap-1.5 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1">
+        {/* Clean 3-tab switch (Merit Rank kept strictly separate from Campus XP) */}
+        <div className="grid grid-cols-3 gap-1.5 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1">
           <button
             type="button"
             onClick={() => setTab("college")}
@@ -134,19 +146,72 @@ export function LeaderboardModal({
                 : "text-[var(--ink-2)]"
             }`}
           >
-            All Campus Top 10
+            All XP Top 10
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab("merit")}
+            className={`h-8 rounded-[var(--r-sm)] text-xs font-extrabold cursor-pointer truncate px-2 ${
+              tab === "merit"
+                ? "bg-[var(--accent)] text-white border border-[var(--ink)]"
+                : "text-[var(--ink-2)]"
+            }`}
+          >
+            Merit ({meritEntries.length})
           </button>
         </div>
 
         {loading ? (
           <div className="py-8 flex flex-col items-center gap-2 text-xs font-mono text-[var(--ink-2)]">
             <Loader2 className="h-5 w-5 animate-spin text-[var(--accent)]" />
-            Loading live XP rankings...
+            Loading live rankings...
           </div>
         ) : error ? (
           <p className="rounded-[var(--r-sm)] border border-[var(--ink)] bg-[var(--coral)]/20 p-3 text-xs font-semibold text-[var(--ink)]">
             {error}
           </p>
+        ) : tab === "merit" ? (
+          meritEntries.length === 0 ? (
+            <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-4 text-center space-y-1 text-xs">
+              <Award className="h-5 w-5 mx-auto text-[var(--ink-3)]" />
+              <p className="font-bold text-[var(--ink)]">No verified Merit Rank entries yet</p>
+              <p className="text-[var(--ink-2)]">
+                Pin a Camera Proof interview or pitch + Idea Card to enter Verified Merit Rank (separate from XP).
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-[340px] overflow-y-auto pr-0.5">
+              <p className="text-[10.5px] font-semibold text-[var(--ink-3)]">
+                Separate from XP · 40% Qualifier/Tasks · 30% Interview · 20% Pitch/Idea · 10% Peer Signal
+              </p>
+              {meritEntries.map((row) => (
+                <div
+                  key={row.userId}
+                  className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="h-6 w-6 rounded-full border border-[var(--ink)] bg-[var(--surface)] font-mono text-[10.5px] font-black flex items-center justify-center shrink-0">
+                      #{row.rank}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-extrabold text-[var(--ink)] truncate">
+                        {row.name}{" "}
+                        <span className="font-mono text-[10px] font-bold text-[var(--ink-3)]">
+                          @{row.username}
+                        </span>
+                      </p>
+                      <p className="text-[10px] text-[var(--ink-2)] truncate">
+                        {row.collegeName} · Q:{row.qualifierScore} · I:{row.interviewScore} · P:{row.pitchScore} · Peer:{row.peerScore}
+                      </p>
+                    </div>
+                  </div>
+                  <span className="rounded border border-[var(--ink)] bg-[var(--yellow)] text-[#16182e] px-2 py-0.5 font-mono text-[11px] font-black shrink-0 tabular-nums">
+                    {row.meritScore}/100
+                  </span>
+                </div>
+              ))}
+            </div>
+          )
         ) : entries.length === 0 ? (
           <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-4 text-center space-y-1 text-xs">
             <Users className="h-5 w-5 mx-auto text-[var(--ink-3)]" />

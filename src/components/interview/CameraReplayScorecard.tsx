@@ -32,11 +32,13 @@ import {
   TECH_FOCUS_TOPICS,
   type CameraVisibility,
   type FixItCard,
+  type IdeaCardRecord,
   type ImprovementStep,
   type InterviewTurnRecord,
   type VideoSubmissionRecord,
 } from "../../domain/camera-types";
 import { Button, Card, Label } from "../roleloop/ui";
+import { IdeaCardEditor } from "./IdeaCardEditor";
 
 function formatSec(sec: number): string {
   const s = Math.max(0, Math.round(sec));
@@ -192,6 +194,7 @@ export function CameraReplayScorecard({
   turns,
   playbackUrl,
   localPreviewUrl,
+  initialIdeaCard,
   isOwner = true,
   expanded = false,
   onUpdated,
@@ -202,6 +205,7 @@ export function CameraReplayScorecard({
   turns: InterviewTurnRecord[];
   playbackUrl: string | null;
   localPreviewUrl?: string | null;
+  initialIdeaCard?: IdeaCardRecord | null;
   isOwner?: boolean;
   expanded?: boolean;
   onUpdated?: (updated: VideoSubmissionRecord) => void;
@@ -786,7 +790,14 @@ export function CameraReplayScorecard({
         </Card>
       )}
 
-      {/* 5. Owner Privacy, Pin & Delete Controls */}
+      {/* 5. Owner Idea Card & Privacy, Pin & Delete Controls */}
+      {isOwner && expanded && (
+        <IdeaCardEditor
+          submissionId={submission.id}
+          initialIdeaCard={initialIdeaCard}
+        />
+      )}
+
       {isOwner && (
         <Card className="p-4 sm:p-5 bg-[var(--surface)] border border-[var(--line-mid)] space-y-3">
           {error && (

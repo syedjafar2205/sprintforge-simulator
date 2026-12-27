@@ -1128,6 +1128,13 @@ export function TalkingCameraInterviewer() {
               Verified: {quota.remaining}/{quota.monthlyLimit} · Pinned: {quota.pinnedCount}/{quota.maxPinned}
             </span>
           )}
+          <Link
+            href="/spotlight"
+            className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--ink)] no-underline transition-colors"
+          >
+            <Sparkles className="h-3 w-3 text-[var(--accent)]" />
+            Spotlight
+          </Link>
           {phase === "setup" && (
             <button
               type="button"

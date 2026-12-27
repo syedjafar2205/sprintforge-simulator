@@ -7,17 +7,32 @@ import {
   type CameraQuotaInfo,
   type CameraVisibility,
   type FixItCard,
+  type IdeaCardRecord,
   type InterviewTurnRecord,
   type ReviewFlags,
   type CameraRubric,
+  type VideoFeedbackChipType,
+  type VideoFeedbackCounts,
+  type VideoReportRecord,
   type VideoSubmissionRecord,
 } from "../domain/camera-types";
 import { getWorkflowPgPool } from "./pg-adapter";
+
+interface VideoFeedbackRow {
+  id: string;
+  submissionId: string;
+  voterId: string;
+  chipType: VideoFeedbackChipType;
+  createdAt: string;
+}
 
 interface CameraFileState {
   nonces: CameraNonceRecord[];
   submissions: VideoSubmissionRecord[];
   turns: InterviewTurnRecord[];
+  ideaCards: IdeaCardRecord[];
+  feedback: VideoFeedbackRow[];
+  reports: VideoReportRecord[];
 }
 
 const MAX_LOCAL_NONCES = 2_000;
@@ -46,7 +61,14 @@ function loadLocalState(): CameraFileState {
   ) {
     return globalForCamera.__roleloopCameraState;
   }
-  let state: CameraFileState = { nonces: [], submissions: [], turns: [] };
+  let state: CameraFileState = {
+    nonces: [],
+    submissions: [],
+    turns: [],
+    ideaCards: [],
+    feedback: [],
+    reports: [],
+  };
   try {
     if (fs.existsSync(filePath)) {
       const raw = fs.readFileSync(filePath, "utf8");
@@ -55,10 +77,20 @@ function loadLocalState(): CameraFileState {
         nonces: Array.isArray(parsed.nonces) ? parsed.nonces : [],
         submissions: Array.isArray(parsed.submissions) ? parsed.submissions : [],
         turns: Array.isArray(parsed.turns) ? parsed.turns : [],
+        ideaCards: Array.isArray(parsed.ideaCards) ? parsed.ideaCards : [],
+        feedback: Array.isArray(parsed.feedback) ? parsed.feedback : [],
+        reports: Array.isArray(parsed.reports) ? parsed.reports : [],
       };
     }
   } catch {
-    state = { nonces: [], submissions: [], turns: [] };
+    state = {
+      nonces: [],
+      submissions: [],
+      turns: [],
+      ideaCards: [],
+      feedback: [],
+      reports: [],
+    };
   }
   globalForCamera.__roleloopCameraState = state;
   globalForCamera.__roleloopCameraPath = filePath;
@@ -88,7 +120,14 @@ function persistLocalState(state: CameraFileState): void {
 }
 
 export function resetCameraStoreForTests(): void {
-  globalForCamera.__roleloopCameraState = { nonces: [], submissions: [], turns: [] };
+  globalForCamera.__roleloopCameraState = {
+    nonces: [],
+    submissions: [],
+    turns: [],
+    ideaCards: [],
+    feedback: [],
+    reports: [],
+  };
   globalForCamera.__roleloopCameraPath = getCameraDbFilePath();
 }
 
@@ -560,4 +599,326 @@ export async function listPortfolioVideosForViewer(
     }
     return s.visibility === "public";
   });
+}
+
+// ---- Phase 2: Idea Cards ----
+export async function upsertIdeaCard(
+  input: Omit<IdeaCardRecord, "createdAt" | "updatedAt">
+): Promise<IdeaCardRecord> {
+  const nowIso = new Date().toISOString();
+  const existing = await getIdeaCardBySubmissionId(input.submissionId);
+  const record: IdeaCardRecord = {
+    ...input,
+    createdAt: existing?.createdAt ?? nowIso,
+    updatedAt: nowIso,
+  };
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    await pool.query(
+      `INSERT INTO sf_idea_cards (submission_id, user_id, data, created_at, updated_at)
+       VALUES ($1, $2, $3::jsonb, $4::timestamptz, $5::timestamptz)
+       ON CONFLICT (submission_id) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`,
+      [record.submissionId, record.userId, JSON.stringify(record), record.createdAt, record.updatedAt]
+    );
+  } else {
+    const state = loadLocalState();
+    const idx = state.ideaCards.findIndex((c) => c.submissionId === record.submissionId);
+    if (idx >= 0) state.ideaCards[idx] = record;
+    else state.ideaCards.push(record);
+    persistLocalState(state);
+  }
+  return record;
+}
+
+export async function getIdeaCardBySubmissionId(
+  submissionId: string
+): Promise<IdeaCardRecord | null> {
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const res = await pool.query<{ data: IdeaCardRecord }>(
+      `SELECT data FROM sf_idea_cards WHERE submission_id = $1 LIMIT 1`,
+      [submissionId]
+    );
+    return res.rows[0]?.data ?? null;
+  }
+  const state = loadLocalState();
+  return state.ideaCards.find((c) => c.submissionId === submissionId) ?? null;
+}
+
+// ---- Phase 4: Structured Feedback Chips ----
+function emptyFeedbackCounts(): VideoFeedbackCounts {
+  return {
+    clear_explanation: 0,
+    strong_hook: 0,
+    learned_something: 0,
+    build_with_me: 0,
+  };
+}
+
+export async function getVideoFeedbackSummary(
+  submissionId: string,
+  viewerUserId?: string | null
+): Promise<{ counts: VideoFeedbackCounts; myChips: VideoFeedbackChipType[] }> {
+  const counts = emptyFeedbackCounts();
+  const myChips: VideoFeedbackChipType[] = [];
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const res = await pool.query<{ voter_id: string; chip_type: VideoFeedbackChipType }>(
+      `SELECT voter_id, chip_type FROM sf_video_feedback WHERE submission_id = $1`,
+      [submissionId]
+    );
+    for (const row of res.rows) {
+      if (row.chip_type in counts) counts[row.chip_type] += 1;
+      if (viewerUserId && row.voter_id === viewerUserId) myChips.push(row.chip_type);
+    }
+  } else {
+    const state = loadLocalState();
+    for (const row of state.feedback) {
+      if (row.submissionId !== submissionId) continue;
+      if (row.chipType in counts) counts[row.chipType] += 1;
+      if (viewerUserId && row.voterId === viewerUserId) myChips.push(row.chipType);
+    }
+  }
+  return { counts, myChips };
+}
+
+export async function toggleVideoFeedbackChip(
+  submissionId: string,
+  voterId: string,
+  chipType: VideoFeedbackChipType
+): Promise<{ active: boolean; counts: VideoFeedbackCounts; myChips: VideoFeedbackChipType[] }> {
+  let active = true;
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const del = await pool.query(
+      `DELETE FROM sf_video_feedback WHERE submission_id = $1 AND voter_id = $2 AND chip_type = $3`,
+      [submissionId, voterId, chipType]
+    );
+    if ((del.rowCount ?? 0) > 0) {
+      active = false;
+    } else {
+      await pool.query(
+        `INSERT INTO sf_video_feedback (id, submission_id, voter_id, chip_type, created_at)
+         VALUES ($1, $2, $3, $4, NOW())
+         ON CONFLICT (submission_id, voter_id, chip_type) DO NOTHING`,
+        [`vf-${crypto.randomUUID()}`, submissionId, voterId, chipType]
+      );
+    }
+  } else {
+    const state = loadLocalState();
+    const idx = state.feedback.findIndex(
+      (f) => f.submissionId === submissionId && f.voterId === voterId && f.chipType === chipType
+    );
+    if (idx >= 0) {
+      state.feedback.splice(idx, 1);
+      active = false;
+    } else {
+      state.feedback.push({
+        id: `vf-${crypto.randomUUID()}`,
+        submissionId,
+        voterId,
+        chipType,
+        createdAt: new Date().toISOString(),
+      });
+    }
+    persistLocalState(state);
+  }
+  const summary = await getVideoFeedbackSummary(submissionId, voterId);
+  return { active, ...summary };
+}
+
+// ---- Phase 4: Moderation Report Queue ----
+export async function createVideoReport(
+  submissionId: string,
+  reporterId: string,
+  reason: string
+): Promise<VideoReportRecord> {
+  const record: VideoReportRecord = {
+    id: `vr-${crypto.randomUUID()}`,
+    submissionId,
+    reporterId,
+    reason,
+    status: "open",
+    createdAt: new Date().toISOString(),
+  };
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    await pool.query(
+      `INSERT INTO sf_video_reports (id, submission_id, reporter_id, reason, status, created_at)
+       VALUES ($1, $2, $3, $4, $5, $6::timestamptz)`,
+      [record.id, record.submissionId, record.reporterId, record.reason, record.status, record.createdAt]
+    );
+  } else {
+    const state = loadLocalState();
+    state.reports.unshift(record);
+    persistLocalState(state);
+  }
+  return record;
+}
+
+export async function listVideoReports(limit = 50): Promise<VideoReportRecord[]> {
+  const safeLimit = Math.max(1, Math.min(100, limit));
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const res = await pool.query<{
+      id: string;
+      submission_id: string;
+      reporter_id: string;
+      reason: string;
+      status: "open" | "reviewed" | "dismissed";
+      created_at: Date;
+    }>(
+      `SELECT id, submission_id, reporter_id, reason, status, created_at
+       FROM sf_video_reports ORDER BY created_at DESC LIMIT $1`,
+      [safeLimit]
+    );
+    return res.rows.map((r) => ({
+      id: r.id,
+      submissionId: r.submission_id,
+      reporterId: r.reporter_id,
+      reason: r.reason,
+      status: r.status,
+      createdAt: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at),
+    }));
+  }
+  const state = loadLocalState();
+  return state.reports.slice(0, safeLimit);
+}
+
+export async function updateVideoReportStatus(
+  reportId: string,
+  status: "reviewed" | "dismissed"
+): Promise<boolean> {
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const res = await pool.query(
+      `UPDATE sf_video_reports SET status = $2 WHERE id = $1`,
+      [reportId, status]
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+  const state = loadLocalState();
+  const item = state.reports.find((r) => r.id === reportId);
+  if (!item) return false;
+  item.status = status;
+  persistLocalState(state);
+  return true;
+}
+
+// ---- Phase 3 & 4 Queries: Spotlight, Recruiter Reels & Merit Aggregation ----
+export async function listPublicSpotlightVideos(
+  limit = 12,
+  offset = 0
+): Promise<{ items: VideoSubmissionRecord[]; total: number }> {
+  const safeLimit = Math.max(1, Math.min(30, limit));
+  const safeOffset = Math.max(0, offset);
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const [countRes, rowsRes] = await Promise.all([
+      pool.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM sf_video_submissions
+         WHERE status = 'ready' AND is_pinned = TRUE AND visibility = 'public'`
+      ),
+      pool.query<{ data: VideoSubmissionRecord }>(
+        `SELECT data FROM sf_video_submissions
+         WHERE status = 'ready' AND is_pinned = TRUE AND visibility = 'public'
+         ORDER BY updated_at DESC LIMIT $1 OFFSET $2`,
+        [safeLimit, safeOffset]
+      ),
+    ]);
+    return {
+      items: rowsRes.rows.map((r) => r.data),
+      total: Number(countRes.rows[0]?.count ?? 0),
+    };
+  }
+  const state = loadLocalState();
+  const all = state.submissions
+    .filter((s) => s.status === "ready" && s.isPinned && s.visibility === "public")
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return { items: all.slice(safeOffset, safeOffset + safeLimit), total: all.length };
+}
+
+export async function listRecruiterReelVideosForUsers(
+  userIds: string[]
+): Promise<VideoSubmissionRecord[]> {
+  if (userIds.length === 0) return [];
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const res = await pool.query<{ data: VideoSubmissionRecord }>(
+      `SELECT data FROM sf_video_submissions
+       WHERE user_id = ANY($1::text[])
+         AND status = 'ready'
+         AND is_pinned = TRUE
+         AND visibility IN ('recruiter', 'public')
+       ORDER BY updated_at DESC LIMIT 60`,
+      [userIds]
+    );
+    return res.rows.map((r) => r.data);
+  }
+  const set = new Set(userIds);
+  const state = loadLocalState();
+  return state.submissions
+    .filter(
+      (s) =>
+        set.has(s.userId) &&
+        s.status === "ready" &&
+        s.isPinned &&
+        (s.visibility === "recruiter" || s.visibility === "public")
+    )
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, 60);
+}
+
+export async function listAllReadySubmissionsForMerit(): Promise<{
+  submissions: VideoSubmissionRecord[];
+  ideaCardSubmissionIds: Set<string>;
+  peerChipsByUser: Map<string, number>;
+}> {
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const [subsRes, ideaRes, fbRes] = await Promise.all([
+      pool.query<{ data: VideoSubmissionRecord }>(
+        `SELECT data FROM sf_video_submissions WHERE status = 'ready' AND is_pinned = TRUE`
+      ),
+      pool.query<{ submission_id: string }>(`SELECT submission_id FROM sf_idea_cards`),
+      pool.query<{ owner_id: string; voter_id: string; chip_type: string }>(
+        `SELECT s.user_id AS owner_id, f.voter_id, f.chip_type
+         FROM sf_video_feedback f
+         JOIN sf_video_submissions s ON s.id = f.submission_id
+         WHERE s.status = 'ready' AND s.is_pinned = TRUE
+           AND f.chip_type IN ('clear_explanation', 'learned_something')`
+      ),
+    ]);
+    const peerByUser = new Map<string, Set<string>>();
+    for (const r of fbRes.rows) {
+      if (r.voter_id === r.owner_id) continue;
+      if (!peerByUser.has(r.owner_id)) peerByUser.set(r.owner_id, new Set());
+      peerByUser.get(r.owner_id)!.add(`${r.voter_id}:${r.chip_type}`);
+    }
+    const peerChipsByUser = new Map<string, number>();
+    for (const [uid, set] of peerByUser) peerChipsByUser.set(uid, set.size);
+    return {
+      submissions: subsRes.rows.map((r) => r.data),
+      ideaCardSubmissionIds: new Set(ideaRes.rows.map((r) => r.submission_id)),
+      peerChipsByUser,
+    };
+  }
+  const state = loadLocalState();
+  const submissions = state.submissions.filter((s) => s.status === "ready" && s.isPinned);
+  const subOwner = new Map(submissions.map((s) => [s.id, s.userId]));
+  const peerByUser = new Map<string, Set<string>>();
+  for (const f of state.feedback) {
+    const owner = subOwner.get(f.submissionId);
+    if (!owner || owner === f.voterId) continue;
+    if (f.chipType !== "clear_explanation" && f.chipType !== "learned_something") continue;
+    if (!peerByUser.has(owner)) peerByUser.set(owner, new Set());
+    peerByUser.get(owner)!.add(`${f.voterId}:${f.chipType}`);
+  }
+  const peerChipsByUser = new Map<string, number>();
+  for (const [uid, set] of peerByUser) peerChipsByUser.set(uid, set.size);
+  return {
+    submissions,
+    ideaCardSubmissionIds: new Set(state.ideaCards.map((c) => c.submissionId)),
+    peerChipsByUser,
+  };
 }

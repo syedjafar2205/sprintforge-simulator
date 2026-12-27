@@ -333,3 +333,83 @@ export const CameraPatchSchema = z.object({
   consentConfirmed: z.boolean().optional(),
   isPinned: z.boolean().optional(),
 });
+
+// ---- Phase 2: Idea Cards (60s Project & Original Idea Pitch) ----
+export interface IdeaCardRecord {
+  submissionId: string;
+  userId: string;
+  title: string;
+  problem: string;
+  solution: string;
+  architectureNote: string;
+  targetImpact: string;
+  tags: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export const IdeaCardSchema = z.object({
+  title: z.string().trim().min(3).max(90),
+  problem: z.string().trim().min(10).max(500),
+  solution: z.string().trim().min(10).max(600),
+  architectureNote: z.string().trim().max(400).default(""),
+  targetImpact: z.string().trim().max(240).default(""),
+  tags: z.array(z.string().trim().min(1).max(28)).max(6).default([]),
+});
+
+// ---- Phase 3: Verified Merit Rank (strictly separate from Campus XP / likes) ----
+export interface MeritRankEntry {
+  rank: number;
+  userId: string;
+  name: string;
+  username: string;
+  collegeName: string;
+  qualifierScore: number; // 0..100 (40% weight)
+  interviewScore: number; // 0..100 (30% weight)
+  pitchScore: number; // 0..100 (20% weight)
+  peerScore: number; // 0..100 (10% weight)
+  meritScore: number; // weighted total 0..100
+  pinnedVideos: number;
+  hasIdeaCard: boolean;
+}
+
+// ---- Phase 4: Structured Feedback Chips & Moderation Reports ----
+export type VideoFeedbackChipType =
+  | "clear_explanation"
+  | "strong_hook"
+  | "learned_something"
+  | "build_with_me";
+
+export const FEEDBACK_CHIP_OPTIONS: Array<{
+  id: VideoFeedbackChipType;
+  label: string;
+}> = [
+  { id: "clear_explanation", label: "Clear Explanation" },
+  { id: "strong_hook", label: "Strong Hook" },
+  { id: "learned_something", label: "Learned Something" },
+  { id: "build_with_me", label: "Build With Me" },
+];
+
+export type VideoFeedbackCounts = Record<VideoFeedbackChipType, number>;
+
+export const VideoFeedbackSchema = z.object({
+  chipType: z.enum([
+    "clear_explanation",
+    "strong_hook",
+    "learned_something",
+    "build_with_me",
+  ]),
+});
+
+export interface VideoReportRecord {
+  id: string;
+  submissionId: string;
+  reporterId: string;
+  reason: string;
+  status: "open" | "reviewed" | "dismissed";
+  createdAt: string;
+}
+
+export const VideoReportSchema = z.object({
+  reason: z.string().trim().min(5).max(400),
+});

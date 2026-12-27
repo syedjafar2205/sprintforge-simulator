@@ -10,6 +10,8 @@ import {
 } from "../../../../lib/r2-storage";
 import {
   deleteVideoSubmissionRecord,
+  getIdeaCardBySubmissionId,
+  getVideoFeedbackSummary,
   getVideoSubmissionById,
   listTurnsBySubmission,
   patchVideoSubmission,
@@ -47,11 +49,15 @@ export async function GET(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const turns = await listTurnsBySubmission(sub.id);
-  const playbackUrl = await createR2PlaybackUrl(sub.r2Key, {
-    isPublic: sub.visibility === "public",
-    expiresInSec: 1800,
-  });
+  const [turns, playbackUrl, ideaCard, feedback] = await Promise.all([
+    listTurnsBySubmission(sub.id),
+    createR2PlaybackUrl(sub.r2Key, {
+      isPublic: sub.visibility === "public",
+      expiresInSec: 1800,
+    }),
+    getIdeaCardBySubmissionId(sub.id),
+    getVideoFeedbackSummary(sub.id, session?.type === "student" ? session.id : null),
+  ]);
 
   // Never expose private tab-switch reviewFlags outside owner/admin/institute
   const safeSub =
@@ -64,6 +70,8 @@ export async function GET(
     submission: safeSub,
     turns,
     playbackUrl,
+    ideaCard,
+    feedback,
   });
 }
 

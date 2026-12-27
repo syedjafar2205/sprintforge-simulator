@@ -12,6 +12,7 @@ import { ROLE_CATALOG } from "../../domain/roles";
 import type { RoleId } from "../../domain/types";
 import { startVisibilityAwarePoll } from "@/lib/visibility-polling";
 import type { RecruiterShortlistCandidate } from "../../repositories/store";
+import { RecruiterReelsSection } from "./RecruiterReelsSection";
 
 function csvCell(val: string | number): string {
   const s = String(val).replace(/"/g, '""');
@@ -368,6 +369,8 @@ export function RecruiterShortlistClient({
             {notice}
           </Card>
         )}
+
+        <RecruiterReelsSection institutionCode={institutionCode} stageMode={stageMode} />
 
         <div className="sticky top-[calc(56px+env(safe-area-inset-top,0px))] z-30 -mx-4 lg:-mx-8 px-4 lg:px-8 py-2 bg-[var(--paper)] border-b border-[var(--line-soft)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
           <Label>Showing {filtered.length} Shortlisted Engineers</Label>

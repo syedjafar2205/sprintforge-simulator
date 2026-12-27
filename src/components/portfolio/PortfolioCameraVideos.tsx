@@ -1,14 +1,16 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Video } from "lucide-react";
+import { Lightbulb, Video } from "lucide-react";
 import type {
   CameraRubric,
   CameraVisibility,
   ConfidenceLevel,
+  IdeaCardRecord,
   InterviewPersonaId,
+  VideoFeedbackCounts,
 } from "../../domain/camera-types";
-import { INTERVIEW_PERSONAS } from "../../domain/camera-types";
+import { FEEDBACK_CHIP_OPTIONS, INTERVIEW_PERSONAS } from "../../domain/camera-types";
 
 interface PortfolioVideoItem {
   id: string;
@@ -21,6 +23,8 @@ interface PortfolioVideoItem {
   isPinned: boolean;
   rubricJson: CameraRubric | null;
   transcript: string;
+  ideaCard?: IdeaCardRecord | null;
+  feedbackCounts?: VideoFeedbackCounts;
   playbackUrl: string | null;
   turns: Array<{
     turnNumber: number;
@@ -96,9 +100,52 @@ export function PortfolioCameraVideos({ username }: { username: string }) {
                 />
               )}
 
+              {v.ideaCard && (
+                <div className="rounded-lg border border-[var(--line-soft)] bg-[var(--surface)] p-2.5 space-y-1">
+                  <p className="text-[11.5px] font-bold text-[var(--ink)] flex items-center gap-1">
+                    <Lightbulb className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+                    {v.ideaCard.title}
+                  </p>
+                  <p className="text-[11px] text-[var(--ink-2)] line-clamp-2">{v.ideaCard.problem}</p>
+                  <p className="text-[11px] text-[var(--ink-2)] line-clamp-2">
+                    <strong className="text-[var(--ink)]">Solution:</strong> {v.ideaCard.solution}
+                  </p>
+                  {v.ideaCard.tags.length > 0 && (
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {v.ideaCard.tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--ink-2)]"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {v.rubricJson?.summary && (
                 <p className="text-xs text-[var(--ink-2)] leading-relaxed">{v.rubricJson.summary}</p>
               )}
+
+              {v.feedbackCounts &&
+                FEEDBACK_CHIP_OPTIONS.some((c) => (v.feedbackCounts?.[c.id] ?? 0) > 0) && (
+                  <div className="flex flex-wrap gap-1">
+                    {FEEDBACK_CHIP_OPTIONS.map((chip) => {
+                      const count = v.feedbackCounts?.[chip.id] ?? 0;
+                      if (count === 0) return null;
+                      return (
+                        <span
+                          key={chip.id}
+                          className="inline-flex items-center gap-1 rounded-full border border-[var(--line-mid)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-semibold text-[var(--ink-2)]"
+                        >
+                          {chip.label} <strong className="font-mono text-[var(--ink)]">{count}</strong>
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
 
               {v.turns.length > 0 && (
                 <div className="space-y-1 pt-1 border-t border-[var(--line-soft)]">

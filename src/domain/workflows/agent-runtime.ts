@@ -5,6 +5,10 @@ import { Agent } from "@mastra/core/agent";
 import { createTool } from "@mastra/core/tools";
 import { z } from "zod";
 import {
+  PERSONAL_AI_PROVIDERS,
+  resolvePersonalAiKeyRing,
+} from "../../lib/personal-ai-key";
+import {
   loadAgentMemoryTurns,
   resolveCredentialAuthHeader,
   resolveDecryptedSecretForTenant,
@@ -205,12 +209,13 @@ export async function runWorkflowAgent(params: {
     resolvedSystemPrompt,
     resolvedUserPrompt,
   } = params;
-  const provider = normalizeProviderKind(config.provider);
-  const displayModel = config.model?.trim() || "roleloop-flash";
+  let provider = normalizeProviderKind(config.provider);
+  let displayModel = config.model?.trim() || "roleloop-flash";
 
   let apiKey = "";
   let customBaseUrl = config.baseUrl?.trim() || "";
-  let keySource: "none" | "tenant_vault" | "server_env" | "local_default" = "none";
+  let keySource: "none" | "tenant_vault" | "tenant_personal_key" | "server_env" | "local_default" = "none";
+  let personalFallbackModel = "";
 
   if (config.credentialId) {
     const cred = await resolveDecryptedSecretForTenant(tenantId, config.credentialId);
@@ -229,19 +234,42 @@ export async function runWorkflowAgent(params: {
       keySource = "tenant_vault";
       if (tenantDefaultCred.baseUrl) customBaseUrl = tenantDefaultCred.baseUrl;
     } else {
-      if (provider === "flash_api") {
-        apiKey =
-          process.env.ROLELOOP_LLM_KEY?.trim() ||
-          process.env.GEMINI_API_KEY?.trim() ||
-          "";
-      }
-      if (provider === "chat_v1") apiKey = process.env.OPENAI_API_KEY?.trim() || "";
-      if (provider === "messages_v1") apiKey = process.env.ANTHROPIC_API_KEY?.trim() || "";
-      if (provider === "local_v1") {
-        apiKey = "local-token";
-        keySource = "local_default";
-      } else if (apiKey) {
-        keySource = "server_env";
+      // Automatically reuse the student's shared /api/ai-key Key Ring so 1 key powers 100% of RoleLoop
+      const ring = await resolvePersonalAiKeyRing(tenantId).catch(() => []);
+      const wantedKey =
+        provider === "flash_api"
+          ? ring.find((k) => k.provider === "gemini") ?? ring[0]
+          : ring.find((k) => k.provider !== "gemini") ?? ring[0];
+      if (wantedKey?.apiKey && provider !== "local_v1") {
+        apiKey = wantedKey.apiKey;
+        keySource = "tenant_personal_key";
+        const pCfg = PERSONAL_AI_PROVIDERS[wantedKey.provider];
+        if (wantedKey.provider === "gemini") {
+          provider = "flash_api";
+          personalFallbackModel = pCfg.fastModels[0] ?? "gemini-2.5-flash";
+        } else {
+          provider = "chat_v1";
+          customBaseUrl = pCfg.endpoint.replace(/\/chat\/completions$/, "");
+          personalFallbackModel = pCfg.fastModels[0] ?? "gpt-4o-mini";
+        }
+        if (displayModel.startsWith("roleloop-")) {
+          displayModel = personalFallbackModel;
+        }
+      } else {
+        if (provider === "flash_api") {
+          apiKey =
+            process.env.ROLELOOP_LLM_KEY?.trim() ||
+            process.env.GEMINI_API_KEY?.trim() ||
+            "";
+        }
+        if (provider === "chat_v1") apiKey = process.env.OPENAI_API_KEY?.trim() || "";
+        if (provider === "messages_v1") apiKey = process.env.ANTHROPIC_API_KEY?.trim() || "";
+        if (provider === "local_v1") {
+          apiKey = "local-token";
+          keySource = "local_default";
+        } else if (apiKey) {
+          keySource = "server_env";
+        }
       }
     }
   }
@@ -331,7 +359,10 @@ export async function runWorkflowAgent(params: {
   if (provider === "chat_v1" && !customBaseUrl && isGroqKey) {
     customBaseUrl = "https://api.groq.com/openai/v1";
   }
-  const runtimeModelId = resolveRuntimeModelId(provider, displayModel, isGroqKey);
+  const runtimeModelId =
+    personalFallbackModel && keySource === "tenant_personal_key"
+      ? personalFallbackModel
+      : resolveRuntimeModelId(provider, displayModel, isGroqKey);
 
   const noRedirectFetch: typeof fetch = (input, init) =>
     fetch(input, { ...init, redirect: "manual" });

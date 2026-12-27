@@ -1,4 +1,3 @@
-import nodemailer from "nodemailer";
 import { isValidEmailAddress } from "./security";
 
 function escapeHtml(text: string): string {
@@ -219,6 +218,7 @@ async function sendViaSmtp(params: {
     `RoleLoop <${user}>`;
 
   try {
+    const nodemailer = (await import("nodemailer")).default;
     const transporter = nodemailer.createTransport({
       host,
       port,

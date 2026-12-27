@@ -10,3 +10,6 @@ coverage/
 *.tsbuildinfo
 debug.log
 test-results/
+.open-next/
+.wrangler/
+.dev.vars

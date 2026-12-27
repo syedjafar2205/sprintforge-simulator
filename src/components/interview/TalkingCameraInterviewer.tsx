@@ -1290,8 +1290,8 @@ export function TalkingCameraInterviewer() {
         onFallbackToStandard={(reason) => {
           setGeminiLiveActive(false);
           setUseGeminiLive(false);
-          setError(`${reason} — switched to Standard Turns.`);
-          setPhase("setup");
+          setError(`${reason} — continuing with backup voice mode.`);
+          void startSession();
         }}
         onFinished={(payload) => {
           setGeminiLiveActive(false);
@@ -1568,34 +1568,21 @@ export function TalkingCameraInterviewer() {
                   </select>
                 </label>
 
-                {/* Level + Length side by side on desktop */}
-                <div className="grid grid-cols-2 gap-2">
-                  <label className="space-y-1 block">
-                    <span className="text-[11px] font-semibold text-[var(--ink-2)]">Level</span>
-                    <select
-                      value={difficulty}
-                      onChange={(e) => setDifficulty(e.target.value as InterviewDifficulty)}
-                      className="w-full h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
-                    >
-                      {INTERVIEW_DIFFICULTY_OPTIONS.map((opt) => (
-                        <option key={opt.id} value={opt.id}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="space-y-1 block">
-                    <span className="text-[11px] font-semibold text-[var(--ink-2)]">Questions</span>
-                    <select
-                      value={questionCount}
-                      onChange={(e) => setQuestionCount(Number(e.target.value) === 5 ? 5 : 10)}
-                      className="w-full h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
-                    >
-                      <option value={5}>5 Quick</option>
-                      <option value={10}>10 Full</option>
-                    </select>
-                  </label>
-                </div>
+                {/* Level dropdown (clean single-mode live agent — no 5/10 clutter) */}
+                <label className="space-y-1 block sm:col-span-2">
+                  <span className="text-[11px] font-semibold text-[var(--ink-2)]">Level</span>
+                  <select
+                    value={difficulty}
+                    onChange={(e) => setDifficulty(e.target.value as InterviewDifficulty)}
+                    className="w-full h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                  >
+                    {INTERVIEW_DIFFICULTY_OPTIONS.map((opt) => (
+                      <option key={opt.id} value={opt.id}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
               </div>
 
               {customRoleMode && (
@@ -1655,89 +1642,44 @@ export function TalkingCameraInterviewer() {
               )}
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] px-3 py-2">
-              <div className="min-w-0">
-                <p className="text-[11px] font-bold text-[var(--ink)]">
-                  Voice Engine
-                </p>
-                <p className="text-[10.5px] text-[var(--ink-3)]">
-                  {hasGeminiKey
-                    ? "Gemini Live gives instant speech-to-speech with natural interruption."
-                    : "Add a free Google Gemini (AIza...) key to unlock instant Live Voice."}
-                </p>
-              </div>
-              {hasGeminiKey ? (
-                <div className="inline-flex rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] p-0.5 text-[11px] font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setUseGeminiLive(true)}
-                    className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
-                      useGeminiLive
-                        ? "bg-emerald-600 text-white"
-                        : "text-[var(--ink-2)] hover:text-[var(--ink)]"
-                    }`}
-                  >
-                    Live Voice (Instant)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setUseGeminiLive(false)}
-                    className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
-                      !useGeminiLive
-                        ? "bg-[var(--accent)] text-white"
-                        : "text-[var(--ink-2)] hover:text-[var(--ink)]"
-                    }`}
-                  >
-                    Standard Turns
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setShowKeyEditor(true)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-600/40 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer transition-colors"
-                >
-                  <KeyRound className="h-3 w-3" />
-                  Add Free Gemini Key
-                </button>
-              )}
-            </div>
-
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--ink-3)]">
                 <FileText className="h-3.5 w-3.5" />
-                Private by default
+                {hasGeminiKey
+                  ? "Live AI Voice ready · Private by default"
+                  : "Needs a free Google Gemini (AIza...) key"}
               </span>
-              <Button
-                type="button"
-                variant="primary"
-                size="lg"
-                onClick={() => {
-                  if (isLiveVoiceReady) {
+              {hasGeminiKey ? (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="lg"
+                  onClick={() => {
                     setError(null);
+                    setUseGeminiLive(true);
                     setGeminiLiveActive(true);
-                    return;
-                  }
-                  void startSession();
-                }}
-                className="w-full sm:w-auto justify-center"
-              >
-                {confidenceLevel === "camera_verified" ? (
-                  <>
-                    <Video className="h-4 w-4" />{" "}
-                    {isLiveVoiceReady
-                      ? "Start Live Camera Interview"
-                      : "Start Verified Camera Interview"}
-                  </>
-                ) : (
-                  <>
-                    <Mic className="h-4 w-4" />{" "}
-                    {isLiveVoiceReady
-                      ? "Start Live Voice Interview"
-                      : "Start Audio-Only Practice"}
-                  </>
-                )}
-              </Button>
+                  }}
+                  className="w-full sm:w-auto justify-center"
+                >
+                  {confidenceLevel === "camera_verified" ? (
+                    <Video className="h-4 w-4" />
+                  ) : (
+                    <Mic className="h-4 w-4" />
+                  )}
+                  Start Live AI Interview
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="lg"
+                  onClick={() => setShowKeyEditor(true)}
+                  className="w-full sm:w-auto justify-center"
+                >
+                  <KeyRound className="h-4 w-4" />
+                  Connect Free Gemini Key
+                </Button>
+              )}
             </div>
           </Card>
 
@@ -1747,7 +1689,7 @@ export function TalkingCameraInterviewer() {
               personaId={personaId}
               state="idle"
               mouthFrame="closed"
-              captionText={`Hi! I'm ${INTERVIEW_PERSONAS[personaId].name}. I'll run a ${questionCount}-question ${getDifficultyLabel(difficulty)} round focused on ${focusTopics.map(getFocusTopicLabel).join(", ")}${targetRole.trim() ? ` for ${targetRole.trim()}` : ""}.`}
+              captionText={`Hi! I'm ${INTERVIEW_PERSONAS[personaId].name} — your real-time AI interviewer. Speak freely, interrupt anytime, ask doubts, or share code live.`}
               muted={muted}
               onToggleMute={() => setMuted((m) => !m)}
             />

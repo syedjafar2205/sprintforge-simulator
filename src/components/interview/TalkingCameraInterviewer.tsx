@@ -895,7 +895,9 @@ export function TalkingCameraInterviewer() {
       form.set("durationSec", String(Math.max(1, answerSec)));
       form.set("timestampSec", String(turnStartOffsetRef.current));
       form.set("clientTranscript", capturedTranscript);
-      if (turnBlob && turnBlob.size > 0) {
+      // Skip uploading raw turn audio when browser Web Speech already captured >= 4 words (cuts mobile latency!)
+      const capturedWords = capturedTranscript ? capturedTranscript.split(/\s+/).length : 0;
+      if (turnBlob && turnBlob.size > 0 && capturedWords < 4) {
         form.set("audio", turnBlob, `turn-${turnNumber}.webm`);
       }
 
@@ -907,6 +909,7 @@ export function TalkingCameraInterviewer() {
         nextQuestionText?: string;
         usedLlm?: boolean;
         aiProvider?: string | null;
+        aiError?: string;
         evaluation?: { needsHint?: boolean; gentleNote?: string };
         tts?: { audioUrl?: string | null; audioDataUrl?: string | null; provider?: string };
         error?: string;
@@ -914,7 +917,9 @@ export function TalkingCameraInterviewer() {
       if (data.usedLlm && data.aiProvider) {
         setActiveAiLabel(`Live AI · ${data.aiProvider.toUpperCase()}`);
       } else if (data.usedLlm === false) {
-        setActiveAiLabel("Backup Mode · Check Key Quota");
+        setActiveAiLabel(
+          data.aiError ? `Backup Mode · ${data.aiError.slice(0, 48)}` : "Backup Mode · Check Key Quota"
+        );
       }
       if (!res.ok) {
         finishingTurnRef.current = false;

@@ -340,6 +340,7 @@ export async function generateTurnReactionAndFollowUp(options: {
   nextQuestion: string;
   usedLlm: boolean;
   aiProvider?: string;
+  aiError?: string;
 }> {
   const isIntro = options.completedTurnNumber === 1;
   const expectedForEval = isIntro
@@ -448,11 +449,14 @@ HARNESS DIRECTIVE FOR THIS TURN:
 ${adaptive.instruction}
 ${threadGuidance}
 
-THINK FIRST, THEN SPEAK (act like a REAL human interviewer — NOT a scripted bot):
-1. First fill "interviewerThought" (1 concise private sentence): what exact claim/mistake stood out and WHY your next question tests it.
-2. Judge the student's latest answer by REAL MEANING (accept simple everyday English and synonyms; NEVER punish someone for missing textbook wording).
-   - List 1-4 ideas they actually understood in "coveredIdeas" and 0-3 key gaps in "missingIdeas".
-   - Strong & correct -> scoreEstimate 78-95. Partial -> 50-75. Wrong or blank -> 15-45 (gently correct in 1 simple line, never harsh).
+THINK FIRST, THEN SPEAK (DeepSeek Real-Time Interviewer Harness — NOT a scripted bot):
+1. Fill "interviewerThought" (1 concise private sentence): diagnose whether the latest answer is RIGHT, PARTIAL, WRONG, or BLANK — name the exact claim/mistake that stood out and WHY your next move tests or fixes it.
+2. Judge by REAL MEANING (accept simple everyday English and synonyms; NEVER punish someone for missing textbook wording):
+   - List 1-4 ideas they genuinely got right in "coveredIdeas" (empty array if wrong/blank) and 0-3 concrete gaps in "missingIdeas".
+   - Strong & factually correct -> scoreEstimate 78-95, praise the exact point they nailed.
+   - Partial -> scoreEstimate 50-75, confirm the right part and state the 1 missing piece plainly.
+   - Factually WRONG -> scoreEstimate 15-45, set needsHint=true, gently name the EXACT misconception in 1 simple line ("Actually, X works like Y — not Z"), and in nextQuestion give a 1-line fix + ask a brand-new simpler check question on the same core idea OR next slot. NEVER repeat the previous question word-for-word and NEVER give generic filler!
+   - Blank / "I don't know" -> scoreEstimate 10-30, set needsHint=true, warmly reassure them in 1 short line, give the 1-line intuition, then ask an approachable beginner scenario.
 3. INVENT a BRAND-NEW, original next question dynamically (NEVER repeat any current or earlier-session question listed below!).
 4. Keep "nextQuestion" short, warm, and VERY SIMPLE everyday English (max 42 words total).
 5. NEVER penalize Indian accent, small grammar slips, camera quality, or background.
@@ -468,7 +472,7 @@ Respond ONLY with valid JSON:
   "gentleNote": "1 short plain-English correction or improvement tip",
   "needsHint": boolean,
   "scoreEstimate": number (0-100),
-  "nextQuestion": "1 short natural reaction + 1 fresh dynamic question in simple English (max 42 words)"
+  "nextQuestion": "1 short natural reaction (or gentle correction) + 1 fresh dynamic question in simple English (max 42 words)"
 }`;
 
   const userPrompt = `Resume/portfolio skills: ${(options.resumeContext?.skills ?? []).join(", ") || "none shared"}\nProjects: ${(options.resumeContext?.projects ?? []).join(" | ") || "none shared"}\n\nAlready asked (DO NOT REPEAT):\n${alreadyAskedQuestions || "(none yet)"}\n\nRecent conversation:\n${historyLines}\n\nLatest answer to judge now: ${options.latestAnswer || "(blank / silent)"}`;
@@ -477,10 +481,10 @@ Respond ONLY with valid JSON:
     systemPrompt,
     userPrompt,
     jsonMode: true,
+    disableThinking: true,
     tier: "fast",
-    preferGroq: true,
-    timeoutMs: 6_500,
-    maxTokens: 340,
+    timeoutMs: 8_000,
+    maxTokens: 520,
     allowSharedCloudPool: options.allowSharedCloudPool,
     userOverride: options.userOverride,
     userKeyRing: options.userKeyRing,
@@ -513,10 +517,10 @@ Respond ONLY with valid JSON:
         systemPrompt: `You are ${personaName}. Your previous draft question was too similar to an earlier question. Write ONE brand-new, practical, original spoken question (max 38 words, simple everyday English) testing: "${nextBlueprintSlot}". Respond ONLY with JSON: {"interviewerThought":"1 line why this is fresh","nextQuestion":"..."}`,
         userPrompt: `DO NOT REPEAT ANY OF THESE:\n${alreadyAskedQuestions}\n\nRejected draft: ${finalNextQuestion}`,
         jsonMode: true,
+        disableThinking: true,
         tier: "fast",
-        preferGroq: true,
-        timeoutMs: 4_500,
-        maxTokens: 160,
+        timeoutMs: 3_500,
+        maxTokens: 200,
         allowSharedCloudPool: options.allowSharedCloudPool,
         userOverride: options.userOverride,
         userKeyRing: options.userKeyRing,
@@ -566,6 +570,7 @@ Respond ONLY with valid JSON:
     evaluation: detEval,
     nextQuestion: fallbackNext,
     usedLlm: false,
+    aiError: llm.personalKeyError?.message || (llm.text ? "AI returned invalid JSON" : undefined),
   };
 }
 

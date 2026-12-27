@@ -20,6 +20,8 @@ export interface LlmCallOptions {
   maxTokens?: number;
   temperature?: number;
   jsonMode?: boolean;
+  /** Disable provider thinking/reasoning tokens on fast real-time turns (e.g. DeepSeek V4.1 Flash JSON). */
+  disableThinking?: boolean;
   /**
    * "fast" routes to high-RPM small model first; "deep" uses 70B/120B;
    * "architect" / "oneshot" / "code_only" use top reasoning/coding models;
@@ -349,6 +351,9 @@ async function tryOpenAiCompatible(
     };
     if (jsonMode) {
       body.response_format = { type: "json_object" };
+    }
+    if (opts.disableThinking && provider.providerId === "deepseek") {
+      body.thinking = { type: "disabled" };
     }
     const res = await fetch(provider.endpoint, {
       method: "POST",

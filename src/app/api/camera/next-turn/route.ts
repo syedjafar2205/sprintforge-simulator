@@ -157,7 +157,7 @@ export async function POST(request: Request) {
   const isFinalTurn = turnNumber >= nonce.maxTurns;
   const nextTurnNumber = turnNumber + 1;
 
-  const { evaluation, nextQuestion, usedLlm, aiProvider } = await generateTurnReactionAndFollowUp({
+  const { evaluation, nextQuestion, usedLlm, aiProvider, aiError } = await generateTurnReactionAndFollowUp({
     personaId: nonce.personaId,
     prompt: currentPrompt,
     nextPrompt: nextPromptObj,
@@ -229,6 +229,7 @@ export async function POST(request: Request) {
       evaluation,
       usedLlm,
       aiProvider: aiProvider ?? null,
+      ...(aiError ? { aiError } : {}),
     });
   }
 
@@ -264,6 +265,7 @@ export async function POST(request: Request) {
     evaluation,
     usedLlm,
     aiProvider: aiProvider ?? null,
+    ...(aiError ? { aiError } : {}),
     nextQuestionText: nextQuestion,
     tts,
   });

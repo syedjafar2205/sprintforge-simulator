@@ -230,6 +230,9 @@ describe("Camera Proof & Talking Interviewer domain logic", () => {
       });
 
       expect(spy).toHaveBeenCalledTimes(2);
+      expect(spy.mock.calls[0]?.[0]?.disableThinking).toBe(true);
+      expect(spy.mock.calls[0]?.[0]?.preferGroq).toBeUndefined();
+      expect(spy.mock.calls[0]?.[0]?.maxTokens).toBe(520);
       expect(res.usedLlm).toBe(true);
       expect(res.evaluation.coveredConcepts).toEqual(["in-memory speed benefit"]);
       expect(res.evaluation.missingConcepts).toEqual(["cache eviction policy"]);
@@ -239,6 +242,81 @@ describe("Camera Proof & Talking Interviewer domain logic", () => {
       expect(res.nextQuestion).toContain("menu price in Postgres");
     } finally {
       spy.mockRestore();
+    }
+  });
+
+  it("sends thinking:{type:'disabled'} to DeepSeek API and surfaces aiError on failure", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  interviewerThought: "Wrong claim about HashMap ordering — gently correct it.",
+                  claimPickedFromAnswer: "HashMap is sorted",
+                  strategy: "hint_and_step_down",
+                  coveredIdeas: [],
+                  missingIdeas: ["HashMap does not maintain sorted order"],
+                  strengthNote: "Thanks for trying.",
+                  gentleNote: "Actually HashMap does not sort keys — TreeMap does.",
+                  needsHint: true,
+                  scoreEstimate: 28,
+                  nextQuestion: "Good try! Actually HashMap does not keep keys sorted — TreeMap does. If you need fast lookup by student ID without sorting, which one would you pick?",
+                }),
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      )
+    );
+    try {
+      const prompt = pickCameraPrompt({ mode: "tech_interview", domain: "java", randomFn: () => 0 });
+      const res = await generateTurnReactionAndFollowUp({
+        personaId: "arjun",
+        prompt,
+        previousTurns: [],
+        latestAnswer: "HashMap stores keys in sorted order",
+        nextTurnNumber: 2,
+        completedTurnNumber: 1,
+        allowSharedCloudPool: false,
+        userOverride: { provider: "deepseek", apiKey: "sk-test-deepseek-key" },
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchSpy.mock.calls[0]!;
+      expect(String(url)).toContain("api.deepseek.com/chat/completions");
+      const sentBody = JSON.parse(String(init?.body)) as { thinking?: { type: string }; response_format?: { type: string } };
+      expect(sentBody.thinking).toEqual({ type: "disabled" });
+      expect(sentBody.response_format).toEqual({ type: "json_object" });
+      expect(res.usedLlm).toBe(true);
+      expect(res.aiProvider).toBe("deepseek");
+      expect(res.evaluation.needsHint).toBe(true);
+      expect(res.nextQuestion).toContain("TreeMap");
+    } finally {
+      fetchSpy.mockRestore();
+    }
+
+    // Verify aiError is surfaced when provider rejects key (HTTP 401)
+    const errSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: { message: "bad key" } }), { status: 401 })
+    );
+    try {
+      const prompt = pickCameraPrompt({ mode: "tech_interview", domain: "java", randomFn: () => 0 });
+      const res = await generateTurnReactionAndFollowUp({
+        personaId: "arjun",
+        prompt,
+        previousTurns: [],
+        latestAnswer: "Some answer",
+        nextTurnNumber: 2,
+        completedTurnNumber: 1,
+        allowSharedCloudPool: false,
+        userOverride: { provider: "deepseek", apiKey: "sk-bad-key" },
+      });
+      expect(res.usedLlm).toBe(false);
+      expect(res.aiError).toMatch(/401|rejected/i);
+    } finally {
+      errSpy.mockRestore();
     }
   });
 });

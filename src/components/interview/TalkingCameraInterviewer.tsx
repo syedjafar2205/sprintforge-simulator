@@ -901,10 +901,11 @@ export function TalkingCameraInterviewer() {
     setPhase("processing_turn");
     setInterviewerState("thinking");
 
-    // Wait briefly (up to 450ms) for Web Speech API to flush final recognized words on stop()
+    // Wait briefly (80ms when words already captured, 200ms otherwise) for Web Speech to flush final chunk
     const prevRec = recognitionRef.current;
     recognitionRef.current = null;
     if (prevRec) {
+      const flushMs = liveTranscriptRef.current.trim().split(/\s+/).length >= 2 ? 80 : 200;
       await new Promise<void>((resolve) => {
         let settled = false;
         const done = () => {
@@ -922,28 +923,40 @@ export function TalkingCameraInterviewer() {
         } catch {
           done();
         }
-        window.setTimeout(done, 200);
+        window.setTimeout(done, flushMs);
       });
     }
 
     const capturedTranscript = liveTranscriptRef.current.trim();
+    const capturedWords = capturedTranscript ? capturedTranscript.split(/\s+/).length : 0;
+    const shouldSendAudio = capturedWords < 2 && deepgramAvailableRef.current;
 
-    // Wait briefly for final turn audio chunk
-    const turnBlob = await new Promise<Blob | null>((resolve) => {
-      const tr = turnRecorderRef.current;
-      if (!tr || tr.state === "inactive") {
-        resolve(turnChunksRef.current.length ? new Blob(turnChunksRef.current, { type: "audio/webm" }) : null);
-        return;
-      }
-      tr.onstop = () => {
-        resolve(turnChunksRef.current.length ? new Blob(turnChunksRef.current, { type: tr.mimeType || "audio/webm" }) : null);
-      };
+    // Only await per-turn MediaRecorder flush when we actually need to upload audio to Deepgram;
+    // otherwise stop it asynchronously so we hit /api/camera/next-turn immediately!
+    let turnBlob: Blob | null = null;
+    const tr = turnRecorderRef.current;
+    if (shouldSendAudio) {
+      turnBlob = await new Promise<Blob | null>((resolve) => {
+        if (!tr || tr.state === "inactive") {
+          resolve(turnChunksRef.current.length ? new Blob(turnChunksRef.current, { type: "audio/webm" }) : null);
+          return;
+        }
+        tr.onstop = () => {
+          resolve(turnChunksRef.current.length ? new Blob(turnChunksRef.current, { type: tr.mimeType || "audio/webm" }) : null);
+        };
+        try {
+          tr.stop();
+        } catch {
+          resolve(null);
+        }
+      });
+    } else if (tr && tr.state !== "inactive") {
       try {
         tr.stop();
       } catch {
-        resolve(null);
+        // non-fatal
       }
-    });
+    }
 
     try {
       const form = new FormData();
@@ -959,9 +972,6 @@ export function TalkingCameraInterviewer() {
       if (codeSnippet.trim()) {
         form.set("codeSnippet", codeSnippet.trim().slice(0, 1500));
       }
-      // Send audio only when browser Web Speech missed the answer (< 2 words) so turns stay fast & real-time.
-      const capturedWords = capturedTranscript ? capturedTranscript.split(/\s+/).length : 0;
-      const shouldSendAudio = capturedWords < 2 && deepgramAvailableRef.current;
       if (turnBlob && turnBlob.size > 0 && shouldSendAudio) {
         form.set("audio", turnBlob, `turn-${turnNumber}.webm`);
       }
@@ -982,16 +992,18 @@ export function TalkingCameraInterviewer() {
         nextQuestionText?: string;
         usedLlm?: boolean;
         aiProvider?: string | null;
+        turnMs?: number;
         aiError?: string;
         aiKeyWarning?: string;
         evaluation?: { needsHint?: boolean; gentleNote?: string; scoreEstimate?: number };
         tts?: { audioUrl?: string | null; audioDataUrl?: string | null; provider?: string };
         error?: string;
       };
+      const timingSuffix = typeof data.turnMs === "number" ? ` · ${(data.turnMs / 1000).toFixed(1)}s` : "";
       if (data.aiKeyWarning) {
         setActiveAiLabel(`Cloud Fallback · ${data.aiKeyWarning.slice(0, 42)}`);
       } else if (data.usedLlm && data.aiProvider) {
-        setActiveAiLabel(`Live AI · ${data.aiProvider.toUpperCase()}`);
+        setActiveAiLabel(`Live AI · ${data.aiProvider.toUpperCase()}${timingSuffix}`);
       } else if (data.usedLlm === false) {
         setActiveAiLabel(
           data.aiError ? `Backup Mode · ${data.aiError.slice(0, 48)}` : "Backup Mode · Check Key Quota"

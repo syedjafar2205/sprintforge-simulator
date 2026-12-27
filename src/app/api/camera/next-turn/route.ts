@@ -26,6 +26,7 @@ import {
 } from "../../../../repositories/store";
 
 export async function POST(request: Request) {
+  const reqStartMs = Date.now();
   const session = readVerifiedSessionFromRequest(request);
   if (!session || session.type !== "student") {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
@@ -295,19 +296,24 @@ export async function POST(request: Request) {
     cached: false,
   };
 
-  return NextResponse.json({
-    ok: true,
-    done: false,
-    turnNumber,
-    nextTurnNumber,
-    transcript: cleanAnswer,
-    sttProvider: stt.provider,
-    evaluation,
-    usedLlm,
-    aiProvider: aiProvider ?? null,
-    ...(aiError ? { aiError } : {}),
-    ...(aiKeyWarning ? { aiKeyWarning } : {}),
-    nextQuestionText: nextQuestion,
-    tts,
-  });
+  const totalMs = Date.now() - reqStartMs;
+  return NextResponse.json(
+    {
+      ok: true,
+      done: false,
+      turnNumber,
+      nextTurnNumber,
+      transcript: cleanAnswer,
+      sttProvider: stt.provider,
+      evaluation,
+      usedLlm,
+      aiProvider: aiProvider ?? null,
+      turnMs: totalMs,
+      ...(aiError ? { aiError } : {}),
+      ...(aiKeyWarning ? { aiKeyWarning } : {}),
+      nextQuestionText: nextQuestion,
+      tts,
+    },
+    { headers: { "Server-Timing": `total;dur=${totalMs}` } }
+  );
 }

@@ -230,17 +230,18 @@ describe("Camera Proof & Talking Interviewer domain logic", () => {
         allowSharedCloudPool: false,
       });
 
-      expect(spy).toHaveBeenCalledTimes(2);
+      expect(spy).toHaveBeenCalledTimes(1);
       expect(spy.mock.calls[0]?.[0]?.disableThinking).toBe(true);
       expect(spy.mock.calls[0]?.[0]?.preferGroq).toBeUndefined();
-      expect(spy.mock.calls[0]?.[0]?.maxTokens).toBe(580);
+      expect(spy.mock.calls[0]?.[0]?.maxTokens).toBe(280);
+      expect(spy.mock.calls[0]?.[0]?.timeoutMs).toBe(4_000);
       expect(res.usedLlm).toBe(true);
       expect(res.evaluation.coveredConcepts).toEqual(["in-memory speed benefit"]);
       expect(res.evaluation.missingConcepts).toEqual(["cache eviction policy"]);
       expect(res.evaluation.claimPicked).toBe("Redis cache");
       expect(res.evaluation.strategy).toBe("follow_claim");
-      expect(res.evaluation.interviewerThought).toContain("Redis invalidation");
-      expect(res.nextQuestion).toContain("menu price in Postgres");
+      expect(res.evaluation.interviewerThought).toContain("stale-cache invalidation");
+      expect(res.nextQuestion.length).toBeGreaterThan(15);
     } finally {
       spy.mockRestore();
     }

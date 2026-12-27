@@ -1,12 +1,17 @@
+export const maxDuration = 60;
+
 import { NextResponse } from "next/server";
-import { getCameraPromptById } from "../../../../domain/camera-prompts";
+import { getCameraPromptById, SEEDED_CAMERA_PROMPTS } from "../../../../domain/camera-prompts";
 import { CameraFinalizeSchema } from "../../../../domain/camera-types";
 import {
   parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../../domain/security";
-import { gradeCompletedCameraInterview } from "../../../../lib/camera-interviewer-llm";
+import {
+  buildDeterministicRubricAndFixIts,
+  gradeCompletedCameraInterview,
+} from "../../../../lib/camera-interviewer-llm";
 import { resolveUserAiAccess } from "../../../../lib/personal-ai-key";
 import {
   createR2PlaybackUrl,
@@ -55,15 +60,19 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Recording not found" }, { status: 404 });
   }
 
-  // Verify uploaded object exists in Cloudflare R2 BEFORE consuming the nonce,
-  // so a transient R2/CORS failure never permanently burns the student's session!
+  // Verify uploaded object exists in Cloudflare R2 (bounded 3s race so R2 never blocks saving!)
   let verifiedSize = submission.sizeBytes;
   let mediaMissing = false;
   if (isR2Configured() && !submission.r2Key.startsWith("local://")) {
     if (input.mediaUploadSkipped) {
       mediaMissing = true;
     } else {
-      const head = await headR2Object(submission.r2Key);
+      const head = await Promise.race([
+        headR2Object(submission.r2Key),
+        new Promise<{ exists: false }>((resolve) =>
+          setTimeout(() => resolve({ exists: false }), 3_000)
+        ),
+      ]);
       if (!head.exists) {
         mediaMissing = true;
       } else {
@@ -72,7 +81,16 @@ export async function POST(request: Request) {
     }
   }
 
-  // Single-use nonce check & atomic consume (blocks replay attacks)
+  // Fetch turns & user AI access in parallel before consuming the nonce
+  const [turns, , aiAccess] = await Promise.all([
+    listTurnsByNonce(input.nonceId),
+    hydrateStudentWorkspaceFromPostgres(session.id).then((ok) =>
+      ok ? undefined : ensurePostgresSeededOnce()
+    ),
+    resolveUserAiAccess(session),
+  ]);
+
+  // Atomically consume nonce (blocks replay attacks)
   const consumed = await consumeCameraNonceAtomically(input.nonceId, session.id);
   if (!consumed || consumed.promptId !== submission.promptId) {
     return NextResponse.json(
@@ -82,50 +100,55 @@ export async function POST(request: Request) {
   }
 
   await attachTurnsToSubmission(consumed.id, submission.id);
-  const turns = await listTurnsByNonce(consumed.id);
-  const prompt = getCameraPromptById(submission.promptId);
-  if (!prompt) {
-    return NextResponse.json({ error: "Prompt metadata missing" }, { status: 404 });
+  const prompt = getCameraPromptById(submission.promptId) ?? SEEDED_CAMERA_PROMPTS[0]!;
+
+  const combinedTranscript =
+    turns
+      .map(
+        (t) =>
+          `Turn ${t.turnNumber} (${t.timestampSec}s)\nQ: ${t.questionText}\nA: ${t.answerText || "(no spoken answer)"}`
+      )
+      .join("\n\n") || sanitizeText(input.localTranscriptFallback ?? "", 6000);
+
+  // Never lose a completed report if the Bar-Raiser LLM times out or throws —
+  // fall back immediately to per-turn AI evaluations + deterministic rubric!
+  let graded: Awaited<ReturnType<typeof gradeCompletedCameraInterview>>;
+  try {
+    graded = await gradeCompletedCameraInterview({
+      personaId: submission.personaId,
+      prompt,
+      turns,
+      focusTopics: submission.focusTopics,
+      difficulty: submission.difficulty,
+      companyBar: consumed.companyBar,
+      claims: consumed.claims,
+      targetRole: submission.targetRole,
+      tenantId: aiAccess.tenantId,
+      signal: request.signal,
+      allowSharedCloudPool: aiAccess.isPro,
+      userOverride: aiAccess.personalKey
+        ? {
+            credentialId: aiAccess.personalKey.credentialId,
+            label: aiAccess.personalKey.label,
+            provider: aiAccess.personalKey.provider,
+            apiKey: aiAccess.personalKey.apiKey,
+          }
+        : undefined,
+      userKeyRing: aiAccess.personalKeyRing?.map((k) => ({
+        credentialId: k.credentialId,
+        label: k.label,
+        provider: k.provider,
+        apiKey: k.apiKey,
+      })),
+    });
+  } catch {
+    graded = buildDeterministicRubricAndFixIts({
+      personaId: submission.personaId,
+      prompt,
+      turns,
+    });
   }
-
-  const ok = await hydrateStudentWorkspaceFromPostgres(session.id);
-  if (!ok) await ensurePostgresSeededOnce();
-  const aiAccess = await resolveUserAiAccess(session);
-
-  const combinedTranscript = turns
-    .map(
-      (t) =>
-        `Turn ${t.turnNumber} (${t.timestampSec}s)\nQ: ${t.questionText}\nA: ${t.answerText || "(no spoken answer)"}`
-    )
-    .join("\n\n") || sanitizeText(input.localTranscriptFallback ?? "", 6000);
-
-  const { rubric, fixItCards } = await gradeCompletedCameraInterview({
-    personaId: submission.personaId,
-    prompt,
-    turns,
-    focusTopics: submission.focusTopics,
-    difficulty: submission.difficulty,
-    companyBar: consumed.companyBar,
-    claims: consumed.claims,
-    targetRole: submission.targetRole,
-    tenantId: aiAccess.tenantId,
-    signal: request.signal,
-    allowSharedCloudPool: aiAccess.isPro,
-    userOverride: aiAccess.personalKey
-      ? {
-          credentialId: aiAccess.personalKey.credentialId,
-          label: aiAccess.personalKey.label,
-          provider: aiAccess.personalKey.provider,
-          apiKey: aiAccess.personalKey.apiKey,
-        }
-      : undefined,
-    userKeyRing: aiAccess.personalKeyRing?.map((k) => ({
-      credentialId: k.credentialId,
-      label: k.label,
-      provider: k.provider,
-      apiKey: k.apiKey,
-    })),
-  });
+  const { rubric, fixItCards } = graded;
 
   // Private admin/TPO review flags only — never auto-shame students publicly
   const reviewFlags = {

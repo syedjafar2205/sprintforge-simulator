@@ -17,6 +17,8 @@ export interface LlmCallOptions {
   systemPrompt: string;
   userPrompt: string;
   timeoutMs?: number;
+  /** Hard wall-clock deadline across ALL models & keys (prevents 4s x N models x M keys stalls). */
+  totalBudgetMs?: number;
   maxTokens?: number;
   temperature?: number;
   jsonMode?: boolean;
@@ -242,7 +244,17 @@ async function tryGemini(
   let lastRateLimited = false;
   let lastMsg: string | undefined;
 
+  const geminiDeadlineMs =
+    typeof opts.totalBudgetMs === "number" && opts.totalBudgetMs > 0
+      ? Date.now() + opts.totalBudgetMs
+      : null;
+
   for (const model of geminiModels) {
+    const remainingMs =
+      geminiDeadlineMs !== null
+        ? Math.min(timeoutMs, geminiDeadlineMs - Date.now())
+        : timeoutMs;
+    if (geminiDeadlineMs !== null && remainingMs < 350) break;
     try {
       const generationConfig: Record<string, unknown> = {
         temperature,
@@ -258,7 +270,7 @@ async function tryGemini(
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: buildAbortSignal(timeoutMs, opts.signal),
+          signal: buildAbortSignal(remainingMs, opts.signal),
           body: JSON.stringify({
             contents: [
               {
@@ -446,7 +458,16 @@ async function runSingleProviderWithKey(
       ? { "HTTP-Referer": "https://www.roleloop.in", "X-Title": "RoleLoop" }
       : undefined;
 
+  const deadlineMs =
+    typeof opts.totalBudgetMs === "number" && opts.totalBudgetMs > 0
+      ? Date.now() + opts.totalBudgetMs
+      : null;
+
   for (let i = 0; i < candidateModels.length; i += 1) {
+    const remainingMs = deadlineMs !== null ? deadlineMs - Date.now() : opts.timeoutMs ?? 4500;
+    if (deadlineMs !== null && remainingMs < 350) break;
+    const perCallTimeout =
+      deadlineMs !== null ? Math.min(opts.timeoutMs ?? remainingMs, remainingMs) : opts.timeoutMs;
     const model = candidateModels[i]!;
     const res = await tryOpenAiCompatible(
       {
@@ -456,7 +477,7 @@ async function runSingleProviderWithKey(
         model,
         extraHeaders,
       },
-      opts,
+      perCallTimeout !== undefined ? { ...opts, timeoutMs: perCallTimeout } : opts,
       recordCooldown
     );
     if (res.text) return { ...res, model };
@@ -524,6 +545,11 @@ export async function callConfiguredLlmDetailed(
     });
   }
 
+  const overallDeadlineMs =
+    typeof options.totalBudgetMs === "number" && options.totalBudgetMs > 0
+      ? Date.now() + options.totalBudgetMs
+      : null;
+
   if (singleOrRing.length > 0) {
     let firstFailedProvider: PersonalAiProvider | undefined;
     let firstFailedLabel: string | undefined;
@@ -531,11 +557,22 @@ export async function callConfiguredLlmDetailed(
     let lastQuota: AiKeyQuotaSnapshot | undefined;
 
     for (const entry of singleOrRing) {
+      const remainingBudget =
+        overallDeadlineMs !== null ? overallDeadlineMs - Date.now() : null;
+      if (remainingBudget !== null && remainingBudget < 350) break;
       const { provider, apiKey, credentialId, label } = entry;
       if (singleOrRing.length > 1 && isKeyCoolingDown(provider, apiKey)) {
         continue;
       }
-      const res = await runSingleProviderWithKey(provider, apiKey, options, true);
+      const attemptOpts =
+        remainingBudget !== null
+          ? {
+              ...options,
+              totalBudgetMs: remainingBudget,
+              timeoutMs: Math.min(options.timeoutMs ?? remainingBudget, remainingBudget),
+            }
+          : options;
+      const res = await runSingleProviderWithKey(provider, apiKey, attemptOpts, true);
       if (res.text) {
         const quota =
           options.tenantId && credentialId

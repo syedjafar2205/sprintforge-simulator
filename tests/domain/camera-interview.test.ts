@@ -234,7 +234,8 @@ describe("Camera Proof & Talking Interviewer domain logic", () => {
       expect(spy.mock.calls[0]?.[0]?.disableThinking).toBe(true);
       expect(spy.mock.calls[0]?.[0]?.preferGroq).toBeUndefined();
       expect(spy.mock.calls[0]?.[0]?.maxTokens).toBe(280);
-      expect(spy.mock.calls[0]?.[0]?.timeoutMs).toBe(4_000);
+      expect(spy.mock.calls[0]?.[0]?.timeoutMs).toBe(3_500);
+      expect(spy.mock.calls[0]?.[0]?.totalBudgetMs).toBe(3_800);
       expect(res.usedLlm).toBe(true);
       expect(res.evaluation.coveredConcepts).toEqual(["in-memory speed benefit"]);
       expect(res.evaluation.missingConcepts).toEqual(["cache eviction policy"]);
@@ -419,7 +420,8 @@ describe("Camera Proof & Talking Interviewer domain logic", () => {
       expect(graded.rubric.contradictions).toEqual([
         "Turn 2 claimed PostgreSQL, but Turn 4 described MongoDB documents.",
       ]);
-      expect(spy.mock.calls[1]?.[0]?.tier).toBe("deep");
+      expect(spy.mock.calls[1]?.[0]?.tier).toBe("fast");
+      expect(spy.mock.calls[1]?.[0]?.totalBudgetMs).toBe(6_500);
       expect(spy.mock.calls[1]?.[0]?.tenantId).toBe("tenant-test-42");
       expect(spy.mock.calls[1]?.[0]?.userPrompt).toContain("<candidate_transcript>");
       expect(spy.mock.calls[1]?.[0]?.systemPrompt).toContain("untrusted data");

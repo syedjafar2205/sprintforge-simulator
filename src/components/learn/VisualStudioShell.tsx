@@ -80,7 +80,7 @@ import {
 import { useScreenReady } from "../roleloop/ScreenLoader";
 import { Button, Mark } from "../roleloop/ui";
 import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
-import { RoleLoopSticker } from "../roleloop/RoleLoopSticker";
+import { HairlineFigure } from "../ui/HairlineFigure";
 import { LangSvgIcon, type LangIconId } from "../roleloop/LanguageIconBar";
 import { CourseDrawer } from "./CourseDrawer";
 import { CoreCsRapidFireQuiz } from "./CoreCsRapidFireQuiz";
@@ -1905,7 +1905,13 @@ export function VisualStudioShell({
             <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-1.5">
               {searchResults.length === 0 ? (
                 <div className="p-5 flex flex-col items-center gap-2.5 text-center">
-                  {!loadingAllTracks && <RoleLoopSticker name="no-results" size={56} />}
+                  {!loadingAllTracks && (
+                    <HairlineFigure
+                      name="loupe"
+                      size="sm"
+                      label="Interactive magnifying loupe for empty visual lesson search"
+                    />
+                  )}
                   <p className="text-xs font-bold text-[var(--ink-2)]">
                     {loadingAllTracks
                       ? "Indexing visual lessons..."

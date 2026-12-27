@@ -2,9 +2,10 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Award, Flame, Loader2, Trophy, Users, X } from "lucide-react";
+import { Flame, Loader2, Trophy, Users, X } from "lucide-react";
 import type { MeritRankEntry } from "../../domain/camera-types";
 import { useDialogFocusTrap } from "./useDialogFocusTrap";
+import { HairlineFigure } from "../ui/HairlineFigure";
 
 interface LeaderboardEntry {
   rank: number;
@@ -172,8 +173,12 @@ export function LeaderboardModal({
           </p>
         ) : tab === "merit" ? (
           meritEntries.length === 0 ? (
-            <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-4 text-center space-y-1 text-xs">
-              <Award className="h-5 w-5 mx-auto text-[var(--ink-3)]" />
+            <div className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-4 text-center space-y-1.5 text-xs">
+              <HairlineFigure
+                name="plot"
+                size="sm"
+                label="Empty bar chart awaiting verified Merit Rank entries"
+              />
               <p className="font-bold text-[var(--ink)]">No verified Merit Rank entries yet</p>
               <p className="text-[var(--ink-2)]">
                 Pin a Verified Live Interview or pitch + Idea Card to enter Verified Merit Rank (separate from XP).

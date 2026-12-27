@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import dagre from "@dagrejs/dagre";
+import { HairlineFigure } from "../ui/HairlineFigure";
 import {
   addEdge,
   Background,
@@ -2543,7 +2544,12 @@ export function WorkflowBuilderShell() {
           </div>
 
           {filteredRuns.length === 0 ? (
-            <div className="py-12 text-center space-y-2">
+            <div className="py-10 text-center space-y-2.5">
+              <HairlineFigure
+                name="relay"
+                size="md"
+                label="Interactive relay nodes awaiting workflow execution runs"
+              />
               <p className="text-xs text-[var(--ink-3)]">
                 No matching executions yet. Switch to Editor and click Execute Workflow.
               </p>

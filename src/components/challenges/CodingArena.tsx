@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AiSourceBadge, type ClientAiSource } from "../roleloop/AiSourceBadge";
+import { HairlineFigure } from "../ui/HairlineFigure";
 import {
   ArrowLeft,
   ArrowRight,
@@ -1344,6 +1345,11 @@ export function CodingArena({
           <div className="lg:col-span-9 min-w-0 space-y-3">
             {filteredQuestions.length === 0 ? (
               <Card className="p-6 text-center space-y-2 bg-[var(--surface)]">
+                <HairlineFigure
+                  name="loupe"
+                  size="sm"
+                  label="No matching coding challenges"
+                />
                 <p className="text-sm font-bold text-[var(--ink)]">
                   {difficultyFilter === "Solved"
                     ? "No solved challenges in this language yet — start with Easy Step #1!"

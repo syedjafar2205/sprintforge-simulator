@@ -20,6 +20,7 @@ import {
 } from "../../domain/student-cockpit";
 import type { SpacedRepetitionItem } from "../../domain/types";
 import { Button, Card, Mark } from "../roleloop/ui";
+import { HairlineFigure } from "../ui/HairlineFigure";
 
 export function MistakeNotebookPanel({
   userScope = "anon",
@@ -179,6 +180,11 @@ export function MistakeNotebookPanel({
             </div>
           ) : (
             <div className="rounded-xl border border-dashed border-[var(--line-mid)] bg-[var(--paper-2)]/60 p-5 text-center space-y-2">
+              <HairlineFigure
+                name="settle"
+                size="sm"
+                label="Zero unresolved mistakes"
+              />
               <p className="text-sm font-extrabold text-[var(--ink)]">
                 Zero Unresolved Mistakes Right Now
               </p>

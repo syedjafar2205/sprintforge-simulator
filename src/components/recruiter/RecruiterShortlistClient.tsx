@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Award, Check, Copy, Download, ExternalLink, Flame, Mail, Radio, Search, Send, ShieldCheck, Target, X } from "lucide-react";
 import { BackButton } from "../roleloop/BackButton";
 import { RoleLoopBrand } from "../roleloop/RoleLoopLogo";
-import { RoleLoopSticker } from "../roleloop/RoleLoopSticker";
+import { HairlineFigure } from "../ui/HairlineFigure";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../roleloop/ui";
 import { analyzeJdMatch } from "../../domain/jd-matcher";
 import { ROLE_CATALOG } from "../../domain/roles";
@@ -294,7 +294,12 @@ export function RecruiterShortlistClient({
                 with verified code, edge-case handling, and peer/automated checks.
               </p>
             </div>
-            <RoleLoopSticker name="candidate-match" size={76} framed className="hidden sm:inline-flex" />
+            <HairlineFigure
+              name="sieve"
+              size="sm"
+              label="Interactive filtering sieves representing verified candidate shortlist"
+              className="hidden sm:block !mx-0 !w-[168px] shrink-0"
+            />
           </div>
         </Card>
 

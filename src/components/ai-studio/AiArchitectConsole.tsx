@@ -55,7 +55,7 @@ import {
 } from "../roleloop/PersonalAiKeyModal";
 import { AiStudioKeyGate } from "./AiStudioKeyGate";
 import { AiChatLanding } from "./AiChatLanding";
-import { GlassIrisOrb } from "./GlassIrisOrb";
+import { HairlineFigure } from "../ui/HairlineFigure";
 import { SmartSearchInput } from "../roleloop/SmartSearchInput";
 import { getSmartAutocomplete, parseSmartQuery, removeSmartSpan, SMART_CHIP_KINDS } from "../../lib/smart-search";
 import "./glass-iris.css";
@@ -2320,7 +2320,12 @@ export function AiArchitectConsole() {
           <div className="gi-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3 sm:p-4">
             {!parsedBlueprint.rawMarkdown ? (
               <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-                <GlassIrisOrb size={80} className="mb-1 opacity-75" />
+                <HairlineFigure
+                  name="exploded"
+                  size="md"
+                  label="Interactive exploded app layers awaiting blueprint output"
+                  className="mb-3"
+                />
                 <p className="text-xs font-bold text-[var(--ink)]">
                   Your live blueprint appears here
                 </p>

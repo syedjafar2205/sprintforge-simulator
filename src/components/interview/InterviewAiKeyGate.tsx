@@ -20,6 +20,7 @@ import {
   type PersonalAiProviderId,
 } from "../roleloop/PersonalAiKeyModal";
 import { Button, Card, Label } from "../roleloop/ui";
+import { HairlineFigure } from "../ui/HairlineFigure";
 
 interface ProviderGuide {
   id: PersonalAiProviderId;
@@ -189,8 +190,8 @@ export function InterviewAiKeyGate({
   return (
     <Card className="p-4 sm:p-6 bg-[var(--surface)] border border-[var(--line-mid)] space-y-5">
       {/* Compact Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--line-soft)]">
-        <div className="space-y-1 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[var(--line-soft)]">
+        <div className="space-y-1 min-w-0 flex-1">
           <span className="inline-flex items-center gap-1 rounded-full border border-[var(--ink)] bg-[var(--yellow)] px-2.5 py-0.5 text-[11px] font-bold text-[#16182e]">
             <Lock className="h-3 w-3" />
             {isEditingExisting ? "Switch Interview AI Key" : "Connect Free AI Key to Unlock"}
@@ -202,10 +203,17 @@ export function InterviewAiKeyGate({
             Add <strong>one free API key</strong> so Arjun &amp; Meera ask fresh dynamic questions, react to what you actually say, and grade answers accurately in real time.
           </p>
         </div>
-        {onCancel && (
+        {onCancel ? (
           <Button type="button" size="sm" onClick={onCancel} className="!h-8 text-xs shrink-0">
             Cancel
           </Button>
+        ) : (
+          <HairlineFigure
+            name="padlock"
+            size="sm"
+            label="Secure encrypted API key lock"
+            className="hidden sm:block !mx-0 !w-[128px] shrink-0"
+          />
         )}
       </div>
 

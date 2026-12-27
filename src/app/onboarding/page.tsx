@@ -14,7 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
-import { RoleLoopSticker } from "../../components/roleloop/RoleLoopSticker";
+import { HairlineFigure } from "../../components/ui/HairlineFigure";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { Button, Card, Input, Label, Mark, ThemeToggle } from "../../components/roleloop/ui";
@@ -309,11 +309,11 @@ export default function OnboardingPage() {
                 Confirm your name and jump straight in — no extra setup needed.
               </p>
             </div>
-            <RoleLoopSticker
-              name="welcome-wave"
-              size={48}
-              framed
-              className="hidden sm:inline-flex shrink-0"
+            <HairlineFigure
+              name="laptop"
+              size="sm"
+              label="Interactive isometric laptop welcoming new student"
+              className="hidden sm:block !mx-0 !w-[132px] shrink-0"
             />
           </div>
 

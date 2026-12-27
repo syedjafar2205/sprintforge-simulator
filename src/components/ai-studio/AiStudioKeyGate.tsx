@@ -21,7 +21,7 @@ import {
   type PersonalAiKeyMetaClient,
   type PersonalAiProviderId,
 } from "../roleloop/PersonalAiKeyModal";
-import { GlassIrisOrb } from "./GlassIrisOrb";
+import { HairlineFigure } from "../ui/HairlineFigure";
 import "./glass-iris.css";
 
 interface GateProviderOption {
@@ -251,7 +251,12 @@ export function AiStudioKeyGate({
       <div className="relative z-10 mx-auto w-full max-w-5xl">
         {/* Centered Glass Iris Hero */}
         <div className="mb-6 flex flex-col items-center text-center sm:mb-7">
-          <GlassIrisOrb size={116} className="-my-3" />
+          <HairlineFigure
+            name="vault"
+            size="sm"
+            label="Interactive isometric vault representing private API key storage"
+            className="mb-1"
+          />
           <span className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[var(--accent)]/30 bg-[var(--surface)]/90 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[var(--accent)] shadow-[var(--sh-sm)] gi-enter-up">
             <Lock className="h-3 w-3" />
             Personal API Key Required · Zero Shared Keys

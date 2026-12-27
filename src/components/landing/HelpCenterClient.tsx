@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, Search } from "lucide-react";
+import { HairlineFigure } from "../ui/HairlineFigure";
 
 interface HelpItem {
   id: string;
@@ -119,12 +120,19 @@ export function HelpCenterClient() {
       {/* Accordions */}
       <div className="space-y-3">
         {filtered.length === 0 ? (
-          <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-6 text-center text-sm font-semibold text-[var(--ink-2)]">
-            No matching help articles found. Try clearing your search filter or{" "}
-            <Link href="/contact" className="text-[var(--ink)] underline font-bold">
-              send us a message directly
-            </Link>
-            .
+          <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-6 text-center text-sm font-semibold text-[var(--ink-2)] space-y-2.5">
+            <HairlineFigure
+              name="drawer"
+              size="sm"
+              label="Empty filing cabinet representing no matching help articles"
+            />
+            <p>
+              No matching help articles found. Try clearing your search filter or{" "}
+              <Link href="/contact" className="text-[var(--ink)] underline font-bold">
+                send us a message directly
+              </Link>
+              .
+            </p>
           </div>
         ) : (
           filtered.map((item) => {

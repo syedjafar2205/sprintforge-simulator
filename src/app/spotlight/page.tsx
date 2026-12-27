@@ -9,7 +9,6 @@ import {
   Lightbulb,
   Loader2,
   Sparkles,
-  Video,
 } from "lucide-react";
 import {
   FEEDBACK_CHIP_OPTIONS,
@@ -18,6 +17,7 @@ import {
   type VideoFeedbackCounts,
 } from "../../domain/camera-types";
 import { AppShell } from "../../components/roleloop/AppShell";
+import { HairlineFigure } from "../../components/ui/HairlineFigure";
 import { Button, Card, Input, Label } from "../../components/roleloop/ui";
 
 interface SpotlightItem {
@@ -172,8 +172,12 @@ export default function SpotlightPage() {
             Loading Spotlight clips...
           </Card>
         ) : items.length === 0 ? (
-          <Card className="p-8 bg-[var(--surface)] border border-[var(--line-mid)] text-center space-y-2">
-            <Video className="h-6 w-6 mx-auto text-[var(--ink-3)]" />
+          <Card className="p-8 bg-[var(--surface)] border border-[var(--line-mid)] text-center space-y-2.5">
+            <HairlineFigure
+              name="riffle"
+              size="md"
+              label="Interactive card tray representing empty Campus Spotlight feed"
+            />
             <p className="text-sm font-bold text-[var(--ink)]">No public clips pinned yet</p>
             <p className="text-xs text-[var(--ink-2)]">
               Record a Verified Live Interview or pitch, attach an Idea Card, pin it, and switch visibility to Public to appear here.

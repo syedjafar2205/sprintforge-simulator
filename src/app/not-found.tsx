@@ -2,7 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { RoleLoopBrand } from "../components/roleloop/RoleLoopLogo";
-import { RoleLoopSticker } from "../components/roleloop/RoleLoopSticker";
+import { HairlineFigure } from "../components/ui/HairlineFigure";
 import { Card, Label } from "../components/roleloop/ui";
 
 export default function NotFound() {
@@ -14,7 +14,7 @@ export default function NotFound() {
         </Link>
       </div>
       <Card className="w-full max-w-md p-6 sm:p-8 bg-[var(--surface)] text-center flex flex-col items-center gap-4">
-        <RoleLoopSticker name="error-404" size={96} framed />
+        <HairlineFigure name="query" size="sm" label="Isometric question mark figure for missing route" />
         <div className="space-y-1.5">
           <Label>404 · Page Not Found</Label>
           <h1 className="headline text-2xl text-[var(--ink)]">

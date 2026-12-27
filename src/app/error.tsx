@@ -2,7 +2,8 @@
 
 import React, { useEffect } from "react";
 import Link from "next/link";
-import { AlertTriangle, Home, RotateCcw } from "lucide-react";
+import { Home, RotateCcw } from "lucide-react";
+import { HairlineFigure } from "../components/ui/HairlineFigure";
 
 export default function AppError({
   error,
@@ -18,9 +19,7 @@ export default function AppError({
   return (
     <main className="min-h-dvh bg-[var(--paper)] text-[var(--ink)] flex items-center justify-center px-4 py-12 pt-[max(3rem,env(safe-area-inset-top,0px))] pb-[max(3rem,env(safe-area-inset-bottom,0px))]">
       <div className="w-full max-w-md rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--surface)] p-6 sm:p-8 shadow-[var(--sh-lg)] text-center space-y-4">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--coral)]">
-          <AlertTriangle className="h-6 w-6" aria-hidden="true" />
-        </div>
+        <HairlineFigure name="plug" size="sm" label="Isometric plug figure representing a temporary disconnect" />
         <div className="space-y-1.5">
           <h1 className="headline text-xl font-extrabold">Something went wrong</h1>
           <p className="text-sm text-[var(--ink-2)] leading-relaxed">

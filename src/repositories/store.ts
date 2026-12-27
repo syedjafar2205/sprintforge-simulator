@@ -2008,13 +2008,11 @@ export function loginStudent(email: string, password?: string): User {
   );
   if (!user) {
     recordFailedLogin(cleanEmail);
-    throw new Error("No registered student found with that email. Please sign up first.");
+    throw new Error("Invalid email or password.");
   }
   if (!IS_TEST && user.institutionId === "inst-open-cohort" && user.emailVerified === false) {
     recordFailedLogin(cleanEmail);
-    throw new Error(
-      "Please sign up and verify your email address before logging in."
-    );
+    throw new Error("Invalid email or password.");
   }
   const hasValidHash =
     typeof user.passwordHash === "string" &&
@@ -2026,18 +2024,11 @@ export function loginStudent(email: string, password?: string): User {
       !verifyPassword(password, user.passwordHash)
     ) {
       recordFailedLogin(cleanEmail);
-      throw new Error("Incorrect password.");
+      throw new Error("Invalid email or password.");
     }
   } else if (password !== undefined || !IS_TEST) {
     recordFailedLogin(cleanEmail);
-    if (user.googleOAuthId || user.githubOAuthId) {
-      throw new Error(
-        "This account uses Google/GitHub sign-in and does not have a RoleLoop password yet. Click 'Continue with Google' or use 'Forgot password?' below to set an email login password anytime."
-      );
-    }
-    throw new Error(
-      "Password not yet set for this imported account. Ask your Institute Admin to reset/activate your password, or use 'Forgot password?' below."
-    );
+    throw new Error("Invalid email or password.");
   }
   clearFailedLogins(cleanEmail);
   return user;
@@ -2070,9 +2061,7 @@ export function loginInstitute(input: {
   );
   if (!inst) {
     recordFailedLogin(lockKey);
-    throw new Error(
-      "Invalid institution code or admin email. Apply for a Campus Pilot if your college is not yet provisioned."
-    );
+    throw new Error("Invalid institution credentials.");
   }
   const hasValidInstHash =
     typeof inst.adminPasswordHash === "string" &&
@@ -2084,13 +2073,11 @@ export function loginInstitute(input: {
       !verifyPassword(input.password, inst.adminPasswordHash)
     ) {
       recordFailedLogin(lockKey);
-      throw new Error("Incorrect institute admin password.");
+      throw new Error("Invalid institution credentials.");
     }
   } else if (input.password !== undefined || !IS_TEST) {
     recordFailedLogin(lockKey);
-    throw new Error(
-      "Admin password not yet activated for this pre-seeded institute. Contact Super-Admin (/admin) or apply for a Campus Pilot account."
-    );
+    throw new Error("Invalid institution credentials.");
   }
   clearFailedLogins(lockKey);
   return inst;

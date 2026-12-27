@@ -11,6 +11,7 @@ import {
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../domain/security";
+import { appendAuditEvent } from "../../../lib/audit-log";
 import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import { checkPostgresHealth } from "../../../repositories/pg-adapter";
 import {
@@ -118,6 +119,13 @@ export async function POST(request: Request) {
         durationDays: body.durationDays,
       });
       await flushPendingPgWrites();
+      await appendAuditEvent({
+        actorId: session.id,
+        actorType: "superadmin",
+        action: "grant_pro_access",
+        target: (body.email ?? "").trim().toLowerCase(),
+        meta: { durationDays: body.durationDays },
+      });
       return NextResponse.json({
         ok: true,
         granted,
@@ -171,6 +179,12 @@ export async function POST(request: Request) {
       }
       const removed = removeInstitutionByAdmin(body.institutionId);
       await flushPendingPgWrites();
+      await appendAuditEvent({
+        actorId: session.id,
+        actorType: "superadmin",
+        action: "remove_institution",
+        target: body.institutionId,
+      });
       return NextResponse.json({
         ok: true,
         ...removed,

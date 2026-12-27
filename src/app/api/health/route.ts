@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getEmailDeliveryProviders } from "../../../domain/email";
-import { getCachedValue, setCachedValue } from "../../../lib/response-cache";
+import { getOrLoadCachedValue } from "../../../lib/response-cache";
 import { checkPostgresHealth } from "../../../repositories/pg-adapter";
 
 const HEALTH_CACHE_KEY = "api:health:pg";
@@ -15,11 +15,9 @@ export async function GET(request: Request) {
     );
   }
 
-  let db = getCachedValue<{ configured: boolean; reachable: boolean }>(HEALTH_CACHE_KEY);
-  if (!db) {
-    db = await checkPostgresHealth();
-    setCachedValue(HEALTH_CACHE_KEY, db, HEALTH_CACHE_TTL_MS);
-  }
+  const db = await getOrLoadCachedValue(HEALTH_CACHE_KEY, HEALTH_CACHE_TTL_MS, () =>
+    checkPostgresHealth()
+  );
   const healthy = !db.configured || db.reachable;
   const emailProviders = getEmailDeliveryProviders();
   const warnings: string[] = [];

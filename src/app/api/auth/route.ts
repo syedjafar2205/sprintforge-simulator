@@ -22,6 +22,7 @@ import {
 import { SESSION_COOKIE_TTL_MS } from "../../../domain/session-idle";
 import { getStudentSessionPlanClaim } from "../../../domain/plans";
 import type { CareerTrackId, Institution, User } from "../../../domain/types";
+import { appendAuditEvent } from "../../../lib/audit-log";
 import {
   checkDistributedRateLimit,
   clearPersistedFailedLogins,
@@ -358,6 +359,12 @@ export async function POST(request: Request) {
         return badRes;
       }
       await clearPersistedFailedLogins(lockKey);
+      await appendAuditEvent({
+        actorId: "superadmin",
+        actorType: "superadmin",
+        action: "login_superadmin",
+        target: "admin_console",
+      });
       const res = NextResponse.json({ ok: true });
       res.cookies.set(
         "roleloop_session",

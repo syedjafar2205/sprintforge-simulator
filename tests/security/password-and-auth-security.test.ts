@@ -120,7 +120,7 @@ describe("Exhaustive Password, Auth & Session Security Suite", () => {
         })
       );
       expect(failA.status).toBe(400);
-      expect((await failA.json()).error).toMatch(/incorrect password/i);
+      expect((await failA.json()).error).toMatch(/invalid email or password/i);
     }
 
     // Swapped password on Bob must fail and clears any stale Alice cookie sent on the request
@@ -271,7 +271,7 @@ describe("Exhaustive Password, Auth & Session Security Suite", () => {
       emailVerified: true,
     });
     expect(oauthUser.passwordHash).toBeUndefined();
-    expect(() => loginStudent(oauthUser.email, "AnyRandom@99")).toThrow(/Google\/GitHub/i);
+    expect(() => loginStudent(oauthUser.email, "AnyRandom@99")).toThrow(/invalid email or password/i);
 
     const apiOauthLogin = await postAuth(
       jsonPost("http://localhost/api/auth", {

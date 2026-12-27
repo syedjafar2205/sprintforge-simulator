@@ -8,6 +8,7 @@ import {
   parseBoundedJson,
   readVerifiedSessionFromRequest,
 } from "../../../domain/security";
+import { appendAuditEvent } from "../../../lib/audit-log";
 import {
   deletePersonalAiKey,
   resolvePersonalAiTenantId,
@@ -110,6 +111,12 @@ async function purgeUserFromPostgres(userId: string, tenantId: string): Promise<
       ["DELETE FROM sf_notifications WHERE user_id = $1", [userId]],
       ["DELETE FROM sf_interview_scores WHERE user_id = $1", [userId]],
       ["DELETE FROM sf_memberships WHERE user_id = $1", [userId]],
+      ["DELETE FROM sf_idea_cards WHERE user_id = $1", [userId]],
+      ["DELETE FROM sf_video_feedback WHERE voter_id = $1 OR submission_id IN (SELECT id FROM sf_video_submissions WHERE user_id = $1)", [userId]],
+      ["DELETE FROM sf_video_reports WHERE reporter_id = $1 OR submission_id IN (SELECT id FROM sf_video_submissions WHERE user_id = $1)", [userId]],
+      ["DELETE FROM sf_interview_turns WHERE submission_id IN (SELECT id FROM sf_video_submissions WHERE user_id = $1) OR nonce_id IN (SELECT id FROM sf_camera_nonces WHERE user_id = $1)", [userId]],
+      ["DELETE FROM sf_video_submissions WHERE user_id = $1", [userId]],
+      ["DELETE FROM sf_camera_nonces WHERE user_id = $1", [userId]],
       ["DELETE FROM sf_wf_agent_memory WHERE tenant_id = $1", [tenantId]],
       ["DELETE FROM sf_wf_credentials WHERE tenant_id = $1", [tenantId]],
       ["DELETE FROM sf_users WHERE id = $1", [userId]],
@@ -122,6 +129,12 @@ async function purgeUserFromPostgres(userId: string, tenantId: string): Promise<
         // Keep deletion best-effort across optional tables
       }
     }
+    await appendAuditEvent({
+      actorId: userId,
+      actorType: "student",
+      action: "account_deleted",
+      target: userId,
+    });
   } catch {
     // Never crash account deletion if PG is unconfigured or unreachable
   }

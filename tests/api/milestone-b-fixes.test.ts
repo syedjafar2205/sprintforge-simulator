@@ -106,7 +106,7 @@ describe("Milestone B reliability, auth gates, idle session & support mailbox ro
   it("blocks login without prior signup across both password login and OAuth Login intent", async () => {
     expect(() =>
       loginStudent("never.signed.up@student.edu", "VerifyPass99")
-    ).toThrow(/Please sign up first/i);
+    ).toThrow(/invalid email or password/i);
 
     expect(
       loginExistingOAuthStudent({

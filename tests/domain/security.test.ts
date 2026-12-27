@@ -292,7 +292,7 @@ describe("Application security hardening", () => {
     });
     expect(oauthStudent.user.passwordHash).toBeUndefined();
     expect(() => loginStudent("nopass@vit.ac.in", "attackerPass99")).toThrow(
-      /not yet set/i
+      /invalid email or password/i
     );
     expect(() =>
       loginInstitute({
@@ -300,7 +300,7 @@ describe("Application security hardening", () => {
         adminEmail: "placement@vit.ac.in",
         password: "attackerPass99",
       })
-    ).toThrow(/not yet activated/i);
+    ).toThrow(/invalid institution credentials/i);
 
     expect(
       isHttpsRequest(

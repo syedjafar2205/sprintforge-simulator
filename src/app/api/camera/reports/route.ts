@@ -4,6 +4,7 @@ import {
   parseBoundedJson,
   readVerifiedSessionFromRequest,
 } from "../../../../domain/security";
+import { appendAuditEvent } from "../../../../lib/audit-log";
 import {
   listVideoReports,
   updateVideoReportStatus,
@@ -55,5 +56,12 @@ export async function PATCH(request: Request) {
   if (!updated) {
     return NextResponse.json({ error: "Report not found" }, { status: 404 });
   }
+  await appendAuditEvent({
+    actorId: session.id,
+    actorType: "superadmin",
+    action: "video_report_resolved",
+    target: parsed.data.reportId,
+    meta: { status: parsed.data.status },
+  });
   return NextResponse.json({ ok: true, reportId: parsed.data.reportId, status: parsed.data.status });
 }

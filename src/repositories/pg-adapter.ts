@@ -209,7 +209,16 @@ function getPool(): Pool | null {
   return globalForPg.__roleloopPgPool;
 }
 
-const SCHEMA_MIGRATION_VERSION = "v8_camera_proof_p2_p4";
+export async function closePostgresPool(): Promise<void> {
+  const pool = globalForPg.__roleloopPgPool;
+  globalForPg.__roleloopPgPool = undefined;
+  globalForPg.__roleloopPgInit = undefined;
+  if (pool) {
+    await pool.end().catch(() => {});
+  }
+}
+
+const SCHEMA_MIGRATION_VERSION = "v9_audit_log";
 
 async function ensureTables(pool: Pool): Promise<void> {
   if (!globalForPg.__roleloopPgInit) {
@@ -555,6 +564,19 @@ async function ensureTables(pool: Pool): Promise<void> {
           description TEXT NOT NULL,
           applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         );
+        CREATE TABLE IF NOT EXISTS sf_audit_logs (
+          seq BIGSERIAL PRIMARY KEY,
+          id TEXT UNIQUE NOT NULL,
+          actor_id TEXT NOT NULL,
+          actor_type TEXT NOT NULL,
+          action TEXT NOT NULL,
+          target TEXT NOT NULL,
+          meta JSONB NOT NULL DEFAULT '{}'::jsonb,
+          prev_hash TEXT NOT NULL,
+          entry_hash TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS idx_sf_audit_logs_actor ON sf_audit_logs(actor_id, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_sf_artifacts_submitted_by ON sf_artifacts(submitted_by);`
       );
       await runVersionedMigrations(pool);

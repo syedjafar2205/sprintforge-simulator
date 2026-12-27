@@ -221,7 +221,7 @@ describe("Store & end-to-end sprint workflow", () => {
         adminEmail: "tpo@annauniv.ac.in",
         password: "WrongPassword1",
       })
-    ).toThrow(/incorrect institute admin password/i);
+    ).toThrow(/invalid institution credentials/i);
 
     // Correct password succeeds
     const loggedIn = loginInstitute({

@@ -13,6 +13,7 @@ const DEFAULT_MAX_ENTRIES = 500;
 
 const globalCache = globalThis as unknown as {
   __roleloopResponseCache?: Map<string, CacheEntry<unknown>>;
+  __roleloopCacheInFlight?: Map<string, Promise<unknown>>;
 };
 
 function getCacheMap(): Map<string, CacheEntry<unknown>> {
@@ -20,6 +21,13 @@ function getCacheMap(): Map<string, CacheEntry<unknown>> {
     globalCache.__roleloopResponseCache = new Map<string, CacheEntry<unknown>>();
   }
   return globalCache.__roleloopResponseCache;
+}
+
+function getInFlightMap(): Map<string, Promise<unknown>> {
+  if (!globalCache.__roleloopCacheInFlight) {
+    globalCache.__roleloopCacheInFlight = new Map<string, Promise<unknown>>();
+  }
+  return globalCache.__roleloopCacheInFlight;
 }
 
 export function getCachedValue<T>(key: string, nowMs = Date.now()): T | undefined {
@@ -78,6 +86,35 @@ export function invalidateCachePrefix(prefix: string): void {
   }
 }
 
+/**
+ * Single-flight cache loader: prevents cache stampedes by coalescing concurrent
+ * misses on the same key into one loader execution.
+ */
+export async function getOrLoadCachedValue<T>(
+  key: string,
+  ttlMs: number,
+  loader: () => Promise<T>
+): Promise<T> {
+  const hit = getCachedValue<T>(key);
+  if (hit !== undefined) return hit;
+
+  const inFlight = getInFlightMap();
+  const existing = inFlight.get(key) as Promise<T> | undefined;
+  if (existing) return existing;
+
+  const pending = loader()
+    .then((value) => {
+      setCachedValue(key, value, ttlMs);
+      return value;
+    })
+    .finally(() => {
+      inFlight.delete(key);
+    });
+  inFlight.set(key, pending);
+  return pending;
+}
+
 export function clearResponseCacheForTests(): void {
   globalCache.__roleloopResponseCache?.clear();
+  globalCache.__roleloopCacheInFlight?.clear();
 }

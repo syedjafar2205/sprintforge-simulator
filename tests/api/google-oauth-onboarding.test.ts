@@ -265,7 +265,7 @@ describe("Google OAuth, onboarding completion & smart routing", () => {
     );
     expect(beforeSetRes.status).toBe(400);
     const beforeSetJson = (await beforeSetRes.json()) as { error?: string };
-    expect(beforeSetJson.error).toMatch(/Google|Forgot password/i);
+    expect(beforeSetJson.error).toMatch(/invalid email or password/i);
     expect(beforeSetJson.error).not.toMatch(/Institute Admin/i);
 
     // Completing onboarding with an optional RoleLoop password activates email+password sign-in alongside Google OAuth

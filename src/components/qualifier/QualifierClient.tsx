@@ -605,7 +605,7 @@ export function QualifierClient({
         {view === "list" && (
           <>
             {/* Sleek Single-Row Assessment Top Bar */}
-            <header className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] space-y-4">
+            <header className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-3.5 sm:p-5 shadow-[var(--sh-sm)] space-y-4">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="h-11 w-11 rounded-xl bg-[#EEF2FF] dark:bg-[#312E81]/50 border border-[var(--ink)]/20 flex items-center justify-center shrink-0 shadow-xs">
@@ -669,7 +669,7 @@ export function QualifierClient({
                           // keep existing mocks on network issue
                         }
                       }}
-                      className="bg-transparent text-xs font-semibold text-[var(--ink)] focus:outline-none cursor-pointer pr-1"
+                      className="bg-transparent text-base sm:text-xs font-semibold text-[var(--ink)] focus:outline-none cursor-pointer pr-1"
                     >
                       {Array.from(
                         { length: Math.max(1, weekInfo.currentWeek) },
@@ -735,7 +735,7 @@ export function QualifierClient({
                         role="tab"
                         aria-selected={active}
                         onClick={() => setMockFilter(tab.id)}
-                        className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 h-9 px-3 rounded-full text-xs font-bold transition-[background-color,border-color,color] duration-150 cursor-pointer border ${
+                        className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-9 px-3 rounded-full text-xs font-bold active:scale-[0.98] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer border ${
                           active
                             ? "border-[var(--ink)] bg-[#4F46E5] text-white shadow-sm"
                             : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[#4F46E5]/50 hover:bg-[var(--surface)]"
@@ -774,7 +774,7 @@ export function QualifierClient({
 
             {/* Weak-Spots Spaced Repetition Banner (Pinned top on Weak Spots tab, or below on All) */}
             {mockFilter === "weak" && (
-              <section className="rl-hero-grain rounded-2xl border border-[#4F46E5]/25 bg-gradient-to-br from-[#1B1B4B] to-[#312E81] text-white p-5 shadow-[var(--sh)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <section className="rl-hero-grain rounded-2xl border border-[#4F46E5]/25 bg-gradient-to-br from-[#1B1B4B] to-[#312E81] text-white p-3.5 sm:p-5 shadow-[var(--sh)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="space-y-1.5 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-bold text-indigo-100">
@@ -809,7 +809,7 @@ export function QualifierClient({
                     setWeakDrillSelected(null);
                     setWeakDrillOpen(true);
                   }}
-                  className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-xl bg-white text-[#1B1B4B] hover:bg-indigo-50 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold shadow-sm transition-colors shrink-0 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 min-h-[40px] sm:min-h-0 sm:h-9 px-4 rounded-xl bg-white text-[#1B1B4B] hover:bg-indigo-50 disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold shadow-sm active:scale-[0.98] transition-[background-color,color,transform] shrink-0 cursor-pointer"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   {qualWeakItems.length > 0
@@ -1018,7 +1018,7 @@ export function QualifierClient({
                       )}
                     </div>
 
-                    <div className="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
+                    <div className="p-3.5 sm:p-5 flex-1 flex flex-col justify-between gap-4">
                       <div className="space-y-3">
 
                         {/* Title & Description */}
@@ -1077,7 +1077,7 @@ export function QualifierClient({
                         {locked ? (
                           <Link
                             href="/pricing?upgrade=pro"
-                            className="w-full inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm transition-colors no-underline"
+                            className="w-full inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm active:scale-[0.98] transition-[background-color,transform] no-underline"
                           >
                             <Lock className="h-3.5 w-3.5" />
                             Unlock Pro &rarr;
@@ -1119,7 +1119,7 @@ export function QualifierClient({
                             <button
                               type="button"
                               onClick={() => startMockTest(mock)}
-                              className={`inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer ${
+                              className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm active:scale-[0.98] transition-[background-color,transform] cursor-pointer ${
                                 saved ? "flex-1 sm:flex-none" : "w-full sm:w-auto sm:ml-auto"
                               }`}
                             >
@@ -1168,7 +1168,7 @@ export function QualifierClient({
                     setWeakDrillSelected(null);
                     setWeakDrillOpen(true);
                   }}
-                  className={`inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-xl text-xs font-semibold transition-colors shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-9 px-4 rounded-xl text-xs font-semibold active:scale-[0.98] transition-[background-color,color,transform] shrink-0 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                     qualWeakItems.length > 0
                       ? "bg-[#4F46E5] hover:bg-[#4338CA] text-white shadow-sm"
                       : "border border-[var(--line-soft)] bg-[var(--paper-2)] text-[var(--ink-3)]"
@@ -1347,7 +1347,7 @@ export function QualifierClient({
               {/* Main Active Question Workbench */}
               <div className="lg:col-span-8 min-w-0">
                 <div
-                  className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-4 sm:p-6 shadow-[var(--sh-sm)] space-y-5"
+                  className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-3.5 sm:p-6 shadow-[var(--sh-sm)] space-y-4 sm:space-y-5"
                   data-tour="qf-launcher"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line-soft)]">
@@ -1432,7 +1432,7 @@ export function QualifierClient({
                         type="button"
                         disabled={qIdx === 0}
                         onClick={() => setQIdx((p) => Math.max(0, p - 1))}
-                        className="inline-flex items-center h-9 px-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:bg-[var(--paper-2)] disabled:opacity-45 text-xs font-semibold text-[var(--ink)] transition-colors cursor-pointer"
+                        className="inline-flex items-center min-h-[40px] sm:min-h-0 sm:h-9 px-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:bg-[var(--paper-2)] disabled:opacity-45 text-xs font-semibold text-[var(--ink)] active:scale-[0.98] transition-colors cursor-pointer"
                       >
                         &larr; Previous
                       </button>
@@ -1611,7 +1611,7 @@ export function QualifierClient({
         {view === "review" && (
           <div className="space-y-4">
             {/* Executive Scorecard Summary */}
-            <div className="rl-hero-grain rounded-2xl border border-white/10 bg-gradient-to-br from-[#1B1B4B] via-[#232163] to-[#312E81] text-white p-5 sm:p-6 shadow-[var(--sh-lg)]">
+            <div className="rl-hero-grain rounded-2xl border border-white/10 bg-gradient-to-br from-[#1B1B4B] via-[#232163] to-[#312E81] text-white p-3.5 sm:p-6 shadow-[var(--sh-lg)]">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div className="space-y-2 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -1707,7 +1707,7 @@ export function QualifierClient({
                   key={tab.id}
                   type="button"
                   onClick={() => setReviewFilter(tab.id)}
-                  className={`h-8 px-3 rounded-full text-xs font-semibold transition-[background-color,border-color,color] duration-150 cursor-pointer ${
+                  className={`min-h-[40px] sm:min-h-0 sm:h-8 px-3 rounded-full text-xs font-semibold active:scale-[0.98] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer ${
                     reviewFilter === tab.id
                       ? "bg-[#4F46E5] text-white shadow-sm"
                       : "bg-[var(--surface)] border border-[var(--line-soft)] text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -1908,7 +1908,7 @@ export function QualifierClient({
             }}
             className="fixed inset-0 z-[75] bg-slate-950/65 backdrop-blur-xs flex items-start sm:items-center justify-center p-3 sm:p-5 overflow-y-auto"
           >
-            <div className="w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-5 sm:p-6 shadow-2xl space-y-4">
+            <div className="w-full max-w-2xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto overscroll-contain rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-3.5 sm:p-6 shadow-2xl space-y-4">
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--line-soft)]">
                 <div>
                   <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#4F46E5] dark:text-[#A5B4FC]">

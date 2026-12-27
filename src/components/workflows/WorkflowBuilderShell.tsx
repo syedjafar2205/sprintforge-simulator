@@ -1568,7 +1568,7 @@ export function WorkflowBuilderShell() {
                     setWfName(e.target.value);
                     setDirty(true);
                   }}
-                  className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2.5 text-xs font-bold text-[var(--ink)]"
+                  className="w-full min-h-[40px] sm:min-h-0 sm:h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] px-2.5 text-base sm:text-xs font-bold text-[var(--ink)]"
                 />
               </div>
               <div className="space-y-1.5">
@@ -2343,7 +2343,7 @@ export function WorkflowBuilderShell() {
                         ? "Optional System Prompt override for A (blank = canvas default)"
                         : "System Prompt for Variant B..."
                     }
-                    className="w-full rounded border border-[var(--line-mid)] bg-[var(--field)] p-2 text-xs"
+                    className="w-full rounded border border-[var(--line-mid)] bg-[var(--field)] p-2 text-base sm:text-xs"
                   />
                 </div>
               ))}
@@ -2392,7 +2392,7 @@ export function WorkflowBuilderShell() {
                           )
                         )
                       }
-                      className="flex-1 h-7 rounded border border-[var(--line-mid)] bg-[var(--field)] px-2 font-bold"
+                      className="flex-1 min-h-[40px] sm:min-h-0 sm:h-7 rounded border border-[var(--line-mid)] bg-[var(--field)] px-2 text-base sm:text-xs font-bold"
                     />
                     <button
                       type="button"
@@ -2414,7 +2414,7 @@ export function WorkflowBuilderShell() {
                         )
                       )
                     }
-                    className="w-full rounded border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-[11px] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
+                    className="w-full rounded border border-[var(--line-mid)] bg-[var(--field)] p-2 font-mono text-base sm:text-[11px] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
                   />
                   <input
                     value={c.expectedContains}
@@ -2426,7 +2426,7 @@ export function WorkflowBuilderShell() {
                       )
                     }
                     placeholder="Expected output keyword (e.g. high)"
-                    className="w-full h-7 rounded border border-[var(--line-mid)] bg-[var(--field)] px-2 font-mono text-[11px]"
+                    className="w-full min-h-[40px] sm:min-h-0 sm:h-7 rounded border border-[var(--line-mid)] bg-[var(--field)] px-2 font-mono text-base sm:text-[11px]"
                   />
                 </div>
               ))}
@@ -2602,14 +2602,14 @@ export function WorkflowBuilderShell() {
                       value={approvalNote}
                       onChange={(e) => setApprovalNote(e.target.value)}
                       placeholder="Optional reviewer note..."
-                      className="w-full h-8 rounded-lg border border-amber-500/35 bg-[var(--field)] px-2.5 text-xs text-[var(--ink)]"
+                      className="w-full min-h-[40px] sm:min-h-0 sm:h-8 rounded-lg border border-amber-500/35 bg-[var(--field)] px-2.5 text-base sm:text-xs text-[var(--ink)]"
                     />
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
                         disabled={approvalSubmitting}
                         onClick={() => void handleApprovalDecision(activeExec.run.id, "approve")}
-                        className="btn btn-primary press !h-8 !px-3 text-xs"
+                        className="btn btn-primary press min-h-[40px] sm:min-h-0 sm:!h-8 !px-3 text-xs active:scale-[0.98]"
                       >
                         {approvalSubmitting ? "Resuming..." : "Approve & Continue"}
                       </button>
@@ -2617,7 +2617,7 @@ export function WorkflowBuilderShell() {
                         type="button"
                         disabled={approvalSubmitting}
                         onClick={() => void handleApprovalDecision(activeExec.run.id, "reject")}
-                        className="btn press !h-8 !px-3 text-xs text-rose-600 border-rose-500/40"
+                        className="btn press min-h-[40px] sm:min-h-0 sm:!h-8 !px-3 text-xs text-rose-600 border-rose-500/40 active:scale-[0.98]"
                       >
                         Reject & Stop
                       </button>
@@ -2666,7 +2666,7 @@ export function WorkflowBuilderShell() {
                 key={tab.id}
                 type="button"
                 onClick={() => setMobilePane(tab.id)}
-                className={`min-h-[40px] rounded-lg py-1.5 text-[11px] font-extrabold cursor-pointer ${
+                className={`min-h-[40px] rounded-lg py-1.5 text-[11px] font-extrabold cursor-pointer active:scale-[0.98] transition-[background-color,color,transform] ${
                   mobilePane === tab.id ? "bg-[#4F46E5] text-white" : "text-[var(--ink-2)]"
                 }`}
               >
@@ -2873,7 +2873,7 @@ export function WorkflowBuilderShell() {
                         value={paletteQuery}
                         onChange={(e) => setPaletteQuery(e.target.value)}
                         placeholder="Search nodes..."
-                        className="w-full h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] pl-8 pr-2 text-xs text-[var(--ink)]"
+                        className="w-full min-h-[40px] sm:min-h-0 sm:h-8 rounded-lg border border-[var(--line-mid)] bg-[var(--field)] pl-8 pr-2 text-base sm:text-xs text-[var(--ink)]"
                       />
                     </div>
                   </div>
@@ -3176,7 +3176,7 @@ export function WorkflowBuilderShell() {
                           value={approvalNote}
                           onChange={(e) => setApprovalNote(e.target.value)}
                           placeholder="Optional note..."
-                          className="w-full h-7 rounded-lg border border-amber-500/35 bg-[var(--field)] px-2 text-[11px] text-[var(--ink)]"
+                          className="w-full min-h-[40px] sm:min-h-0 sm:h-7 rounded-lg border border-amber-500/35 bg-[var(--field)] px-2 text-base sm:text-[11px] text-[var(--ink)]"
                         />
                         <div className="flex items-center gap-1.5">
                           <button
@@ -3344,7 +3344,7 @@ export function WorkflowBuilderShell() {
             if (e.target === e.currentTarget) setEmbedModalOpen(false);
           }}
         >
-          <div className="w-full max-w-lg rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-2xl p-5 space-y-3">
+          <div className="w-full max-w-lg rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-2xl p-3.5 sm:p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="h-8 w-8 rounded-xl bg-[#4F46E5]/15 text-[#4F46E5] flex items-center justify-center">
@@ -3403,7 +3403,7 @@ export function WorkflowBuilderShell() {
             if (e.target === e.currentTarget) setImportModalOpen(false);
           }}
         >
-          <div className="w-full max-w-lg rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-2xl p-5 space-y-3 text-xs">
+          <div className="w-full max-w-lg rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-2xl p-3.5 sm:p-5 space-y-3 text-xs">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="text-sm font-extrabold text-[var(--ink)]">
@@ -3459,7 +3459,7 @@ export function WorkflowBuilderShell() {
               value={importJsonText}
               onChange={(e) => setImportJsonText(e.target.value)}
               placeholder='{"name":"My Workflow","nodes":[...],"edges":[...]}'
-              className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--field)] p-2.5 font-mono text-[11px] text-[var(--ink)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
+              className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--field)] p-2.5 font-mono text-base sm:text-[11px] text-[var(--ink)] whitespace-pre-wrap break-words [overflow-wrap:anywhere]"
             />
 
             <div className="flex items-center justify-end gap-2">
@@ -3546,7 +3546,7 @@ export function WorkflowBuilderShell() {
                       value={templateQuery}
                       onChange={(e) => setTemplateQuery(e.target.value)}
                       placeholder="Search WhatsApp, Chatbot, Lead..."
-                      className="w-full h-8.5 rounded-full border border-white/15 bg-white/[0.07] pl-8.5 pr-3 text-xs text-white placeholder:text-white/45 outline-none focus:border-indigo-400"
+                      className="w-full min-h-[40px] sm:min-h-0 sm:h-8.5 rounded-full border border-white/15 bg-white/[0.07] pl-8.5 pr-3 text-base sm:text-xs text-white placeholder:text-white/45 outline-none focus:border-indigo-400"
                     />
                   </div>
                   <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">

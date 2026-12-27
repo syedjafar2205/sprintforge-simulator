@@ -417,7 +417,7 @@ function CompanyToolsContent() {
   if (loadError) {
     return (
       <AppShell groupName="Company Tools" phaseNumber={1} sprintNumber={1}>
-        <Card variant="accent" accentColor="coral" className="p-6 space-y-3 max-w-md mx-auto">
+        <Card variant="accent" accentColor="coral" className="p-3.5 sm:p-6 space-y-3 max-w-md mx-auto">
           <p className="text-sm font-extrabold">{loadError}</p>
           <Button size="sm" variant="primary" onClick={() => window.location.reload()}>
             Reload Tools
@@ -448,7 +448,7 @@ function CompanyToolsContent() {
         currentUser={ws.user}
       >
         <div className="max-w-2xl mx-auto py-8">
-          <Card variant="accent" accentColor="yellow" className="p-6 sm:p-8 space-y-4">
+          <Card variant="accent" accentColor="yellow" className="p-3.5 sm:p-8 space-y-4">
             <div className="flex items-center gap-2">
               <Lock className="h-5 w-5 text-[var(--ink)]" />
               <Mark color="yellow">Pro Plan Required</Mark>
@@ -536,7 +536,7 @@ function CompanyToolsContent() {
                           setActiveTool(t);
                           setDemoNotice(null);
                         }}
-                        className={`inline-flex items-center gap-1.5 min-h-[38px] sm:h-8 px-2.5 rounded-lg text-xs font-bold whitespace-nowrap transition-colors shrink-0 cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-8 px-2.5 rounded-lg text-xs font-bold whitespace-nowrap active:scale-[0.98] transition-[background-color,border-color,color,transform] shrink-0 cursor-pointer ${
                           isActive
                             ? "bg-[var(--accent)] text-white shadow-sm"
                             : "text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] border border-transparent hover:border-[var(--line-mid)]"
@@ -557,7 +557,7 @@ function CompanyToolsContent() {
                     variant="primary"
                     onClick={handleRunToolDemo}
                     title={guide.demoLabel}
-                    className="min-h-[38px] sm:!h-8 !px-2.5 text-xs whitespace-nowrap"
+                    className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs whitespace-nowrap active:scale-[0.98]"
                   >
                     <Play className="h-3 w-3 shrink-0" />
                     <span>Try Example</span>
@@ -567,7 +567,7 @@ function CompanyToolsContent() {
                     size="sm"
                     onClick={() => setShowSteps((s) => !s)}
                     aria-expanded={showSteps}
-                    className={`min-h-[38px] sm:!h-8 !px-2.5 text-xs whitespace-nowrap ${
+                    className={`min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs whitespace-nowrap active:scale-[0.98] ${
                       showSteps ? "!border-[var(--accent)] !text-[var(--accent)]" : ""
                     }`}
                   >
@@ -579,7 +579,7 @@ function CompanyToolsContent() {
                     size="sm"
                     onClick={() => setIsFullscreen((f) => !f)}
                     aria-label={isFullscreen ? "Exit full screen" : "Enter full screen"}
-                    className="min-h-[38px] sm:!h-8 !px-2.5 text-xs shrink-0"
+                    className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs shrink-0 active:scale-[0.98]"
                   >
                     {isFullscreen ? (
                       <>
@@ -596,7 +596,7 @@ function CompanyToolsContent() {
                   {isFullscreen && (
                     <Link
                       href="/workspace"
-                      className="btn press min-h-[38px] sm:!h-8 !px-2.5 text-xs whitespace-nowrap shrink-0"
+                      className="btn press min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs whitespace-nowrap shrink-0 active:scale-[0.98]"
                     >
                       Workspace &rarr;
                     </Link>
@@ -648,7 +648,7 @@ function CompanyToolsContent() {
           <div className={isFullscreen ? "flex-1 min-h-0 overflow-y-auto p-2.5 pb-20 sm:p-4 sm:pb-20 flex flex-col gap-3" : ""}>
             <div
               data-tour="tools-stage"
-              className={`rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] overflow-hidden shadow-[var(--sh-sm)] ${
+              className={`rounded-[var(--r)] border border-[var(--line-mid)] sm:border-2 sm:border-[var(--ink)] bg-[var(--surface)] overflow-hidden shadow-[var(--sh-sm)] ${
                 isFullscreen ? "flex-1 min-h-0 flex flex-col" : ""
               }`}
             >
@@ -778,7 +778,7 @@ function CompanyToolsContent() {
                   Saved cleanly to {ws.projectTrack.displayName} · Sprint {ws.progress.sprintNumber}/5.
                 </span>
               </div>
-              <Link href="/workspace" className="btn press btn-primary !h-8 text-xs shrink-0">
+              <Link href="/workspace" className="btn press btn-primary min-h-[40px] sm:min-h-0 sm:!h-8 text-xs shrink-0 active:scale-[0.98]">
                 Back to Workspace &rarr;
               </Link>
             </Card>

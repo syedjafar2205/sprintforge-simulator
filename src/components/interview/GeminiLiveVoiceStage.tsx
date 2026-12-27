@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Mic, MicOff, PhoneOff, Radio, Sparkles } from "lucide-react";
+import { Code2, Loader2, MessageSquareText, Mic, MicOff, PhoneOff, Radio, Sparkles } from "lucide-react";
 import {
   CAMERA_LIMITS,
   INTERVIEW_PERSONAS,
@@ -22,6 +22,7 @@ import {
   type LiveTranscriptSegment,
 } from "../../lib/gemini-live-client";
 import { Button, Card } from "../roleloop/ui";
+import { MobileBottomSheet } from "../mobile/MobileBottomSheet";
 import {
   InterviewerTile,
   type InterviewerState,
@@ -103,6 +104,7 @@ export function GeminiLiveVoiceStage({
   const [codeSnippet, setCodeSnippet] = useState("");
   const [codeSentNotice, setCodeSentNotice] = useState(false);
   const [transcriptLines, setTranscriptLines] = useState<LiveTranscriptSegment[]>([]);
+  const [transcriptSheetOpen, setTranscriptSheetOpen] = useState(false);
   const [wrapUpSent, setWrapUpSent] = useState(false);
 
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
@@ -212,7 +214,7 @@ export function GeminiLiveVoiceStage({
   // Keep live transcript scrolled to the newest message
   useEffect(() => {
     transcriptEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [transcriptLines.length]);
+  }, [transcriptLines.length, transcriptSheetOpen]);
 
   // Attach mouth-animation analyser to remote Gemini Live audio stream
   const attachRemoteMouthAnalyser = useCallback((remoteStream: MediaStream) => {
@@ -708,7 +710,7 @@ export function GeminiLiveVoiceStage({
               variant="primary"
               size="sm"
               onClick={() => void handleEndAndGrade()}
-              className="min-h-[40px] sm:!h-8 text-xs"
+              className="hidden md:inline-flex min-h-[44px] md:min-h-0 md:!h-8 text-xs active:scale-[0.98]"
             >
               <PhoneOff className="h-3.5 w-3.5" />
               Complete Interview
@@ -721,7 +723,7 @@ export function GeminiLiveVoiceStage({
               cleanupMedia();
               onCancel();
             }}
-            className="min-h-[40px] sm:!h-8 text-xs"
+            className="min-h-[44px] md:min-h-0 md:!h-8 text-xs active:scale-[0.98]"
           >
             Cancel Round
           </Button>
@@ -740,6 +742,7 @@ export function GeminiLiveVoiceStage({
                   cleanupMedia();
                   onFallbackToStandard(error);
                 }}
+                className="min-h-[44px] md:min-h-0 active:scale-[0.98]"
               >
                 Switch to Standard Turns
               </Button>
@@ -760,24 +763,26 @@ export function GeminiLiveVoiceStage({
           />
           {userCaption && (
             <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5 text-xs text-[var(--ink-2)]">
-              <span className="font-bold text-[var(--ink)] mr-1.5">You:</span>
-              {userCaption}
+              <p className="line-clamp-2 md:line-clamp-none">
+                <span className="font-bold text-[var(--ink)] mr-1.5">You:</span>
+                {userCaption}
+              </p>
             </div>
           )}
         </div>
 
-        <Card className="lg:col-span-6 p-4 bg-[var(--surface)] border border-[var(--line-mid)] space-y-3">
+        <Card className="lg:col-span-6 p-3.5 sm:p-4 bg-[var(--surface)] border border-[var(--line-mid)] space-y-2.5 sm:space-y-3">
           {cameraOn ? (
             <video
               ref={liveVideoRef}
               muted
               playsInline
               autoPlay
-              className="w-full aspect-video rounded-xl border border-[var(--line-mid)] bg-[#0f1020] object-cover -scale-x-100"
+              className="w-full max-h-[220px] md:max-h-none aspect-video rounded-xl border border-[var(--line-mid)] bg-[#0f1020] object-cover -scale-x-100"
             />
           ) : (
-            <div className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-6 text-center space-y-2">
-              <Sparkles className={`h-8 w-8 mx-auto ${status === "live" ? "text-emerald-600" : "text-[var(--accent)]"}`} />
+            <div className={`${status === "live" ? "hidden md:block" : "block"} rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-4 sm:p-6 text-center space-y-2`}>
+              <Sparkles className={`h-7 w-7 sm:h-8 sm:w-8 mx-auto ${status === "live" ? "text-emerald-600" : "text-[var(--accent)]"}`} />
               <p className="text-xs font-bold text-[var(--ink)]">
                 {status === "connecting"
                   ? "Connecting real-time Gemini Live voice..."
@@ -799,8 +804,8 @@ export function GeminiLiveVoiceStage({
           )}
 
           {status === "live" && (
-            <div className="space-y-3 pt-1">
-              <div className="flex flex-wrap gap-1.5">
+            <div className="space-y-2.5 sm:space-y-3 pt-0.5 sm:pt-1">
+              <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-1.5 pb-0.5">
                 {[
                   { label: "Repeat Question", text: "Please repeat your last question briefly." },
                   { label: "Give Hint", text: "Give me one short, simple hint without revealing the full answer." },
@@ -817,99 +822,114 @@ export function GeminiLiveVoiceStage({
                         mode: "immediate",
                       })
                     }
-                    className="rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer transition-colors"
+                    className="shrink-0 whitespace-nowrap rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)] px-2.5 py-1.5 sm:py-1 min-h-[36px] sm:min-h-0 text-[11px] font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer active:scale-[0.98] transition-colors"
                   >
                     {chip.label}
                   </button>
                 ))}
               </div>
 
-              {personaId === "arjun" && (
+              {personaId === "arjun" && showCodePad && (
                 <div className="space-y-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setShowCodePad((v) => !v)}
-                    className="text-[11px] font-bold text-[var(--accent)] hover:underline cursor-pointer"
-                  >
-                    {showCodePad ? "− Hide Code / SQL Pad" : "+ Share Code / SQL Live"}
-                  </button>
-                  {showCodePad && (
-                    <div className="space-y-1.5">
-                      <textarea
-                        rows={4}
-                        value={codeSnippet}
-                        onChange={(e) => {
-                          setCodeSnippet(e.target.value);
-                          setCodeSentNotice(false);
-                        }}
-                        placeholder="Paste or type Java / Python / SQL — Arjun reviews it out loud right away..."
-                        aria-label="Live code or SQL snippet"
-                        className="w-full rounded-lg border border-[var(--line-mid)] bg-[#0f1020] text-[#e2e8f0] font-mono p-2.5 text-xs focus:outline-none focus:border-[var(--accent)]"
-                      />
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={!codeSnippet.trim()}
-                          onClick={() => {
-                            const snippet = codeSnippet.trim().slice(0, 1500);
-                            if (!snippet) return;
-                            handleRef.current?.sendEvent({
-                              event_type: "input",
-                              content: [
-                                {
-                                  type: "text",
-                                  text: `Here is my code/SQL snippet. Review it briefly out loud — point out any bug, edge case, or improvement:\n${snippet}`,
-                                },
-                              ],
-                              mode: "immediate",
-                            });
-                            setCodeSentNotice(true);
-                          }}
-                          className="!h-7 text-[11px]"
-                        >
-                          Send Code to {persona.name}
-                        </Button>
-                        {codeSentNotice && (
-                          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                            Sent!
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  )}
+                  <textarea
+                    rows={4}
+                    value={codeSnippet}
+                    onChange={(e) => {
+                      setCodeSnippet(e.target.value);
+                      setCodeSentNotice(false);
+                    }}
+                    placeholder="Paste or type Java / Python / SQL — Arjun reviews it out loud right away..."
+                    aria-label="Live code or SQL snippet"
+                    className="w-full rounded-lg border border-[var(--line-mid)] bg-[#0f1020] text-[#e2e8f0] font-mono p-2.5 text-base sm:text-xs focus:outline-none focus:border-[var(--accent)]"
+                  />
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={!codeSnippet.trim()}
+                      onClick={() => {
+                        const snippet = codeSnippet.trim().slice(0, 1500);
+                        if (!snippet) return;
+                        handleRef.current?.sendEvent({
+                          event_type: "input",
+                          content: [
+                            {
+                              type: "text",
+                              text: `Here is my code/SQL snippet. Review it briefly out loud — point out any bug, edge case, or improvement:\n${snippet}`,
+                            },
+                          ],
+                          mode: "immediate",
+                        });
+                        setCodeSentNotice(true);
+                      }}
+                      className="min-h-[40px] sm:!h-7 text-[11px] active:scale-[0.98]"
+                    >
+                      Send Code to {persona.name}
+                    </Button>
+                    {codeSentNotice && (
+                      <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        Sent!
+                      </span>
+                    )}
+                  </div>
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--line-soft)]">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    const next = !micMuted;
-                    setMicMuted(next);
-                    handleRef.current?.setAudioEnabled(!next);
-                  }}
-                >
-                  {micMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-                  {micMuted ? "Unmute Mic" : "Mute Mic"}
-                </Button>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--line-soft)]">
+                <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      const next = !micMuted;
+                      setMicMuted(next);
+                      handleRef.current?.setAudioEnabled(!next);
+                    }}
+                    className="min-h-[44px] md:min-h-0 flex-1 sm:flex-none active:scale-[0.98]"
+                  >
+                    {micMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                    {micMuted ? "Unmute" : "Mute Mic"}
+                  </Button>
+                  {personaId === "arjun" && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => setShowCodePad((v) => !v)}
+                      className={`min-h-[44px] md:min-h-0 active:scale-[0.98] ${
+                        showCodePad ? "!border-[var(--accent)] !text-[var(--accent)]" : ""
+                      }`}
+                    >
+                      <Code2 className="h-3.5 w-3.5" />
+                      {showCodePad ? "Hide Code" : "Code"}
+                    </Button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setTranscriptSheetOpen(true)}
+                    className="md:hidden inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] text-xs font-bold text-[var(--ink)] active:scale-[0.98] transition-transform cursor-pointer shrink-0"
+                  >
+                    <MessageSquareText className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    <span>Transcript ({transcriptLines.length})</span>
+                  </button>
+                </div>
                 <Button
                   type="button"
                   variant="primary"
                   size="sm"
                   onClick={() => void handleEndAndGrade()}
+                  className="w-full sm:w-auto min-h-[44px] md:min-h-0 justify-center active:scale-[0.98]"
                 >
                   <PhoneOff className="h-3.5 w-3.5" />
-                  Complete Interview &amp; Save Report
+                  <span className="md:hidden">Complete Interview</span>
+                  <span className="hidden md:inline">Complete Interview &amp; Save Report</span>
                 </Button>
               </div>
             </div>
           )}
 
-          {/* Bonus: Live scrolling conversation transcript */}
+          {/* Inline Live Transcript (md+ only; on <md it opens in MobileBottomSheet) */}
           {transcriptLines.length > 0 && (
-            <div className="pt-2 border-t border-[var(--line-soft)] space-y-1.5">
+            <div className="hidden md:block pt-2 border-t border-[var(--line-soft)] space-y-1.5">
               <p className="text-[10.5px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
                 Live Transcript
               </p>
@@ -950,6 +970,38 @@ export function GeminiLiveVoiceStage({
           )}
         </Card>
       </div>
+
+      <MobileBottomSheet
+        open={transcriptSheetOpen}
+        onClose={() => setTranscriptSheetOpen(false)}
+        title={`Live Transcript (${transcriptLines.length})`}
+        subtitle={`${persona.name} · ${persona.mode === "hr_interview" ? "HR Round" : "Tech Round"}`}
+      >
+        {transcriptLines.length === 0 ? (
+          <p className="py-6 text-center text-xs text-[var(--ink-3)]">
+            Start speaking — live captions appear here turn by turn.
+          </p>
+        ) : (
+          <div className="space-y-2 pb-2">
+            {transcriptLines.map((line, idx) => (
+              <div
+                key={idx}
+                className={`rounded-xl px-3 py-2 text-xs leading-relaxed ${
+                  line.source === "model"
+                    ? "bg-[var(--paper-2)] text-[var(--ink)]"
+                    : "bg-[var(--accent)]/10 text-[var(--ink)] border border-[var(--accent)]/20"
+                }`}
+              >
+                <span className="font-bold mr-1">
+                  {line.source === "model" ? `${persona.name}:` : "You:"}
+                </span>
+                {line.text}
+              </div>
+            ))}
+            <div ref={transcriptEndRef} />
+          </div>
+        )}
+      </MobileBottomSheet>
     </div>
   );
 }

@@ -359,9 +359,9 @@ export function CameraReplayScorecard({
   const VisIcon = visBadge.icon;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 min-w-0">
       {/* 1. Executive Header + Media Replay + 5-Axis Rubric */}
-      <Card className="p-4 sm:p-6 bg-[var(--surface)] border border-[var(--line-mid)] space-y-5">
+      <Card className="p-3.5 sm:p-6 bg-[var(--surface)] border border-[var(--line-mid)] space-y-4 sm:space-y-5 min-w-0 overflow-hidden">
         <div className="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-[var(--line-soft)]">
           <div className="flex items-start gap-3 min-w-0">
             <img
@@ -502,9 +502,9 @@ export function CameraReplayScorecard({
 
       {/* 2. Three-Column Executive Report: Where Good | What's Missing | How to Improve */}
       {isOwner && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4 items-stretch min-w-0">
           {/* Strengths */}
-          <Card className="p-4 sm:p-5 bg-emerald-500/[0.06] border border-emerald-600/25 space-y-3 min-w-0">
+          <Card className="p-3.5 sm:p-5 bg-emerald-500/[0.06] border border-emerald-600/25 space-y-3 min-w-0">
             <div className="flex items-center gap-2">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-600 text-white shrink-0">
                 <CheckCircle2 className="h-4 w-4" />
@@ -525,7 +525,7 @@ export function CameraReplayScorecard({
           </Card>
 
           {/* Missing Areas */}
-          <Card className="p-4 sm:p-5 bg-amber-500/[0.08] border border-amber-600/30 space-y-3 min-w-0">
+          <Card className="p-3.5 sm:p-5 bg-amber-500/[0.08] border border-amber-600/30 space-y-3 min-w-0">
             <div className="flex items-center gap-2">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500 text-[#16182e] shrink-0">
                 <TriangleAlert className="h-4 w-4" />
@@ -546,7 +546,7 @@ export function CameraReplayScorecard({
           </Card>
 
           {/* Improvement Plan */}
-          <Card className="p-4 sm:p-5 bg-[var(--accent)]/[0.06] border border-[var(--accent)]/25 space-y-3 min-w-0">
+          <Card className="p-3.5 sm:p-5 bg-[var(--accent)]/[0.06] border border-[var(--accent)]/25 space-y-3 min-w-0">
             <div className="flex items-center gap-2">
               <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent)] text-white shrink-0">
                 <Compass className="h-4 w-4" />
@@ -586,7 +586,7 @@ export function CameraReplayScorecard({
 
       {/* 3. Question-by-Question Review & Correct Answers */}
       {isOwner && (turns.length > 0 || repairedFixItCards.length > 0) && (
-        <Card className="p-4 sm:p-6 bg-[var(--surface)] border border-[var(--line-mid)] space-y-3.5">
+        <Card className="p-3.5 sm:p-6 bg-[var(--surface)] border border-[var(--line-mid)] space-y-3.5 min-w-0 overflow-hidden">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <Label className="!text-[11px]">Question-by-Question Review &amp; Correct Answers</Label>
@@ -665,14 +665,14 @@ export function CameraReplayScorecard({
                         type="button"
                         size="sm"
                         onClick={() => playModelAnswer(card)}
-                        className="!h-8 text-xs"
+                        className="min-h-[40px] sm:!h-8 text-xs active:scale-[0.98]"
                       >
                         <Volume2 className="h-3.5 w-3.5" />
                         {playingModelTurn === card.turnNumber ? "Stop Audio" : "Play Answer Out Loud"}
                       </Button>
                       <Link
                         href={card.linkedLessonPath}
-                        className="btn press !h-8 text-xs inline-flex items-center gap-1 no-underline"
+                        className="btn press min-h-[40px] sm:!h-8 text-xs inline-flex items-center gap-1 no-underline active:scale-[0.98]"
                       >
                         Open {card.linkedLessonLabel}
                         <ArrowUpRight className="h-3.5 w-3.5" />
@@ -683,7 +683,7 @@ export function CameraReplayScorecard({
                           size="sm"
                           variant="primary"
                           onClick={() => onRetryQuestion(card)}
-                          className="!h-8 text-xs"
+                          className="min-h-[40px] sm:!h-8 text-xs active:scale-[0.98]"
                         >
                           <RotateCcw className="h-3.5 w-3.5" />
                           Retry This Question
@@ -761,7 +761,7 @@ export function CameraReplayScorecard({
               size="sm"
               disabled={busy}
               onClick={() => void handleDelete()}
-              className="!h-8 text-xs !text-[var(--danger)] hover:!border-[var(--danger)]"
+              className="min-h-[40px] sm:!h-8 text-xs !text-[var(--danger)] hover:!border-[var(--danger)] active:scale-[0.98]"
             >
               <Trash2 className="h-3.5 w-3.5" />
               Delete Report
@@ -799,7 +799,7 @@ export function CameraReplayScorecard({
                           consentConfirmed: v === "private" ? undefined : true,
                         })
                       }
-                      className="!h-8 text-xs capitalize"
+                      className="min-h-[40px] sm:!h-8 text-xs capitalize active:scale-[0.98]"
                     >
                       {active && <CheckCircle2 className="h-3 w-3" />}
                       {v === "recruiter" ? "Recruiter Only" : v}
@@ -811,7 +811,7 @@ export function CameraReplayScorecard({
                   size="sm"
                   disabled={busy}
                   onClick={() => void patchSubmission({ isPinned: !submission.isPinned })}
-                  className="!h-8 text-xs"
+                  className="min-h-[40px] sm:!h-8 text-xs active:scale-[0.98]"
                 >
                   {submission.isPinned ? (
                     <>

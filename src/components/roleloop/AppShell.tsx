@@ -1666,7 +1666,7 @@ export function AppShell({
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          className="inline-flex lg:hidden items-center justify-center h-11 w-11 rounded-lg text-white/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+          className="inline-flex lg:hidden items-center justify-center min-h-[40px] min-w-[40px] h-11 w-11 rounded-lg text-white/80 hover:text-white hover:bg-white/10 active:scale-95 transition-[background-color,color,transform] cursor-pointer shrink-0"
           aria-label="Close navigation"
           title="Close navigation"
         >
@@ -1842,7 +1842,7 @@ export function AppShell({
                 setAccountMenuOpen(false);
                 setMobileOpen(true);
               }}
-              className="inline-flex lg:hidden items-center justify-center h-11 w-11 -ml-1.5 rounded-lg text-[var(--ink)] hover:bg-[var(--paper-2)] cursor-pointer shrink-0 transition-colors"
+              className="inline-flex lg:hidden items-center justify-center min-h-[40px] min-w-[40px] h-11 w-11 -ml-1.5 rounded-lg text-[var(--ink)] hover:bg-[var(--paper-2)] active:scale-95 transition-[background-color,color,transform] cursor-pointer shrink-0"
               aria-label="Open navigation"
               title="Open menu"
             >
@@ -1914,7 +1914,7 @@ export function AppShell({
               onClick={openAndFocusSidebarSearch}
               aria-label="Search menu"
               title="Search menu (Ctrl K)"
-              className={`${sidebarHidden ? "inline-flex" : "inline-flex lg:hidden"} btn press !h-11 !w-11 !p-0 sm:!h-9 sm:!w-auto sm:!px-2.5 items-center justify-center gap-1.5 !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/45 text-xs font-semibold text-[var(--ink-2)] hover:text-[var(--ink)]`}
+              className={`${sidebarHidden ? "inline-flex" : "inline-flex lg:hidden"} btn press min-h-[40px] min-w-[40px] !h-11 !w-11 !p-0 sm:!h-9 sm:!w-auto sm:!px-2.5 items-center justify-center gap-1.5 !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/45 text-xs font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] active:scale-95 transition-transform`}
             >
               <Search className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden md:inline">Search</span>
@@ -1953,7 +1953,7 @@ export function AppShell({
                   setAccountMenuOpen(false);
                   void handleToggleNotif();
                 }}
-                className="btn press !h-11 !w-11 !p-0 sm:!h-9 sm:!w-auto sm:!px-2.5 relative !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/40 !text-[var(--ink)]"
+                className="btn press min-h-[40px] min-w-[40px] !h-11 !w-11 !p-0 sm:!h-9 sm:!w-auto sm:!px-2.5 relative !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/40 !text-[var(--ink)] active:scale-95 transition-transform"
                 aria-label="Notifications"
               >
                 <Bell className="h-4 w-4" />
@@ -1999,7 +1999,7 @@ export function AppShell({
                 aria-expanded={accountMenuOpen}
                 aria-haspopup="menu"
                 aria-label="Account menu"
-                className="btn press !h-11 !px-2.5 sm:!h-9 sm:!px-2.5 gap-1.5 text-xs font-bold !border-[#4F46E5]/30 !bg-[#EEF2FF]/80 hover:!border-[#4F46E5]/55 dark:!border-[#818CF8]/35 dark:!bg-[#4F46E5]/18"
+                className="btn press min-h-[40px] min-w-[40px] !h-11 !px-2.5 sm:!h-9 sm:!px-2.5 gap-1.5 text-xs font-bold !border-[#4F46E5]/30 !bg-[#EEF2FF]/80 hover:!border-[#4F46E5]/55 dark:!border-[#818CF8]/35 dark:!bg-[#4F46E5]/18 active:scale-95 transition-transform"
               >
                 <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#4F46E5] text-white shrink-0 shadow-xs">
                   <UserIcon className="h-3 w-3" />
@@ -2183,7 +2183,7 @@ export function AppShell({
             pathname.startsWith("/ai-studio")
               ? "flex flex-col max-w-none p-0 max-lg:pt-[calc(56px+env(safe-area-inset-top,0px))]"
               : pathname.startsWith("/workflows")
-                ? "flex flex-col max-w-[1480px] p-2 sm:p-2.5 lg:py-2 lg:px-3 max-lg:pt-[calc(56px+env(safe-area-inset-top,0px)+0.5rem)] pb-[calc(5rem+env(safe-area-inset-bottom,0px))] lg:pb-2"
+                ? "flex flex-col max-w-[1480px] p-2 sm:p-2.5 lg:py-2 lg:px-3 max-lg:pt-[calc(56px+env(safe-area-inset-top,0px)+0.5rem)] pb-[calc(62px+env(safe-area-inset-bottom,0px)+1rem)] lg:pb-2"
                 : "max-w-[1480px] p-3 max-lg:pt-[calc(56px+env(safe-area-inset-top,0px)+0.75rem)] pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:p-5 sm:max-lg:pt-[calc(56px+env(safe-area-inset-top,0px)+1.25rem)] sm:pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:p-6 lg:pb-20"
           }`}
         >

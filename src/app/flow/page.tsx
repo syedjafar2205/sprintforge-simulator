@@ -282,7 +282,7 @@ export default function SprintDeliveryFlowPage() {
                     role="tab"
                     aria-selected={selected}
                     onClick={() => setViewMode(tab.id)}
-                    className={`inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-0 px-2.5 py-1.5 rounded-md whitespace-nowrap transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 px-2.5 py-1.5 rounded-md whitespace-nowrap active:scale-[0.98] transition-[background-color,color,transform] cursor-pointer ${
                       selected
                         ? "bg-[var(--accent)] text-white shadow-xs"
                         : "text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -303,7 +303,7 @@ export default function SprintDeliveryFlowPage() {
             {/* Visual 5-Stage 14-Role Interactive Squad Map */}
             <div
               data-tour="flow-content"
-              className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] p-4 shadow-[var(--sh-sm)] space-y-3"
+              className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 sm:p-4 shadow-[var(--sh-sm)] space-y-3"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 space-y-0.5">
@@ -326,7 +326,7 @@ export default function SprintDeliveryFlowPage() {
                       <button
                         type="button"
                         onClick={() => setSeatFilter("all")}
-                        className={`min-h-[36px] sm:min-h-0 rounded-md px-2.5 sm:px-2 py-1 cursor-pointer transition-colors ${
+                        className={`min-h-[40px] sm:min-h-0 rounded-md px-2.5 sm:px-2 py-1 cursor-pointer active:scale-[0.98] transition-[background-color,color,transform] ${
                           seatFilter === "all"
                             ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                             : "text-[var(--ink-3)] hover:text-[var(--ink)]"
@@ -337,7 +337,7 @@ export default function SprintDeliveryFlowPage() {
                       <button
                         type="button"
                         onClick={() => setSeatFilter("roadmap")}
-                        className={`min-h-[36px] sm:min-h-0 rounded-md px-2.5 sm:px-2 py-1 cursor-pointer transition-colors ${
+                        className={`min-h-[40px] sm:min-h-0 rounded-md px-2.5 sm:px-2 py-1 cursor-pointer active:scale-[0.98] transition-[background-color,color,transform] ${
                           seatFilter === "roadmap"
                             ? "bg-[var(--accent)] text-white shadow-xs"
                             : "text-[var(--ink-3)] hover:text-[var(--ink)]"
@@ -366,7 +366,7 @@ export default function SprintDeliveryFlowPage() {
                       <button
                         type="button"
                         onClick={() => setStageFilter(stage.stageNumber)}
-                        className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[10px] font-bold whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.97] cursor-pointer ${
+                        className={`shrink-0 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 min-h-[36px] sm:min-h-0 font-mono text-[10px] font-bold whitespace-nowrap transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.98] cursor-pointer ${
                           isMyStage
                             ? "border-[var(--accent)] bg-[var(--accent)] text-white shadow-[var(--sh-sm)]"
                             : isDoneStage
@@ -515,7 +515,7 @@ export default function SprintDeliveryFlowPage() {
             </div>
 
             {/* Selected Role Handoff & Deliverable Detail Card */}
-            <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] p-4 sm:p-5 shadow-[var(--sh-sm)] space-y-3">
+            <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 sm:p-5 shadow-[var(--sh-sm)] space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Mark color={activeStep.roleDef.color}>
@@ -645,7 +645,7 @@ export default function SprintDeliveryFlowPage() {
         )}
 
         {viewMode === "design" && (
-          <Card className="p-4 sm:p-5 space-y-4">
+          <Card className="p-3.5 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <Label>Design &amp; Data Flow</Label>
@@ -660,7 +660,7 @@ export default function SprintDeliveryFlowPage() {
               {activeStep.diagramNodes.map((node, i) => (
                 <div
                   key={node}
-                  className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] px-3 py-2 text-xs font-mono font-bold ${
+                  className={`rounded-[var(--r-sm)] border border-[var(--line-mid)] sm:border-2 sm:border-[var(--ink)] px-3 py-2 text-xs font-mono font-bold ${
                     i === 0
                       ? "bg-[var(--paper-2)] text-[var(--ink)]"
                       : i === 1
@@ -673,7 +673,7 @@ export default function SprintDeliveryFlowPage() {
               ))}
             </div>
 
-            <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#161B22] text-[#E6EDF3] p-3.5 space-y-1.5">
+            <div className="rounded-[var(--r-sm)] border border-[var(--ink)]/40 sm:border-2 sm:border-[var(--ink)] bg-[#161B22] text-[#E6EDF3] p-3.5 space-y-1.5">
               <Label className="text-[10px] text-[#58A6FF]">
                 {activeStep.concreteExample.label}
               </Label>
@@ -685,7 +685,7 @@ export default function SprintDeliveryFlowPage() {
         )}
 
         {viewMode === "roles" && (
-          <Card className="p-4 sm:p-5 space-y-3">
+          <Card className="p-3.5 sm:p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="headline text-lg sm:text-xl">{activeStep.roleDef.name}</h2>
@@ -760,7 +760,7 @@ export default function SprintDeliveryFlowPage() {
           ];
           const curPhase = phases[lifecyclePhaseIdx] ?? phases[0];
           return (
-            <Card className="p-4 sm:p-5 space-y-4">
+            <Card className="p-3.5 sm:p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="headline text-lg sm:text-xl text-[var(--ink)]">
@@ -782,7 +782,7 @@ export default function SprintDeliveryFlowPage() {
                     key={p.step}
                     type="button"
                     onClick={() => setLifecyclePhaseIdx(idx)}
-                    className={`last:col-span-2 sm:last:col-span-1 rounded-[var(--r-sm)] border px-2.5 py-2 text-left text-xs font-extrabold transition-colors cursor-pointer ${
+                    className={`last:col-span-2 sm:last:col-span-1 min-h-[40px] sm:min-h-0 rounded-[var(--r-sm)] border px-2.5 py-2 text-left text-xs font-extrabold active:scale-[0.98] transition-[background-color,border-color,color,transform] cursor-pointer ${
                       lifecyclePhaseIdx === idx
                         ? "border-[var(--accent)] bg-[var(--accent)] text-white shadow-sm"
                         : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[var(--ink)] hover:text-[var(--ink)]"
@@ -794,7 +794,7 @@ export default function SprintDeliveryFlowPage() {
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4 space-y-2">
+                <div className="rounded-[var(--r)] border border-[var(--line-mid)] sm:border-2 sm:border-[var(--ink)] bg-[var(--paper-2)] p-3.5 sm:p-4 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
                       Traditional SDLC · Deterministic
@@ -809,7 +809,7 @@ export default function SprintDeliveryFlowPage() {
                   </div>
                 </div>
 
-                <div className="rounded-[var(--r)] border-2 border-[var(--accent)] bg-[var(--accent)]/10 p-4 space-y-2">
+                <div className="rounded-[var(--r)] border border-[var(--accent)]/60 sm:border-2 sm:border-[var(--accent)] bg-[var(--accent)]/10 p-3.5 sm:p-4 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--accent)]">
                       Agentic ADLC · Probabilistic + Governed

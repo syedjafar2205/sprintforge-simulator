@@ -300,7 +300,7 @@ export function PortfolioInteractiveHub({
             <button
               type="button"
               onClick={() => setCertVerifiedOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:border-[#4F46E5]/40 hover:bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink)] shadow-[var(--sh-sm)] transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-8 px-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:border-[#4F46E5]/40 hover:bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink)] shadow-[var(--sh-sm)] active:scale-[0.98] transition-[background-color,border-color,transform] cursor-pointer shrink-0"
             >
               <QrCode className="h-3.5 w-3.5 text-[#4F46E5] dark:text-[#A5B4FC]" />
               {certVerifiedOpen ? "Hide Verify QR" : "Verify QR Seal"}
@@ -419,7 +419,7 @@ export function PortfolioInteractiveHub({
               role="tab"
               aria-selected={active}
               onClick={() => setActiveTab(tab.id)}
-              className={`h-10 sm:h-9 px-2.5 rounded-xl text-xs font-semibold transition-[background-color,border-color,color] cursor-pointer truncate ${
+              className={`min-h-[40px] sm:min-h-0 sm:h-9 px-2.5 rounded-xl text-xs font-semibold active:scale-[0.98] transition-[background-color,border-color,color,transform] cursor-pointer truncate ${
                 idx === 4 ? "col-span-2 sm:col-span-1" : ""
               } ${
                 active
@@ -436,7 +436,7 @@ export function PortfolioInteractiveHub({
       {/* TAB 1: VERIFIED SUMMARY & ATS RESUME BULLETS */}
       {activeTab === "overview" && (
         <div className="space-y-4">
-          <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-5 shadow-[var(--sh-sm)] space-y-4">
+          <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-3.5 sm:p-5 shadow-[var(--sh-sm)] space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="h-7 w-7 rounded-lg bg-[#4F46E5]/10 dark:bg-[#6366F1]/20 flex items-center justify-center shrink-0">
@@ -584,7 +584,7 @@ export function PortfolioInteractiveHub({
 
       {/* TAB 2: 14-ROLE ENGINEERING MATRIX */}
       {activeTab === "roles" && (
-        <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-5 shadow-[var(--sh-sm)] space-y-4">
+        <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-3.5 sm:p-5 shadow-[var(--sh-sm)] space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-[var(--ink)]">
@@ -648,7 +648,7 @@ export function PortfolioInteractiveHub({
 
       {/* TAB 3: SEARCHABLE & FILTERABLE DELIVERABLES */}
       {activeTab === "evidence" && (
-        <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-5 shadow-[var(--sh-sm)] space-y-4">
+        <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-3.5 sm:p-5 shadow-[var(--sh-sm)] space-y-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-[var(--ink)]">
@@ -665,7 +665,7 @@ export function PortfolioInteractiveHub({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Search deliverables..."
-                  className="h-9 pl-8 pr-3 rounded-xl border border-[var(--line-mid)] bg-[var(--field)] text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none focus:border-[#4F46E5] w-full sm:w-52"
+                  className="min-h-[40px] sm:min-h-0 sm:h-9 pl-8 pr-3 rounded-xl border border-[var(--line-mid)] bg-[var(--field)] text-base sm:text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none focus:border-[#4F46E5] w-full sm:w-52"
                   aria-label="Search verified deliverables"
                 />
               </div>
@@ -674,7 +674,7 @@ export function PortfolioInteractiveHub({
                   value={roleFilter}
                   onChange={(e) => setRoleFilter(e.target.value)}
                   aria-label="Filter by role"
-                  className="w-full sm:w-auto max-w-full min-w-0 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 h-9 text-xs font-semibold text-[var(--ink)] focus:outline-none focus:border-[#4F46E5] cursor-pointer"
+                  className="w-full sm:w-auto max-w-full min-w-0 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 min-h-[40px] sm:min-h-0 sm:h-9 text-base sm:text-xs font-semibold text-[var(--ink)] focus:outline-none focus:border-[#4F46E5] cursor-pointer"
                 >
                   <option value="all">All Roles</option>
                   {roleOptionNames.map((rn) => (
@@ -799,7 +799,7 @@ export function PortfolioInteractiveHub({
 
       {/* TAB 4: LIVE AI AGENT & PROJECT DEMOS */}
       {activeTab === "demos" && (
-        <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-5 shadow-[var(--sh-sm)] space-y-4">
+        <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-3.5 sm:p-5 shadow-[var(--sh-sm)] space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h3 className="text-sm font-bold text-[var(--ink)] flex items-center gap-2">
@@ -857,7 +857,7 @@ export function PortfolioInteractiveHub({
                       href={demo.chatPath}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold no-underline transition-colors"
+                      className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold no-underline active:scale-[0.98] transition-[background-color,transform]"
                     >
                       <MessageSquare className="h-3.5 w-3.5" />
                       Open Live AI Chat
@@ -867,7 +867,7 @@ export function PortfolioInteractiveHub({
                       href={demo.formPath}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold no-underline transition-colors"
+                      className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-8 px-3 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold no-underline active:scale-[0.98] transition-[background-color,transform]"
                     >
                       <FileText className="h-3.5 w-3.5" />
                       Open Hosted Form
@@ -915,7 +915,7 @@ export function PortfolioInteractiveHub({
                   <button
                     type="button"
                     onClick={() => setSpecPreviewOpen((v) => !v)}
-                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold cursor-pointer transition-colors"
+                    className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-8 px-3 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold cursor-pointer active:scale-[0.98] transition-[background-color,transform]"
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     {specPreviewOpen
@@ -1003,7 +1003,7 @@ export function PortfolioInteractiveHub({
 
       {/* TAB 5: MOCK INTERVIEW & PRACTICE SCORES */}
       {activeTab === "interviews" && (
-        <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-5 shadow-[var(--sh-sm)] space-y-4">
+        <section className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-3.5 sm:p-5 shadow-[var(--sh-sm)] space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="text-sm font-bold text-[var(--ink)] flex items-center gap-2">
@@ -1016,7 +1016,7 @@ export function PortfolioInteractiveHub({
             </div>
             <Link
               href="/interviews"
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm no-underline transition-colors"
+              className="inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-9 px-3.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm no-underline active:scale-[0.98] transition-[background-color,transform]"
             >
               <Sparkles className="h-3.5 w-3.5" />
               Practice Mock Interview &rarr;

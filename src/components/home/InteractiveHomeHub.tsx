@@ -526,7 +526,7 @@ export function InteractiveHomeHub() {
       {upNext ? (
         <section
           aria-label="Continue where you left off"
-          className="relative overflow-hidden rounded-2xl border border-[#4F46E5]/20 dark:border-[#6366F1]/30 bg-gradient-to-br from-[#EEF2FF] via-[var(--surface)] to-[#F5F3FF] dark:from-[#1B1D3B] dark:via-[#15172F] dark:to-[#201A3B] p-5 sm:p-6 shadow-[0_8px_28px_-14px_rgba(79,70,229,0.28)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 min-w-0"
+          className="relative overflow-hidden rounded-2xl border border-[#4F46E5]/20 dark:border-[#6366F1]/30 bg-gradient-to-br from-[#EEF2FF] via-[var(--surface)] to-[#F5F3FF] dark:from-[#1B1D3B] dark:via-[#15172F] dark:to-[#201A3B] p-3.5 sm:p-6 shadow-[0_8px_28px_-14px_rgba(79,70,229,0.28)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 sm:gap-5 min-w-0"
         >
           <div className="flex items-center gap-4 min-w-0 flex-1">
             <div className="hidden min-[440px]:flex shrink-0 items-center justify-center rounded-2xl bg-[var(--surface)]/80 border border-[var(--line-soft)] p-1.5 shadow-sm">
@@ -585,7 +585,7 @@ export function InteractiveHomeHub() {
         }`}
       >
         {profileChecked && !hasSavedRoadmap ? (
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 sm:p-6 min-w-0">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-3.5 sm:p-6 min-w-0">
             <div className="flex items-center gap-3.5 min-w-0 flex-1">
               <AppIconTile name="roadmap" size={48} />
               <div className="min-w-0 space-y-1">
@@ -616,7 +616,7 @@ export function InteractiveHomeHub() {
         <>
         <div
           className={`flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 min-w-0 ${
-            !upNext ? "p-5 sm:p-6" : "px-3.5 py-3 sm:px-5 sm:py-3.5"
+            !upNext ? "p-3.5 sm:p-6" : "px-3.5 py-3 sm:px-5 sm:py-3.5"
           }`}
         >
           <div className="flex items-start sm:items-center justify-between gap-2.5 min-w-0 flex-1">
@@ -900,7 +900,7 @@ export function InteractiveHomeHub() {
                     role="tab"
                     aria-selected={active}
                     onClick={() => setCategory(tab.id)}
-                    className={`inline-flex items-center gap-1.5 min-h-[36px] rounded-[8px] border px-2.5 sm:px-3 py-1 text-xs whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.97] transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
+                    className={`inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-[36px] rounded-[8px] border px-2.5 sm:px-3 py-1 text-xs whitespace-nowrap shrink-0 cursor-pointer active:scale-[0.98] transition-[background-color,border-color,color,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] ${
                       active
                         ? `${tab.activeClass} shadow-xs`
                         : "border-transparent bg-transparent text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] font-semibold"
@@ -926,7 +926,7 @@ export function InteractiveHomeHub() {
                 key={item.id}
                 href={item.href}
                 onClick={() => handleNavigate(item.id)}
-                className={`group flex flex-col justify-between gap-3.5 rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-5 no-underline shadow-[0_2px_8px_-4px_rgba(22,24,46,0.08)] dark:shadow-none hover:shadow-[0_10px_24px_-12px_rgba(22,24,46,0.18)] active:scale-[0.98] transition-[border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${item.hoverBorder}`}
+                className={`group flex flex-col justify-between gap-3 rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 sm:p-5 no-underline shadow-[0_2px_8px_-4px_rgba(22,24,46,0.08)] dark:shadow-none hover:shadow-[0_10px_24px_-12px_rgba(22,24,46,0.18)] active:scale-[0.98] transition-[border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${item.hoverBorder}`}
               >
                 <div className="flex items-start justify-between gap-3 min-w-0">
                   <div className="flex items-center gap-3 min-w-0">

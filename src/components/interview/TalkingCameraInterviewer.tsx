@@ -1346,7 +1346,7 @@ export function TalkingCameraInterviewer() {
           )}
           <Link
             href="/spotlight"
-            className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--ink)] no-underline transition-colors"
+            className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 min-h-[40px] sm:min-h-0 py-1 text-[11px] font-bold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--ink)] no-underline active:scale-[0.98] transition-colors"
           >
             <Sparkles className="h-3 w-3 text-[var(--accent)]" />
             Spotlight
@@ -1355,7 +1355,7 @@ export function TalkingCameraInterviewer() {
             <button
               type="button"
               onClick={() => setShowKeyEditor(true)}
-              className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--ink)] cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 min-h-[40px] sm:min-h-0 py-1 text-[11px] font-bold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--ink)] cursor-pointer active:scale-[0.98] transition-colors"
             >
               <KeyRound className="h-3 w-3 text-[var(--accent)]" />
               Change AI Key
@@ -1399,7 +1399,7 @@ export function TalkingCameraInterviewer() {
       {/* SETUP PHASE */}
       {phase === "setup" && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
-          <Card className="lg:col-span-7 p-4 sm:p-5 bg-[var(--surface)] border border-[var(--line-mid)] space-y-4">
+          <Card className="lg:col-span-7 p-3.5 sm:p-5 bg-[var(--surface)] border border-[var(--line-mid)] space-y-4">
             {/* 1. Round & Persona */}
             <div className="space-y-2">
               <Label className="!text-[11px]">1. Interviewer</Label>
@@ -1413,7 +1413,7 @@ export function TalkingCameraInterviewer() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => handleSelectPersona(id)}
-                      className={`relative rounded-xl p-3 text-left flex items-center gap-3 cursor-pointer transition-colors ${
+                      className={`relative rounded-xl p-3 min-h-[56px] text-left flex items-center gap-3 cursor-pointer active:scale-[0.98] transition-colors ${
                         active
                           ? "border-2 border-[var(--accent)] bg-[#eef2ff] dark:bg-[#23264d] shadow-sm"
                           : "border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)]/60"
@@ -1449,7 +1449,7 @@ export function TalkingCameraInterviewer() {
                   type="button"
                   aria-pressed={confidenceLevel === "audio_only"}
                   onClick={() => setConfidenceLevel("audio_only")}
-                  className={`relative rounded-xl p-3 text-left cursor-pointer transition-colors ${
+                  className={`relative rounded-xl p-3 min-h-[56px] text-left cursor-pointer active:scale-[0.98] transition-colors ${
                     confidenceLevel === "audio_only"
                       ? "border-2 border-[var(--accent)] bg-[#eef2ff] dark:bg-[#23264d] shadow-sm"
                       : "border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)]/60"
@@ -1470,7 +1470,7 @@ export function TalkingCameraInterviewer() {
                   type="button"
                   aria-pressed={confidenceLevel === "camera_verified"}
                   onClick={() => setConfidenceLevel("camera_verified")}
-                  className={`relative rounded-xl p-3 text-left cursor-pointer transition-colors ${
+                  className={`relative rounded-xl p-3 min-h-[56px] text-left cursor-pointer active:scale-[0.98] transition-colors ${
                     confidenceLevel === "camera_verified"
                       ? "border-2 border-[var(--accent)] bg-[#eef2ff] dark:bg-[#23264d] shadow-sm"
                       : "border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)]/60"
@@ -1509,7 +1509,7 @@ export function TalkingCameraInterviewer() {
                         setTargetRole(val);
                       }
                     }}
-                    className="w-full h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                    className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
                   >
                     {TARGET_ROLE_PRESETS.map((preset) => (
                       <option key={preset} value={preset}>
@@ -1526,7 +1526,7 @@ export function TalkingCameraInterviewer() {
                   <select
                     value={focusTopics[0] ?? (personaId === "meera" ? "hr_intro" : "java")}
                     onChange={(e) => handlePrimaryTopicChange(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                    className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
                   >
                     {(personaId === "meera" ? HR_FOCUS_TOPICS : TECH_FOCUS_TOPICS).map((topic) => (
                       <option key={topic.id} value={topic.id}>
@@ -1542,7 +1542,7 @@ export function TalkingCameraInterviewer() {
                   <select
                     value={focusTopics[1] ?? ""}
                     onChange={(e) => handleSecondaryTopicChange(e.target.value)}
-                    className="w-full h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                    className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
                   >
                     <option value="">None (focus on main skill)</option>
                     {(personaId === "meera" ? HR_FOCUS_TOPICS : TECH_FOCUS_TOPICS)
@@ -1561,7 +1561,7 @@ export function TalkingCameraInterviewer() {
                   <select
                     value={companyBar}
                     onChange={(e) => setCompanyBar(e.target.value as CompanyBarId)}
-                    className="w-full h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                    className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
                   >
                     {COMPANY_BAR_OPTIONS.map((bar) => (
                       <option key={bar.id} value={bar.id}>
@@ -1577,7 +1577,7 @@ export function TalkingCameraInterviewer() {
                   <select
                     value={difficulty}
                     onChange={(e) => setDifficulty(e.target.value as InterviewDifficulty)}
-                    className="w-full h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                    className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
                   >
                     {INTERVIEW_DIFFICULTY_OPTIONS.map((opt) => (
                       <option key={opt.id} value={opt.id}>
@@ -1596,7 +1596,7 @@ export function TalkingCameraInterviewer() {
                   maxLength={80}
                   placeholder="Type your target role (e.g. Spring Boot Intern)..."
                   aria-label="Custom target role"
-                  className="w-full h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                  className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
                 />
               )}
             </div>
@@ -1605,7 +1605,7 @@ export function TalkingCameraInterviewer() {
             <div className="space-y-2 pt-2 border-t border-[var(--line-soft)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <label className="btn press !h-9 max-w-full min-w-0 text-xs inline-flex items-center gap-1.5 cursor-pointer">
+                  <label className="btn press min-h-[44px] sm:!h-9 max-w-full min-w-0 text-xs inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98]">
                     <Upload className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{resumeFile ? resumeFile.name : "Upload Resume (Optional)"}</span>
                     <input
@@ -1664,7 +1664,7 @@ export function TalkingCameraInterviewer() {
                     setUseGeminiLive(true);
                     setGeminiLiveActive(true);
                   }}
-                  className="w-full sm:w-auto justify-center"
+                  className="w-full sm:w-auto min-h-[44px] justify-center active:scale-[0.98]"
                 >
                   {confidenceLevel === "camera_verified" ? (
                     <Video className="h-4 w-4" />
@@ -1683,7 +1683,7 @@ export function TalkingCameraInterviewer() {
                       setError(null);
                       void startSession();
                     }}
-                    className="w-full sm:w-auto justify-center"
+                    className="w-full sm:w-auto min-h-[44px] justify-center active:scale-[0.98]"
                   >
                     {confidenceLevel === "camera_verified" ? (
                       <Video className="h-4 w-4" />
@@ -1695,7 +1695,7 @@ export function TalkingCameraInterviewer() {
                   <button
                     type="button"
                     onClick={() => setShowKeyEditor(true)}
-                    className="text-[11px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                    className="min-h-[40px] sm:min-h-0 w-full sm:w-auto text-center sm:text-left text-[11px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                   >
                     Or Connect Free Gemini Live Key
                   </button>
@@ -1706,7 +1706,7 @@ export function TalkingCameraInterviewer() {
                   variant="primary"
                   size="lg"
                   onClick={() => setShowKeyEditor(true)}
-                  className="w-full sm:w-auto justify-center"
+                  className="w-full sm:w-auto min-h-[44px] justify-center active:scale-[0.98]"
                 >
                   <KeyRound className="h-4 w-4" />
                   Connect Free Gemini Key
@@ -1754,7 +1754,7 @@ export function TalkingCameraInterviewer() {
                 setPhase("setup");
                 setInterviewerState("idle");
               }}
-              className="!h-8 text-xs"
+              className="min-h-[44px] sm:min-h-0 sm:!h-8 text-xs active:scale-[0.98]"
             >
               Cancel Round
             </Button>
@@ -1913,7 +1913,7 @@ export function TalkingCameraInterviewer() {
                     }}
                     placeholder="Speak into your mic — your words show here automatically (you can also type if your mic has no speech text)."
                     aria-label="Live answer transcript"
-                    className="w-full rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] p-2.5 text-xs text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                    className="w-full rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] p-2.5 text-base sm:text-xs text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
                   />
                   {personaId === "arjun" && (
                     <div className="space-y-1.5">
@@ -1931,7 +1931,7 @@ export function TalkingCameraInterviewer() {
                           onChange={(e) => setCodeSnippet(e.target.value)}
                           placeholder="Paste or write a quick Java / Python / SQL snippet for Arjun to review live..."
                           aria-label="Optional code or SQL snippet"
-                          className="w-full rounded-lg border border-[var(--line-mid)] bg-[#0f1020] text-[#e2e8f0] font-mono p-2.5 text-xs focus:outline-none focus:border-[var(--accent)]"
+                          className="w-full rounded-lg border border-[var(--line-mid)] bg-[#0f1020] text-[#e2e8f0] font-mono p-2.5 text-base sm:text-xs focus:outline-none focus:border-[var(--accent)]"
                         />
                       )}
                     </div>
@@ -1989,7 +1989,7 @@ export function TalkingCameraInterviewer() {
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href={`/interviews/${encodeURIComponent(activeResult.submission.id)}`}
-                className="btn press !h-8 text-xs inline-flex items-center gap-1 no-underline"
+                className="btn press min-h-[40px] sm:!h-8 text-xs inline-flex items-center gap-1 no-underline active:scale-[0.98]"
               >
                 Open Full Report Page
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -2002,6 +2002,7 @@ export function TalkingCameraInterviewer() {
                   setError(null);
                   setPhase("setup");
                 }}
+                className="min-h-[40px] sm:min-h-0 active:scale-[0.98]"
               >
                 Start Another Round
               </Button>
@@ -2036,7 +2037,7 @@ export function TalkingCameraInterviewer() {
 
       {/* INTERVIEW HISTORY LIST (Click any round to open full expanded report page) */}
       {savedItems.length > 0 && phase === "setup" && (
-        <Card className="p-4 sm:p-5 bg-[var(--surface)] border border-[var(--line-mid)] space-y-3">
+        <Card className="p-3.5 sm:p-5 bg-[var(--surface)] border border-[var(--line-mid)] space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <Label className="!text-[11px]">Your Past Interviews ({savedItems.length})</Label>

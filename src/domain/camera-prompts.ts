@@ -1051,6 +1051,7 @@ export function buildSelfIntroOpeningQuestion(options: {
   projects: string[];
   targetRole?: string;
   focusLabels?: string[];
+  sessionNumber?: number;
 }): string {
   const topProject = options.projects[0];
   const rolePhrase = options.targetRole?.trim()
@@ -1060,17 +1061,37 @@ export function buildSelfIntroOpeningQuestion(options: {
     options.focusLabels && options.focusLabels.length > 0
       ? ` — especially your work in ${options.focusLabels.slice(0, 2).join(" and ")}`
       : "";
+  const variant = Math.max(0, (options.sessionNumber ?? 1) - 1) % 3;
 
   if (options.mode === "hr_interview") {
-    return topProject
-      ? `Hi! Welcome${rolePhrase}. Please introduce yourself in simple words — your name, your branch, and tell me briefly about your project "${topProject.slice(0, 65)}".`
-      : `Hi! Welcome${rolePhrase}. Please introduce yourself briefly — your name, your college year, and what kind of job role you are preparing for.`;
+    if (topProject) {
+      return variant === 1
+        ? `Hi, glad to meet you${rolePhrase}! Give me a quick 30-second intro and tell me what you're most proud of in "${topProject.slice(0, 65)}".`
+        : `Hi! Welcome${rolePhrase}. Please introduce yourself in simple words — your name, your branch, and tell me briefly about your project "${topProject.slice(0, 65)}".`;
+    }
+    if (variant === 1) {
+      return `Hi, thanks for joining${rolePhrase}! Walk me through your background briefly — what are you studying, and why does this role interest you?`;
+    }
+    if (variant === 2) {
+      return `Welcome! Before we dive in${rolePhrase}, tell me about yourself in 30 seconds — your strengths and one goal you're working on right now.`;
+    }
+    return `Hi! Welcome${rolePhrase}. Please introduce yourself briefly — your name, your college year, and what kind of job role you are preparing for.`;
   }
   if (options.hasResume && topProject) {
-    return `Hi! Welcome to your technical round${rolePhrase}. First, please introduce yourself — your name, your skills, and briefly tell me what you built in "${topProject.slice(0, 65)}".`;
+    return variant === 1
+      ? `Hey, welcome${rolePhrase}! Start with a quick intro and tell me the hardest problem you personally solved in "${topProject.slice(0, 65)}".`
+      : `Hi! Welcome to your technical round${rolePhrase}. First, please introduce yourself — your name, your skills, and briefly tell me what you built in "${topProject.slice(0, 65)}".`;
   }
   if (options.hasResume && options.skills.length > 0) {
-    return `Hi! Welcome to your technical round${rolePhrase}. Please introduce yourself briefly — your name, your branch, and how you have used ${options.skills.slice(0, 2).join(" and ")}.`;
+    return variant === 1
+      ? `Welcome${rolePhrase}! Give me a crisp 30-second intro, focusing on a real task you built using ${options.skills.slice(0, 2).join(" and ")}.`
+      : `Hi! Welcome to your technical round${rolePhrase}. Please introduce yourself briefly — your name, your branch, and how you have used ${options.skills.slice(0, 2).join(" and ")}.`;
+  }
+  if (variant === 1) {
+    return `Welcome${rolePhrase}! Let's jump right in — introduce yourself in 30 seconds and tell me which topic feels strongest for you today${focusPhrase}.`;
+  }
+  if (variant === 2) {
+    return `Hi, good to have you here${rolePhrase}! Give me a quick intro — your background, one project or lab you built, and what you're practicing today.`;
   }
   return `Hi! Welcome to your technical round${rolePhrase}. First, please introduce yourself briefly — your name, your college year, and what you enjoy building${focusPhrase}.`;
 }

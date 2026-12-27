@@ -468,4 +468,103 @@ describe("Camera Proof & Talking Interviewer domain logic", () => {
       spy.mockRestore();
     }
   });
+
+  it("numbers sessions chronologically and preserves exact per-turn model answers without dropping LLM Fix-It cards", async () => {
+    const { buildSessionNumberMap } = await import("../../src/domain/camera-types");
+    const numMap = buildSessionNumberMap([
+      { id: "newest", createdAt: "2026-12-27T12:00:00Z" },
+      { id: "oldest", createdAt: "2026-12-25T09:00:00Z" },
+      { id: "middle", createdAt: "2026-12-26T10:00:00Z" },
+    ]);
+    expect(numMap.get("oldest")).toBe(1);
+    expect(numMap.get("middle")).toBe(2);
+    expect(numMap.get("newest")).toBe(3);
+
+    const basePrompt = pickCameraPrompt({ mode: "tech_interview", domain: "java", randomFn: () => 0 });
+    const dynamicTurns = [
+      {
+        id: "t1",
+        submissionId: null,
+        nonceId: "n1",
+        turnNumber: 1,
+        promptId: "self-intro",
+        questionText: "Introduce yourself briefly.",
+        answerText: "I am Aarav, final year CSE, learning Java and SQL.",
+        evaluation: {
+          coveredConcepts: ["name", "branch"],
+          missingConcepts: [],
+          needsHint: false,
+          strengthNote: "Clear intro.",
+          gentleNote: "Mention one project too.",
+          scoreEstimate: 82,
+        },
+        durationSec: 20,
+        timestampSec: 0,
+        createdAt: "2026-12-27T10:00:00Z",
+      },
+      {
+        id: "t2",
+        submissionId: null,
+        nonceId: "n1",
+        turnNumber: 2,
+        questionText: "Why did you pick Redis TTL instead of manual delete in your food app?",
+        answerText: "Because Redis is fast.",
+        evaluation: {
+          coveredConcepts: ["speed"],
+          missingConcepts: ["TTL expiry prevents stale menu prices"],
+          needsHint: true,
+          strengthNote: "Good instinct on speed.",
+          gentleNote: "Mention automatic expiry.",
+          modelAnswer30s: "TTL expires stale menu keys automatically so memory stays bounded without manual delete jobs.",
+          scoreEstimate: 48,
+        },
+        durationSec: 18,
+        timestampSec: 20,
+        createdAt: "2026-12-27T10:00:25Z",
+      },
+    ];
+
+    // 1. Offline/fallback grading MUST use the dynamic turn's saved modelAnswer30s (never unrelated basePrompt answer)
+    const fallbackRes = buildDeterministicRubricAndFixIts({
+      personaId: "arjun",
+      prompt: basePrompt,
+      turns: dynamicTurns,
+    });
+    const t2Card = fallbackRes.fixItCards.find((c) => c.turnNumber === 2);
+    expect(t2Card?.modelAnswer30s).toContain("TTL expires stale menu keys");
+    expect(t2Card?.modelAnswer30s).not.toBe(basePrompt.modelAnswer30s);
+
+    // 2. Final Bar-Raiser LLM MUST keep extra LLM-flagged cards (Turn 1) even if deterministic fallback scored >= 78
+    const spy = vi.spyOn(llmClient, "callConfiguredLlmDetailed").mockResolvedValueOnce({
+      text: JSON.stringify({
+        clarity: 74,
+        structure: 72,
+        techDepth: 65,
+        originality: 70,
+        composure: 80,
+        summary: "Good start — tighten your Redis expiry explanation and add one project to your intro.",
+        fixItCards: [
+          {
+            turnNumber: 1,
+            whatWasMissing: "Add one quick line about your main project.",
+            modelAnswer30s: "Hi, I am Aarav, final-year CSE student skilled in Java and SQL. I built a food ordering app using Redis caching.",
+          },
+        ],
+      }),
+      provider: "deepseek",
+      aiSource: "personal_key",
+    });
+    try {
+      const graded = await gradeCompletedCameraInterview({
+        personaId: "arjun",
+        prompt: basePrompt,
+        turns: dynamicTurns,
+        allowSharedCloudPool: false,
+      });
+      expect(graded.fixItCards.map((c) => c.turnNumber)).toEqual([1, 2]);
+      expect(graded.fixItCards[0]?.modelAnswer30s).toContain("food ordering app");
+    } finally {
+      spy.mockRestore();
+    }
+  });
 });

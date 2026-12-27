@@ -22,7 +22,6 @@ import { extractPdfResumeText } from "../../../../lib/pdf-text";
 import { isR2Configured } from "../../../../lib/r2-storage";
 import {
   isDeepgramConfigured,
-  synthesizeInterviewerSpeech,
 } from "../../../../lib/speech-providers";
 import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import {
@@ -222,6 +221,9 @@ export async function POST(request: Request) {
     difficulty,
   });
 
+  // Pull recent weak themes & previously asked questions so every session feels fresh yet targets real gaps
+  const pastSubs = await listUserVideoSubmissions(session.id).catch(() => []);
+  const sessionNumber = pastSubs.filter((s) => s.status !== "deleted").length + 1;
   const openingQuestion = input.retryPromptText
     ? sanitizeText(input.retryPromptText, 400)
     : buildSelfIntroOpeningQuestion({
@@ -231,10 +233,8 @@ export async function POST(request: Request) {
         projects: allProjects,
         targetRole,
         focusLabels: selectedFocusLabels,
+        sessionNumber,
       });
-
-  // Pull recent weak themes & previously asked questions so every session feels fresh yet targets real gaps
-  const pastSubs = await listUserVideoSubmissions(session.id).catch(() => []);
   const weakThemeSet = new Set<string>();
   const pastQuestionList: string[] = [];
   for (const s of pastSubs.slice(0, 6)) {
@@ -275,28 +275,31 @@ export async function POST(request: Request) {
     resumeContext,
   });
 
-  const [, tts] = await Promise.all([
-    upsertInterviewTurn({
-      submissionId: null,
-      nonceId: nonce.id,
-      turnNumber: 1,
-      promptId: input.mode === "hr_interview" ? "hr-intro-01" : "self-intro",
-      questionText: openingQuestion,
-      answerText: "",
-      evaluation: null,
-      durationSec: 0,
-      timestampSec: 0,
-    }),
-    synthesizeInterviewerSpeech({
-      text: openingQuestion,
-      voice: persona.ttsVoice,
-      cacheable: !input.retryPromptText && !hasResume,
-    }),
-  ]);
+  // Do NOT block session start waiting on remote TTS MP3 generation — start instantaneously
+  // and speak immediately via browser Web Speech on Turn 1.
+  await upsertInterviewTurn({
+    submissionId: null,
+    nonceId: nonce.id,
+    turnNumber: 1,
+    promptId: input.mode === "hr_interview" ? "hr-intro-01" : "self-intro",
+    questionText: openingQuestion,
+    answerText: "",
+    evaluation: null,
+    durationSec: 0,
+    timestampSec: 0,
+  });
+
+  const tts = {
+    audioUrl: null,
+    audioDataUrl: null,
+    provider: "browser_fallback" as const,
+    cached: false,
+  };
 
   return NextResponse.json({
     ok: true,
     nonceId: nonce.id,
+    sessionNumber,
     expiresAt: nonce.expiresAt,
     maxTurns: nonce.maxTurns,
     focusTopics: selectedFocusTopics,

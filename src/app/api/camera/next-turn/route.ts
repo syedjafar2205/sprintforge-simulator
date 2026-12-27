@@ -3,17 +3,14 @@ import {
   getCameraPromptById,
   pickNextDistinctPrompt,
 } from "../../../../domain/camera-prompts";
-import { CAMERA_LIMITS, INTERVIEW_PERSONAS } from "../../../../domain/camera-types";
+import { CAMERA_LIMITS } from "../../../../domain/camera-types";
 import {
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../../domain/security";
 import { generateTurnReactionAndFollowUp } from "../../../../lib/camera-interviewer-llm";
 import { resolveUserAiAccess } from "../../../../lib/personal-ai-key";
-import {
-  synthesizeInterviewerSpeech,
-  transcribeAudioTurn,
-} from "../../../../lib/speech-providers";
+import { transcribeAudioTurn } from "../../../../lib/speech-providers";
 import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import {
   deleteTurnsAfter,
@@ -152,7 +149,9 @@ export async function POST(request: Request) {
       audioBytes,
       mimeType: audioMime,
       clientFallbackTranscript,
-      preferDeepgram: nonce.mode === "tech_interview",
+      // Prefer instant browser transcript when words were already captured so turns feel real-time;
+      // only wait on Deepgram Nova-3 when browser capture missed the answer.
+      preferDeepgram: !clientFallbackTranscript.trim(),
     }),
     resolveUserAiAccess(session),
   ]);
@@ -269,10 +268,9 @@ export async function POST(request: Request) {
   }
 
   const nextTimestampPlaceholder = Math.round(timestampSec + durationSec);
-  const persona = INTERVIEW_PERSONAS[nonce.personaId];
   const isClaimFollowUp =
     evaluation.strategy === "follow_claim" || evaluation.strategy === "stress_test";
-  const [, , , tts] = await Promise.all([
+  await Promise.all([
     saveCurrent,
     saveClaims,
     upsertInterviewTurn({
@@ -287,12 +285,15 @@ export async function POST(request: Request) {
       durationSec: 0,
       timestampSec: nextTimestampPlaceholder,
     }),
-    synthesizeInterviewerSpeech({
-      text: nextQuestion,
-      voice: persona.ttsVoice,
-      cacheable: false,
-    }),
   ]);
+
+  // Return immediately without blocking 1-2.5s on remote MP3 synthesis; client speaks immediately.
+  const tts = {
+    audioUrl: null,
+    audioDataUrl: null,
+    provider: "browser_fallback" as const,
+    cached: false,
+  };
 
   return NextResponse.json({
     ok: true,

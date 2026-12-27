@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -23,6 +23,7 @@ import {
 } from "../roleloop/PersonalAiKeyModal";
 import { InterviewAiKeyGate } from "./InterviewAiKeyGate";
 import {
+  buildSessionNumberMap,
   CAMERA_LIMITS,
   COMPANY_BAR_OPTIONS,
   HR_FOCUS_TOPICS,
@@ -140,6 +141,7 @@ export function TalkingCameraInterviewer() {
 
   // Active interview state
   const [nonceId, setNonceId] = useState<string | null>(null);
+  const [activeSessionNumber, setActiveSessionNumber] = useState<number | null>(null);
   const [turnNumber, setTurnNumber] = useState(1);
   const [maxTurns, setMaxTurns] = useState(CAMERA_LIMITS.MAX_TURNS);
   const [currentQuestion, setCurrentQuestion] = useState("");
@@ -267,6 +269,11 @@ export function TalkingCameraInterviewer() {
       audioCtxRef.current = null;
     }
   }, [stopMouthAnimation, stopSilenceMonitor]);
+
+  const sessionNumberMap = useMemo(
+    () => buildSessionNumberMap(savedItems.map((it) => it.submission)),
+    [savedItems]
+  );
 
   // Guaranteed cleanup on unmount
   useEffect(() => {
@@ -819,6 +826,7 @@ export function TalkingCameraInterviewer() {
       const data = (await res.json().catch(() => ({}))) as {
         ok?: boolean;
         nonceId?: string;
+        sessionNumber?: number;
         maxTurns?: number;
         questionText?: string;
         prompt?: { prepSeconds?: number };
@@ -841,6 +849,7 @@ export function TalkingCameraInterviewer() {
       deepgramAvailableRef.current = Boolean(data.capabilities?.deepgramConfigured);
       isRetryRef.current = false;
       setNonceId(data.nonceId);
+      setActiveSessionNumber(data.sessionNumber ?? savedItems.length + 1);
       setMaxTurns(data.maxTurns ?? CAMERA_LIMITS.MAX_TURNS);
       setTurnNumber(1);
       setCurrentQuestion(data.questionText);
@@ -852,10 +861,9 @@ export function TalkingCameraInterviewer() {
       );
 
       setPhase("ai_speaking");
+      // Start answering immediately when Turn 1 finishes speaking (no extra 5s dead air)
       void speakQuestion(data.questionText, data.tts, () => {
-        setPrepLeft(CAMERA_LIMITS.PREP_SECONDS);
-        setPhase("prep");
-        setInterviewerState("idle");
+        startAnsweringTurn();
       });
     } catch {
       stopAllMedia();
@@ -931,11 +939,9 @@ export function TalkingCameraInterviewer() {
       if (codeSnippet.trim()) {
         form.set("codeSnippet", codeSnippet.trim().slice(0, 1500));
       }
-      // On tech rounds with Deepgram configured, send audio so Nova-3 keyterms boost technical jargon;
-      // otherwise skip raw upload when browser Web Speech already captured >= 4 words to cut latency.
+      // Send audio only when browser Web Speech missed the answer (< 2 words) so turns stay fast & real-time.
       const capturedWords = capturedTranscript ? capturedTranscript.split(/\s+/).length : 0;
-      const shouldSendAudio =
-        (personaId === "arjun" && deepgramAvailableRef.current) || capturedWords < 4;
+      const shouldSendAudio = capturedWords < 2 && deepgramAvailableRef.current;
       if (turnBlob && turnBlob.size > 0 && shouldSendAudio) {
         form.set("audio", turnBlob, `turn-${turnNumber}.webm`);
       }
@@ -1582,6 +1588,11 @@ export function TalkingCameraInterviewer() {
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
+              {activeSessionNumber && (
+                <span className="inline-flex items-center rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[var(--ink)]">
+                  Session {activeSessionNumber}
+                </span>
+              )}
               <span className="inline-flex items-center rounded-full border border-[var(--ink)] bg-[var(--yellow)] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#16182e]">
                 Turn {turnNumber} / {maxTurns}
               </span>
@@ -1826,7 +1837,9 @@ export function TalkingCameraInterviewer() {
       {phase === "review" && activeResult && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="headline text-lg text-[var(--ink)]">Your Interview Report</h3>
+            <h3 className="headline text-lg text-[var(--ink)]">
+              Session {sessionNumberMap.get(activeResult.submission.id) ?? activeSessionNumber ?? savedItems.length} Report
+            </h3>
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 href={`/interviews/${encodeURIComponent(activeResult.submission.id)}`}
@@ -1842,6 +1855,7 @@ export function TalkingCameraInterviewer() {
           </div>
           <CameraReplayScorecard
             submission={activeResult.submission}
+            sessionNumber={sessionNumberMap.get(activeResult.submission.id) ?? activeSessionNumber ?? savedItems.length}
             turns={activeResult.turns}
             playbackUrl={activeResult.playbackUrl}
             localPreviewUrl={activeResult.localPreviewUrl}
@@ -1892,6 +1906,7 @@ export function TalkingCameraInterviewer() {
                       : "bg-[var(--accent)]/12 text-[var(--accent)] border-[var(--accent)]/25";
               const mins = Math.floor(Math.max(0, s.durationSeconds) / 60);
               const secs = Math.max(0, s.durationSeconds) % 60;
+              const sessionNum = sessionNumberMap.get(s.id);
               const title = s.targetRole
                 ? `${s.targetRole}`
                 : `${p.name} · ${getFocusTopicLabel(s.domain)}`;
@@ -1910,6 +1925,11 @@ export function TalkingCameraInterviewer() {
                     />
                     <div className="min-w-0 space-y-0.5">
                       <div className="flex flex-wrap items-center gap-1.5">
+                        {sessionNum && (
+                          <span className="inline-flex items-center rounded-md border border-[var(--ink)] bg-[var(--yellow)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#16182e]">
+                            Session {sessionNum}
+                          </span>
+                        )}
                         <p className="text-xs sm:text-[13px] font-bold text-[var(--ink)] truncate group-hover:text-[var(--accent)] transition-colors">
                           {title}
                         </p>

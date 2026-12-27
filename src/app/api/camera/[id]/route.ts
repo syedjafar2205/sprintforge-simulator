@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { CameraPatchSchema } from "../../../../domain/camera-types";
+import {
+  buildSessionNumberMap,
+  CameraPatchSchema,
+} from "../../../../domain/camera-types";
 import {
   parseBoundedJson,
   readVerifiedSessionFromRequest,
@@ -14,6 +17,7 @@ import {
   getVideoFeedbackSummary,
   getVideoSubmissionById,
   listTurnsBySubmission,
+  listUserVideoSubmissions,
   patchVideoSubmission,
 } from "../../../../repositories/camera-store";
 import {
@@ -49,7 +53,7 @@ export async function GET(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  const [turns, playbackUrl, ideaCard, feedback] = await Promise.all([
+  const [turns, playbackUrl, ideaCard, feedback, ownerSubs] = await Promise.all([
     listTurnsBySubmission(sub.id),
     createR2PlaybackUrl(sub.r2Key, {
       isPublic: sub.visibility === "public",
@@ -57,7 +61,13 @@ export async function GET(
     }),
     getIdeaCardBySubmissionId(sub.id),
     getVideoFeedbackSummary(sub.id, session?.type === "student" ? session.id : null),
+    isOwner || isAdmin || isInstitute
+      ? listUserVideoSubmissions(sub.userId, { includeUnready: false }).catch(() => [])
+      : Promise.resolve([]),
   ]);
+  const sessionNumber = ownerSubs.length
+    ? buildSessionNumberMap(ownerSubs).get(sub.id) ?? null
+    : null;
 
   // Never expose private tab-switch reviewFlags outside owner/admin/institute
   const safeSub =
@@ -68,6 +78,7 @@ export async function GET(
   return NextResponse.json({
     ok: true,
     submission: safeSub,
+    sessionNumber,
     turns,
     playbackUrl,
     ideaCard,

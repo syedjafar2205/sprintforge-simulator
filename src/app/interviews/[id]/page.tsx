@@ -24,6 +24,7 @@ export default function InterviewDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submission, setSubmission] = useState<VideoSubmissionRecord | null>(null);
+  const [sessionNumber, setSessionNumber] = useState<number | null>(null);
   const [turns, setTurns] = useState<InterviewTurnRecord[]>([]);
   const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
   const [ideaCard, setIdeaCard] = useState<IdeaCardRecord | null>(null);
@@ -37,6 +38,7 @@ export default function InterviewDetailPage() {
       .then(async (res) => {
         const json = (await res.json().catch(() => ({}))) as {
           submission?: VideoSubmissionRecord;
+          sessionNumber?: number | null;
           turns?: InterviewTurnRecord[];
           playbackUrl?: string | null;
           ideaCard?: IdeaCardRecord | null;
@@ -49,6 +51,7 @@ export default function InterviewDetailPage() {
           return;
         }
         setSubmission(json.submission);
+        setSessionNumber(json.sessionNumber ?? null);
         setTurns(Array.isArray(json.turns) ? json.turns : []);
         setPlaybackUrl(json.playbackUrl ?? null);
         setIdeaCard(json.ideaCard ?? null);
@@ -117,6 +120,7 @@ export default function InterviewDetailPage() {
         {!loading && !error && submission && (
           <CameraReplayScorecard
             submission={submission}
+            sessionNumber={sessionNumber}
             turns={turns}
             playbackUrl={playbackUrl}
             initialIdeaCard={ideaCard}

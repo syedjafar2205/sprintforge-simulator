@@ -191,6 +191,7 @@ function deriveFallbackInsights(
 
 export function CameraReplayScorecard({
   submission,
+  sessionNumber,
   turns,
   playbackUrl,
   localPreviewUrl,
@@ -202,6 +203,7 @@ export function CameraReplayScorecard({
   onRetryQuestion,
 }: {
   submission: VideoSubmissionRecord;
+  sessionNumber?: number | null;
   turns: InterviewTurnRecord[];
   playbackUrl: string | null;
   localPreviewUrl?: string | null;
@@ -368,7 +370,12 @@ export function CameraReplayScorecard({
             />
             <div className="space-y-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--ink)] bg-[var(--yellow)] px-2.5 py-0.5 text-[11px] font-bold text-[#16182e]">
+                {sessionNumber && (
+                  <span className="inline-flex items-center rounded-full border border-[var(--ink)] bg-[var(--yellow)] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#16182e]">
+                    Session {sessionNumber}
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--ink)] bg-[var(--paper-2)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ink)]">
                   {submission.confidenceLevel === "camera_verified"
                     ? "Verified One-Take"
                     : "Audio Practice (7-day auto-delete)"}

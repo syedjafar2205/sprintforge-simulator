@@ -509,6 +509,7 @@ Respond ONLY with valid JSON:
   "claimUpdates": [{"claim": "short claim", "status": "unverified"}],
   "strengthNote": "1 short honest sentence referencing what they actually said",
   "gentleNote": "1 short plain-English correction or improvement tip",
+  "correctAnswer": "If partial/wrong/blank, a crisp 20-35 word spoken correct answer for the JUST-ANSWERED question (empty string if already strong)",
   "needsHint": boolean,
   "scoreEstimate": number (0-100),
   "nextQuestion": "1 short natural reaction (or gentle correction) + 1 fresh dynamic question in simple English (max 42 words)"
@@ -547,6 +548,7 @@ Respond ONLY with valid JSON:
     claimUpdates?: unknown;
     strengthNote?: string;
     gentleNote?: string;
+    correctAnswer?: string;
     needsHint?: boolean;
     scoreEstimate?: number;
     nextQuestion?: string;
@@ -637,6 +639,9 @@ Respond ONLY with valid JSON:
         interviewerThought: typeof parsed.interviewerThought === "string" ? parsed.interviewerThought.trim().slice(0, 240) : undefined,
         claimPicked: typeof parsed.claimPickedFromAnswer === "string" ? parsed.claimPickedFromAnswer.trim().slice(0, 120) : undefined,
         strategy: typeof parsed.strategy === "string" ? parsed.strategy.trim().slice(0, 32) : adaptive.mode,
+        ...(typeof parsed.correctAnswer === "string" && parsed.correctAnswer.trim().length >= 12
+          ? { modelAnswer30s: parsed.correctAnswer.trim().slice(0, 420) }
+          : {}),
       },
       nextQuestion: finalNextQuestion,
       updatedClaims: mergedClaims.slice(-10),
@@ -815,10 +820,15 @@ export function buildDeterministicRubricAndFixIts(options: {
   const fixItCards: FixItCard[] = [];
   for (const t of options.turns) {
     const isSelfIntro = isSelfIntroTurn(t);
-    const turnPrompt = resolveTurnPrompt(t, options.prompt);
+    const matchedPrompt =
+      (t.promptId ? getCameraPromptById(t.promptId) : null) ||
+      matchPromptByQuestionText(t.questionText);
+    const turnPrompt = matchedPrompt ?? options.prompt;
     const expected = isSelfIntro
       ? ["name", "branch", "year", "skill", "project"]
-      : turnPrompt.expectedConcepts;
+      : matchedPrompt
+        ? matchedPrompt.expectedConcepts
+        : [];
     const evalObj =
       t.evaluation ?? evaluateConceptsDeterministically(t.answerText, expected);
     if (evalObj.scoreEstimate < 78 || evalObj.missingConcepts.length > 0 || !t.answerText.trim()) {
@@ -827,6 +837,14 @@ export function buildDeterministicRubricAndFixIts(options: {
         turnPrompt.linkedLessonSlug
       );
       const turnLessonLabel = getTrackDisplayName(turnPrompt.linkedTrackId);
+      // Prefer the live AI's own saved correct answer for THIS exact question;
+      // never attach an unrelated Java/SQL prompt answer onto a dynamic AI follow-up!
+      const modelAnswer30s = evalObj.modelAnswer30s?.trim()
+        ? evalObj.modelAnswer30s.trim()
+        : isSelfIntro || matchedPrompt
+          ? buildFallbackModelAnswer(turnPrompt, options.personaId, isSelfIntro)
+          : evalObj.gentleNote?.trim() ||
+            "Give a direct 1-line answer to this question, explain the reason or trade-off briefly, and finish with one concrete example from your project.";
       fixItCards.push({
         turnNumber: t.turnNumber,
         questionText: t.questionText,
@@ -836,7 +854,7 @@ export function buildDeterministicRubricAndFixIts(options: {
           : evalObj.missingConcepts.length > 0
             ? `Missing key ideas: ${evalObj.missingConcepts.slice(0, 3).join(", ")}. ${evalObj.gentleNote}`
             : evalObj.gentleNote,
-        modelAnswer30s: buildFallbackModelAnswer(turnPrompt, options.personaId, isSelfIntro),
+        modelAnswer30s,
         linkedTrackId: turnPrompt.linkedTrackId,
         linkedLessonSlug: turnPrompt.linkedLessonSlug,
         linkedLessonPath: turnLessonPath,
@@ -969,8 +987,9 @@ Respond ONLY with valid JSON:
       options.personaId === "arjun" ? "Arjun (Senior Engineer)" : "Meera (HR Manager)"
     }${claimsSummary}\n\n<candidate_transcript>\n${transcriptBlock.replace(/<\/?candidate_transcript>/gi, "")}\n</candidate_transcript>`,
     jsonMode: true,
+    disableThinking: true,
     tier: "deep",
-    timeoutMs: 25_000,
+    timeoutMs: 18_000,
     maxTokens: 1500,
     tenantId: options.tenantId,
     signal: options.signal,
@@ -1019,16 +1038,47 @@ Respond ONLY with valid JSON:
     }
   }
 
-  // Keep each card's OWN accurate per-turn lesson link (never overwrite with Turn 1's track!)
-  const fixItCards = fallback.fixItCards.map((baseCard) => {
+  // Keep each card's OWN accurate per-turn lesson link AND include any extra
+  // LLM-flagged turns that the deterministic fallback missed!
+  const cardByTurn = new Map<number, FixItCard>();
+  for (const baseCard of fallback.fixItCards) {
     const override = llmFixByTurn.get(baseCard.turnNumber);
-    if (!override) return baseCard;
-    return {
-      ...baseCard,
-      whatWasMissing: override.whatWasMissing?.trim() || baseCard.whatWasMissing,
-      modelAnswer30s: override.modelAnswer30s?.trim() || baseCard.modelAnswer30s,
-    };
-  });
+    cardByTurn.set(
+      baseCard.turnNumber,
+      override
+        ? {
+            ...baseCard,
+            whatWasMissing: override.whatWasMissing?.trim() || baseCard.whatWasMissing,
+            modelAnswer30s: override.modelAnswer30s?.trim() || baseCard.modelAnswer30s,
+          }
+        : baseCard
+    );
+  }
+  for (const [turnNum, llmCard] of llmFixByTurn.entries()) {
+    if (cardByTurn.has(turnNum)) continue;
+    const turn = options.turns.find((t) => t.turnNumber === turnNum);
+    if (!turn) continue;
+    if (!llmCard.modelAnswer30s?.trim() && !llmCard.whatWasMissing?.trim()) continue;
+    const turnPrompt = resolveTurnPrompt(turn, options.prompt);
+    cardByTurn.set(turnNum, {
+      turnNumber: turnNum,
+      questionText: turn.questionText,
+      whatYouSaid: turn.answerText.trim() || "(No spoken answer captured on this turn)",
+      whatWasMissing: llmCard.whatWasMissing?.trim() || "Review the stronger model answer below.",
+      modelAnswer30s:
+        llmCard.modelAnswer30s?.trim() ||
+        turn.evaluation?.modelAnswer30s?.trim() ||
+        buildFallbackModelAnswer(turnPrompt, options.personaId, isSelfIntroTurn(turn)),
+      linkedTrackId: turnPrompt.linkedTrackId,
+      linkedLessonSlug: turnPrompt.linkedLessonSlug,
+      linkedLessonPath: buildSafeLessonPath(turnPrompt.linkedTrackId, turnPrompt.linkedLessonSlug),
+      linkedLessonLabel: getTrackDisplayName(turnPrompt.linkedTrackId),
+      retryPrompt: turn.questionText,
+    });
+  }
+  const fixItCards = Array.from(cardByTurn.values()).sort(
+    (a, b) => a.turnNumber - b.turnNumber
+  );
 
   const mergedImprovementPlan: ImprovementStep[] =
     Array.isArray(parsed.improvementPlan) && parsed.improvementPlan.length > 0

@@ -191,6 +191,7 @@ export interface TurnEvaluation {
   interviewerThought?: string;
   claimPicked?: string;
   strategy?: string;
+  modelAnswer30s?: string;
 }
 
 export interface InterviewTurnRecord {
@@ -323,6 +324,20 @@ export function isAllowedCameraMime(raw: string): boolean {
     base === "audio/mp4" ||
     base === "audio/ogg"
   );
+}
+
+/** Assigns stable chronological numbers (oldest = Session 1, newest = Session N). */
+export function buildSessionNumberMap(
+  submissions: Array<{ id: string; createdAt: string }>
+): Map<string, number> {
+  const ordered = [...submissions].sort(
+    (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)
+  );
+  const map = new Map<string, number>();
+  ordered.forEach((s, idx) => {
+    map.set(s.id, idx + 1);
+  });
+  return map;
 }
 
 export const CameraPromptRequestSchema = z.object({

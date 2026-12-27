@@ -718,17 +718,31 @@ export function GeminiLiveVoiceStage({
             </span>
           )}
         </div>
-        <Button
-          type="button"
-          size="sm"
-          onClick={() => {
-            cleanupMedia();
-            onCancel();
-          }}
-          className="!h-8 text-xs"
-        >
-          Cancel Round
-        </Button>
+        <div className="flex items-center gap-2">
+          {status === "live" && (
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => void handleEndAndGrade()}
+              className="!h-8 text-xs"
+            >
+              <PhoneOff className="h-3.5 w-3.5" />
+              Complete Interview
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              cleanupMedia();
+              onCancel();
+            }}
+            className="!h-8 text-xs"
+          >
+            Cancel Round
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -904,7 +918,7 @@ export function GeminiLiveVoiceStage({
                   onClick={() => void handleEndAndGrade()}
                 >
                   <PhoneOff className="h-3.5 w-3.5" />
-                  End &amp; View Report
+                  Complete Interview &amp; Save Report
                 </Button>
               </div>
             </div>

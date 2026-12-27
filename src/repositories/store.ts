@@ -977,6 +977,7 @@ export function resetStoreForTests(): void {
   globalForStore.__sprintSimStore = createSeedState();
   globalForStore.__roleloopIntegrityCache?.clear();
   globalForStore.__roleloopIntegrityScanCounts?.clear();
+  globalLeaderboardCache.__roleloopSharedLeaderboardIdx = undefined;
 }
 
 export function pushNotification(
@@ -5717,22 +5718,56 @@ function formatSafeDisplayName(name: string, githubUsername: string): string {
  * Computes ₹0 privacy-safe campus & global XP leaderboard from existing student progress & tool state.
  * Never exposes emails, phone numbers, or internal IDs.
  */
-export function getStudentLeaderboardSnapshot(
-  viewerUserId: string
-): StudentLeaderboardSnapshot {
-  const state = getState();
-  const students = state.users.filter((u) => u.userType === "student");
+interface SharedLeaderboardIndex {
+  expiresAt: number;
+  userCount: number;
+  scored: Array<{
+    userId: string;
+    displayName: string;
+    handle: string;
+    college: string;
+    collegeNorm: string;
+    xp: number;
+    streakDays: number;
+    rankLabel: string;
+  }>;
+  overallRankByUser: Map<string, number>;
+  collegeByNorm: Map<string, { entries: Array<{
+    userId: string;
+    displayName: string;
+    handle: string;
+    college: string;
+    collegeNorm: string;
+    xp: number;
+    streakDays: number;
+    rankLabel: string;
+  }>; rankByUser: Map<string, number> }>;
+  viewerCollegeByUser: Map<string, string>;
+}
 
+const globalLeaderboardCache = globalThis as unknown as {
+  __roleloopSharedLeaderboardIdx?: SharedLeaderboardIndex;
+};
+
+function getOrBuildSharedLeaderboardIndex(state: ReturnType<typeof getState>): SharedLeaderboardIndex {
+  const now = Date.now();
+  const cached = globalLeaderboardCache.__roleloopSharedLeaderboardIdx;
+  if (cached && cached.expiresAt > now && cached.userCount === state.users.length) {
+    return cached;
+  }
+
+  const students = state.users.filter((u) => u.userType === "student");
   const scored = students.map((u) => {
     const prog = state.studentProgress[u.id];
     const ws = state.toolWorkspaces?.[u.id];
     const { stats } = computeStudentActivityStats(prog, ws);
-
+    const college = (u.college || "Open Cohort").trim();
     return {
       userId: u.id,
       displayName: formatSafeDisplayName(u.name, u.githubUsername),
       handle: u.githubUsername,
-      college: (u.college || "Open Cohort").trim(),
+      college,
+      collegeNorm: college.toLowerCase(),
       xp: stats.xp,
       streakDays: stats.streakDays,
       rankLabel: stats.rankLabel,
@@ -5745,18 +5780,48 @@ export function getStudentLeaderboardSnapshot(
     return a.handle.localeCompare(b.handle);
   });
 
-  const viewer = students.find((u) => u.id === viewerUserId);
-  const viewerCollege = (viewer?.college || "Open Cohort").trim();
-  const normalizedViewerCollege = viewerCollege.toLowerCase();
+  const overallRankByUser = new Map<string, number>();
+  const viewerCollegeByUser = new Map<string, string>();
+  const collegeByNorm = new Map<
+    string,
+    { entries: typeof scored; rankByUser: Map<string, number> }
+  >();
 
-  const myOverallIdx = scored.findIndex((s) => s.userId === viewerUserId);
-  const collegeEntries = scored.filter(
-    (s) => s.college.toLowerCase() === normalizedViewerCollege
-  );
-  const myCollegeIdx = collegeEntries.findIndex((s) => s.userId === viewerUserId);
+  for (let i = 0; i < scored.length; i += 1) {
+    const item = scored[i]!;
+    overallRankByUser.set(item.userId, i + 1);
+    viewerCollegeByUser.set(item.userId, item.college);
+    let bucket = collegeByNorm.get(item.collegeNorm);
+    if (!bucket) {
+      bucket = { entries: [], rankByUser: new Map() };
+      collegeByNorm.set(item.collegeNorm, bucket);
+    }
+    bucket.entries.push(item);
+    bucket.rankByUser.set(item.userId, bucket.entries.length);
+  }
+
+  const index: SharedLeaderboardIndex = {
+    expiresAt: now + 30_000,
+    userCount: state.users.length,
+    scored,
+    overallRankByUser,
+    collegeByNorm,
+    viewerCollegeByUser,
+  };
+  globalLeaderboardCache.__roleloopSharedLeaderboardIdx = index;
+  return index;
+}
+
+export function getStudentLeaderboardSnapshot(
+  viewerUserId: string
+): StudentLeaderboardSnapshot {
+  const index = getOrBuildSharedLeaderboardIndex(getState());
+  const viewerCollege = index.viewerCollegeByUser.get(viewerUserId) ?? "Open Cohort";
+  const collegeBucket = index.collegeByNorm.get(viewerCollege.toLowerCase());
+  const collegeEntries = collegeBucket?.entries ?? [];
 
   const toPublicEntry = (
-    item: (typeof scored)[number],
+    item: SharedLeaderboardIndex["scored"][number],
     idx: number
   ): LeaderboardEntry => ({
     rank: idx + 1,
@@ -5771,11 +5836,11 @@ export function getStudentLeaderboardSnapshot(
 
   return {
     viewerCollege,
-    myOverallRank: myOverallIdx >= 0 ? myOverallIdx + 1 : null,
-    totalStudents: scored.length,
-    myCollegeRank: myCollegeIdx >= 0 ? myCollegeIdx + 1 : null,
+    myOverallRank: index.overallRankByUser.get(viewerUserId) ?? null,
+    totalStudents: index.scored.length,
+    myCollegeRank: collegeBucket?.rankByUser.get(viewerUserId) ?? null,
     collegeStudentCount: collegeEntries.length,
-    allCampusTop10: scored.slice(0, 10).map(toPublicEntry),
+    allCampusTop10: index.scored.slice(0, 10).map(toPublicEntry),
     myCollegeTop10: collegeEntries.slice(0, 10).map(toPublicEntry),
   };
 }

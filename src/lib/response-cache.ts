@@ -9,7 +9,7 @@ interface CacheEntry<T> {
   expiresAt: number;
 }
 
-const DEFAULT_MAX_ENTRIES = 2_000;
+const DEFAULT_MAX_ENTRIES = 10_000;
 
 const globalCache = globalThis as unknown as {
   __roleloopResponseCache?: Map<string, CacheEntry<unknown>>;

@@ -35,9 +35,9 @@ interface CameraFileState {
   reports: VideoReportRecord[];
 }
 
-const MAX_LOCAL_NONCES = 2_000;
-const MAX_LOCAL_SUBMISSIONS = 2_000;
-const MAX_LOCAL_TURNS = 6_000;
+const MAX_LOCAL_NONCES = 10_000;
+const MAX_LOCAL_SUBMISSIONS = 10_000;
+const MAX_LOCAL_TURNS = 30_000;
 
 const globalForCamera = globalThis as unknown as {
   __roleloopCameraState?: CameraFileState;

@@ -246,6 +246,34 @@ export async function getCameraNonceById(nonceId: string): Promise<CameraNonceRe
   return state.nonces.find((n) => n.id === nonceId) ?? null;
 }
 
+/** Updates mutable harness state (e.g. Claim Ledger) on an active unconsumed nonce. */
+export async function updateCameraNonceState(
+  nonceId: string,
+  userId: string,
+  patch: Partial<Pick<CameraNonceRecord, "claims">>
+): Promise<void> {
+  const existing = await getCameraNonceById(nonceId);
+  if (!existing || existing.userId !== userId || existing.consumedAt) return;
+  const updated: CameraNonceRecord = {
+    ...existing,
+    ...(patch.claims !== undefined ? { claims: patch.claims.slice(0, 10) } : {}),
+  };
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    await pool.query(
+      `UPDATE sf_camera_nonces SET data = $3::jsonb WHERE id = $1 AND user_id = $2`,
+      [nonceId, userId, JSON.stringify(updated)]
+    );
+  } else {
+    const state = loadLocalState();
+    const idx = state.nonces.findIndex((n) => n.id === nonceId);
+    if (idx >= 0) {
+      state.nonces[idx] = updated;
+      persistLocalState(state);
+    }
+  }
+}
+
 /**
  * Atomically marks a nonce consumed (single-use enforcement).
  * Returns false if already consumed, expired, or wrong owner.

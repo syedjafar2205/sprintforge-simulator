@@ -18,6 +18,7 @@ import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import {
   getCameraNonceById,
   listTurnsByNonce,
+  updateCameraNonceState,
   upsertInterviewTurn,
 } from "../../../../repositories/camera-store";
 import {
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
   let durationSec = 0;
   let timestampSec = 0;
   let clientFallbackTranscript = "";
+  let codeSnippet = "";
   let audioBytes: ArrayBuffer | null = null;
   let audioMime = "audio/webm";
 
@@ -57,6 +59,7 @@ export async function POST(request: Request) {
       durationSec = Math.max(0, Math.min(180, Number(form.get("durationSec") ?? 0)));
       timestampSec = Math.max(0, Math.min(420, Number(form.get("timestampSec") ?? 0)));
       clientFallbackTranscript = String(form.get("clientTranscript") ?? "").slice(0, 4000);
+      codeSnippet = String(form.get("codeSnippet") ?? "").slice(0, 1500);
       const audio = form.get("audio");
       if (audio instanceof File && audio.size > 0) {
         if (audio.size > 6 * 1024 * 1024) {
@@ -75,12 +78,14 @@ export async function POST(request: Request) {
         durationSec?: number;
         timestampSec?: number;
         clientTranscript?: string;
+        codeSnippet?: string;
       };
       nonceId = String(json.nonceId ?? "").trim();
       turnNumber = Number(json.turnNumber ?? 1);
       durationSec = Math.max(0, Math.min(180, Number(json.durationSec ?? 0)));
       timestampSec = Math.max(0, Math.min(420, Number(json.timestampSec ?? 0)));
       clientFallbackTranscript = String(json.clientTranscript ?? "").slice(0, 4000);
+      codeSnippet = String(json.codeSnippet ?? "").slice(0, 1500);
     }
   } catch {
     return NextResponse.json({ error: "Invalid turn payload" }, { status: 400 });
@@ -157,17 +162,21 @@ export async function POST(request: Request) {
   const isFinalTurn = turnNumber >= nonce.maxTurns;
   const nextTurnNumber = turnNumber + 1;
 
-  const { evaluation, nextQuestion, usedLlm, aiProvider, aiError } = await generateTurnReactionAndFollowUp({
+  const { evaluation, nextQuestion, updatedClaims, usedLlm, aiProvider, aiError } = await generateTurnReactionAndFollowUp({
     personaId: nonce.personaId,
     prompt: currentPrompt,
     nextPrompt: nextPromptObj,
     resumeContext: nonce.resumeContext,
     focusTopics: nonce.focusTopics,
     difficulty: nonce.difficulty,
+    companyBar: nonce.companyBar,
     targetRole: nonce.targetRole,
     sessionBlueprint: nonce.sessionBlueprint,
     weakThemes: nonce.weakThemes,
     pastQuestions: nonce.pastQuestions,
+    activityContext: nonce.activityContext,
+    claims: nonce.claims,
+    codeSnippet: sanitizeText(codeSnippet, 1500),
     maxTurns: nonce.maxTurns,
     completedTurnNumber: turnNumber,
     previousTurns: [
@@ -218,8 +227,12 @@ export async function POST(request: Request) {
     timestampSec: Math.round(timestampSec),
   });
 
+  const saveClaims = updatedClaims
+    ? updateCameraNonceState(nonceId, session.id, { claims: updatedClaims })
+    : Promise.resolve();
+
   if (isFinalTurn) {
-    await saveCurrent;
+    await Promise.all([saveCurrent, saveClaims]);
     return NextResponse.json({
       ok: true,
       done: true,
@@ -235,8 +248,9 @@ export async function POST(request: Request) {
 
   const nextTimestampPlaceholder = Math.round(timestampSec + durationSec);
   const persona = INTERVIEW_PERSONAS[nonce.personaId];
-  const [, , tts] = await Promise.all([
+  const [, , , tts] = await Promise.all([
     saveCurrent,
+    saveClaims,
     upsertInterviewTurn({
       submissionId: null,
       nonceId,

@@ -8,6 +8,8 @@ import {
 } from "../domain/camera-prompts";
 import type {
   CameraRubric,
+  ClaimLedgerEntry,
+  CompanyBarId,
   FixItCard,
   ImprovementStep,
   InterviewDifficulty,
@@ -17,6 +19,12 @@ import type {
   TurnEvaluation,
   VideoPromptRecord,
 } from "../domain/camera-types";
+
+const COMPANY_BAR_PROFILES: Record<CompanyBarId, string> = {
+  service: "Service / Mass-Recruiter Bar (TCS/Infosys/Wipro style): clear calm English, core Java/SQL/OOPs basics, simple definitions, confidence.",
+  startup: "Startup Full-Stack Bar: practical debugging, shipping trade-offs, ownership of bugs, pragmatic 'why this works' reasoning.",
+  product: "Product SDE-1 Bar (Zoho/Razorpay/Amazon style): time/space complexity, edge cases, concurrency/scale, measurable STAR impact metrics.",
+};
 import { callConfiguredLlmDetailed } from "./llm-client";
 
 const FAIRNESS_NOTE =
@@ -313,10 +321,14 @@ export async function generateTurnReactionAndFollowUp(options: {
   resumeContext?: ResumeContext | null;
   focusTopics?: string[];
   difficulty?: InterviewDifficulty;
+  companyBar?: CompanyBarId;
   targetRole?: string;
   sessionBlueprint?: string[];
   weakThemes?: string[];
   pastQuestions?: string[];
+  activityContext?: string[];
+  claims?: ClaimLedgerEntry[];
+  codeSnippet?: string;
   maxTurns?: number;
   completedTurnNumber?: number;
   previousTurns: InterviewTurnRecord[];
@@ -338,6 +350,7 @@ export async function generateTurnReactionAndFollowUp(options: {
 }): Promise<{
   evaluation: TurnEvaluation;
   nextQuestion: string;
+  updatedClaims?: ClaimLedgerEntry[];
   usedLlm: boolean;
   aiProvider?: string;
   aiError?: string;
@@ -436,30 +449,44 @@ export async function generateTurnReactionAndFollowUp(options: {
     personaId: options.personaId,
   });
 
+  const companyBarLine = options.companyBar ? COMPANY_BAR_PROFILES[options.companyBar] : COMPANY_BAR_PROFILES.service;
+  const activityBlock = (options.activityContext ?? []).filter(Boolean).slice(0, 4).join(" | ");
+  const existingClaims = (options.claims ?? []).slice(0, 8);
+  const claimsBlock =
+    existingClaims.length > 0
+      ? existingClaims.map((c) => `- [T${c.turn}] "${c.claim}" (${c.status})`).join("\n")
+      : "(none tracked yet)";
+  const cleanCodeSnippet = (options.codeSnippet ?? "").trim().slice(0, 1500);
+  const unverifiedClaim = existingClaims.find((c) => c.status === "unverified");
+
   const systemPrompt = `You are ${personaName}, a real, friendly, sharp Indian software interviewer running Turn ${options.nextTurnNumber} of ${totalTurns} with a college graduate.
 
 Candidate setup:
 - Target role: ${options.targetRole || "Software Engineer Fresher"}
+- Hiring bar: ${companyBarLine}
 - Focus areas: ${(options.focusTopics ?? []).join(", ") || (modeForPrompt === "hr_interview" ? "HR & behavioral" : "Java, SQL & Core CS")}
 - Difficulty: ${options.difficulty || "beginner"}
 - Next blueprint goal: ${nextBlueprintSlot}
+${activityBlock ? `- RoleLoop activity context (reference naturally when relevant!): ${activityBlock}` : ""}
 ${options.weakThemes?.length ? `- Past weak themes to re-test freshly (do NOT mention old sessions): ${options.weakThemes.slice(0, 3).join(", ")}` : ""}
+${unverifiedClaim && options.nextTurnNumber >= 3 ? `- CLAIM RECEIPT: They earlier claimed "${unverifiedClaim.claim}" (unverified). Consider probing how they verified/measured it!` : ""}
 
 HARNESS DIRECTIVE FOR THIS TURN:
 ${adaptive.instruction}
 ${threadGuidance}
 
 THINK FIRST, THEN SPEAK (DeepSeek Real-Time Interviewer Harness — NOT a scripted bot):
-1. Fill "interviewerThought" (1 concise private sentence): diagnose whether the latest answer is RIGHT, PARTIAL, WRONG, or BLANK — name the exact claim/mistake that stood out and WHY your next move tests or fixes it.
+1. Fill "interviewerThought" (1 concise private sentence): diagnose whether the latest answer${cleanCodeSnippet ? " (+ submitted code/SQL snippet)" : ""} is RIGHT, PARTIAL, WRONG, or BLANK — name the exact claim/mistake/bug that stood out and WHY your next move tests or fixes it.
 2. Judge by REAL MEANING (accept simple everyday English and synonyms; NEVER punish someone for missing textbook wording):
    - List 1-4 ideas they genuinely got right in "coveredIdeas" (empty array if wrong/blank) and 0-3 concrete gaps in "missingIdeas".
    - Strong & factually correct -> scoreEstimate 78-95, praise the exact point they nailed.
    - Partial -> scoreEstimate 50-75, confirm the right part and state the 1 missing piece plainly.
    - Factually WRONG -> scoreEstimate 15-45, set needsHint=true, gently name the EXACT misconception in 1 simple line ("Actually, X works like Y — not Z"), and in nextQuestion give a 1-line fix + ask a brand-new simpler check question on the same core idea OR next slot. NEVER repeat the previous question word-for-word and NEVER give generic filler!
    - Blank / "I don't know" -> scoreEstimate 10-30, set needsHint=true, warmly reassure them in 1 short line, give the 1-line intuition, then ask an approachable beginner scenario.
-3. INVENT a BRAND-NEW, original next question dynamically (NEVER repeat any current or earlier-session question listed below!).
-4. Keep "nextQuestion" short, warm, and VERY SIMPLE everyday English (max 42 words total).
-5. NEVER penalize Indian accent, small grammar slips, camera quality, or background.
+3. Update "claimUpdates": return up to 2 concrete claims extracted from their answer (or updated statuses for tracked claims) as [{"claim":"short phrase","status":"unverified"|"solid"|"partial"|"bluff"}].
+4. INVENT a BRAND-NEW, original next question dynamically (NEVER repeat any current or earlier-session question listed below!).
+5. Keep "nextQuestion" short, warm, and VERY SIMPLE everyday English (max 42 words total).
+6. NEVER penalize Indian accent, small grammar slips, camera quality, or background.
 
 Respond ONLY with valid JSON:
 {
@@ -468,6 +495,7 @@ Respond ONLY with valid JSON:
   "strategy": "follow_claim" | "stress_test" | "hint_and_step_down" | "pivot_slot",
   "coveredIdeas": ["idea they got right"],
   "missingIdeas": ["key idea they missed"],
+  "claimUpdates": [{"claim": "short claim", "status": "unverified"}],
   "strengthNote": "1 short honest sentence referencing what they actually said",
   "gentleNote": "1 short plain-English correction or improvement tip",
   "needsHint": boolean,
@@ -475,7 +503,7 @@ Respond ONLY with valid JSON:
   "nextQuestion": "1 short natural reaction (or gentle correction) + 1 fresh dynamic question in simple English (max 42 words)"
 }`;
 
-  const userPrompt = `Resume/portfolio skills: ${(options.resumeContext?.skills ?? []).join(", ") || "none shared"}\nProjects: ${(options.resumeContext?.projects ?? []).join(" | ") || "none shared"}\n\nAlready asked (DO NOT REPEAT):\n${alreadyAskedQuestions || "(none yet)"}\n\nRecent conversation:\n${historyLines}\n\nLatest answer to judge now: ${options.latestAnswer || "(blank / silent)"}`;
+  const userPrompt = `Resume/portfolio skills: ${(options.resumeContext?.skills ?? []).join(", ") || "none shared"}\nProjects: ${(options.resumeContext?.projects ?? []).join(" | ") || "none shared"}\n\nClaim Ledger so far:\n${claimsBlock}\n\nAlready asked (DO NOT REPEAT):\n${alreadyAskedQuestions || "(none yet)"}\n\nRecent conversation:\n${historyLines}\n\nLatest answer to judge now: ${options.latestAnswer || "(blank / silent)"}${cleanCodeSnippet ? `\n\nSubmitted Code/SQL Snippet:\n\`\`\`\n${cleanCodeSnippet}\n\`\`\`` : ""}`;
 
   const llm = await callConfiguredLlmDetailed({
     systemPrompt,
@@ -484,7 +512,7 @@ Respond ONLY with valid JSON:
     disableThinking: true,
     tier: "fast",
     timeoutMs: 8_000,
-    maxTokens: 520,
+    maxTokens: 580,
     allowSharedCloudPool: options.allowSharedCloudPool,
     userOverride: options.userOverride,
     userKeyRing: options.userKeyRing,
@@ -496,6 +524,7 @@ Respond ONLY with valid JSON:
     strategy?: string;
     coveredIdeas?: unknown;
     missingIdeas?: unknown;
+    claimUpdates?: unknown;
     strengthNote?: string;
     gentleNote?: string;
     needsHint?: boolean;
@@ -548,6 +577,24 @@ Respond ONLY with valid JSON:
       ? parsed.missingIdeas.filter((x): x is string => typeof x === "string" && x.trim().length > 1).slice(0, 5)
       : [];
 
+    const validStatuses = new Set(["unverified", "solid", "partial", "bluff"]);
+    const mergedClaims: ClaimLedgerEntry[] = [...existingClaims];
+    if (Array.isArray(parsed.claimUpdates)) {
+      for (const raw of parsed.claimUpdates.slice(0, 3)) {
+        if (!raw || typeof raw !== "object") continue;
+        const r = raw as { claim?: unknown; status?: unknown };
+        const claim = typeof r.claim === "string" ? r.claim.trim().slice(0, 100) : "";
+        const status =
+          typeof r.status === "string" && validStatuses.has(r.status)
+            ? (r.status as ClaimLedgerEntry["status"])
+            : "unverified";
+        if (!claim) continue;
+        const idx = mergedClaims.findIndex((c) => c.claim.toLowerCase() === claim.toLowerCase());
+        if (idx >= 0) mergedClaims[idx] = { ...mergedClaims[idx]!, status };
+        else mergedClaims.push({ claim, status, turn: options.completedTurnNumber ?? options.nextTurnNumber - 1 });
+      }
+    }
+
     return {
       evaluation: {
         coveredConcepts: llmCovered.length > 0 ? llmCovered : detEval.coveredConcepts,
@@ -561,6 +608,7 @@ Respond ONLY with valid JSON:
         strategy: typeof parsed.strategy === "string" ? parsed.strategy.trim().slice(0, 32) : adaptive.mode,
       },
       nextQuestion: finalNextQuestion,
+      updatedClaims: mergedClaims.slice(-10),
       usedLlm: true,
       aiProvider: llm.provider,
     };
@@ -810,6 +858,8 @@ export async function gradeCompletedCameraInterview(options: {
   turns: InterviewTurnRecord[];
   focusTopics?: string[];
   difficulty?: InterviewDifficulty;
+  companyBar?: CompanyBarId;
+  claims?: ClaimLedgerEntry[];
   targetRole?: string;
   allowSharedCloudPool: boolean;
   userOverride?: {
@@ -835,17 +885,25 @@ export async function gradeCompletedCameraInterview(options: {
     )
     .join("\n\n");
 
+  const barLine = options.companyBar ? COMPANY_BAR_PROFILES[options.companyBar] : COMPANY_BAR_PROFILES.service;
+  const claimsSummary = (options.claims ?? []).length > 0
+    ? `\n\nClaim Ledger tracked during the round:\n${(options.claims ?? []).map((c) => `- [T${c.turn}] "${c.claim}" -> ${c.status}`).join("\n")}`
+    : "";
+
   const llm = await callConfiguredLlmDetailed({
-    systemPrompt: `You are a fair, friendly Indian hiring mentor giving a detailed, honest report after a graduate's interview.
+    systemPrompt: `You are a senior Bar-Raiser & fair Indian hiring mentor giving a deep, honest final debrief after a graduate's interview.
 Target role: ${options.targetRole || "Software Engineer Fresher"}
+Hiring bar: ${barLine}
 Focus areas: ${(options.focusTopics ?? []).join(", ") || options.prompt.domain}
 Level: ${options.difficulty || "beginner"}
 
 Rules:
+- Read the ENTIRE transcript at once — spot cross-turn contradictions (e.g., Turn 2 says PostgreSQL, Turn 5 describes MongoDB) and list them in "contradictions" (empty array if none).
+- Set "hireSignal" honestly: "Strong Hire" | "Hire" | "Borderline" | "Needs Prep" calibrated against the Hiring bar above.
 - Write EVERYTHING in VERY SIMPLE, clear everyday English.
-- Be specific: quote or reference actual turn numbers and what the student said.
+- Be specific: quote or reference actual turn numbers and the student's OWN project/claims.
 - Clearly separate: (1) where they are good ("strengths"), (2) what they are missing ("missingAreas"), and (3) how to improve ("improvementPlan").
-- For EVERY turn that had a mistake, missing point, or blank answer, create a Fix-It Card with the exact simple correct answer.
+- For EVERY turn that had a mistake, missing point, or blank answer, create a Fix-It Card with the exact simple correct answer tailored to their project.
 - NEVER penalize Indian accent, small grammar slips, camera quality, or background.
 
 Respond ONLY with valid JSON:
@@ -855,6 +913,8 @@ Respond ONLY with valid JSON:
   "techDepth": 0-100,
   "originality": 0-100,
   "composure": 0-100,
+  "hireSignal": "Strong Hire" | "Hire" | "Borderline" | "Needs Prep",
+  "contradictions": ["cross-turn inconsistency if any"],
   "summary": "1-2 short clear sentences summarizing performance and next step",
   "strengths": ["2-4 specific things the student did well"],
   "missingAreas": ["2-4 specific gaps or mistakes across the round"],
@@ -872,11 +932,11 @@ Respond ONLY with valid JSON:
 }`,
     userPrompt: `Persona: ${
       options.personaId === "arjun" ? "Arjun (Senior Engineer)" : "Meera (HR Manager)"
-    }\n\n${transcriptBlock}`,
+    }${claimsSummary}\n\n${transcriptBlock}`,
     jsonMode: true,
     tier: "deep",
-    timeoutMs: 20_000,
-    maxTokens: 1200,
+    timeoutMs: 25_000,
+    maxTokens: 1500,
     allowSharedCloudPool: options.allowSharedCloudPool,
     userOverride: options.userOverride,
     userKeyRing: options.userKeyRing,
@@ -888,6 +948,8 @@ Respond ONLY with valid JSON:
     techDepth?: number;
     originality?: number;
     composure?: number;
+    hireSignal?: string;
+    contradictions?: unknown;
     summary?: string;
     strengths?: string[];
     missingAreas?: string[];
@@ -947,6 +1009,23 @@ Respond ONLY with valid JSON:
           .filter((item) => item.action.length > 0)
       : fallback.rubric.improvementPlan ?? [];
 
+  const validHire = new Set(["Strong Hire", "Hire", "Borderline", "Needs Prep"]);
+  const hireSignal =
+    typeof parsed.hireSignal === "string" && validHire.has(parsed.hireSignal)
+      ? (parsed.hireSignal as CameraRubric["hireSignal"])
+      : overall >= 82
+        ? "Strong Hire"
+        : overall >= 68
+          ? "Hire"
+          : overall >= 50
+            ? "Borderline"
+            : "Needs Prep";
+  const contradictions = Array.isArray(parsed.contradictions)
+    ? parsed.contradictions
+        .filter((x): x is string => typeof x === "string" && x.trim().length > 4)
+        .slice(0, 4)
+    : [];
+
   return {
     rubric: {
       clarity,
@@ -955,6 +1034,8 @@ Respond ONLY with valid JSON:
       originality,
       composure,
       overall,
+      hireSignal,
+      ...(contradictions.length > 0 ? { contradictions } : {}),
       summary: parsed.summary?.trim() || fallback.rubric.summary,
       coachingTips:
         Array.isArray(parsed.coachingTips) && parsed.coachingTips.length > 0

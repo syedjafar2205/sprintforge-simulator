@@ -5806,3 +5806,42 @@ export function getStudentQualifierScores(userIds: string[]): Map<string, number
   }
   return out;
 }
+
+/**
+ * Compact read-only RoleLoop activity summary for personalized Talking Camera interviews.
+ * Lets Arjun/Meera reference real Coding Arena, OA, and sprint progress.
+ */
+export function getStudentInterviewActivitySummary(userId: string): string[] {
+  const state = getState();
+  const prog = state.studentProgress[userId];
+  const ws = state.toolWorkspaces?.[userId];
+  const lines: string[] = [];
+
+  if (prog) {
+    const done = prog.tasks.filter(
+      (t) => !t.isWeekend && !/^(saturday|sunday)\s+off$/i.test(t.title) && t.status === "completed"
+    ).length;
+    if (done > 0 || prog.projectNumber > 1) {
+      lines.push(`Completed ${done} sprint tasks (currently Project ${prog.projectNumber}, role: ${prog.roleId}).`);
+    }
+  }
+
+  const attempts = Object.entries(ws?.interviewBankAttempts ?? {});
+  if (attempts.length > 0) {
+    const solved = attempts.filter(([, a]) => a?.solvedIndependently).map(([id]) => id).slice(0, 3);
+    const struggled = attempts
+      .filter(([, a]) => !a?.solvedIndependently && (a?.attemptsRun ?? 0) > 0)
+      .map(([id]) => id)
+      .slice(0, 3);
+    if (solved.length > 0) lines.push(`Solved Coding Arena independently: ${solved.join(", ")}.`);
+    if (struggled.length > 0) lines.push(`Attempted but struggled on Coding Arena: ${struggled.join(", ")}.`);
+  }
+
+  const oaList = Array.isArray(ws?.oaResults) ? ws.oaResults : [];
+  if (oaList.length > 0) {
+    const failedOa = oaList.filter((r) => r && r.total > 0 && r.passed < r.total).length;
+    const passedOa = oaList.filter((r) => r && r.total > 0 && r.passed === r.total).length;
+    lines.push(`OA mocks: ${passedOa} passed, ${failedOa} need revision.`);
+  }
+  return lines.slice(0, 4);
+}

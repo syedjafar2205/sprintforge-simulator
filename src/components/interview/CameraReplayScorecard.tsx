@@ -428,6 +428,11 @@ export function CameraReplayScorecard({
                 <span className="text-xs font-semibold text-[var(--ink-3)]">/100</span>
               </div>
               <p className="text-[11px] font-semibold text-[var(--ink-3)] mt-1">Overall Score</p>
+              {rubric.hireSignal && (
+                <p className="mt-1 inline-flex items-center rounded-full border border-[var(--ink)]/20 bg-[var(--yellow)]/60 px-2 py-0.5 text-[10px] font-bold text-[#16182e]">
+                  {rubric.hireSignal}
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -519,6 +524,18 @@ export function CameraReplayScorecard({
               <p className="text-xs sm:text-[13px] text-[var(--ink-2)] leading-relaxed">
                 {rubric.summary}
               </p>
+              {rubric.contradictions && rubric.contradictions.length > 0 && (
+                <div className="rounded-xl border border-amber-500/35 bg-amber-500/[0.08] p-2.5 text-[11.5px] text-[var(--ink)] space-y-1">
+                  <p className="font-bold text-amber-800 dark:text-amber-200">
+                    Bar-Raiser Consistency Notes
+                  </p>
+                  <ul className="list-disc pl-4 space-y-0.5 text-[var(--ink-2)]">
+                    {rubric.contradictions.map((c, idx) => (
+                      <li key={idx}>{c}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <p className="inline-flex items-start gap-1.5 text-[11px] text-[var(--ink-3)] leading-snug">
                 <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-emerald-600 mt-0.5" />
                 {rubric.fairnessNote}

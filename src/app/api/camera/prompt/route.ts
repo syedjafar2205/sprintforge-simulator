@@ -35,6 +35,7 @@ import {
 import {
   ensurePostgresSeededOnce,
   getPortfolioByUsername,
+  getStudentInterviewActivitySummary,
   hydrateStudentWorkspaceFromPostgres,
   listUsers,
 } from "../../../../repositories/store";
@@ -98,6 +99,7 @@ export async function POST(request: Request) {
         domain: form.get("domain") ? String(form.get("domain")) : undefined,
         focusTopics: parsedFocus,
         difficulty: form.get("difficulty") ? String(form.get("difficulty")) : undefined,
+        companyBar: form.get("companyBar") ? String(form.get("companyBar")) : undefined,
         targetRole: form.get("targetRole") ? String(form.get("targetRole")) : undefined,
         questionCount: rawQCount ? Number(rawQCount) : undefined,
         projectRef: form.get("projectRef") ? String(form.get("projectRef")) : undefined,
@@ -206,7 +208,9 @@ export async function POST(request: Request) {
     .map((id) => focusCatalog.find((f) => f.id === id)?.label)
     .filter((x): x is string => Boolean(x));
   const difficulty = input.difficulty ?? "beginner";
+  const companyBar = input.companyBar ?? "service";
   const targetRole = input.targetRole?.trim() ? sanitizeText(input.targetRole, 80) : undefined;
+  const activityContext = getStudentInterviewActivitySummary(session.id);
   const maxTurns = input.retryPromptText
     ? 3
     : input.questionCount ?? CAMERA_LIMITS.MAX_TURNS;
@@ -261,10 +265,13 @@ export async function POST(request: Request) {
     maxTurns,
     focusTopics: selectedFocusTopics,
     difficulty,
+    companyBar,
     targetRole,
     sessionBlueprint,
     weakThemes,
     pastQuestions: pastQuestionList,
+    activityContext,
+    claims: [],
     resumeContext,
   });
 

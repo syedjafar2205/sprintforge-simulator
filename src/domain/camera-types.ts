@@ -21,6 +21,24 @@ export type InterviewPersonaId = "arjun" | "meera";
 
 export type InterviewDifficulty = "beginner" | "placement_ready" | "project_deep_dive";
 
+export type CompanyBarId = "service" | "startup" | "product";
+
+export const COMPANY_BAR_OPTIONS: Array<{
+  id: CompanyBarId;
+  label: string;
+  desc: string;
+}> = [
+  { id: "service", label: "Service / TCS-Infosys", desc: "Fundamentals, OOPs, SQL joins & clear calm English" },
+  { id: "startup", label: "Startup Full-Stack", desc: "Debugging, shipping trade-offs & ownership" },
+  { id: "product", label: "Product SDE-1", desc: "Complexity, edge cases, scale & measurable metrics" },
+];
+
+export interface ClaimLedgerEntry {
+  claim: string;
+  status: "unverified" | "solid" | "partial" | "bluff";
+  turn: number;
+}
+
 export interface FocusTopicOption {
   id: string;
   label: string;
@@ -150,10 +168,13 @@ export interface CameraNonceRecord {
   maxTurns: number;
   focusTopics?: string[];
   difficulty?: InterviewDifficulty;
+  companyBar?: CompanyBarId;
   targetRole?: string;
   sessionBlueprint?: string[];
   weakThemes?: string[];
   pastQuestions?: string[];
+  activityContext?: string[];
+  claims?: ClaimLedgerEntry[];
   resumeContext: ResumeContext | null;
   issuedAt: string;
   expiresAt: string;
@@ -205,6 +226,8 @@ export interface CameraRubric {
   strengths?: string[];
   missingAreas?: string[];
   improvementPlan?: ImprovementStep[];
+  hireSignal?: "Strong Hire" | "Hire" | "Borderline" | "Needs Prep";
+  contradictions?: string[];
   gradedBy: "llm" | "builtin";
   fairnessNote: string;
 }
@@ -308,6 +331,7 @@ export const CameraPromptRequestSchema = z.object({
   domain: z.string().trim().max(40).optional(),
   focusTopics: z.array(z.string().trim().min(2).max(32)).max(6).optional(),
   difficulty: z.enum(["beginner", "placement_ready", "project_deep_dive"]).optional(),
+  companyBar: z.enum(["service", "startup", "product"]).optional(),
   targetRole: z.string().trim().max(80).optional(),
   questionCount: z.number().int().min(3).max(CAMERA_LIMITS.MAX_TURNS).optional(),
   projectRef: z.string().trim().max(80).optional(),

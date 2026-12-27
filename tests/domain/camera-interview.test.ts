@@ -12,6 +12,7 @@ import {
   buildDeterministicRubricAndFixIts,
   buildSessionBlueprint,
   generateTurnReactionAndFollowUp,
+  gradeCompletedCameraInterview,
 } from "../../src/lib/camera-interviewer-llm";
 import * as llmClient from "../../src/lib/llm-client";
 
@@ -232,7 +233,7 @@ describe("Camera Proof & Talking Interviewer domain logic", () => {
       expect(spy).toHaveBeenCalledTimes(2);
       expect(spy.mock.calls[0]?.[0]?.disableThinking).toBe(true);
       expect(spy.mock.calls[0]?.[0]?.preferGroq).toBeUndefined();
-      expect(spy.mock.calls[0]?.[0]?.maxTokens).toBe(520);
+      expect(spy.mock.calls[0]?.[0]?.maxTokens).toBe(580);
       expect(res.usedLlm).toBe(true);
       expect(res.evaluation.coveredConcepts).toEqual(["in-memory speed benefit"]);
       expect(res.evaluation.missingConcepts).toEqual(["cache eviction policy"]);
@@ -317,6 +318,104 @@ describe("Camera Proof & Talking Interviewer domain logic", () => {
       expect(res.aiError).toMatch(/401|rejected/i);
     } finally {
       errSpy.mockRestore();
+    }
+  });
+
+  it("tracks Claim Ledger, forwards RoleLoop activity & codeSnippet, and returns Bar-Raiser hireSignal + contradictions", async () => {
+    const spy = vi.spyOn(llmClient, "callConfiguredLlmDetailed");
+    spy
+      .mockResolvedValueOnce({
+        text: JSON.stringify({
+          interviewerThought: "Candidate claimed 60% speedup and sent an O(n^2) snippet.",
+          claimPickedFromAnswer: "60% speedup",
+          strategy: "stress_test",
+          coveredIdeas: ["nested loop returns matching pair"],
+          missingIdeas: ["O(n) HashMap optimization"],
+          claimUpdates: [
+            { claim: "60% speedup", status: "unverified" },
+            { claim: "Used HashMap", status: "bluff" },
+          ],
+          strengthNote: "Your logic finds the pair correctly.",
+          gentleNote: "The double loop is O(n^2); a HashMap makes it O(n).",
+          needsHint: false,
+          scoreEstimate: 64,
+          nextQuestion: "Your snippet uses nested loops which is O(n^2). How would you use a HashMap for one pass, and how did you measure that 60% speedup?",
+        }),
+        provider: "deepseek",
+        aiSource: "personal_key",
+      })
+      .mockResolvedValueOnce({
+        text: JSON.stringify({
+          clarity: 74,
+          structure: 72,
+          techDepth: 66,
+          originality: 70,
+          composure: 80,
+          hireSignal: "Borderline",
+          contradictions: ["Turn 2 claimed PostgreSQL, but Turn 4 described MongoDB documents."],
+          summary: "Solid effort with a clear gap between claimed metrics and implementation details.",
+          strengths: ["Calm communication under time pressure."],
+          missingAreas: ["Unverified 60% latency claim."],
+          improvementPlan: [{ title: "Revise HashMap", action: "Rewrite Two Sum in O(n) aloud." }],
+          coachingTips: ["Back metrics with exact measurement tools."],
+          fixItCards: [],
+        }),
+        provider: "deepseek",
+        aiSource: "personal_key",
+      });
+
+    try {
+      const prompt = pickCameraPrompt({ mode: "tech_interview", domain: "java", randomFn: () => 0 });
+      const turnRes = await generateTurnReactionAndFollowUp({
+        personaId: "arjun",
+        prompt,
+        companyBar: "product",
+        activityContext: ["Solved Coding Arena independently: two-sum."],
+        claims: [],
+        codeSnippet: "for (int i=0; i<n; i++) for (int j=i+1; j<n; j++) {}",
+        previousTurns: [],
+        latestAnswer: "I cut latency by 60% using a HashMap.",
+        nextTurnNumber: 2,
+        completedTurnNumber: 1,
+        allowSharedCloudPool: false,
+      });
+
+      const firstCall = spy.mock.calls[0]?.[0];
+      expect(firstCall?.systemPrompt).toContain("Product SDE-1 Bar");
+      expect(firstCall?.systemPrompt).toContain("two-sum");
+      expect(firstCall?.userPrompt).toContain("for (int i=0; i<n; i++)");
+      expect(turnRes.updatedClaims).toHaveLength(2);
+      expect(turnRes.updatedClaims?.[0]).toEqual({ claim: "60% speedup", status: "unverified", turn: 1 });
+
+      const graded = await gradeCompletedCameraInterview({
+        personaId: "arjun",
+        prompt,
+        companyBar: "product",
+        claims: turnRes.updatedClaims,
+        turns: [
+          {
+            id: "t1",
+            submissionId: "s1",
+            nonceId: "n1",
+            turnNumber: 1,
+            questionText: "Explain your project",
+            answerText: "I cut latency by 60% with PostgreSQL.",
+            evaluation: turnRes.evaluation,
+            durationSec: 30,
+            timestampSec: 0,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+        allowSharedCloudPool: false,
+      });
+
+      expect(graded.rubric.hireSignal).toBe("Borderline");
+      expect(graded.rubric.contradictions).toEqual([
+        "Turn 2 claimed PostgreSQL, but Turn 4 described MongoDB documents.",
+      ]);
+      expect(spy.mock.calls[1]?.[0]?.tier).toBe("deep");
+    } finally {
+      spy.mockRestore();
     }
   });
 });

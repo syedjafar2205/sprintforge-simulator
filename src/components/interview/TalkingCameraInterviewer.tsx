@@ -24,12 +24,14 @@ import {
 import { InterviewAiKeyGate } from "./InterviewAiKeyGate";
 import {
   CAMERA_LIMITS,
+  COMPANY_BAR_OPTIONS,
   HR_FOCUS_TOPICS,
   INTERVIEW_DIFFICULTY_OPTIONS,
   INTERVIEW_PERSONAS,
   TARGET_ROLE_PRESETS,
   TECH_FOCUS_TOPICS,
   type CameraQuotaInfo,
+  type CompanyBarId,
   type ConfidenceLevel,
   type FixItCard,
   type InterviewDifficulty,
@@ -123,6 +125,7 @@ export function TalkingCameraInterviewer() {
   const [confidenceLevel, setConfidenceLevel] = useState<ConfidenceLevel>("audio_only");
   const [focusTopics, setFocusTopics] = useState<string[]>(["java", "sql"]);
   const [difficulty, setDifficulty] = useState<InterviewDifficulty>("beginner");
+  const [companyBar, setCompanyBar] = useState<CompanyBarId>("service");
   const [targetRole, setTargetRole] = useState("Java Backend Fresher");
   const [customRoleMode, setCustomRoleMode] = useState(false);
   const [questionCount, setQuestionCount] = useState<5 | 10>(10);
@@ -151,6 +154,9 @@ export function TalkingCameraInterviewer() {
   const [resumeBadge, setResumeBadge] = useState<string | null>(null);
   const [tabSwitches, setTabSwitches] = useState(0);
   const [liveTip, setLiveTip] = useState<string | null>(null);
+  const [rewindPrompt, setRewindPrompt] = useState<{ turnNumber: number; questionText: string; hint: string; prevScore: number } | null>(null);
+  const [showCodePad, setShowCodePad] = useState(false);
+  const [codeSnippet, setCodeSnippet] = useState("");
   const [turnHistory, setTurnHistory] = useState<Array<{ turnNumber: number; questionText: string; timestampSec: number }>>([]);
 
   // Library / replay
@@ -714,6 +720,9 @@ export function TalkingCameraInterviewer() {
     setActiveResult(null);
     setTabSwitches(0);
     setLiveTip(null);
+    setRewindPrompt(null);
+    setShowCodePad(false);
+    setCodeSnippet("");
     setTurnHistory([]);
     const useLevel: ConfidenceLevel = options?.retryCard ? "audio_only" : confidenceLevel;
     const cameraOn = useLevel === "camera_verified";
@@ -740,6 +749,7 @@ export function TalkingCameraInterviewer() {
     form.set("confidenceLevel", useLevel);
     form.set("focusTopics", JSON.stringify(focusTopics));
     form.set("difficulty", difficulty);
+    form.set("companyBar", companyBar);
     if (targetRole.trim()) form.set("targetRole", targetRole.trim());
     form.set("questionCount", String(options?.retryCard ? 3 : questionCount));
     if (resumeText.trim()) form.set("resumeText", resumeText.trim());
@@ -895,6 +905,9 @@ export function TalkingCameraInterviewer() {
       form.set("durationSec", String(Math.max(1, answerSec)));
       form.set("timestampSec", String(turnStartOffsetRef.current));
       form.set("clientTranscript", capturedTranscript);
+      if (codeSnippet.trim()) {
+        form.set("codeSnippet", codeSnippet.trim().slice(0, 1500));
+      }
       // Skip uploading raw turn audio when browser Web Speech already captured >= 4 words (cuts mobile latency!)
       const capturedWords = capturedTranscript ? capturedTranscript.split(/\s+/).length : 0;
       if (turnBlob && turnBlob.size > 0 && capturedWords < 4) {
@@ -910,7 +923,7 @@ export function TalkingCameraInterviewer() {
         usedLlm?: boolean;
         aiProvider?: string | null;
         aiError?: string;
-        evaluation?: { needsHint?: boolean; gentleNote?: string };
+        evaluation?: { needsHint?: boolean; gentleNote?: string; scoreEstimate?: number };
         tts?: { audioUrl?: string | null; audioDataUrl?: string | null; provider?: string };
         error?: string;
       };
@@ -937,6 +950,26 @@ export function TalkingCameraInterviewer() {
       } else {
         setLiveTip(null);
       }
+
+      // Instant Coaching Rewind (Audio-Only Practice only): let student re-attempt weak turns immediately
+      const score = data.evaluation?.scoreEstimate ?? 100;
+      if (
+        confidenceLevel === "audio_only" &&
+        data.evaluation?.needsHint &&
+        score < 55 &&
+        data.evaluation.gentleNote
+      ) {
+        setRewindPrompt({
+          turnNumber,
+          questionText: currentQuestion,
+          hint: data.evaluation.gentleNote,
+          prevScore: score,
+        });
+      } else {
+        setRewindPrompt(null);
+      }
+      setCodeSnippet("");
+      setShowCodePad(false);
 
       if (data.done || !data.nextQuestionText) {
         await finalizeSession();
@@ -1355,6 +1388,22 @@ export function TalkingCameraInterviewer() {
                   </select>
                 </label>
 
+                {/* Company Hiring Bar dropdown */}
+                <label className="space-y-1 block sm:col-span-2">
+                  <span className="text-[11px] font-semibold text-[var(--ink-2)]">Company Bar (Rubric)</span>
+                  <select
+                    value={companyBar}
+                    onChange={(e) => setCompanyBar(e.target.value as CompanyBarId)}
+                    className="w-full h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                  >
+                    {COMPANY_BAR_OPTIONS.map((bar) => (
+                      <option key={bar.id} value={bar.id}>
+                        {bar.label} — {bar.desc}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
                 {/* Level + Length side by side on desktop */}
                 <div className="grid grid-cols-2 gap-2">
                   <label className="space-y-1 block">
@@ -1518,8 +1567,29 @@ export function TalkingCameraInterviewer() {
                 onToggleMute={() => setMuted((m) => !m)}
               />
               {liveTip && (
-                <div className="rounded-xl border border-[var(--warning)]/35 bg-[var(--yellow)]/25 px-3 py-2 text-xs text-[var(--ink)]">
-                  <span className="font-bold">Gentle Note:</span> {liveTip}
+                <div className="rounded-xl border border-[var(--warning)]/35 bg-[var(--yellow)]/25 px-3 py-2 text-xs text-[var(--ink)] space-y-1.5">
+                  <p>
+                    <span className="font-bold">Gentle Note:</span> {liveTip}
+                  </p>
+                  {rewindPrompt && confidenceLevel === "audio_only" && phase !== "processing_turn" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        stopMouthAnimation();
+                        setTurnNumber(rewindPrompt.turnNumber);
+                        setCurrentQuestion(rewindPrompt.questionText);
+                        setRewindPrompt(null);
+                        setLiveTranscript("");
+                        liveTranscriptRef.current = "";
+                        committedTranscriptRef.current = "";
+                        finishingTurnRef.current = false;
+                        startAnsweringTurn();
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--ink)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink)] hover:border-[var(--accent)] cursor-pointer"
+                    >
+                      Retry Turn {rewindPrompt.turnNumber} (+Hint · prev {rewindPrompt.prevScore}/100)
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -1612,6 +1682,27 @@ export function TalkingCameraInterviewer() {
                     aria-label="Live answer transcript"
                     className="w-full rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] p-2.5 text-xs text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
                   />
+                  {personaId === "arjun" && (
+                    <div className="space-y-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowCodePad((v) => !v)}
+                        className="text-[11px] font-bold text-[var(--accent)] hover:underline cursor-pointer"
+                      >
+                        {showCodePad ? "− Hide Code / SQL Whiteboard" : "+ Add Code / SQL Snippet (optional)"}
+                      </button>
+                      {showCodePad && (
+                        <textarea
+                          rows={4}
+                          value={codeSnippet}
+                          onChange={(e) => setCodeSnippet(e.target.value)}
+                          placeholder="Paste or write a quick Java / Python / SQL snippet for Arjun to review live..."
+                          aria-label="Optional code or SQL snippet"
+                          className="w-full rounded-lg border border-[var(--line-mid)] bg-[#0f1020] text-[#e2e8f0] font-mono p-2.5 text-xs focus:outline-none focus:border-[var(--accent)]"
+                        />
+                      )}
+                    </div>
+                  )}
                 </div>
               )}
 

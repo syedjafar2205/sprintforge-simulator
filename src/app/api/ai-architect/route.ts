@@ -145,7 +145,9 @@ export async function POST(request: Request) {
     tier,
   });
 
-  const harnessMode = Boolean(parsed.data.harnessMode);
+  const harnessMode =
+    Boolean(parsed.data.harnessMode) &&
+    (intent === "blueprint" || intent === "coding_task" || intent === "lesson");
   const harnessPlugins = harnessMode
     ? selectActivePlugins("ai_studio", ["plan", "overview", "clean_code", "edge_cases"])
     : [];

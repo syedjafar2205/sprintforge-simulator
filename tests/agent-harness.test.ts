@@ -1,11 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
+import { POST as postHarnessRun } from "../src/app/api/harness/run/route";
+import { detectPersonalAiProviderClient } from "../src/components/roleloop/PersonalAiKeyModal";
 import {
   buildHarnessSystemPrompt,
-  HARNESS_INTERVIEW_PRESETS,
-  HARNESS_STUDIO_PRESETS,
   selectActivePlugins,
   verifyHarnessOutput,
 } from "../src/domain/agent-harness";
+import { signSessionToken } from "../src/domain/security";
 import {
   isValidPersonalAiProvider,
   PERSONAL_AI_PROVIDERS,
@@ -15,8 +16,13 @@ import {
   computeAdaptiveHarnessDirective,
   isDuplicateQuestion,
 } from "../src/lib/camera-interviewer-llm";
+import { resetStoreForTests, upsertOAuthStudent } from "../src/repositories/store";
 
 describe("RoleLoop unified agent harness & DeepSeek provider", () => {
+  beforeEach(() => {
+    resetStoreForTests();
+  });
+
   it("registers deepseek as a first-class BYOK provider in the Key Ring", () => {
     expect(isValidPersonalAiProvider("deepseek")).toBe(true);
     expect(PERSONAL_AI_RING_ORDER).toContain("deepseek");
@@ -27,6 +33,13 @@ describe("RoleLoop unified agent harness & DeepSeek provider", () => {
     expect(PERSONAL_AI_PROVIDERS.deepseek.architectModels).toContain("deepseek-v4-pro");
   });
 
+  it("preserves explicit deepseek/openai selection on shared sk- key prefix", () => {
+    expect(detectPersonalAiProviderClient("sk-deepseek-test-12345", "deepseek")).toBe("deepseek");
+    expect(detectPersonalAiProviderClient("sk-openai-test-12345", "openai")).toBe("openai");
+    expect(detectPersonalAiProviderClient("sk-ambiguous-12345", "groq")).toBeNull();
+    expect(detectPersonalAiProviderClient("gsk_abc123", "deepseek")).toBe("groq");
+  });
+
   it("selects context-appropriate plugins and builds system prompt", () => {
     const studioPlugins = selectActivePlugins("ai_studio");
     expect(studioPlugins.map((p) => p.id)).toContain("clean_code");
@@ -35,8 +48,6 @@ describe("RoleLoop unified agent harness & DeepSeek provider", () => {
 
     const interviewPlugins = selectActivePlugins("interview", ["interview_coach", "edge_cases"]);
     expect(interviewPlugins.map((p) => p.id)).toEqual(["edge_cases", "interview_coach"]);
-    expect(HARNESS_STUDIO_PRESETS.length).toBeGreaterThanOrEqual(3);
-    expect(HARNESS_INTERVIEW_PRESETS.length).toBeGreaterThanOrEqual(3);
   });
 
   it("verifies generated output against activated plugins", () => {
@@ -48,36 +59,31 @@ describe("RoleLoop unified agent harness & DeepSeek provider", () => {
     expect(checks.every((c) => c.passed)).toBe(true);
   });
 
-  it("steers Arjun & Meera adaptively using resume, weak answers, and strong streaks", () => {
-    const resumeDir = computeAdaptiveHarnessDirective({
-      previousTurns: [{ questionText: "Tell me about yourself", answerText: "I am Priya." }],
+  it("steers Arjun & Meera adaptively (incl. trailing ungraded turn, short skill word-boundaries & plain-English answers)", () => {
+    // 1. Word-boundary skill check: "choose" and "across" must NOT falsely mark "OS" as probed
+    const osDir = computeAdaptiveHarnessDirective({
+      previousTurns: [
+        {
+          questionText: "Why did you choose this design across the app?",
+          answerText: "Because it keeps things simple and fast.",
+        },
+      ],
       latestScore: 70,
-      latestAnswer: "I built an expense tracker using Spring Boot and PostgreSQL.",
+      latestAnswer: "Because it keeps things simple and fast for students.",
       missingConcepts: [],
       resumeContext: {
         source: "resume_upload",
-        skills: ["Java", "PostgreSQL"],
-        projects: ["Expense Tracker API"],
-        education: "B.Tech",
-        experience: [],
-      } as never,
-      nextTurnNumber: 2,
+        skills: ["OS"],
+        projects: [],
+        rawSummary: "OS basics",
+      },
+      nextTurnNumber: 4,
       personaId: "arjun",
     });
-    expect(resumeDir.mode).toBe("resume_deep_dive");
-    expect(resumeDir.instruction).toContain("Expense Tracker API");
+    expect(osDir.mode).toBe("resume_deep_dive");
+    expect(osDir.instruction).toContain('"OS"');
 
-    const supportDir = computeAdaptiveHarnessDirective({
-      previousTurns: [],
-      latestScore: 30,
-      latestAnswer: "not sure",
-      missingConcepts: ["indexing"],
-      resumeContext: null,
-      nextTurnNumber: 3,
-      personaId: "arjun",
-    });
-    expect(supportDir.mode).toBe("step_down_hint");
-
+    // 2. Trailing ungraded current turn (evaluation: null) must NOT kill strong-streak escalation
     const escalateDir = computeAdaptiveHarnessDirective({
       previousTurns: [
         {
@@ -92,15 +98,44 @@ describe("RoleLoop unified agent harness & DeepSeek provider", () => {
             scoreEstimate: 84,
           },
         },
+        {
+          questionText: "How does load factor affect HashMap?",
+          answerText: "Resizes buckets at 0.75 load factor so lookups stay near O(1).",
+          evaluation: null,
+        },
       ],
-      latestScore: 86,
-      latestAnswer: "HashMap handles collisions via chaining and treeifies past threshold 8 with load factor 0.75.",
+      latestScore: 77,
+      latestAnswer: "Resizes buckets at 0.75 load factor so lookups stay near O(1).",
       missingConcepts: [],
       resumeContext: null,
       nextTurnNumber: 5,
       personaId: "arjun",
     });
     expect(escalateDir.mode).toBe("probe_deeper");
+
+    // 3. Multi-word plain-English answer with low keyword score must NOT force step_down_hint
+    const plainEnglishDir = computeAdaptiveHarnessDirective({
+      previousTurns: [],
+      latestScore: 28,
+      latestAnswer: "It stops two people from buying the very last seat at the same time safely.",
+      missingConcepts: ["isolation"],
+      resumeContext: null,
+      nextTurnNumber: 3,
+      personaId: "arjun",
+    });
+    expect(plainEnglishDir.mode).toBe("followup_gap");
+
+    // 4. Truly brief/blank answer still triggers compassionate step_down_hint
+    const supportDir = computeAdaptiveHarnessDirective({
+      previousTurns: [],
+      latestScore: 20,
+      latestAnswer: "not sure",
+      missingConcepts: ["indexing"],
+      resumeContext: null,
+      nextTurnNumber: 3,
+      personaId: "arjun",
+    });
+    expect(supportDir.mode).toBe("step_down_hint");
   });
 
   it("blocks duplicate AI interviewer questions across turns", () => {
@@ -116,5 +151,43 @@ describe("RoleLoop unified agent harness & DeepSeek provider", () => {
     expect(
       isDuplicateQuestion("How would you optimize a slow search API with database indexes?", prev)
     ).toBe(false);
+  });
+
+  it("guards POST /api/harness/run auth, invalid plugins array, and missing BYOK key", async () => {
+    const unauth = await postHarnessRun(
+      new Request("http://localhost/api/harness/run", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ prompt: "Explain REST APIs" }),
+      })
+    );
+    expect(unauth.status).toBe(401);
+
+    const student = upsertOAuthStudent({
+      provider: "google",
+      oauthId: "harness-test-1",
+      email: "harness@vit.ac.in",
+      name: "Harness User",
+      emailVerified: true,
+    });
+    const cookie = `roleloop_session=${signSessionToken({ id: student.id, type: "student" })}`;
+
+    const badPlugins = await postHarnessRun(
+      new Request("http://localhost/api/harness/run", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ prompt: "Explain REST APIs", plugins: "plan" }),
+      })
+    );
+    expect(badPlugins.status).toBe(400);
+
+    const missingKey = await postHarnessRun(
+      new Request("http://localhost/api/harness/run", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ prompt: "Explain REST APIs", plugins: ["overview"] }),
+      })
+    );
+    expect(missingKey.status).toBe(403);
   });
 });

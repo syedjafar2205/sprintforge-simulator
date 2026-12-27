@@ -4,6 +4,7 @@ import {
   getCameraPromptById,
   getTrackDisplayName,
   matchPromptByQuestionText,
+  SEEDED_CAMERA_PROMPTS,
 } from "../domain/camera-prompts";
 import type {
   CameraRubric,
@@ -135,10 +136,19 @@ export function computeAdaptiveHarnessDirective(options: {
   const unprobedProject = projects.find(
     (p) => !askedText.includes(p.toLowerCase().slice(0, 12))
   );
-  const unprobedSkill = skills.find((s) => !askedText.includes(s.toLowerCase()));
+  // Word-boundary check so short skills like "OS", "CN", "ML" don't match inside "choose"/"position"/"across"
+  const unprobedSkill = skills.find((s) => {
+    const escaped = s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return !new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, "i").test(askedText);
+  });
 
   const latestWordCount = (options.latestAnswer || "").trim().split(/\s+/).filter(Boolean).length;
-  const lastPrevScore = options.previousTurns.at(-1)?.evaluation?.scoreEstimate ?? null;
+  // Find the most recent PREVIOUS turn that actually carries an evaluation (skipping the trailing ungraded current turn)
+  const lastPrevScore =
+    [...options.previousTurns]
+      .reverse()
+      .find((t) => t.evaluation && typeof t.evaluation.scoreEstimate === "number")
+      ?.evaluation?.scoreEstimate ?? null;
 
   // 1. Resume-grounded probing on early/alternating turns when unprobed items exist
   if (
@@ -154,8 +164,8 @@ export function computeAdaptiveHarnessDirective(options: {
     };
   }
 
-  // 2. Weak or blank answer -> compassionate step-down + foundational nudge
-  if (latestWordCount < 5 || options.latestScore < 45) {
+  // 2. Genuinely blank/very brief answer -> compassionate step-down (avoid keyword bias on real multi-word answers)
+  if (latestWordCount < 6) {
     return {
       mode: "step_down_hint",
       instruction:
@@ -396,9 +406,20 @@ Respond ONLY with valid JSON:
 
   if (parsed?.nextQuestion && parsed.nextQuestion.trim().length >= 12) {
     const candidateQ = parsed.nextQuestion.trim().slice(0, 340);
-    const finalNextQuestion = isDuplicateQuestion(candidateQ, options.previousTurns)
-      ? fallbackNext
-      : candidateQ;
+    let finalNextQuestion = candidateQ;
+    if (isDuplicateQuestion(candidateQ, options.previousTurns)) {
+      if (!isDuplicateQuestion(fallbackNext, options.previousTurns)) {
+        finalNextQuestion = fallbackNext;
+      } else {
+        const fresh = SEEDED_CAMERA_PROMPTS.find(
+          (p) =>
+            p.isActive &&
+            p.mode === modeForPrompt &&
+            !isDuplicateQuestion(p.promptText, options.previousTurns)
+        );
+        finalNextQuestion = fresh ? `Next question: ${fresh.promptText}` : fallbackNext;
+      }
+    }
     return {
       evaluation: {
         coveredConcepts: detEval.coveredConcepts,

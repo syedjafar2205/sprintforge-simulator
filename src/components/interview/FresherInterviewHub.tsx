@@ -115,6 +115,8 @@ export function FresherInterviewHub() {
   const [harnessCoachLoading, setHarnessCoachLoading] = useState(false);
   const [harnessCoachMeta, setHarnessCoachMeta] = useState<string | null>(null);
   const [harnessCoachError, setHarnessCoachError] = useState<string | null>(null);
+  const harnessAbortRef = useRef<AbortController | null>(null);
+  const harnessRunIdRef = useRef(0);
   const [activeRound, setActiveRound] = useState<InterviewRoundId>("aptitude");
   const [techCategory, setTechCategory] = useState<TechnicalCategory>("All");
   const [searchQuery, setSearchQuery] = useState("");
@@ -168,6 +170,8 @@ export function FresherInterviewHub() {
         // ignore cleanup errors
       }
       recognitionRef.current = null;
+      harnessAbortRef.current?.abort();
+      harnessAbortRef.current = null;
     };
   }, []);
 
@@ -267,6 +271,10 @@ export function FresherInterviewHub() {
 
   function resetQuestionState() {
     stopVoiceDictation();
+    harnessAbortRef.current?.abort();
+    harnessAbortRef.current = null;
+    harnessRunIdRef.current += 1;
+    setHarnessCoachLoading(false);
     setDraftAnswer("");
     setEvaluated(false);
     setTimerRunning(false);
@@ -277,7 +285,13 @@ export function FresherInterviewHub() {
   }
 
   async function runInlineHarnessCoach() {
-    if (!activeQuestion || harnessCoachLoading) return;
+    if (!activeQuestion) return;
+    harnessAbortRef.current?.abort();
+    const ac = new AbortController();
+    harnessAbortRef.current = ac;
+    const runId = harnessRunIdRef.current + 1;
+    harnessRunIdRef.current = runId;
+
     setHarnessCoachLoading(true);
     setHarnessCoachText("");
     setHarnessCoachMeta(null);
@@ -289,6 +303,7 @@ export function FresherInterviewHub() {
       const res = await fetch("/api/harness/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: ac.signal,
         body: JSON.stringify({
           prompt,
           context: "interview",
@@ -296,6 +311,7 @@ export function FresherInterviewHub() {
           tier: "eco",
         }),
       });
+      if (runId !== harnessRunIdRef.current) return;
       if (res.status === 403) {
         dispatchOpenAiKeyModal();
         setHarnessCoachError("Connect your personal AI key (DeepSeek, Gemini, Groq, etc.) to run Harness Coach.");
@@ -311,7 +327,7 @@ export function FresherInterviewHub() {
       let buf = "";
       while (true) {
         const { done, value } = await reader.read();
-        if (done) break;
+        if (done || runId !== harnessRunIdRef.current) break;
         buf += decoder.decode(value, { stream: true });
         const blocks = buf.split(/\r?\n\r?\n/);
         buf = blocks.pop() ?? "";
@@ -325,6 +341,7 @@ export function FresherInterviewHub() {
           if (!dataLine) continue;
           try {
             const payload = JSON.parse(dataLine) as Record<string, unknown>;
+            if (runId !== harnessRunIdRef.current) return;
             if (ev === "delta" && typeof payload.text === "string") {
               setHarnessCoachText((prev) => prev + payload.text);
             } else if (ev === "done") {
@@ -345,9 +362,13 @@ export function FresherInterviewHub() {
         }
       }
     } catch (e) {
-      setHarnessCoachError(e instanceof Error ? e.message : "Could not reach Harness Coach");
+      if ((e as Error).name !== "AbortError" && runId === harnessRunIdRef.current) {
+        setHarnessCoachError(e instanceof Error ? e.message : "Could not reach Harness Coach");
+      }
     } finally {
-      setHarnessCoachLoading(false);
+      if (runId === harnessRunIdRef.current) {
+        setHarnessCoachLoading(false);
+      }
     }
   }
 
@@ -855,10 +876,44 @@ export function FresherInterviewHub() {
                     </p>
                   )}
                   {harnessCoachText && (
-                    <div className="max-h-72 overflow-y-auto rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-3">
-                      <pre className="whitespace-pre-wrap break-words font-sans text-xs leading-relaxed text-[var(--ink)]">
-                        {harnessCoachText}
-                      </pre>
+                    <div className="max-h-72 overflow-y-auto rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-3 space-y-1.5 text-xs leading-relaxed text-[var(--ink)]">
+                      {harnessCoachText.split(/\r?\n/).map((rawLine, idx) => {
+                        const line = rawLine.trim();
+                        if (!line) return <div key={idx} className="h-1" />;
+                        const renderInline = (txt: string) =>
+                          txt.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, i) => {
+                            if (part.startsWith("**") && part.endsWith("**")) {
+                              return <strong key={i}>{part.slice(2, -2)}</strong>;
+                            }
+                            if (part.startsWith("`") && part.endsWith("`")) {
+                              return (
+                                <code key={i} className="rounded bg-[var(--surface)] px-1 py-0.5 font-mono text-[11px]">
+                                  {part.slice(1, -1)}
+                                </code>
+                              );
+                            }
+                            return <React.Fragment key={i}>{part}</React.Fragment>;
+                          });
+                        if (/^#{1,3}\s+/.test(line)) {
+                          return (
+                            <p key={idx} className="font-extrabold text-[var(--ink)] pt-1">
+                              {line.replace(/^#{1,3}\s+/, "")}
+                            </p>
+                          );
+                        }
+                        if (/^[-*•]\s+/.test(line)) {
+                          return (
+                            <p key={idx} className="pl-3 break-words">
+                              • {renderInline(line.replace(/^[-*•]\s+/, ""))}
+                            </p>
+                          );
+                        }
+                        return (
+                          <p key={idx} className="break-words">
+                            {renderInline(line)}
+                          </p>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

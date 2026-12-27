@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import {
   AI_KEY_UPDATED_EVENT,
+  detectPersonalAiProviderClient,
   type PersonalAiKeyMetaClient,
   type PersonalAiProviderId,
 } from "../roleloop/PersonalAiKeyModal";
@@ -109,15 +110,6 @@ const INTERVIEW_PROVIDERS: ProviderGuide[] = [
   },
 ];
 
-function detectProvider(raw: string): PersonalAiProviderId | null {
-  const k = raw.trim();
-  if (k.startsWith("gsk_")) return "groq";
-  if (k.startsWith("AIza")) return "gemini";
-  if (k.startsWith("nvapi-")) return "nvidia";
-  if (k.startsWith("sk-or-")) return "openrouter";
-  return null;
-}
-
 export function InterviewAiKeyGate({
   onUnlocked,
   onCancel,
@@ -139,7 +131,7 @@ export function InterviewAiKeyGate({
   function handleInputChange(val: string) {
     setApiKey(val);
     setErrorMsg(null);
-    const detected = detectProvider(val);
+    const detected = detectPersonalAiProviderClient(val, provider);
     if (detected && detected !== provider) {
       setProvider(detected);
     }
@@ -223,7 +215,7 @@ export function InterviewAiKeyGate({
           <div className="space-y-2">
             <Label className="!text-[11px]">1. Choose a Free Provider (Pick 1)</Label>
             <div className="grid grid-cols-2 gap-2.5">
-              {INTERVIEW_PROVIDERS.map((p) => {
+              {INTERVIEW_PROVIDERS.map((p, idx) => {
                 const selected = p.id === provider;
                 return (
                   <button
@@ -235,6 +227,8 @@ export function InterviewAiKeyGate({
                       setErrorMsg(null);
                     }}
                     className={`relative rounded-xl p-3 text-left cursor-pointer transition-colors ${
+                      idx === 0 ? "col-span-2" : ""
+                    } ${
                       selected
                         ? "border-2 border-[var(--accent)] bg-[#eef2ff] dark:bg-[#23264d] shadow-sm"
                         : "border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)]/60"

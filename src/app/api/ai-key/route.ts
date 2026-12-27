@@ -82,7 +82,7 @@ async function handleUpsert(request: Request) {
     return NextResponse.json(
       {
         error:
-          "Please paste a valid API key (10–256 characters, no spaces). Supported: Gemini (AIza...), NVIDIA NIM (nvapi-...), Groq (gsk_...), OpenRouter (sk-or-...), OpenAI (sk-...).",
+          "Please paste a valid API key (10–256 characters, no spaces). Supported: DeepSeek (sk-...), Gemini (AIza...), NVIDIA NIM (nvapi-...), Groq (gsk_...), OpenRouter (sk-or-...), OpenAI (sk-...).",
       },
       { status: 400, headers: NO_STORE }
     );
@@ -97,7 +97,7 @@ async function handleUpsert(request: Request) {
   if (requestedProvider) {
     if (!isValidPersonalAiProvider(requestedProvider)) {
       return NextResponse.json(
-        { error: "Unsupported AI provider. Choose Gemini, NVIDIA NIM, Groq, OpenRouter, or OpenAI." },
+        { error: "Unsupported AI provider. Choose DeepSeek, Gemini, NVIDIA NIM, Groq, OpenRouter, or OpenAI." },
         { status: 400, headers: NO_STORE }
       );
     }
@@ -108,7 +108,7 @@ async function handleUpsert(request: Request) {
       return NextResponse.json(
         {
           error:
-            "Could not auto-detect provider from key prefix. Please select Gemini, NVIDIA NIM, Groq, OpenRouter, or OpenAI manually.",
+            "Could not auto-detect provider from key prefix. Please select DeepSeek, Gemini, NVIDIA NIM, Groq, OpenRouter, or OpenAI manually.",
         },
         { status: 400, headers: NO_STORE }
       );
@@ -291,7 +291,7 @@ export async function PATCH(request: Request) {
   const pref = parsed.data.preferredProvider?.trim().toLowerCase() ?? "";
   if (!isValidPersonalAiProvider(pref)) {
     return NextResponse.json(
-      { error: "Choose a valid key or provider (Gemini, NVIDIA NIM, Groq, OpenRouter, or OpenAI)." },
+      { error: "Choose a valid key or provider (DeepSeek, Gemini, NVIDIA NIM, Groq, OpenRouter, or OpenAI)." },
       { status: 400, headers: NO_STORE }
     );
   }

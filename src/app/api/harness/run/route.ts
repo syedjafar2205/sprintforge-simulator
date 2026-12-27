@@ -13,6 +13,7 @@ import {
 } from "../../../../domain/security";
 import { streamConfiguredLlmDetailed } from "../../../../lib/llm-client";
 import {
+  isValidPersonalAiProvider,
   PERSONAL_AI_PROVIDERS,
   resolveUserAiAccess,
   type PersonalAiProvider,
@@ -62,7 +63,16 @@ export async function POST(request: Request) {
 
   const context: HarnessContextMode =
     parsed.data.context === "interview" ? "interview" : "ai_studio";
-  const plugins = selectActivePlugins(context, parsed.data.plugins);
+  if (parsed.data.plugins !== undefined && !Array.isArray(parsed.data.plugins)) {
+    return NextResponse.json(
+      { error: "Invalid plugins list. Expected an array of plugin IDs." },
+      { status: 400 }
+    );
+  }
+  const safePluginIds = Array.isArray(parsed.data.plugins)
+    ? parsed.data.plugins.filter((p): p is string => typeof p === "string").slice(0, 10)
+    : undefined;
+  const plugins = selectActivePlugins(context, safePluginIds);
   const systemPrompt = buildHarnessSystemPrompt(context, plugins);
 
   const aiAccess = await resolveUserAiAccess(session);
@@ -78,8 +88,14 @@ export async function POST(request: Request) {
     );
   }
 
-  // Prefer the requested provider if the student has it in their Key Ring
-  const preferred = parsed.data.preferredProvider as PersonalAiProvider | undefined;
+  // Prefer the requested provider only when it is a valid allowlisted provider
+  const rawPreferred =
+    typeof parsed.data.preferredProvider === "string"
+      ? parsed.data.preferredProvider.trim().toLowerCase()
+      : "";
+  const preferred: PersonalAiProvider | undefined = isValidPersonalAiProvider(rawPreferred)
+    ? rawPreferred
+    : undefined;
   const orderedRing = preferred
     ? [
         ...rawRing.filter((k) => k.provider === preferred),
@@ -95,21 +111,38 @@ export async function POST(request: Request) {
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
+      let closed = false;
+      const send = (event: string, data: Record<string, unknown>) => {
+        if (closed || request.signal.aborted) return;
+        try {
+          controller.enqueue(encodeSse(event, data));
+        } catch {
+          closed = true;
+        }
+      };
+      const closeStream = () => {
+        if (closed) return;
+        closed = true;
+        try {
+          controller.close();
+        } catch {
+          // already closed by client disconnect
+        }
+      };
+      const onAbort = () => closeStream();
+      request.signal.addEventListener("abort", onAbort, { once: true });
+
       let fullText = "";
-      controller.enqueue(
-        encodeSse("run_started", {
-          runId,
-          context,
-          plugins: plugins.map((p) => ({ id: p.id, label: p.label })),
-          keyRingCount: orderedRing.length,
-        })
-      );
-      controller.enqueue(
-        encodeSse("trace", {
-          kind: "plugin",
-          label: `Activated ${plugins.length} plugin(s): ${plugins.map((p) => p.label).join(", ")}`,
-        })
-      );
+      send("run_started", {
+        runId,
+        context,
+        plugins: plugins.map((p) => ({ id: p.id, label: p.label })),
+        keyRingCount: orderedRing.length,
+      });
+      send("trace", {
+        kind: "plugin",
+        label: `Activated ${plugins.length} plugin(s): ${plugins.map((p) => p.label).join(", ")}`,
+      });
 
       try {
         const result = await streamConfiguredLlmDetailed(
@@ -126,64 +159,55 @@ export async function POST(request: Request) {
           {
             onDelta: (chunk) => {
               fullText += chunk;
-              controller.enqueue(encodeSse("delta", { text: chunk }));
+              send("delta", { text: chunk });
             },
             onFailover: (info) => {
-              controller.enqueue(
-                encodeSse("trace", {
-                  kind: "failover",
-                  label: `Failover: ${PERSONAL_AI_PROVIDERS[info.from]?.label ?? info.from} → ${
-                    PERSONAL_AI_PROVIDERS[info.to]?.label ?? info.to
-                  }`,
-                  detail: info.reason,
-                })
-              );
+              send("trace", {
+                kind: "failover",
+                label: `Failover: ${PERSONAL_AI_PROVIDERS[info.from]?.label ?? info.from} → ${
+                  PERSONAL_AI_PROVIDERS[info.to]?.label ?? info.to
+                }`,
+                detail: info.reason,
+              });
             },
           }
         );
 
         if (!result.text) {
-          controller.enqueue(
-            encodeSse("error", {
-              message:
-                result.personalKeyError?.message ||
-                "No connected API key returned a response. Check your Key Ring quota or key validity.",
-            })
-          );
+          send("error", {
+            message:
+              result.personalKeyError?.message ||
+              "No connected API key returned a response. Check your Key Ring quota or key validity.",
+          });
         } else {
           const providerLabel = result.provider
             ? PERSONAL_AI_PROVIDERS[result.provider]?.label ?? result.provider
             : "BYOK";
-          controller.enqueue(
-            encodeSse("trace", {
-              kind: "model",
-              label: `Completed via ${providerLabel}`,
-              detail: result.model || undefined,
-            })
-          );
+          send("trace", {
+            kind: "model",
+            label: `Completed via ${providerLabel}`,
+            detail: result.model || undefined,
+          });
           const checks = verifyHarnessOutput(fullText || result.text, plugins);
-          controller.enqueue(encodeSse("verify", { checks }));
-          controller.enqueue(
-            encodeSse("done", {
-              runId,
-              provider: result.provider ?? null,
-              providerLabel,
-              model: result.model ?? null,
-              passedChecks: checks.filter((c) => c.passed).length,
-              totalChecks: checks.length,
-            })
-          );
+          send("verify", { checks });
+          send("done", {
+            runId,
+            provider: result.provider ?? null,
+            providerLabel,
+            model: result.model ?? null,
+            passedChecks: checks.filter((c) => c.passed).length,
+            totalChecks: checks.length,
+          });
         }
       } catch (err) {
         if ((err as Error).name !== "AbortError") {
-          controller.enqueue(
-            encodeSse("error", {
-              message: err instanceof Error ? err.message : "Harness run failed",
-            })
-          );
+          send("error", {
+            message: err instanceof Error ? err.message : "Harness run failed",
+          });
         }
       } finally {
-        controller.close();
+        request.signal.removeEventListener("abort", onAbort);
+        closeStream();
       }
     },
   });

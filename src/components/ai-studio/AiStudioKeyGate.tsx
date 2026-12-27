@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import {
   AI_KEY_UPDATED_EVENT,
+  detectPersonalAiProviderClient,
   type PersonalAiKeyMetaClient,
   type PersonalAiProviderId,
 } from "../roleloop/PersonalAiKeyModal";
@@ -141,16 +142,6 @@ const GATE_PROVIDERS: GateProviderOption[] = [
   },
 ];
 
-function detectProviderByPrefix(raw: string): PersonalAiProviderId | null {
-  const k = raw.trim();
-  if (k.startsWith("nvapi-")) return "nvidia";
-  if (k.startsWith("AIza")) return "gemini";
-  if (k.startsWith("gsk_")) return "groq";
-  if (k.startsWith("sk-or-")) return "openrouter";
-  if (k.startsWith("sk-")) return "openai";
-  return null;
-}
-
 export function AiStudioKeyGate({
   initialError,
   onUnlocked,
@@ -181,7 +172,7 @@ export function AiStudioKeyGate({
   const handleKeyInputChange = (val: string) => {
     setApiKey(val);
     setErrorMsg(null);
-    const detected = detectProviderByPrefix(val);
+    const detected = detectPersonalAiProviderClient(val, provider);
     if (detected && detected !== provider) {
       setProvider(detected);
       setAutoDetected(true);

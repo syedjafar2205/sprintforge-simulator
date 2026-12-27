@@ -58,6 +58,27 @@ export interface PersonalAiKeyMetaClient {
 export const AI_KEY_UPDATED_EVENT = "roleloop:ai-key-updated";
 export const OPEN_AI_KEY_MODAL_EVENT = "roleloop:open-ai-key-modal";
 
+/**
+ * Shared client prefix detector. Preserves explicit DeepSeek/OpenAI selection on shared "sk-" prefix.
+ */
+export function detectPersonalAiProviderClient(
+  raw: string,
+  currentProvider?: PersonalAiProviderId
+): PersonalAiProviderId | null {
+  const k = raw.trim();
+  if (k.startsWith("nvapi-")) return "nvidia";
+  if (k.startsWith("AIza")) return "gemini";
+  if (k.startsWith("gsk_")) return "groq";
+  if (k.startsWith("sk-or-")) return "openrouter";
+  if (k.startsWith("sk-")) {
+    if (currentProvider === "deepseek" || currentProvider === "openai") {
+      return currentProvider;
+    }
+    return null;
+  }
+  return null;
+}
+
 export function dispatchOpenAiKeyModal(): void {
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(OPEN_AI_KEY_MODAL_EVENT));

@@ -5,7 +5,6 @@ export type HarnessPluginId =
   | "overview"
   | "clean_code"
   | "edge_cases"
-  | "sql_schema"
   | "interview_coach";
 
 export interface HarnessPlugin {
@@ -22,22 +21,6 @@ export interface HarnessVerificationCheck {
   label: string;
   passed: boolean;
   detail: string;
-}
-
-export interface HarnessStatusResponse {
-  configured: boolean;
-  keyCount: number;
-  providers: string[];
-  primaryProvider: string | null;
-  activePlugins: HarnessPluginId[];
-}
-
-export interface HarnessPreset {
-  id: string;
-  title: string;
-  description: string;
-  prompt: string;
-  plugins: HarnessPluginId[];
 }
 
 export const HARNESS_PLUGINS: HarnessPlugin[] = [
@@ -78,15 +61,6 @@ export const HARNESS_PLUGINS: HarnessPlugin[] = [
     defaultEnabled: true,
   },
   {
-    id: "sql_schema",
-    label: "SQL & API Contract",
-    shortDesc: "Adds normalized tables, indexes, and endpoint shapes.",
-    instruction:
-      "Include normalized PostgreSQL DDL tables, key indexes, and concise request/response JSON contracts for the API.",
-    contexts: ["ai_studio"],
-    defaultEnabled: false,
-  },
-  {
     id: "interview_coach",
     label: "Interview Scorer",
     shortDesc: "Scores Clarity, Depth, Edge Cases + gives a stronger answer.",
@@ -94,60 +68,6 @@ export const HARNESS_PLUGINS: HarnessPlugin[] = [
       "Score the answer out of 10 across Clarity, Technical Depth, and Edge Cases. Call out missing concepts, then write a crisp 60-second stronger model answer.",
     contexts: ["interview"],
     defaultEnabled: true,
-  },
-];
-
-export const HARNESS_STUDIO_PRESETS: HarnessPreset[] = [
-  {
-    id: "rag-blueprint",
-    title: "Hybrid RAG Agent Blueprint",
-    description: "Plan chunking, retrieval, citations & evals with clean TypeScript.",
-    prompt:
-      "Design a production-ready Hybrid RAG agent for a student Q&A tool in Next.js + TypeScript. Cover retrieval, citations, guardrails, and 3 unit tests.",
-    plugins: ["plan", "overview", "clean_code", "edge_cases"],
-  },
-  {
-    id: "sql-api-feature",
-    title: "Full-Stack Feature (SQL + API)",
-    description: "Schema, indexes, validation & safe error handling in one pass.",
-    prompt:
-      "Design a multi-tenant student bookmarking & progress tracker feature with PostgreSQL tables, REST API validation in TypeScript/Zod, and edge-case tests.",
-    plugins: ["plan", "overview", "sql_schema", "clean_code", "edge_cases"],
-  },
-  {
-    id: "debug-agent-loop",
-    title: "Safe Tool-Calling Loop",
-    description: "Bounded retries, timeouts, schema validation & step trace.",
-    prompt:
-      "Write a clean, safe TypeScript tool-calling loop with Zod validation, bounded retries, per-tool timeouts, and plain-English step tracing for students.",
-    plugins: ["plan", "overview", "clean_code", "edge_cases"],
-  },
-];
-
-export const HARNESS_INTERVIEW_PRESETS: HarnessPreset[] = [
-  {
-    id: "score-answer",
-    title: "Score & Upgrade My Answer",
-    description: "Strict senior-engineer rubric + stronger 60-sec model answer.",
-    prompt:
-      "Evaluate my interview answer strictly like a senior hiring engineer and show how to turn it into a standout response.",
-    plugins: ["overview", "interview_coach", "edge_cases"],
-  },
-  {
-    id: "system-design-drill",
-    title: "System Design Walkthrough",
-    description: "Requirements, bottlenecks, scaling trade-offs & failure modes.",
-    prompt:
-      "Walk through designing a real-time notification system handling 50k writes/sec. Explain bottlenecks, scaling, and what interviewers probe.",
-    plugins: ["plan", "overview", "edge_cases", "interview_coach"],
-  },
-  {
-    id: "dsa-ladder",
-    title: "DSA Hint Ladder",
-    description: "Brute force → insight → clean code → complexity proof.",
-    prompt:
-      "Explain 'LRU Cache in O(1)' using a progressive hint ladder with clean TypeScript/Java code, complexity analysis, and 3 common pitfalls.",
-    plugins: ["plan", "overview", "clean_code", "edge_cases"],
   },
 ];
 

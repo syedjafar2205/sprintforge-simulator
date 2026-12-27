@@ -734,19 +734,25 @@ export async function discoverActiveProviderModel(
             )
         );
       const preferred =
-        provider === "nvidia"
-          ? ids.find((id) => /^deepseek-ai\/deepseek-/i.test(id)) ??
-            ids.find((id) => /^qwen\/qwen.*coder/i.test(id)) ??
-            ids.find((id) => /^meta\/llama-3\.3-70b-instruct$/i.test(id)) ??
-            ids.find((id) => /^nvidia\/llama-3\.3-nemotron-super/i.test(id)) ??
-            ids.find((id) => /^qwen\/qwen/i.test(id)) ??
+        provider === "deepseek"
+          ? ids.find((id) => /^deepseek-flash/i.test(id)) ??
+            ids.find((id) => /^deepseek-v4-pro/i.test(id)) ??
+            ids.find((id) => /^deepseek-/i.test(id)) ??
             ids[0] ??
             null
-          : ids.find((id) => /gpt-oss-120b/i.test(id)) ??
-            ids.find((id) => /qwen.*27b|qwen.*32b|70b/i.test(id)) ??
-            ids.find((id) => /gpt-oss-20b|gpt-4\.1-mini|gpt-4o-mini/i.test(id)) ??
-            ids[0] ??
-            null;
+          : provider === "nvidia"
+            ? ids.find((id) => /^deepseek-ai\/deepseek-/i.test(id)) ??
+              ids.find((id) => /^qwen\/qwen.*coder/i.test(id)) ??
+              ids.find((id) => /^meta\/llama-3\.3-70b-instruct$/i.test(id)) ??
+              ids.find((id) => /^nvidia\/llama-3\.3-nemotron-super/i.test(id)) ??
+              ids.find((id) => /^qwen\/qwen/i.test(id)) ??
+              ids[0] ??
+              null
+            : ids.find((id) => /gpt-oss-120b/i.test(id)) ??
+              ids.find((id) => /qwen.*27b|qwen.*32b|70b/i.test(id)) ??
+              ids.find((id) => /gpt-oss-20b|gpt-4\.1-mini|gpt-4o-mini/i.test(id)) ??
+              ids[0] ??
+              null;
       return { status: res.status, modelId: preferred, count: ids.length };
     }
 

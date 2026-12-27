@@ -1655,16 +1655,18 @@ export function TalkingCameraInterviewer() {
               )}
             </div>
 
-            {hasGeminiKey && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] px-3 py-2">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-bold text-[var(--ink)]">
-                    Voice Engine
-                  </p>
-                  <p className="text-[10.5px] text-[var(--ink-3)]">
-                    Gemini Live gives instant speech-to-speech with natural interruption.
-                  </p>
-                </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] px-3 py-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-[var(--ink)]">
+                  Voice Engine
+                </p>
+                <p className="text-[10.5px] text-[var(--ink-3)]">
+                  {hasGeminiKey
+                    ? "Gemini Live gives instant speech-to-speech with natural interruption."
+                    : "Add a free Google Gemini (AIza...) key to unlock instant Live Voice."}
+                </p>
+              </div>
+              {hasGeminiKey ? (
                 <div className="inline-flex rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] p-0.5 text-[11px] font-bold">
                   <button
                     type="button"
@@ -1689,8 +1691,17 @@ export function TalkingCameraInterviewer() {
                     Standard Turns
                   </button>
                 </div>
-              </div>
-            )}
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowKeyEditor(true)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-600/40 bg-emerald-500/12 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 cursor-pointer transition-colors"
+                >
+                  <KeyRound className="h-3 w-3" />
+                  Add Free Gemini Key
+                </button>
+              )}
+            </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--ink-3)]">

@@ -21,6 +21,7 @@ import {
   RotateCcw,
   Search,
   Share2,
+  SlidersHorizontal,
   Sparkles,
   Terminal,
   XCircle,
@@ -95,6 +96,7 @@ import {
 } from "../roleloop/LobbyWalkthrough";
 import { Button, Card, Label, Mark } from "../roleloop/ui";
 import { AppIconTile } from "../roleloop/AppIconTile";
+import { MobileBottomSheet } from "../mobile/MobileBottomSheet";
 
 export interface CodingArenaProps {
   questions: InterviewBankQuestion[];
@@ -315,6 +317,7 @@ export function CodingArena({
   const [activeId, setActiveId] = useState<string | null>(null);
   const [leftTab, setLeftTab] = useState<LeftTab>("problem");
   const [mobileSolvePane, setMobileSolvePane] = useState<"both" | "problem" | "code">("both");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [copiedSolve, setCopiedSolve] = useState(false);
   const [running, setRunning] = useState(false);
@@ -969,92 +972,185 @@ export function CodingArena({
             />
           </div>
 
-          <div className="relative flex-1 min-w-0">
-            <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="search"
-              enterKeyHint="search"
-              autoComplete="off"
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setCurrentPage(1);
-              }}
-              aria-label="Search challenges"
-              placeholder={`Search ${lang.toUpperCase()} problems or topic...`}
-              className="rl-input min-h-[44px] sm:min-h-0 sm:h-9 !pl-8 !py-1.5 text-base sm:text-xs w-full"
-            />
-          </div>
-        </div>
-
-        {/* Compact mobile-only difficulty tabs (Desktop uses the clean Left Lists Sidebar) */}
-        <div
-          role="tablist"
-          aria-label="Mobile difficulty filter"
-          className="grid grid-cols-3 lg:hidden items-center gap-1 rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-1 w-full"
-        >
-          {(["Top75", "Easy", "Medium", "Hard", "Solved", "Weak"] as DifficultyFilter[]).map(
-            (diff) => {
-              const selected = !searchQuery.trim() && difficultyFilter === diff;
-              const count = difficultyCounts[diff];
-              return (
-                <button
-                  key={diff}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => {
-                    setSearchQuery("");
-                    setDifficultyFilter(diff);
-                    setCurrentPage(1);
-                  }}
-                  className={`min-h-[40px] px-1 rounded-[var(--r-sm)] text-[10px] sm:text-[10.5px] leading-tight font-extrabold cursor-pointer text-center transition-colors ${
-                    selected
-                      ? "bg-[var(--accent)] text-white"
-                      : "text-[var(--ink-2)] hover:text-[var(--ink)] hover:bg-[var(--surface)]"
-                  }`}
-                >
-                  {diff === "Solved"
-                    ? `Solved ✓ (${count})`
-                    : diff === "Top75"
-                      ? `Must-Do (${count})`
-                      : diff === "Weak"
-                        ? `Weak (${count})`
-                        : `${diff} (${count})`}
-                </button>
-              );
-            }
-          )}
-        </div>
-
-        {/* Mobile Popular Patterns quick filter chips */}
-        <div
-          aria-label="Popular patterns"
-          className="flex lg:hidden items-center overflow-x-auto no-scrollbar gap-1.5"
-        >
-          {(lang === "sql"
-            ? ["JOIN", "GROUP BY", "Window", "CTE", "Index", "Subquery", "Aggregate", "RANK"]
-            : ["Hash Map", "Stack", "Binary Search", "Two Pointer", "Sliding Window", "Tree", "Graph", "DP"]
-          ).map((topic) => {
-            const active = searchQuery.toLowerCase() === topic.toLowerCase();
-            return (
-              <button
-                key={topic}
-                type="button"
-                onClick={() => {
-                  setSearchQuery(active ? "" : topic);
+          <div className="flex items-center gap-2 flex-1 min-w-0">
+            <div className="relative flex-1 min-w-0">
+              <Search className="h-3.5 w-3.5 text-[var(--ink-3)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                value={searchQuery}
+                onChange={(e) => {
+                  setSearchQuery(e.target.value);
                   setCurrentPage(1);
                 }}
-                className={`shrink-0 whitespace-nowrap min-h-[36px] rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
-                  active
-                    ? "border-[#4F46E5] bg-[#4F46E5] text-white"
-                    : "border-[var(--line-soft)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[#4F46E5]/40 hover:text-[var(--ink)]"
-                }`}
-              >
-                {topic}
-              </button>
-            );
-          })}
+                aria-label="Search challenges"
+                placeholder={`Search ${lang.toUpperCase()} problems or topic...`}
+                className="rl-input min-h-[44px] sm:min-h-0 sm:h-9 !pl-8 !py-1.5 text-base sm:text-xs w-full"
+              />
+            </div>
+
+            {(() => {
+              const popularPatterns =
+                lang === "sql"
+                  ? ["JOIN", "GROUP BY", "Window", "CTE", "Index", "Subquery", "Aggregate", "RANK"]
+                  : ["Hash Map", "Stack", "Binary Search", "Two Pointer", "Sliding Window", "Tree", "Graph", "DP"];
+              const activePattern = popularPatterns.find(
+                (t) => searchQuery.toLowerCase() === t.toLowerCase()
+              );
+              const activeFilterCount =
+                (difficultyFilter !== "Easy" ? 1 : 0) + (activePattern ? 1 : 0);
+              const activeLabel =
+                difficultyFilter === "Top75" ? "Must-Do" : difficultyFilter;
+              return (
+                <>
+                  <button
+                    type="button"
+                    aria-haspopup="dialog"
+                    aria-expanded={mobileFiltersOpen}
+                    aria-label={`Open filters${activeFilterCount > 0 ? ` (${activeFilterCount} active)` : ""}`}
+                    onClick={() => setMobileFiltersOpen(true)}
+                    className={`lg:hidden shrink-0 min-h-[44px] px-3 rounded-[var(--r-sm)] border inline-flex items-center gap-1.5 text-xs font-extrabold cursor-pointer active:scale-[0.97] transition-[background-color,border-color,color,transform] ${
+                      activeFilterCount > 0
+                        ? "border-[#4F46E5] bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC]"
+                        : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[var(--accent)]"
+                    }`}
+                  >
+                    <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+                    <span>Filters</span>
+                    {activeFilterCount > 0 && (
+                      <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#4F46E5] px-1 font-mono text-[10px] font-black text-white tabular-nums">
+                        {activeFilterCount}
+                      </span>
+                    )}
+                  </button>
+
+                  <MobileBottomSheet
+                    open={mobileFiltersOpen}
+                    onClose={() => setMobileFiltersOpen(false)}
+                    title="Filters & Patterns"
+                    subtitle={`${lang.toUpperCase()} · ${activeLabel}${activePattern ? ` · ${activePattern}` : ""}`}
+                  >
+                    <div className="space-y-5 pb-2">
+                      <div className="space-y-2">
+                        <p className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+                          Difficulty &amp; Lists
+                        </p>
+                        <div
+                          role="tablist"
+                          aria-label="Mobile difficulty filter"
+                          className="grid grid-cols-2 gap-2"
+                        >
+                          {(["Top75", "Easy", "Medium", "Hard", "Solved", "Weak"] as DifficultyFilter[]).map(
+                            (diff) => {
+                              const selected = !searchQuery.trim() && difficultyFilter === diff;
+                              const count = difficultyCounts[diff];
+                              return (
+                                <button
+                                  key={diff}
+                                  type="button"
+                                  role="tab"
+                                  aria-selected={selected}
+                                  onClick={() => {
+                                    setSearchQuery("");
+                                    setDifficultyFilter(diff);
+                                    setCurrentPage(1);
+                                  }}
+                                  className={`min-h-[44px] px-3 rounded-xl border text-xs font-extrabold cursor-pointer flex items-center justify-between gap-2 active:scale-[0.98] transition-[background-color,border-color,color,transform] ${
+                                    selected
+                                      ? "border-[var(--accent)] bg-[var(--accent)] text-white"
+                                      : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[var(--accent)]/50"
+                                  }`}
+                                >
+                                  <span className="truncate">
+                                    {diff === "Solved"
+                                      ? "Solved ✓"
+                                      : diff === "Top75"
+                                        ? "Must-Do 75"
+                                        : diff === "Weak"
+                                          ? "Weak Spots"
+                                          : diff}
+                                  </span>
+                                  <span className="font-mono text-[11px] tabular-nums opacity-85">
+                                    {count}
+                                  </span>
+                                </button>
+                              );
+                            }
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
+                            Popular Patterns
+                          </p>
+                          {activePattern && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSearchQuery("");
+                                setCurrentPage(1);
+                              }}
+                              className="text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC] cursor-pointer"
+                            >
+                              Clear pattern
+                            </button>
+                          )}
+                        </div>
+                        <div aria-label="Popular patterns" className="flex flex-wrap gap-2">
+                          {popularPatterns.map((topic) => {
+                            const active = searchQuery.toLowerCase() === topic.toLowerCase();
+                            return (
+                              <button
+                                key={topic}
+                                type="button"
+                                onClick={() => {
+                                  setSearchQuery(active ? "" : topic);
+                                  setCurrentPage(1);
+                                }}
+                                className={`min-h-[44px] rounded-xl border px-3.5 text-xs font-bold active:scale-[0.98] transition-[background-color,border-color,color,transform] cursor-pointer ${
+                                  active
+                                    ? "border-[#4F46E5] bg-[#4F46E5] text-white"
+                                    : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)] hover:border-[#4F46E5]/40 hover:text-[var(--ink)]"
+                                }`}
+                              >
+                                {topic}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-2 border-t border-[var(--line-soft)]">
+                        {activeFilterCount > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDifficultyFilter("Easy");
+                              setSearchQuery("");
+                              setCurrentPage(1);
+                            }}
+                            className="min-h-[44px] px-4 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] text-xs font-extrabold text-[var(--ink)] active:scale-[0.98] transition-transform cursor-pointer"
+                          >
+                            Reset
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setMobileFiltersOpen(false)}
+                          className="flex-1 min-h-[44px] px-4 rounded-xl bg-[var(--accent)] text-white text-xs font-extrabold active:scale-[0.98] transition-transform cursor-pointer"
+                        >
+                          Show {filteredQuestions.length} Problems
+                        </button>
+                      </div>
+                    </div>
+                  </MobileBottomSheet>
+                </>
+              );
+            })()}
+          </div>
         </div>
       </Card>
 
@@ -1681,7 +1777,7 @@ export function CodingArena({
       ) : (
         <div className="space-y-3">
           {/* Mobile quick focus switcher so phone students can read Problem or jump straight to Editor cleanly */}
-          <div className="grid grid-cols-3 gap-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-0.5 lg:hidden">
+          <div className="grid grid-cols-3 gap-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1 lg:hidden">
             {(
               [
                 { id: "both", label: "Split View" },
@@ -1693,7 +1789,7 @@ export function CodingArena({
                 key={mPane.id}
                 type="button"
                 onClick={() => setMobileSolvePane(mPane.id)}
-                className={`min-h-[40px] sm:min-h-0 sm:h-8 rounded text-[11px] font-extrabold cursor-pointer ${
+                className={`min-h-[42px] rounded text-[11px] font-extrabold cursor-pointer active:scale-[0.97] transition-[background-color,color,transform] ${
                   mobileSolvePane === mPane.id
                     ? "bg-[var(--ink)] text-[var(--surface)]"
                     : "text-[var(--ink-2)]"
@@ -2084,7 +2180,7 @@ export function CodingArena({
                   variant="primary"
                   disabled={running}
                   onClick={() => void handleRunCheck(activeQuestion)}
-                  className="flex-1 sm:flex-none"
+                  className="flex-1 sm:flex-none min-h-[44px] sm:min-h-0 active:scale-[0.98] transition-transform"
                 >
                   <Play className="h-4 w-4" />
                   {running ? "Running..." : "Run & Check"}
@@ -2098,6 +2194,7 @@ export function CodingArena({
                     }));
                     setResultState(null);
                   }}
+                  className="min-h-[44px] sm:min-h-0 active:scale-[0.98] transition-transform"
                 >
                   <RotateCcw className="h-4 w-4" />
                   Reset

@@ -1659,7 +1659,7 @@ function StrictRoleDailyWorkspaceContent() {
                 type="button"
                 aria-expanded={showZeroCodeSandbox}
                 onClick={() => setShowZeroCodeSandbox((v) => !v)}
-                className="w-full sm:w-auto inline-flex items-center justify-between sm:justify-start gap-2 rounded-xl border border-[#4F46E5]/30 bg-[var(--surface)] hover:bg-[var(--paper-2)] px-3.5 py-2 text-xs font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] shadow-xs cursor-pointer transition-colors"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-between sm:justify-start gap-2 rounded-xl border border-[#4F46E5]/30 bg-[var(--surface)] hover:bg-[var(--paper-2)] px-3.5 py-2 text-xs font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] shadow-xs cursor-pointer active:scale-[0.98] transition-[background-color,transform]"
               >
                 <span className="inline-flex items-center gap-1.5 min-w-0">
                   <Sparkles className="h-3.5 w-3.5 shrink-0" />
@@ -2113,7 +2113,7 @@ function StrictRoleDailyWorkspaceContent() {
                 type="button"
                 aria-expanded={showZeroCodeSandbox}
                 onClick={() => setShowZeroCodeSandbox((v) => !v)}
-                className="w-full sm:w-auto inline-flex items-center justify-between sm:justify-start gap-2 rounded-xl border border-[#4F46E5]/30 bg-[var(--surface)] hover:bg-[var(--paper-2)] px-3.5 py-2 text-xs font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] shadow-xs cursor-pointer transition-colors"
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-0 inline-flex items-center justify-between sm:justify-start gap-2 rounded-xl border border-[#4F46E5]/30 bg-[var(--surface)] hover:bg-[var(--paper-2)] px-3.5 py-2 text-xs font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] shadow-xs cursor-pointer active:scale-[0.98] transition-[background-color,transform]"
               >
                 <span className="inline-flex items-center gap-1.5 min-w-0">
                   <Sparkles className="h-3.5 w-3.5 shrink-0" />
@@ -2199,10 +2199,10 @@ function StrictRoleDailyWorkspaceContent() {
                                 Done for today! Continue practicing in Visual Hub or Playground.
                               </p>
                               <div className="flex flex-wrap gap-2">
-                                <Link href="/learn" prefetch={false} className="btn btn-primary press min-h-[38px] sm:min-h-0 sm:!h-8 text-xs">
+                                <Link href="/learn" prefetch={false} className="btn btn-primary press min-h-[44px] sm:min-h-0 sm:!h-8 text-xs active:scale-[0.98] transition-transform">
                                   Try Next Visual Lesson →
                                 </Link>
-                                <Link href="/playground" prefetch={false} className="btn press min-h-[38px] sm:min-h-0 sm:!h-8 text-xs">
+                                <Link href="/playground" prefetch={false} className="btn press min-h-[44px] sm:min-h-0 sm:!h-8 text-xs active:scale-[0.98] transition-transform">
                                   Try Playground Challenge →
                                 </Link>
                               </div>
@@ -2309,14 +2309,14 @@ function StrictRoleDailyWorkspaceContent() {
                           placeholder={editorPlaceholder}
                           className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--field)] p-3.5 text-base sm:text-sm focus:border-[#4F46E5] focus:outline-none"
                         />
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2">
+                          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
                             <Button
                               type="button"
                               size="sm"
                               variant="default"
                               onClick={handleCheckNonCodeOutput}
-                              className="!h-9 !px-3.5 text-xs font-bold"
+                              className="min-h-[44px] sm:min-h-0 sm:!h-9 !px-3.5 text-xs font-bold active:scale-[0.98] transition-transform"
                             >
                               <Play className="h-3.5 w-3.5 text-[#4F46E5]" />
                               Run &amp; Verify Output
@@ -2326,7 +2326,7 @@ function StrictRoleDailyWorkspaceContent() {
                               size="sm"
                               variant="default"
                               onClick={handleLoadNonCodeGuidedStarter}
-                              className="!h-9 !px-3 text-xs font-bold border-[#4F46E5]/35 text-[#4F46E5] dark:text-[#A5B4FC]"
+                              className="min-h-[44px] sm:min-h-0 sm:!h-9 !px-3 text-xs font-bold border-[#4F46E5]/35 text-[#4F46E5] dark:text-[#A5B4FC] active:scale-[0.98] transition-transform"
                             >
                               <Wand2 className="h-3.5 w-3.5" />
                               Guided Starter (Fill Blanks)
@@ -2366,7 +2366,7 @@ function StrictRoleDailyWorkspaceContent() {
                                         [blank.id]: !isOpen,
                                       }))
                                     }
-                                    className={`rounded-lg border px-2.5 py-1.5 sm:py-1 min-h-[38px] sm:min-h-0 text-[11px] font-bold cursor-pointer transition-colors ${
+                                    className={`rounded-lg border px-2.5 py-1.5 sm:py-1 min-h-[44px] sm:min-h-0 text-[11px] font-bold cursor-pointer active:scale-[0.97] transition-[background-color,border-color,color,transform] ${
                                       isOpen
                                         ? "border-[#4F46E5] bg-[#4F46E5] text-white"
                                         : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[#4F46E5]"
@@ -2396,7 +2396,7 @@ function StrictRoleDailyWorkspaceContent() {
                                         onClick={() =>
                                           handleFillNonCodeBlank(idx, blank.answerSnippet)
                                         }
-                                        className="shrink-0 rounded-md bg-[#4F46E5] hover:bg-[#4338CA] text-white px-2.5 py-1.5 sm:py-1 min-h-[38px] sm:min-h-0 text-[10.5px] font-bold cursor-pointer whitespace-nowrap"
+                                        className="shrink-0 rounded-md bg-[#4F46E5] hover:bg-[#4338CA] text-white px-2.5 py-1.5 sm:py-1 min-h-[44px] sm:min-h-0 text-[10.5px] font-bold cursor-pointer whitespace-nowrap active:scale-[0.97] transition-transform"
                                       >
                                         Fill Blank #{idx + 1}
                                       </button>
@@ -2444,7 +2444,7 @@ function StrictRoleDailyWorkspaceContent() {
                       size="lg"
                       data-tour="ws-submit"
                       disabled={busy || !canSubmitWork}
-                      className="w-full disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="w-full min-h-[44px] active:scale-[0.98] transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       <Send className="h-4 w-4" />
                       {busy
@@ -2508,9 +2508,9 @@ function StrictRoleDailyWorkspaceContent() {
                                     ? `Switch to Day ${d.day} (${d.tag})`
                                     : `Day ${d.day} unlocks after completing earlier days`
                                 }
-                                className={`min-w-0 min-h-[42px] sm:min-h-0 rounded-lg border px-1 sm:px-1.5 py-1.5 text-center transition-[background-color,border-color,color] ${
+                                className={`min-w-0 min-h-[44px] sm:min-h-0 rounded-lg border px-1 sm:px-1.5 py-1.5 text-center active:scale-[0.97] transition-[background-color,border-color,color,transform,box-shadow] ${
                                   isCurrent
-                                    ? "border-[#4F46E5] bg-[#4F46E5] text-white shadow-xs cursor-pointer"
+                                    ? "border-[#4F46E5] bg-[#4F46E5] text-white ring-2 ring-[#4F46E5]/30 ring-offset-1 ring-offset-[var(--surface)] shadow-xs cursor-pointer"
                                     : isCompleted
                                       ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:border-emerald-500 cursor-pointer"
                                       : isUnlocked
@@ -2576,7 +2576,7 @@ function StrictRoleDailyWorkspaceContent() {
                     type="button"
                     onClick={() => setSeniorHelpOpen((o) => !o)}
                     aria-expanded={seniorHelpOpen}
-                    className="w-full px-4 py-3 bg-gradient-to-r from-[#4F46E5]/[0.08] via-[#4F46E5]/[0.03] to-transparent flex items-center justify-between gap-2 text-left cursor-pointer hover:from-[#4F46E5]/[0.14] transition-colors"
+                    className="w-full min-h-[44px] px-4 py-3 bg-gradient-to-r from-[#4F46E5]/[0.08] via-[#4F46E5]/[0.03] to-transparent flex items-center justify-between gap-2 text-left cursor-pointer hover:from-[#4F46E5]/[0.14] active:scale-[0.99] transition-[background-color,transform]"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span className="h-8 w-8 rounded-xl bg-[#4F46E5] text-white flex items-center justify-center shrink-0 shadow-xs">
@@ -2639,7 +2639,7 @@ function StrictRoleDailyWorkspaceContent() {
                               key={t.id}
                               type="button"
                               onClick={() => setSeniorHelpTab(t.id)}
-                              className={`min-h-[38px] sm:min-h-0 rounded-lg px-1.5 sm:px-2 py-1.5 text-[10px] sm:text-[10.5px] font-bold transition-colors cursor-pointer truncate ${
+                              className={`min-h-[44px] sm:min-h-0 rounded-lg px-1.5 sm:px-2 py-1.5 text-[10px] sm:text-[10.5px] font-bold active:scale-[0.97] transition-[background-color,color,transform] cursor-pointer truncate ${
                                 seniorHelpTab === t.id
                                   ? "bg-[#4F46E5] text-white shadow-xs"
                                   : "text-[var(--ink-2)] hover:text-[var(--ink)]"

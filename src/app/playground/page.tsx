@@ -47,6 +47,7 @@ import {
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { SESSION_AUTH_EVENT } from "../../components/roleloop/SessionGuard";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
+import { MobileActionDock } from "../../components/mobile/MobileActionDock";
 import {
   buildUiPreviewSrcdoc,
   runJavaInSandbox,
@@ -298,6 +299,7 @@ export default function ZeroInstallPlaygroundPage() {
   } | null>(null);
   const [previewMode, setPreviewMode] = useState<"mobile" | "desktop">("mobile");
   const [rightPanelTab, setRightPanelTab] = useState<"console" | "explain" | "debug">("console");
+  const [mobilePane, setMobilePane] = useState<"code" | "console">("code");
   const [selectedExplainLine, setSelectedExplainLine] = useState<number>(1);
   const [traceResult, setTraceResult] = useState<StepTraceResult | null>(null);
   const [activeStepIdx, setActiveStepIdx] = useState<number>(0);
@@ -521,6 +523,7 @@ export default function ZeroInstallPlaygroundPage() {
   }
 
   async function handleRun() {
+    setMobilePane("console");
     setRunning(true);
     const activeExecLang = oaMode ? activeChallenge.lang : lang;
     setRunningStatus(
@@ -716,6 +719,7 @@ export default function ZeroInstallPlaygroundPage() {
 
   async function handleFreeAiCodeCheck() {
     if (aiReviewLoading || !currentCode.trim()) return;
+    setMobilePane("console");
     setAiReviewLoading(true);
     const hasErr = Boolean(output && !output.ok);
     const tutorLang = lang === "html" ? "js" : lang;
@@ -845,7 +849,7 @@ export default function ZeroInstallPlaygroundPage() {
       sprintNumber={1}
       currentUser={playgroundUser}
     >
-      <div className="space-y-3">
+      <div className={`space-y-3 ${playgroundLabMode === "code" && !(!proExamsAllowed && oaMode) ? "pb-20 lg:pb-0" : ""}`}>
         {/* Clean Top Lab Mode Switch (Code Debugger | Git & Linux Lab | System Design Sim) */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="relative max-w-full min-w-0">
@@ -1180,10 +1184,58 @@ export default function ZeroInstallPlaygroundPage() {
           </div>
         )}
 
+        {/* Mobile-only segmented tab bar (Code | Console) so phones skip scrolling past the editor */}
+        <div
+          role="tablist"
+          aria-label="Mobile playground view"
+          className="grid grid-cols-2 md:hidden gap-1 rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-1"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobilePane === "code"}
+            onClick={() => setMobilePane("code")}
+            className={`min-h-[42px] rounded-[var(--r-sm)] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-[background-color,color,transform] ${
+              mobilePane === "code"
+                ? "bg-[var(--ink)] text-white"
+                : "text-[var(--ink-2)]"
+            }`}
+          >
+            <Code2 className="h-3.5 w-3.5 shrink-0" />
+            Code
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={mobilePane === "console"}
+            onClick={() => setMobilePane("console")}
+            className={`min-h-[42px] rounded-[var(--r-sm)] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-[background-color,color,transform] ${
+              mobilePane === "console"
+                ? "bg-[var(--ink)] text-white"
+                : "text-[var(--ink-2)]"
+            }`}
+          >
+            <Terminal className="h-3.5 w-3.5 shrink-0" />
+            Console
+            {(output || aiReview || running) && mobilePane === "code" && (
+              <span
+                aria-hidden="true"
+                className={`h-2 w-2 rounded-full ${
+                  running
+                    ? "bg-amber-400"
+                    : output && !output.ok
+                      ? "bg-rose-500"
+                      : "bg-emerald-500"
+                }`}
+              />
+            )}
+          </button>
+        </div>
+
         {/* Clean 2-Pane Split Input | Output Workbench */}
         <div data-tour="pg-editor" className="grid grid-cols-1 md:grid-cols-12 gap-4 items-start">
           {/* Left Editor */}
-          <Card className="md:col-span-7 min-w-0 p-3 sm:p-4 space-y-3">
+          <Card className={`md:col-span-7 min-w-0 p-3 sm:p-4 space-y-3 ${mobilePane === "console" ? "hidden md:block" : "block"}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <Label>
@@ -1304,7 +1356,7 @@ export default function ZeroInstallPlaygroundPage() {
           </Card>
 
           {/* Right Console / Explain Lines / Step Debugger & Bookmarks (fits both 360px mobile and desktop cleanly) */}
-          <div className="md:col-span-5 min-w-0 md:sticky md:top-[120px] space-y-4">
+          <div className={`md:col-span-5 min-w-0 md:sticky md:top-[120px] space-y-4 ${mobilePane === "code" ? "hidden md:block" : "block"}`}>
             {!oaMode && (
               <div
                 role="tablist"
@@ -1786,6 +1838,39 @@ export default function ZeroInstallPlaygroundPage() {
             </Card>
           </div>
         </div>
+        <MobileActionDock ariaLabel="Playground quick actions" className="md:hidden">
+          <Button
+            type="button"
+            variant="primary"
+            disabled={running}
+            onClick={() => void handleRun()}
+            className="flex-1 min-h-[44px] active:scale-[0.98] transition-transform"
+          >
+            <Play className="h-4 w-4 shrink-0" />
+            {running
+              ? "Running..."
+              : oaMode
+                ? "Submit Exam"
+                : "Run Code"}
+          </Button>
+          <Button
+            type="button"
+            onClick={() => setMobilePane((p) => (p === "code" ? "console" : "code"))}
+            className="shrink-0 min-h-[44px] px-3.5 active:scale-[0.98] transition-transform"
+          >
+            {mobilePane === "code" ? (
+              <>
+                <Terminal className="h-4 w-4 shrink-0" />
+                Output
+              </>
+            ) : (
+              <>
+                <Code2 className="h-4 w-4 shrink-0" />
+                Code
+              </>
+            )}
+          </Button>
+        </MobileActionDock>
         </>
         )}
         </>

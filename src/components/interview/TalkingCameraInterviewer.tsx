@@ -194,6 +194,7 @@ export function TalkingCameraInterviewer() {
   const turnAbortRef = useRef<AbortController | null>(null);
   const isRetryRef = useRef<boolean>(false);
   const deepgramAvailableRef = useRef<boolean>(false);
+  const lastSpeechActivityRef = useRef<number>(0);
   const showCodePadRef = useRef<boolean>(false);
   showCodePadRef.current = showCodePad;
 
@@ -570,6 +571,8 @@ export function TalkingCameraInterviewer() {
           ).trim();
           if (combined) {
             liveTranscriptRef.current = combined;
+            // Every recognized word (interim or final) is active speech — never cut off mid-sentence
+            lastSpeechActivityRef.current = Date.now();
             setLiveTranscript(combined);
             setSpeechNotice(null);
           }
@@ -639,46 +642,60 @@ export function TalkingCameraInterviewer() {
       silenceCtxRef.current = ctx;
       const src = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
+      analyser.fftSize = 512;
       src.connect(analyser);
-      const buf = new Uint8Array(analyser.frequencyBinCount);
+      const timeBuf = new Uint8Array(analyser.fftSize);
 
       let lastSpeechMs = Date.now();
+      lastSpeechActivityRef.current = lastSpeechMs;
       let lastShownSec = -1;
       let lastLevelUpdate = 0;
 
       const check = () => {
         if (!isAnsweringRef.current || finishingTurnRef.current) return;
-        analyser.getByteFrequencyData(buf);
-        let sum = 0;
-        for (let i = 0; i < buf.length; i++) sum += buf[i];
-        const avg = sum / buf.length;
+        // Time-domain RMS detects soft laptop/lab mics far better than averaging dead high-freq FFT bins
+        analyser.getByteTimeDomainData(timeBuf);
+        let sqSum = 0;
+        for (let i = 0; i < timeBuf.length; i++) {
+          const norm = (timeBuf[i]! - 128) / 128;
+          sqSum += norm * norm;
+        }
+        const rms = Math.sqrt(sqSum / timeBuf.length);
         const now = Date.now();
 
         if (now - lastLevelUpdate > 80) {
           lastLevelUpdate = now;
-          setMicLevel(Math.min(100, Math.round((avg / 48) * 100)));
+          setMicLevel(Math.min(100, Math.round(rms * 420)));
         }
 
-        const hasCapturedWords = liveTranscriptRef.current.trim().length >= 3;
-        if (avg > 18) {
+        if (lastSpeechActivityRef.current > lastSpeechMs) {
+          lastSpeechMs = lastSpeechActivityRef.current;
+        }
+
+        const transcriptText = liveTranscriptRef.current.trim();
+        const wordCount = transcriptText ? transcriptText.split(/\s+/).length : 0;
+        const hasCapturedWords = transcriptText.length >= 3;
+        if (rms > 0.025) {
           lastSpeechMs = now;
+          lastSpeechActivityRef.current = now;
           if (lastShownSec !== -1) {
             lastShownSec = -1;
             setSilenceCountdown(null);
           }
         } else if (hasCapturedWords) {
-          // Only auto-submit on silence when real words were actually captured; grant extra time when Code/SQL pad is open
+          // Give extra grace time when the student has spoken only a few words (mid-sentence pause) or has Code/SQL pad open
           const silenceLimitMs = showCodePadRef.current
             ? 8_000
-            : CAMERA_LIMITS.SILENCE_AUTO_STOP_MS;
+            : wordCount < 8
+              ? 6_000
+              : CAMERA_LIMITS.SILENCE_AUTO_STOP_MS;
           const silentMs = now - lastSpeechMs;
           if (silentMs >= silenceLimitMs) {
             setSilenceCountdown(null);
             void finishTurnFnRef.current();
             return;
           }
-          if (silentMs >= 1_200) {
+          if (silentMs >= 2_000) {
             const leftSec = Math.max(
               1,
               Math.ceil((silenceLimitMs - silentMs) / 1000)

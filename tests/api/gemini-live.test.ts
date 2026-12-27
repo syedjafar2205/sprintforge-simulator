@@ -168,11 +168,13 @@ describe("Gemini Live Voice API & transcript turn builder", () => {
       model: string;
       store: boolean;
       generation_config: { thinking_level: string; speech_config: Array<{ voice: string; language: string }> };
+      audio_config?: { start_of_speech_sensitivity?: string };
     };
     expect(createBody.model).toBe("gemini-live-1");
     expect(createBody.store).toBe(false);
     expect(createBody.generation_config.thinking_level).toBe("minimal");
     expect(createBody.generation_config.speech_config[0]?.voice).toBe("Charon");
+    expect(createBody.audio_config?.start_of_speech_sensitivity).toBe("low");
 
     // Cross-user turn injection must be blocked (404)
     const evilSave = await postLiveTurns(

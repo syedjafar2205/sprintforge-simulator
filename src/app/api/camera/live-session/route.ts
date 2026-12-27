@@ -88,7 +88,7 @@ function buildGeminiLiveSystemInstruction(options: {
     weak ? `- Past weak themes to probe naturally with fresh scenarios: ${weak}` : "",
     past ? `Do NOT repeat these earlier questions:\n${past}` : "",
     `Live interviewer rules:`,
-    `1. Ask ONE crisp question at a time (1–2 short sentences max). Wait silently while the student answers.`,
+    `1. Ask ONE crisp question at a time (1–2 short sentences max). Wait silently and patiently while the student thinks (even during 2–4 second pauses mid-sentence) — never cut them off before they finish their thought.`,
     `2. Listen closely to what the student ACTUALLY said and react naturally in 1 short line before asking your next follow-up.`,
     `3. If their answer is WRONG or blank: never say "Wrong!" harshly. Gently state the exact right idea in 1 simple sentence, then ask an approachable simpler check question or pivot cleanly.`,
     `4. Probe claims, trade-offs, and real project choices (like a real interviewer — not a scripted checklist).`,
@@ -310,6 +310,7 @@ export async function POST(request: Request) {
         audio_config: {
           input_stream: "audio/pcm;rate=16000",
           vad_mode: "auto",
+          start_of_speech_sensitivity: "low",
         },
       }),
       signal: AbortSignal.timeout(8_000),

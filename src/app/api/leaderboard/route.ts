@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { readVerifiedSessionFromRequest } from "../../../domain/security";
-import { getCachedValue, setCachedValue } from "../../../lib/response-cache";
+import { getOrLoadCachedValue } from "../../../lib/response-cache";
 import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import {
   ensurePostgresSeededOnce,
@@ -8,7 +8,7 @@ import {
   hydrateStudentWorkspaceFromPostgres,
 } from "../../../repositories/store";
 
-const LEADERBOARD_CACHE_TTL_MS = 20_000;
+const LEADERBOARD_CACHE_TTL_MS = 60_000;
 
 export async function GET(request: Request) {
   const session = readVerifiedSessionFromRequest(request);
@@ -28,33 +28,20 @@ export async function GET(request: Request) {
   }
 
   const cacheKey = `leaderboard:${session.id}`;
-  const cached = getCachedValue<ReturnType<typeof getStudentLeaderboardSnapshot>>(cacheKey);
-  if (cached) {
-    return NextResponse.json(
-      { ok: true, ...cached },
-      {
-        status: 200,
-        headers: {
-          "Cache-Control": "private, max-age=15, stale-while-revalidate=30",
-          Vary: "Cookie",
-        },
-      }
-    );
-  }
+  const snapshot = await getOrLoadCachedValue(cacheKey, LEADERBOARD_CACHE_TTL_MS, async () => {
+    const ok = await hydrateStudentWorkspaceFromPostgres(session.id);
+    if (!ok) {
+      await ensurePostgresSeededOnce();
+    }
+    return getStudentLeaderboardSnapshot(session.id);
+  });
 
-  const ok = await hydrateStudentWorkspaceFromPostgres(session.id);
-  if (!ok) {
-    await ensurePostgresSeededOnce();
-  }
-
-  const snapshot = getStudentLeaderboardSnapshot(session.id);
-  setCachedValue(cacheKey, snapshot, LEADERBOARD_CACHE_TTL_MS);
   return NextResponse.json(
     { ok: true, ...snapshot },
     {
       status: 200,
       headers: {
-        "Cache-Control": "private, max-age=15, stale-while-revalidate=30",
+        "Cache-Control": "private, max-age=30, stale-while-revalidate=60",
         Vary: "Cookie",
       },
     }

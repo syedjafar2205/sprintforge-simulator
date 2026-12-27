@@ -998,13 +998,15 @@ export async function resolveUserAiAccess(session: VerifiedSessionPayload): Prom
     quota: AiKeyQuotaSnapshot;
   }>;
 }> {
-  const dbUser =
-    session.type === "student" ? await hydrateUserByIdFromPostgres(session.id) : undefined;
+  const tenantId = resolvePersonalAiTenantId(session);
+  // Run user plan hydration & encrypted key-ring fetch in parallel (halves DB wait on every AI call!)
+  const [dbUser, ringFull] = await Promise.all([
+    session.type === "student" ? hydrateUserByIdFromPostgres(session.id) : Promise.resolve(undefined),
+    resolvePersonalAiKeyRing(tenantId).catch(() => []),
+  ]);
   const isPro = Boolean(
     dbUser ? getUserPlanStatus(dbUser).hasProAccess : session.planState === "pro"
   );
-  const tenantId = resolvePersonalAiTenantId(session);
-  const ringFull = await resolvePersonalAiKeyRing(tenantId).catch(() => []);
   const personalKeyRing = ringFull.map((entry) => ({
     credentialId: entry.credentialId,
     label: entry.label,

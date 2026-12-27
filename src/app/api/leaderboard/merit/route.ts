@@ -9,7 +9,7 @@ import {
 } from "../../../../repositories/store";
 
 const MERIT_CACHE_KEY = "merit:leaderboard:v1";
-const MERIT_CACHE_TTL_MS = 20_000;
+const MERIT_CACHE_TTL_MS = 60_000;
 
 function safeDisplayName(name: string, username: string): string {
   const cleaned = name.replace(/\s*\(Interactive Demo\)/gi, "").trim();

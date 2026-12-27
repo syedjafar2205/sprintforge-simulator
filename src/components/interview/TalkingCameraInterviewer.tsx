@@ -22,6 +22,7 @@ import {
   type PersonalAiKeyMetaClient,
 } from "../roleloop/PersonalAiKeyModal";
 import { InterviewAiKeyGate } from "./InterviewAiKeyGate";
+import { GeminiLiveVoiceStage } from "./GeminiLiveVoiceStage";
 import {
   buildSessionNumberMap,
   CAMERA_LIMITS,
@@ -134,6 +135,8 @@ export function TalkingCameraInterviewer() {
   const [resumeText, setResumeText] = useState("");
   const [showPasteResume, setShowPasteResume] = useState(false);
   const [pendingRetryCard, setPendingRetryCard] = useState<FixItCard | null>(null);
+  const [useGeminiLive, setUseGeminiLive] = useState(true);
+  const [geminiLiveActive, setGeminiLiveActive] = useState(false);
   const [phase, setPhase] = useState<SessionPhase>("setup");
   const [muted, setMuted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1203,6 +1206,57 @@ export function TalkingCameraInterviewer() {
     );
   }
 
+  const hasGeminiKey = Boolean(
+    aiKeyMeta?.provider === "gemini" ||
+      aiKeyMeta?.keys?.some((k) => k.provider === "gemini")
+  );
+  const isLiveVoiceReady = hasGeminiKey && useGeminiLive;
+
+  if (geminiLiveActive) {
+    return (
+      <GeminiLiveVoiceStage
+        personaId={personaId}
+        confidenceLevel={confidenceLevel}
+        focusTopics={focusTopics}
+        difficulty={difficulty}
+        companyBar={companyBar}
+        targetRole={targetRole}
+        questionCount={questionCount}
+        resumeText={resumeText}
+        resumeFile={resumeFile}
+        muted={muted}
+        onToggleMute={() => setMuted((m) => !m)}
+        onCancel={() => {
+          setGeminiLiveActive(false);
+          setPhase("setup");
+        }}
+        onFallbackToStandard={(reason) => {
+          setGeminiLiveActive(false);
+          setUseGeminiLive(false);
+          setError(`${reason} — switched to Standard Turns.`);
+          setPhase("setup");
+        }}
+        onFinished={(payload) => {
+          setGeminiLiveActive(false);
+          const item: SavedInterviewItem = {
+            submission: payload.submission,
+            turns: payload.turns,
+            playbackUrl: payload.playbackUrl,
+            localPreviewUrl: payload.localPreviewUrl,
+          };
+          setActiveSessionNumber(payload.sessionNumber);
+          setActiveResult(item);
+          setSavedItems((prev) => [
+            item,
+            ...prev.filter((p) => p.submission.id !== item.submission.id),
+          ]);
+          setPhase("review");
+          void loadMyInterviews();
+        }}
+      />
+    );
+  }
+
   const providerBadgeText =
     activeAiLabel ??
     (aiKeyMeta?.provider ? `Live AI · ${aiKeyMeta.provider.toUpperCase()}` : "Live AI Ready");
@@ -1544,6 +1598,43 @@ export function TalkingCameraInterviewer() {
               )}
             </div>
 
+            {hasGeminiKey && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] px-3 py-2">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold text-[var(--ink)]">
+                    Voice Engine
+                  </p>
+                  <p className="text-[10.5px] text-[var(--ink-3)]">
+                    Gemini Live gives instant speech-to-speech with natural interruption.
+                  </p>
+                </div>
+                <div className="inline-flex rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] p-0.5 text-[11px] font-bold">
+                  <button
+                    type="button"
+                    onClick={() => setUseGeminiLive(true)}
+                    className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
+                      useGeminiLive
+                        ? "bg-emerald-600 text-white"
+                        : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    Live Voice (Instant)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setUseGeminiLive(false)}
+                    className={`rounded-md px-2.5 py-1 transition-colors cursor-pointer ${
+                      !useGeminiLive
+                        ? "bg-[var(--accent)] text-white"
+                        : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    Standard Turns
+                  </button>
+                </div>
+              </div>
+            )}
+
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <span className="inline-flex items-center gap-1.5 text-[11px] text-[var(--ink-3)]">
                 <FileText className="h-3.5 w-3.5" />
@@ -1553,16 +1644,29 @@ export function TalkingCameraInterviewer() {
                 type="button"
                 variant="primary"
                 size="lg"
-                onClick={() => void startSession()}
+                onClick={() => {
+                  if (isLiveVoiceReady) {
+                    setError(null);
+                    setGeminiLiveActive(true);
+                    return;
+                  }
+                  void startSession();
+                }}
                 className="w-full sm:w-auto justify-center"
               >
                 {confidenceLevel === "camera_verified" ? (
                   <>
-                    <Video className="h-4 w-4" /> Start Verified Camera Interview
+                    <Video className="h-4 w-4" />{" "}
+                    {isLiveVoiceReady
+                      ? "Start Live Camera Interview"
+                      : "Start Verified Camera Interview"}
                   </>
                 ) : (
                   <>
-                    <Mic className="h-4 w-4" /> Start Audio-Only Practice
+                    <Mic className="h-4 w-4" />{" "}
+                    {isLiveVoiceReady
+                      ? "Start Live Voice Interview"
+                      : "Start Audio-Only Practice"}
                   </>
                 )}
               </Button>

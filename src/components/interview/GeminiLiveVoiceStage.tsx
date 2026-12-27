@@ -1,0 +1,671 @@
+"use client";
+
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { Loader2, Mic, MicOff, PhoneOff, Radio, Sparkles } from "lucide-react";
+import {
+  CAMERA_LIMITS,
+  INTERVIEW_PERSONAS,
+  type CompanyBarId,
+  type ConfidenceLevel,
+  type InterviewDifficulty,
+  type InterviewPersonaId,
+  type InterviewTurnRecord,
+  type VideoSubmissionRecord,
+} from "../../domain/camera-types";
+import {
+  buildLiveTurnsFromTranscriptEvents,
+  connectGeminiLiveWebRtc,
+  type GeminiLiveDataEvent,
+  type GeminiLiveSessionHandle,
+  type LiveTranscriptSegment,
+} from "../../lib/gemini-live-client";
+import { Button, Card } from "../roleloop/ui";
+import {
+  InterviewerTile,
+  type InterviewerState,
+  type MouthFrame,
+} from "./InterviewerTile";
+
+function pickSupportedRecorderMime(withVideo: boolean): string {
+  if (typeof MediaRecorder === "undefined") return withVideo ? "video/webm" : "audio/webm";
+  const candidates = withVideo
+    ? ["video/webm;codecs=vp8,opus", "video/webm", "video/mp4"]
+    : ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+  for (const m of candidates) {
+    if (MediaRecorder.isTypeSupported(m)) return m;
+  }
+  return withVideo ? "video/webm" : "audio/webm";
+}
+
+export interface GeminiLiveFinishPayload {
+  submission: VideoSubmissionRecord;
+  turns: InterviewTurnRecord[];
+  playbackUrl: string | null;
+  localPreviewUrl: string | null;
+  sessionNumber: number | null;
+}
+
+export function GeminiLiveVoiceStage({
+  personaId,
+  confidenceLevel,
+  focusTopics,
+  difficulty,
+  companyBar,
+  targetRole,
+  questionCount,
+  resumeText,
+  resumeFile,
+  muted,
+  onToggleMute,
+  onCancel,
+  onFallbackToStandard,
+  onFinished,
+}: {
+  personaId: InterviewPersonaId;
+  confidenceLevel: ConfidenceLevel;
+  focusTopics: string[];
+  difficulty: InterviewDifficulty;
+  companyBar: CompanyBarId;
+  targetRole: string;
+  questionCount: 5 | 10;
+  resumeText: string;
+  resumeFile: File | null;
+  muted: boolean;
+  onToggleMute: () => void;
+  onCancel: () => void;
+  onFallbackToStandard: (reason: string) => void;
+  onFinished: (payload: GeminiLiveFinishPayload) => void;
+}) {
+  const persona = INTERVIEW_PERSONAS[personaId];
+  const cameraOn = confidenceLevel === "camera_verified";
+
+  const [status, setStatus] = useState<"connecting" | "live" | "grading" | "error">("connecting");
+  const [error, setError] = useState<string | null>(null);
+  const [sessionNumber, setSessionNumber] = useState<number | null>(null);
+  const [micMuted, setMicMuted] = useState(false);
+  const [interviewerState, setInterviewerState] = useState<InterviewerState>("thinking");
+  const [mouthFrame, setMouthFrame] = useState<MouthFrame>("closed");
+  const [modelCaption, setModelCaption] = useState(`Connecting live to ${persona.name}...`);
+  const [userCaption, setUserCaption] = useState("");
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [uploadProgress, setUploadProgress] = useState(0);
+
+  const liveVideoRef = useRef<HTMLVideoElement | null>(null);
+  const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+  const handleRef = useRef<GeminiLiveSessionHandle | null>(null);
+  const nonceIdRef = useRef<string | null>(null);
+  const sessionNumRef = useRef<number | null>(null);
+  const startMsRef = useRef<number>(0);
+  const segmentsRef = useRef<LiveTranscriptSegment[]>([]);
+  const activeModelBufRef = useRef<string>("");
+  const activeUserBufRef = useRef<string>("");
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const rafRef = useRef<number>(0);
+  const endingRef = useRef<boolean>(false);
+  const tabSwitchesRef = useRef<number>(0);
+
+  const cleanupMedia = useCallback(() => {
+    if (rafRef.current) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = 0;
+    }
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => null);
+      audioCtxRef.current = null;
+    }
+    if (handleRef.current) {
+      handleRef.current.close();
+      handleRef.current = null;
+    }
+    try {
+      if (recorderRef.current && recorderRef.current.state !== "inactive") {
+        recorderRef.current.stop();
+      }
+    } catch {
+      // ignore
+    }
+    if (streamRef.current) {
+      for (const t of streamRef.current.getTracks()) t.stop();
+      streamRef.current = null;
+    }
+    setMouthFrame("closed");
+  }, []);
+
+  // Mute output speaker cleanly
+  useEffect(() => {
+    if (remoteAudioRef.current) {
+      remoteAudioRef.current.muted = muted;
+    }
+  }, [muted]);
+
+  // Track tab switches privately for camera_verified review flags (never auto-shame)
+  useEffect(() => {
+    if (status !== "live") return;
+    const onVisibility = () => {
+      if (document.hidden) tabSwitchesRef.current += 1;
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [status]);
+
+  // Live call duration timer
+  useEffect(() => {
+    if (status !== "live") return;
+    const id = window.setInterval(() => {
+      setElapsedSec(Math.max(0, Math.round((Date.now() - startMsRef.current) / 1000)));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [status]);
+
+  // Attach mouth-animation analyser to remote Gemini Live audio stream
+  const attachRemoteMouthAnalyser = useCallback((remoteStream: MediaStream) => {
+    if (rafRef.current) cancelAnimationFrame(rafRef.current);
+    if (audioCtxRef.current) {
+      void audioCtxRef.current.close().catch(() => null);
+      audioCtxRef.current = null;
+    }
+    try {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      audioCtxRef.current = ctx;
+      const src = ctx.createMediaStreamSource(remoteStream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 256;
+      src.connect(analyser);
+      const buf = new Uint8Array(analyser.frequencyBinCount);
+      const tick = () => {
+        if (!handleRef.current) {
+          setMouthFrame("closed");
+          return;
+        }
+        analyser.getByteFrequencyData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) sum += buf[i];
+        const avg = sum / buf.length;
+        setMouthFrame(avg > 40 ? "open" : avg > 14 ? "half_open" : "closed");
+        rafRef.current = requestAnimationFrame(tick);
+      };
+      rafRef.current = requestAnimationFrame(tick);
+    } catch {
+      // non-fatal: audio still plays cleanly
+    }
+  }, []);
+
+  const handleDataEvent = useCallback((ev: GeminiLiveDataEvent) => {
+    const tSec = Math.max(0, Math.round((Date.now() - startMsRef.current) / 1000));
+    if (ev.event_type === "output.transcript.delta" && ev.text) {
+      if (ev.source === "user") {
+        activeUserBufRef.current += ev.text;
+        setUserCaption(activeUserBufRef.current.trim());
+        setInterviewerState("listening");
+      } else {
+        activeModelBufRef.current += ev.text;
+        setModelCaption(activeModelBufRef.current.trim());
+        setInterviewerState("speaking");
+      }
+      return;
+    }
+    if (ev.event_type === "output.transcript.stop") {
+      if (ev.source === "user") {
+        const finalTxt = (ev.text || activeUserBufRef.current).trim();
+        if (finalTxt) {
+          segmentsRef.current.push({ source: "user", text: finalTxt, timestampSec: tSec });
+          setUserCaption(finalTxt);
+        }
+        activeUserBufRef.current = "";
+        setInterviewerState("thinking");
+      } else {
+        const finalTxt = (ev.text || activeModelBufRef.current).trim();
+        if (finalTxt) {
+          segmentsRef.current.push({ source: "model", text: finalTxt, timestampSec: tSec });
+          setModelCaption(finalTxt);
+        }
+        activeModelBufRef.current = "";
+        setInterviewerState("listening");
+      }
+      return;
+    }
+    if (ev.event_type === "output.interrupted") {
+      // Candidate spoke over interviewer — flush buffered model turn cleanly
+      const partial = activeModelBufRef.current.trim();
+      if (partial) {
+        segmentsRef.current.push({ source: "model", text: partial, timestampSec: tSec });
+      }
+      activeModelBufRef.current = "";
+      setMouthFrame("closed");
+      setInterviewerState("listening");
+      return;
+    }
+    if (ev.event_type === "interaction.status_update" && ev.status === "idle") {
+      setInterviewerState("listening");
+      return;
+    }
+    if (ev.event_type === "error" && ev.error?.message) {
+      setError(ev.error.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function boot() {
+      try {
+        const form = new FormData();
+        form.set("mode", persona.mode);
+        form.set("confidenceLevel", confidenceLevel);
+        form.set("focusTopics", JSON.stringify(focusTopics));
+        form.set("difficulty", difficulty);
+        form.set("companyBar", companyBar);
+        if (targetRole.trim()) form.set("targetRole", targetRole.trim());
+        form.set("questionCount", String(questionCount));
+        if (resumeText.trim()) form.set("resumeText", resumeText.trim());
+        if (resumeFile) form.set("resumeFile", resumeFile);
+
+        const [stream, sessionRes] = await Promise.all([
+          navigator.mediaDevices.getUserMedia(
+            cameraOn
+              ? {
+                  video: { width: { ideal: 640, max: 854 }, height: { ideal: 480 }, facingMode: "user" },
+                  audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+                }
+              : {
+                  audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+                  video: false,
+                }
+          ),
+          fetch("/api/camera/live-session", { method: "POST", body: form }),
+        ]);
+
+        if (cancelled) {
+          for (const t of stream.getTracks()) t.stop();
+          return;
+        }
+
+        streamRef.current = stream;
+        if (cameraOn && liveVideoRef.current) {
+          liveVideoRef.current.srcObject = stream;
+          void liveVideoRef.current.play().catch(() => null);
+        }
+
+        const data = (await sessionRes.json().catch(() => ({}))) as {
+          nonceId?: string;
+          sessionNumber?: number;
+          authToken?: string;
+          webrtcUrl?: string;
+          error?: string;
+        };
+        if (!sessionRes.ok || !data.nonceId || !data.authToken || !data.webrtcUrl) {
+          cleanupMedia();
+          setStatus("error");
+          setError(data.error ?? "Could not start Gemini Live Voice session.");
+          return;
+        }
+
+        nonceIdRef.current = data.nonceId;
+        sessionNumRef.current = data.sessionNumber ?? null;
+        setSessionNumber(data.sessionNumber ?? null);
+
+        // Record local take continuously for replay (4GB lab PC safe bitrates)
+        chunksRef.current = [];
+        const mime = pickSupportedRecorderMime(cameraOn);
+        const rec = new MediaRecorder(stream, {
+          mimeType: MediaRecorder.isTypeSupported(mime) ? mime : undefined,
+          ...(cameraOn ? { videoBitsPerSecond: 500_000 } : {}),
+          audioBitsPerSecond: 48_000,
+        });
+        rec.ondataavailable = (ev) => {
+          if (ev.data.size > 0) chunksRef.current.push(ev.data);
+        };
+        rec.start(1000);
+        recorderRef.current = rec;
+        startMsRef.current = Date.now();
+
+        const audioEl = remoteAudioRef.current;
+        if (!audioEl) {
+          throw new Error("Audio player unavailable.");
+        }
+        audioEl.muted = muted;
+
+        const handle = await connectGeminiLiveWebRtc({
+          webrtcUrl: data.webrtcUrl,
+          authToken: data.authToken,
+          mediaStream: stream,
+          audioElement: audioEl,
+          initialPrompt: `Start the interview now: greet the candidate warmly as ${persona.name} and ask for a quick 30-second self introduction.`,
+          onEvent: handleDataEvent,
+          onRemoteStream: attachRemoteMouthAnalyser,
+          onStateChange: (state) => {
+            if (state === "failed") {
+              setStatus("error");
+              setError("Live voice connection failed (firewall may block WebRTC). Switch to Standard Turns or end & grade.");
+            } else if (state === "disconnected") {
+              setError("Live voice connection dropped. You can end & grade what was captured.");
+            }
+          },
+        });
+
+        if (cancelled) {
+          handle.close();
+          cleanupMedia();
+          return;
+        }
+
+        handleRef.current = handle;
+        setStatus("live");
+        setInterviewerState("speaking");
+        setModelCaption(`Live with ${persona.name} — start speaking anytime!`);
+      } catch (err) {
+        if (cancelled) return;
+        cleanupMedia();
+        setStatus("error");
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Could not start Live Voice session. Check mic permissions or switch to Standard Turns."
+        );
+      }
+    }
+    void boot();
+    return () => {
+      cancelled = true;
+      cleanupMedia();
+    };
+    // Run once on mount for this live session
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function handleEndAndGrade() {
+    if (endingRef.current) return;
+    endingRef.current = true;
+    const nonceId = nonceIdRef.current;
+    if (!nonceId) {
+      cleanupMedia();
+      onCancel();
+      return;
+    }
+
+    setStatus("grading");
+    setInterviewerState("thinking");
+    setUploadProgress(15);
+
+    // Flush any pending buffered transcripts before closing WebRTC
+    const nowSec = Math.max(1, Math.round((Date.now() - startMsRef.current) / 1000));
+    if (activeModelBufRef.current.trim()) {
+      segmentsRef.current.push({
+        source: "model",
+        text: activeModelBufRef.current.trim(),
+        timestampSec: nowSec,
+      });
+      activeModelBufRef.current = "";
+    }
+    if (activeUserBufRef.current.trim()) {
+      segmentsRef.current.push({
+        source: "user",
+        text: activeUserBufRef.current.trim(),
+        timestampSec: nowSec,
+      });
+      activeUserBufRef.current = "";
+    }
+
+    const mime = recorderRef.current?.mimeType || pickSupportedRecorderMime(cameraOn);
+    const fullBlob = await new Promise<Blob>((resolve) => {
+      const fr = recorderRef.current;
+      if (!fr || fr.state === "inactive") {
+        resolve(new Blob(chunksRef.current, { type: mime }));
+        return;
+      }
+      fr.onstop = () => resolve(new Blob(chunksRef.current, { type: fr.mimeType || mime }));
+      try {
+        fr.stop();
+      } catch {
+        resolve(new Blob(chunksRef.current, { type: mime }));
+      }
+    });
+
+    cleanupMedia();
+
+    const turns = buildLiveTurnsFromTranscriptEvents(segmentsRef.current, questionCount);
+    const fallbackTurns =
+      turns.length > 0
+        ? turns
+        : [
+            {
+              turnNumber: 1,
+              questionText: `Introduce yourself for the ${targetRole || "Software Engineer"} role.`,
+              answerText: "",
+              timestampSec: 0,
+              durationSec: nowSec,
+            },
+          ];
+    const localUrl = fullBlob.size > 0 ? URL.createObjectURL(fullBlob) : null;
+
+    try {
+      const saveTurnsRes = await fetch("/api/camera/live-turns", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ nonceId, turns: fallbackTurns }),
+      });
+      if (!saveTurnsRes.ok) {
+        const j = (await saveTurnsRes.json().catch(() => ({}))) as { error?: string };
+        throw new Error(j.error ?? "Could not save live transcript.");
+      }
+      setUploadProgress(40);
+
+      const safeBytes = Math.min(CAMERA_LIMITS.MAX_UPLOAD_BYTES, Math.max(1, fullBlob.size));
+      const upRes = await fetch("/api/camera/upload-url", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          nonceId,
+          mimeType: mime,
+          sizeBytes: safeBytes,
+          durationSeconds: nowSec,
+        }),
+      });
+      const upJson = (await upRes.json()) as {
+        submissionId?: string;
+        uploadUrl?: string | null;
+        error?: string;
+      };
+      if (!upRes.ok || !upJson.submissionId) {
+        throw new Error(upJson.error ?? "Could not prepare upload.");
+      }
+      if (upJson.uploadUrl && fullBlob.size > 0 && fullBlob.size <= CAMERA_LIMITS.MAX_UPLOAD_BYTES) {
+        await fetch(upJson.uploadUrl, {
+          method: "PUT",
+          headers: { "Content-Type": mime.split(";")[0].trim() },
+          body: fullBlob,
+        });
+      }
+      setUploadProgress(75);
+
+      const finRes = await fetch("/api/camera/finalize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          submissionId: upJson.submissionId,
+          nonceId,
+          durationSeconds: nowSec,
+          tabSwitches: tabSwitchesRef.current,
+          unusualPauses: 0,
+          localTranscriptFallback: segmentsRef.current
+            .map((s) => `${s.source === "model" ? persona.name : "Student"}: ${s.text}`)
+            .join("\n"),
+        }),
+      });
+      const finJson = (await finRes.json()) as {
+        submission?: VideoSubmissionRecord;
+        turns?: InterviewTurnRecord[];
+        playbackUrl?: string | null;
+        error?: string;
+      };
+      if (!finRes.ok || !finJson.submission) {
+        throw new Error(finJson.error ?? "Could not grade live session.");
+      }
+      setUploadProgress(100);
+      onFinished({
+        submission: finJson.submission,
+        turns: finJson.turns ?? [],
+        playbackUrl: finJson.playbackUrl ?? null,
+        localPreviewUrl: localUrl,
+        sessionNumber: sessionNumRef.current,
+      });
+    } catch (err) {
+      endingRef.current = false;
+      setStatus("error");
+      setError(err instanceof Error ? err.message : "Could not save or grade this live session.");
+    }
+  }
+
+  const mins = Math.floor(elapsedSec / 60);
+  const secs = elapsedSec % 60;
+
+  return (
+    <div className="space-y-4">
+      {/* Hidden audio playback element driven by WebRTC remote stream */}
+      <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {sessionNumber && (
+            <span className="inline-flex items-center rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[var(--ink)]">
+              Session {sessionNumber}
+            </span>
+          )}
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-600/40 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+            <Radio className="h-3 w-3 animate-pulse" />
+            Gemini Live Voice · {mins}:{String(secs).padStart(2, "0")}
+          </span>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => {
+            cleanupMedia();
+            onCancel();
+          }}
+          className="!h-8 text-xs"
+        >
+          Cancel Round
+        </Button>
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3.5 py-2.5 text-xs text-[var(--danger)] flex flex-wrap items-center justify-between gap-2">
+          <span className="font-semibold">{error}</span>
+          <div className="flex items-center gap-2">
+            {status === "error" && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  cleanupMedia();
+                  onFallbackToStandard(error);
+                }}
+              >
+                Switch to Standard Turns
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div className="lg:col-span-6 space-y-2.5">
+          <InterviewerTile
+            personaId={personaId}
+            state={interviewerState}
+            mouthFrame={mouthFrame}
+            captionText={modelCaption}
+            muted={muted}
+            onToggleMute={onToggleMute}
+          />
+          {userCaption && (
+            <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5 text-xs text-[var(--ink-2)]">
+              <span className="font-bold text-[var(--ink)] mr-1.5">You:</span>
+              {userCaption}
+            </div>
+          )}
+        </div>
+
+        <Card className="lg:col-span-6 p-4 bg-[var(--surface)] border border-[var(--line-mid)] space-y-3">
+          {cameraOn ? (
+            <video
+              ref={liveVideoRef}
+              muted
+              playsInline
+              autoPlay
+              className="w-full aspect-video rounded-xl border border-[var(--line-mid)] bg-[#0f1020] object-cover -scale-x-100"
+            />
+          ) : (
+            <div className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)] p-6 text-center space-y-2">
+              <Sparkles className={`h-8 w-8 mx-auto ${status === "live" ? "text-emerald-600" : "text-[var(--accent)]"}`} />
+              <p className="text-xs font-bold text-[var(--ink)]">
+                {status === "connecting"
+                  ? "Connecting real-time Gemini Live voice..."
+                  : status === "grading"
+                    ? "Grading your full interview & building Fix-It Cards..."
+                    : "Real-Time Live Voice Active"}
+              </p>
+              <p className="text-[11px] text-[var(--ink-3)]">
+                Speak naturally and interrupt anytime — just like a real interview call.
+              </p>
+            </div>
+          )}
+
+          {status === "connecting" && (
+            <p className="text-xs font-semibold text-[var(--ink-2)] flex items-center gap-2">
+              <Loader2 className="h-4 w-4 animate-spin text-[var(--accent)]" />
+              Starting instant WebRTC audio channel...
+            </p>
+          )}
+
+          {status === "live" && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  const next = !micMuted;
+                  setMicMuted(next);
+                  handleRef.current?.setAudioEnabled(!next);
+                }}
+              >
+                {micMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                {micMuted ? "Unmute Mic" : "Mute Mic"}
+              </Button>
+              <Button
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() => void handleEndAndGrade()}
+              >
+                <PhoneOff className="h-3.5 w-3.5" />
+                End &amp; Grade Session
+              </Button>
+            </div>
+          )}
+
+          {status === "grading" && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-semibold text-[var(--ink-2)] flex items-center gap-2">
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Saving Session {sessionNumber ?? ""} &amp; generating exact correct answers ({uploadProgress}%)
+              </p>
+              <div className="h-2 w-full rounded-full bg-[var(--surface-2)] overflow-hidden">
+                <div
+                  className="h-full bg-[var(--accent)] transition-[width] duration-300"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+            </div>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

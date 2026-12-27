@@ -55,6 +55,9 @@ import {
 } from "../../domain/year-roadmaps";
 import { TrackPickerBar, type TrackPickerGroup, type TrackPickerItem } from "./TrackPickerBar";
 import { RoadmapPickerModal } from "./RoadmapPickerModal";
+import { MobileBottomSheet } from "../mobile/MobileBottomSheet";
+import { MobileActionDock } from "../mobile/MobileActionDock";
+import { useHorizontalSwipe } from "../../hooks/useHorizontalSwipe";
 import { getUserPlanStatus } from "../../domain/plans";
 import type {
   AlgoLang,
@@ -964,6 +967,15 @@ export function VisualStudioShell({
     return { lang: "js" as const, code: "", title: activeLesson.title };
   }, [activeLesson, clampedStepIdx, trackId, algoLang]);
 
+  const swipeHandlers = useHorizontalSwipe({
+    onSwipeLeft: () => {
+      if (nextLessonItem) handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx);
+    },
+    onSwipeRight: () => {
+      if (prevLessonItem) handleSelectLesson(prevLessonItem.mIdx, prevLessonItem.lIdx);
+    },
+  });
+
   const trackPickerData = useMemo(() => {
     const base = [...VISUAL_TRACK_CATALOG]
       .filter((m) => m.id !== "ml" && m.id !== "llm")
@@ -1283,7 +1295,20 @@ export function VisualStudioShell({
             )}
           </div>
         ) : activeTrack && activeModule && activeLesson ? (
-          <div data-tour="learn-canvas" className="space-y-3 pt-1">
+          <div
+            data-tour="learn-canvas"
+            className="space-y-3 pt-1 pb-20 lg:pb-0"
+            {...swipeHandlers}
+          >
+            {/* Slim GPU-composited lesson progress bar */}
+            <div className="h-1 w-full rounded-full bg-[var(--paper-2)] overflow-hidden" aria-hidden="true">
+              <div
+                className="h-full w-full origin-left rounded-full bg-[var(--accent)] transition-transform duration-300 ease-out motion-reduce:transition-none"
+                style={{
+                  transform: `scaleX(${Math.max(0.05, Math.min(1, (lessonIdx + 1) / Math.max(1, activeModule.lessons.length)))})`,
+                }}
+              />
+            </div>
             {/* Compact inline lesson title + essential controls in normal flow below sticky picker */}
             <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 pt-0.5">
               <div className="flex items-center gap-2 min-w-0 basis-full sm:basis-auto sm:flex-1">
@@ -1337,7 +1362,7 @@ export function VisualStudioShell({
                     <div
                       role="dialog"
                       aria-label="Lesson bookmark and note"
-                      className="absolute left-0 sm:left-auto sm:right-0 top-11 sm:top-10 z-40 w-64 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-3 shadow-xl space-y-2"
+                      className="hidden sm:block absolute sm:right-0 top-10 z-40 w-64 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-3 shadow-xl space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <button
@@ -1647,6 +1672,113 @@ export function VisualStudioShell({
                 )}
               </>
             )}
+
+            {/* Mobile Bookmark & Note bottom sheet (replaces tiny floating popover on phones) */}
+            <div className="sm:hidden">
+              <MobileBottomSheet
+                open={noteOpen}
+                onClose={() => setNoteOpen(false)}
+                title="Bookmark & Note"
+                subtitle={activeLesson.title}
+              >
+                <div className="space-y-3 pb-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const exists = lessonBookmarks.includes(activeLesson.id);
+                      const next = exists
+                        ? lessonBookmarks.filter((id) => id !== activeLesson.id)
+                        : [...lessonBookmarks, activeLesson.id].slice(-200);
+                      setLessonBookmarks(next);
+                      try {
+                        localStorage.setItem(`roleloop_learn_bookmarks_${userScope}`, JSON.stringify(next));
+                      } catch {
+                        // ignore storage errors
+                      }
+                      void fetch("/api/tools/state", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ patch: { lessonBookmarks: next } }),
+                      }).catch(() => {});
+                    }}
+                    className={`w-full min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl border px-3 text-xs font-extrabold transition-transform active:scale-[0.98] cursor-pointer ${
+                      lessonBookmarks.includes(activeLesson.id)
+                        ? "border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]"
+                        : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)]"
+                    }`}
+                  >
+                    <Bookmark
+                      className={`h-4 w-4 ${lessonBookmarks.includes(activeLesson.id) ? "fill-current" : ""}`}
+                    />
+                    {lessonBookmarks.includes(activeLesson.id) ? "Bookmarked (Tap to Remove)" : "Bookmark This Lesson"}
+                  </button>
+                  <textarea
+                    value={noteDraft}
+                    onChange={(e) => setNoteDraft(e.target.value)}
+                    rows={3}
+                    maxLength={500}
+                    placeholder="Write a quick note for revision..."
+                    className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--paper)] px-3 py-2.5 text-base text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:border-[var(--accent)] focus:outline-none resize-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const trimmed = noteDraft.trim();
+                      const nextNotes = { ...lessonNotes };
+                      if (trimmed) nextNotes[activeLesson.id] = trimmed;
+                      else delete nextNotes[activeLesson.id];
+                      setLessonNotes(nextNotes);
+                      setNoteOpen(false);
+                      try {
+                        localStorage.setItem(`roleloop_learn_notes_${userScope}`, JSON.stringify(nextNotes));
+                      } catch {
+                        // ignore storage errors
+                      }
+                      void fetch("/api/tools/state", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ patch: { lessonNotes: nextNotes } }),
+                      }).catch(() => {});
+                    }}
+                    className="btn btn-primary press min-h-[44px] w-full text-sm font-extrabold"
+                  >
+                    Save Note
+                  </button>
+                </div>
+              </MobileBottomSheet>
+            </div>
+
+            {/* Thumb-zone lesson navigation dock on mobile */}
+            <MobileActionDock ariaLabel="Lesson navigation">
+              <button
+                type="button"
+                disabled={!prevLessonItem}
+                onClick={() => prevLessonItem && handleSelectLesson(prevLessonItem.mIdx, prevLessonItem.lIdx)}
+                aria-label="Previous topic"
+                className="btn press min-h-[42px] px-3 text-xs font-extrabold disabled:opacity-40 shrink-0"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Prev
+              </button>
+              <button
+                type="button"
+                onClick={() => setLearnPageMode(learnPageMode === "lesson" ? "quiz" : "lesson")}
+                className="btn btn-primary press flex-1 min-h-[42px] text-xs font-extrabold"
+              >
+                <ClipboardCheck className="h-3.5 w-3.5" />
+                {learnPageMode === "lesson" ? "Take Quiz" : "Back to Lesson"}
+              </button>
+              <button
+                type="button"
+                disabled={!nextLessonItem}
+                onClick={() => nextLessonItem && handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)}
+                aria-label="Next topic"
+                className="btn press min-h-[42px] px-3 text-xs font-extrabold disabled:opacity-40 shrink-0"
+              >
+                Next
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </MobileActionDock>
           </div>
         ) : loadError ? (
           <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--coral)]/20 p-6 text-center space-y-3">

@@ -35,6 +35,8 @@ import { buildLessonMultiExamples } from "../../domain/deep-teaching";
 import { getDetailedProjectSpec } from "../../domain/projects-100";
 import { CourseDrawer } from "../learn/CourseDrawer";
 import { TrackPickerBar } from "../learn/TrackPickerBar";
+import { MobileActionDock } from "../mobile/MobileActionDock";
+import { useHorizontalSwipe } from "../../hooks/useHorizontalSwipe";
 import { DailyWarmupModal } from "../learn/DailyWarmupModal";
 import { LiveSandboxDrawer, type SandboxLang } from "../learn/LiveSandboxDrawer";
 import { AppIconTile } from "../roleloop/AppIconTile";
@@ -334,6 +336,22 @@ export function AiAcademyView({
     setAutoplay(true);
   }, []);
 
+  const aiSwipeHandlers = useHorizontalSwipe({
+    onSwipeLeft: () => {
+      if (nextLessonTitle) handleNextLesson();
+    },
+    onSwipeRight: () => {
+      if (lessonIdx > 0) handleSelectLesson(lessonIdx - 1);
+      else if (moduleIdx > 0) {
+        const prevMod = activeModules[moduleIdx - 1];
+        setModuleIdx(moduleIdx - 1);
+        setLessonIdx(Math.max(0, (prevMod?.lessons.length ?? 1) - 1));
+        setStepIdx(0);
+        setLessonPageMode("lesson");
+      }
+    },
+  });
+
   return (
     <div className="space-y-4 pb-16 lg:pb-4">
       {/* Sleek Single-Row Top Bar */}
@@ -445,7 +463,7 @@ export function AiAcademyView({
 
       {/* TAB 1: VISUAL LESSONS — Exact Visual Learning Hub Top Icon Bar + Explore Topics (Zero Dropdowns) */}
       {tab === "lessons" && (
-        <div className="space-y-3">
+        <div className="space-y-3 pb-20 lg:pb-0" {...aiSwipeHandlers}>
           {/* Single-row Category Picker Bar (native select on mobile, scrollable pills with fade on desktop) */}
           <TrackPickerBar
             dataTour="ai-selectors"
@@ -490,6 +508,16 @@ export function AiAcademyView({
               </Button>
             }
           />
+
+          {/* Slim GPU-composited lesson progress bar */}
+          <div className="h-1 w-full rounded-full bg-[var(--paper-2)] overflow-hidden" aria-hidden="true">
+            <div
+              className="h-full w-full origin-left rounded-full bg-[var(--accent)] transition-transform duration-300 ease-out motion-reduce:transition-none"
+              style={{
+                transform: `scaleX(${Math.max(0.05, Math.min(1, (lessonIdx + 1) / Math.max(1, activeModule.lessons.length)))})`,
+              }}
+            />
+          </div>
 
           {/* Lesson Header Row in normal flow below sticky picker */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 pt-0.5">
@@ -907,6 +935,48 @@ export function AiAcademyView({
         dialogLabel="AI & Agentic AI Walkthrough"
         onClose={() => closeAiTour()}
       />
+
+      {tab === "lessons" && !lessonLocked && (
+        <MobileActionDock ariaLabel="AI lesson navigation">
+          <button
+            type="button"
+            disabled={moduleIdx === 0 && lessonIdx === 0}
+            onClick={() => {
+              if (lessonIdx > 0) handleSelectLesson(lessonIdx - 1);
+              else if (moduleIdx > 0) {
+                const prevMod = activeModules[moduleIdx - 1];
+                setModuleIdx(moduleIdx - 1);
+                setLessonIdx(Math.max(0, (prevMod?.lessons.length ?? 1) - 1));
+                setStepIdx(0);
+                setLessonPageMode("lesson");
+              }
+            }}
+            aria-label="Previous AI lesson"
+            className="btn press min-h-[42px] px-3 text-xs font-extrabold disabled:opacity-40 shrink-0"
+          >
+            <ChevronLeft className="h-4 w-4" />
+            Prev
+          </button>
+          <button
+            type="button"
+            onClick={() => setLessonPageMode(lessonPageMode === "lesson" ? "quiz" : "lesson")}
+            className="btn btn-primary press flex-1 min-h-[42px] text-xs font-extrabold"
+          >
+            <ClipboardCheck className="h-3.5 w-3.5" />
+            {lessonPageMode === "lesson" ? "Take Quiz" : "Back to Lesson"}
+          </button>
+          <button
+            type="button"
+            disabled={!nextLessonTitle}
+            onClick={handleNextLesson}
+            aria-label="Next AI lesson"
+            className="btn press min-h-[42px] px-3 text-xs font-extrabold disabled:opacity-40 shrink-0"
+          >
+            Next
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </MobileActionDock>
+      )}
     </div>
   );
 }

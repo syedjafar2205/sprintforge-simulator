@@ -111,7 +111,7 @@ export function TopicMasteryQuiz({
                           [q.id]: optIdx,
                         }))
                       }
-                      className={`w-full text-left rounded-[var(--r-sm)] border px-3 py-2 text-xs transition-colors cursor-pointer disabled:cursor-default ${
+                      className={`w-full min-h-[46px] text-left rounded-[var(--r-sm)] border px-3 py-2.5 text-xs sm:text-[13px] transition-[transform,colors] active:scale-[0.99] cursor-pointer disabled:cursor-default ${
                         showCorrect
                           ? "border-[var(--success)] bg-[var(--surface)] text-[var(--ink)] font-bold"
                           : showWrong
@@ -157,11 +157,12 @@ export function TopicMasteryQuiz({
             variant="primary"
             disabled={answeredCount < questions.length}
             onClick={handleSubmit}
+            className="w-full sm:w-auto min-h-[44px] sm:min-h-0 sm:!h-9 text-xs font-extrabold"
           >
             Submit Quiz ({answeredCount}/{questions.length} answered)
           </Button>
         ) : (
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
             <span
               className={`text-xs font-extrabold ${
                 passed ? "text-[var(--success)]" : "text-[var(--danger)]"
@@ -172,12 +173,23 @@ export function TopicMasteryQuiz({
                 : `Score: ${correctCount}/${questions.length} — Need at least 2/3 to master this topic.`}
             </span>
             {!passed ? (
-              <Button type="button" size="sm" onClick={handleRetry}>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleRetry}
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-0 sm:!h-9 text-xs font-extrabold"
+              >
                 <RotateCcw className="h-3.5 w-3.5" />
                 Retry Quiz
               </Button>
             ) : onNextLesson ? (
-              <Button type="button" size="sm" variant="primary" onClick={onNextLesson}>
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                onClick={onNextLesson}
+                className="w-full sm:w-auto min-h-[44px] sm:min-h-0 sm:!h-9 text-xs font-extrabold"
+              >
                 Next Topic{nextLessonTitle ? `: ${nextLessonTitle}` : ""}
                 <ArrowRight className="h-3.5 w-3.5" />
               </Button>

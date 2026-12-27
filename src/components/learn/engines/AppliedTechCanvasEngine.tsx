@@ -15,10 +15,12 @@ import {
   Pause,
   Play,
   RotateCcw,
+  SlidersHorizontal,
   Sparkles,
   StickyNote,
   Terminal,
 } from "lucide-react";
+import { MobileBottomSheet } from "../../mobile/MobileBottomSheet";
 import type {
   AppliedStep,
   AppliedVisualLesson,
@@ -493,6 +495,7 @@ export function AppliedTechCanvasEngine({
   const [textSize, setTextSize] = useState<"sm" | "md" | "lg">("md");
   const [noteCardOpen, setNoteCardOpen] = useState<boolean>(false);
   const [rightTab, setRightTab] = useState<"explain" | "scenes">("explain");
+  const [mobileControlsOpen, setMobileControlsOpen] = useState(false);
 
   const clearHoverTimerRef = useRef<number | null>(null);
   const scrubberScrollRef = useRef<HTMLDivElement | null>(null);
@@ -896,6 +899,20 @@ export function AppliedTechCanvasEngine({
                   {isPlaying ? "Pause" : playCompleted ? "Replay" : "Play"}
                 </Button>
 
+                {/* Mobile-only Controls pill (opens crisp bottom sheet; reclaims ~90px above the fold) */}
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setMobileControlsOpen(true)}
+                  aria-label="Open lesson controls"
+                  className="md:hidden min-h-[38px] !px-2.5 !text-[11px] font-bold"
+                >
+                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  Controls
+                </Button>
+
+                {/* Inline secondary controls on md+ desktop */}
+                <div className="hidden md:flex md:flex-wrap md:items-center md:gap-1.5">
                 {/* Speed Selector (0.75×, 1×, 1.25×, 1.5×) */}
                 <div
                   role="group"
@@ -1018,8 +1035,115 @@ export function AppliedTechCanvasEngine({
                     <Maximize2 className="h-3 w-3" />
                   )}
                 </Button>
+                </div>
               </div>
             </div>
+
+            <MobileBottomSheet
+              open={mobileControlsOpen}
+              onClose={() => setMobileControlsOpen(false)}
+              title="Stage Controls"
+              subtitle="Adjust speed, style, text size & captions"
+            >
+              <div className="space-y-4 pb-2">
+                <div className="space-y-1.5">
+                  <Label className="!text-[10.5px]">Playback Speed</Label>
+                  <div className="grid grid-cols-4 gap-1.5">
+                    {SPEED_OPTIONS.map((spd) => (
+                      <button
+                        key={spd}
+                        type="button"
+                        onClick={() => handleSpeedSelect(spd)}
+                        className={`min-h-[44px] rounded-xl border text-xs font-extrabold tabular-nums transition-transform active:scale-95 cursor-pointer ${
+                          effectiveSpeed === spd
+                            ? "border-[#4F46E5] bg-[#4F46E5] text-white"
+                            : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)]"
+                        }`}
+                      >
+                        {spd}×
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1.5">
+                    <Label className="!text-[10.5px]">Diagram Style</Label>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      {(["flat", "isometric"] as const).map((style) => (
+                        <button
+                          key={style}
+                          type="button"
+                          onClick={() => setDiagramStyle(style)}
+                          className={`min-h-[44px] rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-1 transition-transform active:scale-95 cursor-pointer ${
+                            diagramStyle === style
+                              ? "border-[#4F46E5] bg-[#4F46E5] text-white"
+                              : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)]"
+                          }`}
+                        >
+                          {style === "flat" ? <Layers className="h-3.5 w-3.5" /> : <Box className="h-3.5 w-3.5" />}
+                          {style === "flat" ? "Flat" : "3D"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="!text-[10.5px]">Text Size</Label>
+                    <div className="grid grid-cols-3 gap-1.5">
+                      {(["sm", "md", "lg"] as const).map((sz) => (
+                        <button
+                          key={sz}
+                          type="button"
+                          onClick={() => setTextSize(sz)}
+                          className={`min-h-[44px] rounded-xl border text-xs font-extrabold uppercase transition-transform active:scale-95 cursor-pointer ${
+                            textSize === sz
+                              ? "border-[#1B1B4B] bg-[#1B1B4B] text-white"
+                              : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)]"
+                          }`}
+                        >
+                          {sz === "sm" ? "S" : sz === "md" ? "M" : "L"}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setCcEnabled((c) => !c)}
+                    className={`min-h-[44px] rounded-xl border text-xs font-extrabold inline-flex items-center justify-center gap-1.5 transition-transform active:scale-95 cursor-pointer ${
+                      ccEnabled
+                        ? "border-[#1B1B4B] bg-[#1B1B4B] text-white"
+                        : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)]"
+                    }`}
+                  >
+                    <Captions className="h-4 w-4" />
+                    CC
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleRestart();
+                      setMobileControlsOpen(false);
+                    }}
+                    className="min-h-[44px] rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] text-xs font-extrabold text-[var(--ink)] inline-flex items-center justify-center gap-1.5 transition-transform active:scale-95 cursor-pointer"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    Reset
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toggleFullscreen();
+                      setMobileControlsOpen(false);
+                    }}
+                    className="min-h-[44px] rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] text-xs font-extrabold text-[var(--ink)] inline-flex items-center justify-center gap-1.5 transition-transform active:scale-95 cursor-pointer"
+                  >
+                    {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                    {isFullscreen ? "Exit" : "Full"}
+                  </button>
+                </div>
+              </div>
+            </MobileBottomSheet>
 
             {/* Interactive 7-Layer 3D Stage */}
             <div

@@ -1631,11 +1631,11 @@ export function WorkflowBuilderShell() {
         </div>
 
         {/* Center: Segmented Editor | Executions | Evaluations | Published Agents Switch */}
-        <div className="flex flex-nowrap overflow-x-auto no-scrollbar items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 gap-0.5 max-w-full shrink-0">
+        <div className="grid grid-cols-4 sm:inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 gap-0.5 w-full sm:w-auto max-w-full">
           <button
             type="button"
             onClick={() => setViewTab("editor")}
-            className={`rounded-md px-2 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`min-h-[38px] sm:min-h-0 justify-center rounded-md px-1.5 sm:px-2 py-1 text-[10.5px] sm:text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
               viewTab === "editor"
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                 : "text-[var(--ink-3)] hover:text-[var(--ink)]"
@@ -1647,38 +1647,41 @@ export function WorkflowBuilderShell() {
           <button
             type="button"
             onClick={() => setViewTab("executions")}
-            className={`rounded-md px-2 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`min-h-[38px] sm:min-h-0 justify-center rounded-md px-1.5 sm:px-2 py-1 text-[10.5px] sm:text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
               viewTab === "executions"
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                 : "text-[var(--ink-3)] hover:text-[var(--ink)]"
             }`}
           >
             <RoleLoopIsoIcon name="wf_runs" size={14} />
-            Executions ({runs.length})
+            <span className="sm:hidden">Runs</span>
+            <span className="hidden sm:inline">Executions ({runs.length})</span>
           </button>
           <button
             type="button"
             onClick={() => setViewTab("evaluations")}
-            className={`rounded-md px-2 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`min-h-[38px] sm:min-h-0 justify-center rounded-md px-1.5 sm:px-2 py-1 text-[10.5px] sm:text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
               viewTab === "evaluations"
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                 : "text-[var(--ink-3)] hover:text-[var(--ink)]"
             }`}
           >
             <RoleLoopIsoIcon name="wf_evals" size={14} />
-            Evaluations
+            <span className="sm:hidden">Evals</span>
+            <span className="hidden sm:inline">Evaluations</span>
           </button>
           <button
             type="button"
             onClick={() => setViewTab("agents")}
-            className={`rounded-md px-2 py-1 text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
+            className={`min-h-[38px] sm:min-h-0 justify-center rounded-md px-1.5 sm:px-2 py-1 text-[10.5px] sm:text-[11px] font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap ${
               viewTab === "agents"
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
                 : "text-[var(--ink-3)] hover:text-[var(--ink)]"
             }`}
           >
             <RoleLoopIsoIcon name="wf_live" size={14} />
-            Published Agents
+            <span className="sm:hidden">Live</span>
+            <span className="hidden sm:inline">Published Agents</span>
           </button>
         </div>
 
@@ -1878,7 +1881,8 @@ export function WorkflowBuilderShell() {
               className="btn press min-h-[36px] sm:min-h-0 !h-6.5 !px-2 text-[10.5px] rounded-full text-[#4F46E5] border-[#4F46E5]/35 whitespace-nowrap shrink-0"
             >
               <Code2 className="h-3 w-3" />
-              {copiedLiveUrl === "embed" ? "Copied <script> ✓" : "Copy Embed <script>"}
+              <span className="sm:hidden">{copiedLiveUrl === "embed" ? "Copied ✓" : "Embed"}</span>
+              <span className="hidden sm:inline">{copiedLiveUrl === "embed" ? "Copied <script> ✓" : "Copy Embed <script>"}</span>
             </button>
             <button
               type="button"
@@ -2932,6 +2936,7 @@ export function WorkflowBuilderShell() {
               </div>
 
               <ReactFlow
+                data-mobile-scroll={isMobileViewport && !mobileCanvasPan ? "true" : undefined}
                 nodes={rfNodes}
                 edges={rfEdges}
                 nodeTypes={NODE_TYPES}
@@ -2955,15 +2960,14 @@ export function WorkflowBuilderShell() {
                   }
                 }}
                 preventScrolling={false}
+                zoomOnScroll={!isMobileViewport || mobileCanvasPan}
                 panOnDrag={!isMobileViewport || mobileCanvasPan}
                 zoomOnPinch={!isMobileViewport || mobileCanvasPan}
                 nodesDraggable={!isMobileViewport || mobileCanvasPan}
                 fitView
                 fitViewOptions={{ padding: 0.22 }}
                 proOptions={{ hideAttribution: true }}
-                className={`bg-[var(--paper-2)] ${
-                  isMobileViewport && !mobileCanvasPan ? "[&_.react-flow__pane]:!touch-pan-y" : ""
-                }`}
+                className="bg-[var(--paper-2)]"
               >
                 <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} />
                 <Controls />

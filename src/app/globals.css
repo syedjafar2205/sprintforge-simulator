@@ -353,6 +353,17 @@ html[data-theme="dark"] .rl-mobile-tabbar {
   }
 }
 
+/* Allow smooth vertical page scrolling across ReactFlow on mobile when Pan is OFF */
+[data-mobile-scroll="true"],
+[data-mobile-scroll="true"] .react-flow__renderer,
+[data-mobile-scroll="true"] .react-flow__pane,
+[data-mobile-scroll="true"] .react-flow__viewport,
+[data-mobile-scroll="true"] .react-flow__node,
+[data-mobile-scroll="true"] .react-flow__edges,
+[data-mobile-scroll="true"] .react-flow__edge {
+  touch-action: pan-y !important;
+}
+
 @keyframes rl-sheet-in {
   from {
     transform: translate3d(0, 10px, 0) scale(0.97);

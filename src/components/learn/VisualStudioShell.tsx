@@ -1626,8 +1626,8 @@ export function VisualStudioShell({
                   />
                 )}
 
-                {/* Page-Wise Next Step: Lesson -> Topic Quiz -> Next Topic */}
-                <div className="mt-4 rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[var(--sh-sm)]">
+                {/* Page-Wise Next Step: Lesson -> Topic Quiz -> Next Topic (desktop only; mobile uses fixed MobileActionDock) */}
+                <div className="hidden lg:flex mt-4 rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] px-4 py-3 flex-wrap items-center justify-between gap-3 shadow-[var(--sh-sm)]">
                   <div className="min-w-0">
                     <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)]">
                       {completedIds.includes(activeLesson.id)

@@ -1320,7 +1320,7 @@ export default function ZeroInstallPlaygroundPage() {
                   variant="primary"
                   disabled={running}
                   onClick={() => void handleRun()}
-                  className="flex-1 sm:flex-none !min-h-[42px]"
+                  className="hidden md:inline-flex !min-h-[42px] whitespace-nowrap"
                 >
                   <Play className="h-4 w-4" />
                   {running
@@ -1334,7 +1334,7 @@ export default function ZeroInstallPlaygroundPage() {
                   size="sm"
                   disabled={aiReviewLoading}
                   onClick={() => void handleFreeAiCodeCheck()}
-                  className="!min-h-[42px] shrink-0"
+                  className="w-full sm:w-auto !min-h-[42px] shrink-0 whitespace-nowrap"
                 >
                   <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
                   {aiReviewLoading ? "Checking..." : "Free AI Bug & Speed Check"}

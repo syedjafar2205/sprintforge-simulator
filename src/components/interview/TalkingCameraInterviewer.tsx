@@ -2072,76 +2072,69 @@ export function TalkingCameraInterviewer() {
                 <Link
                   key={s.id}
                   href={`/interviews/${encodeURIComponent(s.id)}`}
-                  className="group flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 p-3.5 bg-[var(--surface)] hover:bg-[var(--paper-2)]/80 transition-colors no-underline"
+                  className="group block p-3.5 sm:p-4 bg-[var(--surface)] hover:bg-[var(--paper-2)]/80 active:scale-[0.99] transition-[background-color,transform] no-underline"
                 >
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <img
-                      src={`${p.portraitDir}/closed.png?v3`}
-                      alt={p.name}
-                      className="h-10 w-10 rounded-full border border-[var(--line-mid)] shrink-0 object-cover"
-                    />
-                    <div className="min-w-0 space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        {sessionNum && (
-                          <span className="inline-flex items-center rounded-md border border-[var(--ink)] bg-[var(--yellow)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#16182e]">
-                            Session {sessionNum}
-                          </span>
-                        )}
-                        <p className="text-xs sm:text-[13px] font-bold text-[var(--ink)] truncate group-hover:text-[var(--accent)] transition-colors">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <img
+                        src={`${p.portraitDir}/closed.png?v3`}
+                        alt={p.name}
+                        className="h-10 w-10 rounded-full border border-[var(--line-mid)] shrink-0 object-cover mt-0.5"
+                      />
+                      <div className="min-w-0 flex-1 space-y-1">
+                        <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                          {sessionNum && (
+                            <span className="inline-flex items-center rounded-md border border-[var(--ink)] bg-[var(--yellow)] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#16182e] whitespace-nowrap shrink-0">
+                              Session {sessionNum}
+                            </span>
+                          )}
+                          {s.isPinned && (
+                            <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--accent)]/12 px-1.5 py-0.5 text-[10px] font-bold text-[var(--accent)] whitespace-nowrap shrink-0">
+                              <Pin className="h-2.5 w-2.5" /> Pinned
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-sm font-bold text-[var(--ink)] leading-snug break-words group-hover:text-[var(--accent)] transition-colors">
                           {title}
                         </p>
-                        <span className="inline-flex items-center rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--ink-2)]">
-                          {s.confidenceLevel === "camera_verified" ? "Camera Verified" : "Audio Practice"}
-                        </span>
-                        {s.isPinned && (
-                          <span className="inline-flex items-center gap-0.5 rounded-full bg-[var(--accent)]/12 px-1.5 py-0.5 text-[10.5px] font-bold text-[var(--accent)]">
-                            <Pin className="h-2.5 w-2.5" /> Pinned
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--ink-3)]">
-                        {studentName?.trim() && (
-                          <>
-                            <span>{studentName.trim()}</span>
-                            <span>·</span>
-                          </>
-                        )}
-                        <span>{roundLabel}</span>
-                        <span>·</span>
-                        <span>{item.turns.length} Qs</span>
-                        <span>·</span>
-                        <span className="inline-flex items-center gap-0.5">
-                          <Clock className="h-3 w-3" />
-                          {mins}:{String(secs).padStart(2, "0")}
-                        </span>
-                        <span>·</span>
-                        <span>
-                          {new Date(s.createdAt).toLocaleDateString(undefined, {
-                            day: "numeric",
-                            month: "short",
-                          })}
-                        </span>
-                        {s.focusTopics && s.focusTopics.length > 0 && (
-                          <>
-                            <span>·</span>
-                            <span className="text-[var(--ink-2)] font-medium">
-                              {s.focusTopics.slice(0, 2).map(getFocusTopicLabel).join(", ")}
-                            </span>
-                          </>
-                        )}
+                        <p className="text-[11.5px] text-[var(--ink-3)] leading-snug">
+                          {[
+                            studentName?.trim() || null,
+                            roundLabel,
+                            `${item.turns.length} Qs`,
+                            `${mins}:${String(secs).padStart(2, "0")}`,
+                            new Date(s.createdAt).toLocaleDateString(undefined, {
+                              day: "numeric",
+                              month: "short",
+                            }),
+                          ]
+                            .filter(Boolean)
+                            .join(" · ")}
+                        </p>
                       </div>
                     </div>
-                  </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0 ml-auto">
                     {score !== null && (
                       <span
-                        className={`inline-flex items-center rounded-full border px-2.5 py-1 font-mono text-xs font-extrabold tabular-nums ${scoreCls}`}
+                        className={`inline-flex items-center rounded-full border px-2.5 py-1 font-mono text-xs font-extrabold tabular-nums whitespace-nowrap shrink-0 ${scoreCls}`}
                       >
                         {score}/100
                       </span>
                     )}
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent)] group-hover:translate-x-0.5 transition-transform">
+                  </div>
+
+                  <div className="mt-2.5 pt-2 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2 pl-[52px]">
+                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                      <span className="inline-flex items-center rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--ink-2)] whitespace-nowrap">
+                        {s.confidenceLevel === "camera_verified" ? "Camera Verified" : "Audio Practice"}
+                      </span>
+                      {s.focusTopics && s.focusTopics.length > 0 && (
+                        <span className="text-[11px] font-medium text-[var(--ink-2)] truncate">
+                          {s.focusTopics.slice(0, 2).map(getFocusTopicLabel).join(", ")}
+                        </span>
+                      )}
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent)] whitespace-nowrap shrink-0 group-hover:translate-x-0.5 transition-transform">
                       View Report
                       <ArrowRight className="h-3.5 w-3.5" />
                     </span>

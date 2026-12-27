@@ -119,6 +119,8 @@ export function GeminiLiveVoiceStage({
   const segmentsRef = useRef<LiveTranscriptSegment[]>([]);
   const activeModelBufRef = useRef<string>("");
   const activeUserBufRef = useRef<string>("");
+  const activeModelIdRef = useRef<string>("");
+  const activeUserIdRef = useRef<string>("");
   const audioCtxRef = useRef<AudioContext | null>(null);
   const rafRef = useRef<number>(0);
   const endingRef = useRef<boolean>(false);
@@ -269,17 +271,48 @@ export function GeminiLiveVoiceStage({
 
   const handleDataEvent = useCallback((ev: GeminiLiveDataEvent) => {
     const tSec = Math.max(0, Math.round((Date.now() - startMsRef.current) / 1000));
+    const txId = ev.transcript_id || "";
+    if (ev.event_type === "output.transcript.start") {
+      if (ev.source === "user") {
+        if (activeModelBufRef.current.trim()) flushTranscriptBuffer("model", tSec);
+        if (activeUserBufRef.current.trim() && txId && txId !== activeUserIdRef.current) {
+          flushTranscriptBuffer("user", tSec);
+        }
+        activeUserIdRef.current = txId;
+      } else {
+        if (activeUserBufRef.current.trim()) flushTranscriptBuffer("user", tSec);
+        if (activeModelBufRef.current.trim() && txId && txId !== activeModelIdRef.current) {
+          flushTranscriptBuffer("model", tSec);
+        }
+        activeModelIdRef.current = txId;
+      }
+      return;
+    }
     if (ev.event_type === "output.transcript.delta" && ev.text) {
       if (ev.source === "user") {
-        // Close any open model turn before starting user speech (prevents lost turns when stop is skipped)
         if (activeModelBufRef.current.trim()) flushTranscriptBuffer("model", tSec);
-        activeUserBufRef.current += ev.text;
+        if (txId && activeUserIdRef.current && txId !== activeUserIdRef.current && activeUserBufRef.current.trim()) {
+          flushTranscriptBuffer("user", tSec);
+        }
+        activeUserIdRef.current = txId || activeUserIdRef.current;
+        if (ev.transcription_type === "interim") {
+          activeUserBufRef.current = ev.text;
+        } else {
+          activeUserBufRef.current += ev.text;
+        }
         setUserCaption(activeUserBufRef.current.trim());
         setInterviewerState("listening");
       } else {
-        // Close any open user turn before starting next model question
         if (activeUserBufRef.current.trim()) flushTranscriptBuffer("user", tSec);
-        activeModelBufRef.current += ev.text;
+        if (txId && activeModelIdRef.current && txId !== activeModelIdRef.current && activeModelBufRef.current.trim()) {
+          flushTranscriptBuffer("model", tSec);
+        }
+        activeModelIdRef.current = txId || activeModelIdRef.current;
+        if (ev.transcription_type === "interim") {
+          activeModelBufRef.current = ev.text;
+        } else {
+          activeModelBufRef.current += ev.text;
+        }
         setModelCaption(activeModelBufRef.current.trim());
         setInterviewerState("speaking");
       }
@@ -288,9 +321,11 @@ export function GeminiLiveVoiceStage({
     if (ev.event_type === "output.transcript.stop") {
       if (ev.source === "user") {
         flushTranscriptBuffer("user", tSec, ev.text);
+        activeUserIdRef.current = "";
         setInterviewerState("thinking");
       } else {
         flushTranscriptBuffer("model", tSec, ev.text);
+        activeModelIdRef.current = "";
         setInterviewerState("listening");
       }
       return;

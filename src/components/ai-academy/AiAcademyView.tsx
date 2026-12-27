@@ -719,8 +719,8 @@ export function AiAcademyView({
                     onSpeedChange={setPlaybackSpeed}
                   />
 
-                  {/* Page-Wise Next Step: Lesson -> 3-Question Topic Quiz -> Next Topic */}
-                  <div className="rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-[var(--sh-sm)]">
+                  {/* Page-Wise Next Step: Lesson -> 3-Question Topic Quiz -> Next Topic (desktop only; mobile uses fixed MobileActionDock) */}
+                  <div className="hidden lg:flex rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--surface)] px-4 py-3 flex-wrap items-center justify-between gap-3 shadow-[var(--sh-sm)]">
                     <div className="min-w-0">
                       <p className="text-xs sm:text-sm font-extrabold text-[var(--ink)]">
                         {masteredSet.has(activeLesson.id)

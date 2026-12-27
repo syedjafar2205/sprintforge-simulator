@@ -78,8 +78,8 @@ export function isEncryptedEnvelope(val: unknown): val is EncryptedEnvelope {
 /**
  * Encrypts sensitive JSON payloads at rest (PostgreSQL & local store) using AES-256-GCM.
  */
-export function encryptAtRest(payload: unknown): EncryptedEnvelope {
-  const key = deriveKey("roleloop-data-at-rest-aes256gcm", getDataEncryptionSecret());
+export function encryptAtRestWithSecret(payload: unknown, secret: string): EncryptedEnvelope {
+  const key = deriveKey("roleloop-data-at-rest-aes256gcm", secret);
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv("aes-256-gcm", key, iv);
   cipher.setAAD(Buffer.from("roleloop-data-v1", "utf8"));
@@ -94,14 +94,18 @@ export function encryptAtRest(payload: unknown): EncryptedEnvelope {
   };
 }
 
+export function encryptAtRest(payload: unknown): EncryptedEnvelope {
+  return encryptAtRestWithSecret(payload, getDataEncryptionSecret());
+}
+
 /**
- * Decrypts AES-256-GCM payloads stored at rest; also reads unencrypted legacy records cleanly.
+ * Decrypts AES-256-GCM payloads stored at rest using an explicit secret.
  */
-export function decryptAtRest<T>(raw: unknown): T {
+export function decryptAtRestWithSecret<T>(raw: unknown, secret: string): T {
   if (!isEncryptedEnvelope(raw)) {
     return raw as T;
   }
-  const key = deriveKey("roleloop-data-at-rest-aes256gcm", getDataEncryptionSecret());
+  const key = deriveKey("roleloop-data-at-rest-aes256gcm", secret);
   const iv = Buffer.from(raw.iv, "base64url");
   const combined = Buffer.from(raw.ct, "base64url");
   if (iv.length !== 12 || combined.length <= 16) {
@@ -116,6 +120,26 @@ export function decryptAtRest<T>(raw: unknown): T {
     "utf8"
   );
   return JSON.parse(plain) as T;
+}
+
+/**
+ * Decrypts AES-256-GCM payloads stored at rest; also reads unencrypted legacy records cleanly
+ * and supports seamless key rotation via NEW_DATA_ENCRYPTION_KEY.
+ */
+export function decryptAtRest<T>(raw: unknown): T {
+  if (!isEncryptedEnvelope(raw)) {
+    return raw as T;
+  }
+  const primary = getDataEncryptionSecret();
+  try {
+    return decryptAtRestWithSecret<T>(raw, primary);
+  } catch (err) {
+    const rotated = process.env.NEW_DATA_ENCRYPTION_KEY?.trim();
+    if (rotated && rotated !== primary) {
+      return decryptAtRestWithSecret<T>(raw, rotated);
+    }
+    throw err;
+  }
 }
 
 export type SessionPrincipalType = "student" | "institute" | "superadmin";

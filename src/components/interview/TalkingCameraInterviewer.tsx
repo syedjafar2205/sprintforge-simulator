@@ -1090,14 +1090,25 @@ export function TalkingCameraInterviewer() {
 
   if (!hasSavedKey || (showKeyEditor && phase === "setup")) {
     return (
-      <InterviewAiKeyGate
-        isEditingExisting={hasSavedKey}
-        onCancel={hasSavedKey ? () => setShowKeyEditor(false) : undefined}
-        onUnlocked={(meta) => {
-          setAiKeyMeta(meta);
-          setShowKeyEditor(false);
-        }}
-      />
+      <div className="space-y-3">
+        <div className="flex justify-end px-1">
+          <Link
+            href="/spotlight"
+            className="inline-flex items-center gap-1 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--ink)] no-underline transition-colors"
+          >
+            <Sparkles className="h-3 w-3 text-[var(--accent)]" />
+            Browse Spotlight
+          </Link>
+        </div>
+        <InterviewAiKeyGate
+          isEditingExisting={hasSavedKey}
+          onCancel={hasSavedKey ? () => setShowKeyEditor(false) : undefined}
+          onUnlocked={(meta) => {
+            setAiKeyMeta(meta);
+            setShowKeyEditor(false);
+          }}
+        />
+      </div>
     );
   }
 

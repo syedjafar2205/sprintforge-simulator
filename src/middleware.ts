@@ -141,7 +141,8 @@ function isPublicApi(pathname: string, method: string): boolean {
     pathname.startsWith("/api/webhooks/workflows/") ||
     pathname === "/api/workflows/cron/tick" ||
     (pathname === "/api/recruiter" && method === "POST") ||
-    (pathname.startsWith("/api/recruiter/") && method === "GET")
+    (pathname.startsWith("/api/recruiter/") && method === "GET") ||
+    (/^\/api\/portfolio\/[^/]+\/videos$/.test(pathname) && method === "GET")
   );
 }
 

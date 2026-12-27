@@ -137,7 +137,7 @@ export default function SpotlightPage() {
 
   return (
     <AppShell groupName="Campus Spotlight" phaseNumber={1} sprintNumber={1}>
-      <div className="max-w-3xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4">
+      <div className="max-w-3xl mx-auto px-3 sm:px-6 pt-5 pb-24 sm:py-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="space-y-1">
             <div className="flex items-center gap-2">

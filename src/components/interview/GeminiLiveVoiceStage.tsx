@@ -89,6 +89,14 @@ export function GeminiLiveVoiceStage({
   const [userCaption, setUserCaption] = useState("");
   const [elapsedSec, setElapsedSec] = useState(0);
   const [uploadProgress, setUploadProgress] = useState(0);
+  const [turnSec, setTurnSec] = useState(0);
+  const [liveScoreStats, setLiveScoreStats] = useState<{ good: number; work: number }>({
+    good: 0,
+    work: 0,
+  });
+  const [showCodePad, setShowCodePad] = useState(false);
+  const [codeSnippet, setCodeSnippet] = useState("");
+  const [codeSentNotice, setCodeSentNotice] = useState(false);
 
   const liveVideoRef = useRef<HTMLVideoElement | null>(null);
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
@@ -106,6 +114,17 @@ export function GeminiLiveVoiceStage({
   const rafRef = useRef<number>(0);
   const endingRef = useRef<boolean>(false);
   const tabSwitchesRef = useRef<number>(0);
+  const liveFeedbackRef = useRef<
+    Array<{
+      turnNumber: number;
+      questionText: string;
+      answerText: string;
+      score: number;
+      mistake: string;
+      correctAnswer: string;
+      timestampSec: number;
+    }>
+  >([]);
 
   const cleanupMedia = useCallback(() => {
     if (rafRef.current) {
@@ -151,14 +170,15 @@ export function GeminiLiveVoiceStage({
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [status]);
 
-  // Live call duration timer
+  // Live call duration + student pacing timer
   useEffect(() => {
     if (status !== "live") return;
     const id = window.setInterval(() => {
       setElapsedSec(Math.max(0, Math.round((Date.now() - startMsRef.current) / 1000)));
+      setTurnSec((s) => (interviewerState === "listening" ? s + 1 : 0));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [status]);
+  }, [status, interviewerState]);
 
   // Attach mouth-animation analyser to remote Gemini Live audio stream
   const attachRemoteMouthAnalyser = useCallback((remoteStream: MediaStream) => {
@@ -245,10 +265,54 @@ export function GeminiLiveVoiceStage({
       setInterviewerState("listening");
       return;
     }
+    if (ev.event_type === "function_call" && ev.name === "record_turn_feedback" && ev.call_id) {
+      let args: Record<string, unknown> = {};
+      if (typeof ev.arguments === "string") {
+        try {
+          args = JSON.parse(ev.arguments) as Record<string, unknown>;
+        } catch {
+          args = {};
+        }
+      } else if (ev.arguments && typeof ev.arguments === "object") {
+        args = ev.arguments;
+      }
+      const rawScore = Number(args.score);
+      const score = Number.isFinite(rawScore) ? Math.max(0, Math.min(100, Math.round(rawScore))) : 60;
+      const tNum = Math.max(
+        1,
+        Math.min(questionCount, Math.round(Number(args.turn_number) || liveFeedbackRef.current.length + 1))
+      );
+      const entry = {
+        turnNumber: tNum,
+        questionText: String(args.question ?? "").trim().slice(0, 1200) || modelCaption,
+        answerText: String(args.student_answer ?? "").trim().slice(0, 3500) || userCaption,
+        score,
+        mistake: String(args.mistake ?? "").trim().slice(0, 400),
+        correctAnswer: String(args.correct_answer ?? "").trim().slice(0, 480),
+        timestampSec: tSec,
+      };
+      const existingIdx = liveFeedbackRef.current.findIndex((f) => f.turnNumber === entry.turnNumber);
+      if (existingIdx >= 0) liveFeedbackRef.current[existingIdx] = entry;
+      else liveFeedbackRef.current.push(entry);
+
+      const good = liveFeedbackRef.current.filter((f) => f.score >= 70).length;
+      const work = liveFeedbackRef.current.length - good;
+      setLiveScoreStats({ good, work });
+
+      // Acknowledge immediately so the voice conversation never stalls
+      handleRef.current?.sendEvent({
+        event_type: "function_result",
+        call_id: ev.call_id,
+        name: ev.name,
+        is_error: false,
+        result: { ok: true },
+      });
+      return;
+    }
     if (ev.event_type === "error" && ev.error?.message) {
       setError(ev.error.message);
     }
-  }, []);
+  }, [modelCaption, questionCount, userCaption]);
 
   useEffect(() => {
     let cancelled = false;
@@ -428,10 +492,34 @@ export function GeminiLiveVoiceStage({
 
     cleanupMedia();
 
-    const turns = buildLiveTurnsFromTranscriptEvents(segmentsRef.current, questionCount);
+    const transcriptTurns = buildLiveTurnsFromTranscriptEvents(segmentsRef.current, questionCount);
+    const fbByTurn = new Map(liveFeedbackRef.current.map((f) => [f.turnNumber, f]));
+    const mergedTurns =
+      liveFeedbackRef.current.length > 0 && transcriptTurns.length === 0
+        ? liveFeedbackRef.current.map((f) => ({
+            turnNumber: f.turnNumber,
+            questionText: f.questionText,
+            answerText: f.answerText,
+            timestampSec: f.timestampSec,
+            durationSec: 20,
+            score: f.score,
+            mistake: f.mistake,
+            correctAnswer: f.correctAnswer,
+          }))
+        : transcriptTurns.map((t) => {
+            const fb = fbByTurn.get(t.turnNumber);
+            return fb
+              ? {
+                  ...t,
+                  score: fb.score,
+                  mistake: fb.mistake,
+                  correctAnswer: fb.correctAnswer,
+                }
+              : t;
+          });
     const fallbackTurns =
-      turns.length > 0
-        ? turns
+      mergedTurns.length > 0
+        ? mergedTurns
         : [
             {
               turnNumber: 1,
@@ -555,6 +643,26 @@ export function GeminiLiveVoiceStage({
             <Radio className="h-3 w-3 animate-pulse" />
             Gemini Live Voice · {mins}:{String(secs).padStart(2, "0")}
           </span>
+          {liveScoreStats.good + liveScoreStats.work > 0 && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-0.5 font-mono text-[11px] font-bold text-[var(--ink-2)]">
+              <span className="text-emerald-700 dark:text-emerald-300">Good {liveScoreStats.good}</span>
+              <span>·</span>
+              <span className="text-amber-700 dark:text-amber-300">Work {liveScoreStats.work}</span>
+            </span>
+          )}
+          {status === "live" && interviewerState === "listening" && turnSec >= 5 && (
+            <span
+              className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[11px] font-bold tabular-nums ${
+                turnSec > 60
+                  ? "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                  : turnSec >= 20
+                    ? "border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                    : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-2)]"
+              }`}
+            >
+              Speaking 0:{String(Math.min(59, turnSec)).padStart(2, "0")}
+            </span>
+          )}
         </div>
         <Button
           type="button"
@@ -640,28 +748,111 @@ export function GeminiLiveVoiceStage({
           )}
 
           {status === "live" && (
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  const next = !micMuted;
-                  setMicMuted(next);
-                  handleRef.current?.setAudioEnabled(!next);
-                }}
-              >
-                {micMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
-                {micMuted ? "Unmute Mic" : "Mute Mic"}
-              </Button>
-              <Button
-                type="button"
-                variant="primary"
-                size="sm"
-                onClick={() => void handleEndAndGrade()}
-              >
-                <PhoneOff className="h-3.5 w-3.5" />
-                End &amp; Grade Session
-              </Button>
+            <div className="space-y-3 pt-1">
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: "Repeat Question", text: "Please repeat your last question briefly." },
+                  { label: "Give Hint", text: "Give me one short, simple hint without revealing the full answer." },
+                  { label: "Explain Simply", text: "Pause the interview for a moment and explain that concept in simple everyday English, then continue." },
+                  { label: "Speak Slower", text: "Please speak slightly slower and clearer." },
+                ].map((chip) => (
+                  <button
+                    key={chip.label}
+                    type="button"
+                    onClick={() =>
+                      handleRef.current?.sendEvent({
+                        event_type: "input",
+                        content: [{ type: "text", text: chip.text }],
+                        mode: "immediate",
+                      })
+                    }
+                    className="rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--accent)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer transition-colors"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+
+              {personaId === "arjun" && (
+                <div className="space-y-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowCodePad((v) => !v)}
+                    className="text-[11px] font-bold text-[var(--accent)] hover:underline cursor-pointer"
+                  >
+                    {showCodePad ? "− Hide Code / SQL Pad" : "+ Share Code / SQL Live"}
+                  </button>
+                  {showCodePad && (
+                    <div className="space-y-1.5">
+                      <textarea
+                        rows={4}
+                        value={codeSnippet}
+                        onChange={(e) => {
+                          setCodeSnippet(e.target.value);
+                          setCodeSentNotice(false);
+                        }}
+                        placeholder="Paste or type Java / Python / SQL — Arjun reviews it out loud right away..."
+                        aria-label="Live code or SQL snippet"
+                        className="w-full rounded-lg border border-[var(--line-mid)] bg-[#0f1020] text-[#e2e8f0] font-mono p-2.5 text-xs focus:outline-none focus:border-[var(--accent)]"
+                      />
+                      <div className="flex items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={!codeSnippet.trim()}
+                          onClick={() => {
+                            const snippet = codeSnippet.trim().slice(0, 1500);
+                            if (!snippet) return;
+                            handleRef.current?.sendEvent({
+                              event_type: "input",
+                              content: [
+                                {
+                                  type: "text",
+                                  text: `Here is my code/SQL snippet. Review it briefly out loud — point out any bug, edge case, or improvement:\n${snippet}`,
+                                },
+                              ],
+                              mode: "immediate",
+                            });
+                            setCodeSentNotice(true);
+                          }}
+                          className="!h-7 text-[11px]"
+                        >
+                          Send Code to {persona.name}
+                        </Button>
+                        {codeSentNotice && (
+                          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            Sent!
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--line-soft)]">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    const next = !micMuted;
+                    setMicMuted(next);
+                    handleRef.current?.setAudioEnabled(!next);
+                  }}
+                >
+                  {micMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+                  {micMuted ? "Unmute Mic" : "Mute Mic"}
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => void handleEndAndGrade()}
+                >
+                  <PhoneOff className="h-3.5 w-3.5" />
+                  End &amp; View Report
+                </Button>
+              </div>
             </div>
           )}
 

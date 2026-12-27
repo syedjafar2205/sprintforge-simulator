@@ -10,6 +10,9 @@ export interface LiveInterviewTurnPayload {
   answerText: string;
   timestampSec: number;
   durationSec: number;
+  score?: number;
+  mistake?: string;
+  correctAnswer?: string;
 }
 
 export interface GeminiLiveDataEvent {
@@ -19,6 +22,9 @@ export interface GeminiLiveDataEvent {
   transcription_type?: "interim" | "final";
   text?: string;
   status?: string;
+  call_id?: string;
+  name?: string;
+  arguments?: Record<string, unknown> | string;
   error?: { code?: string; message?: string };
 }
 

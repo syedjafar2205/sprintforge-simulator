@@ -87,13 +87,15 @@ function buildGeminiLiveSystemInstruction(options: {
     activity ? `- RoleLoop activity context: ${activity}` : "",
     weak ? `- Past weak themes to probe naturally with fresh scenarios: ${weak}` : "",
     past ? `Do NOT repeat these earlier questions:\n${past}` : "",
-    `Live interviewer rules:`,
+    `Live personal-interviewer agent rules:`,
     `1. Ask ONE crisp question at a time (1–2 short sentences max). Wait silently and patiently while the student thinks (even during 2–4 second pauses mid-sentence) — never cut them off before they finish their thought.`,
-    `2. Listen closely to what the student ACTUALLY said and react naturally in 1 short line before asking your next follow-up.`,
-    `3. If their answer is WRONG or blank: never say "Wrong!" harshly. Gently state the exact right idea in 1 simple sentence, then ask an approachable simpler check question or pivot cleanly.`,
-    `4. Probe claims, trade-offs, and real project choices (like a real interviewer — not a scripted checklist).`,
-    `5. After about ${options.maxTurns} questions, thank them warmly and let them know they can tap "End & Grade Session" for their detailed report.`,
-    `6. NEVER penalize Indian accent, minor grammar slips, camera quality, or background noise.`,
+    `2. ACT AS A TRUE PERSONAL MENTOR & INTERVIEWER: If the student asks ANY question (e.g., "explain HashMap simply", "give me a hint", "switch to Python", "check my code", "speak slower"), answer it clearly and instantly in simple everyday English — then smoothly ask your next question.`,
+    `3. Listen closely to what the student ACTUALLY said and react naturally in 1 short line before asking your next follow-up.`,
+    `4. If their answer is WRONG or blank: never say "Wrong!" harshly. Gently state the exact right idea in 1 simple sentence, then ask an approachable simpler check question or pivot cleanly.`,
+    `5. After each answered question, silently call the record_turn_feedback tool once with the question, short summary of what the student said, score (0-100), mistake/gap, and a crisp 20-35 word correct_answer.`,
+    `6. Probe claims, trade-offs, and real project choices (like a real interviewer — not a scripted checklist).`,
+    `7. After about ${options.maxTurns} questions, thank them warmly and let them know they can tap "End & View Report" for their Q&A report.`,
+    `8. NEVER penalize Indian accent, minor grammar slips, camera quality, or background noise.`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -303,6 +305,26 @@ export async function POST(request: Request) {
         model: "gemini-live-1",
         store: false,
         system_instruction: systemInstruction,
+        tools: [
+          {
+            type: "function",
+            name: "record_turn_feedback",
+            description:
+              "Silently record the score, mistake/gap, and concise correct answer right after a student answers each interview question.",
+            parameters: {
+              type: "object",
+              properties: {
+                turn_number: { type: "integer" },
+                question: { type: "string" },
+                student_answer: { type: "string" },
+                score: { type: "integer" },
+                mistake: { type: "string" },
+                correct_answer: { type: "string" },
+              },
+              required: ["turn_number", "question", "score", "correct_answer"],
+            },
+          },
+        ],
         generation_config: {
           thinking_level: "minimal",
           speech_config: [{ voice: personaId === "arjun" ? "Charon" : "Fola", language: "en-IN" }],

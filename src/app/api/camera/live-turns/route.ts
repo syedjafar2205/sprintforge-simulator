@@ -22,6 +22,9 @@ const LiveTurnsSchema = z.object({
         answerText: z.string().max(4000).default(""),
         timestampSec: z.number().min(0).max(3600).default(0),
         durationSec: z.number().min(0).max(600).default(0),
+        score: z.number().min(0).max(100).optional(),
+        mistake: z.string().max(500).optional(),
+        correctAnswer: z.string().max(600).optional(),
       })
     )
     .min(1)
@@ -65,19 +68,36 @@ export async function POST(request: Request) {
     .sort((a, b) => a.turnNumber - b.turnNumber);
 
   await Promise.all(
-    safeTurns.map((t) =>
-      upsertInterviewTurn({
+    safeTurns.map((t) => {
+      const hasLiveEval = typeof t.score === "number";
+      const safeScore = hasLiveEval ? Math.max(0, Math.min(100, Math.round(t.score!))) : 0;
+      const safeMistake = t.mistake ? sanitizeText(t.mistake, 400) : "";
+      const safeCorrect = t.correctAnswer ? sanitizeText(t.correctAnswer, 480) : "";
+      return upsertInterviewTurn({
         submissionId: null,
         nonceId,
         turnNumber: t.turnNumber,
         promptId: t.turnNumber === 1 ? (nonce.mode === "hr_interview" ? "hr-intro-01" : "self-intro") : undefined,
         questionText: sanitizeText(t.questionText, 1200),
         answerText: sanitizeText(t.answerText, 3500),
-        evaluation: null,
+        evaluation: hasLiveEval
+          ? {
+              coveredConcepts: safeScore >= 70 ? ["answered core point"] : [],
+              missingConcepts: safeScore < 75 && safeMistake ? [safeMistake.slice(0, 80)] : [],
+              needsHint: safeScore < 65,
+              strengthNote:
+                safeScore >= 70
+                  ? "Clear, confident answer during the live round."
+                  : "Good attempt — review the quick note below.",
+              gentleNote: safeMistake || "Add one short real-world example next time.",
+              scoreEstimate: safeScore,
+              ...(safeCorrect ? { modelAnswer30s: safeCorrect } : {}),
+            }
+          : null,
         durationSec: Math.round(t.durationSec),
         timestampSec: Math.round(t.timestampSec),
-      })
-    )
+      });
+    })
   );
 
   return NextResponse.json({ ok: true, savedTurns: safeTurns.length });

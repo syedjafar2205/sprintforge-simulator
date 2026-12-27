@@ -167,6 +167,7 @@ describe("Gemini Live Voice API & transcript turn builder", () => {
     const createBody = JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body)) as {
       model: string;
       store: boolean;
+      tools?: Array<{ name?: string; type?: string }>;
       generation_config: { thinking_level: string; speech_config: Array<{ voice: string; language: string }> };
       audio_config?: { start_of_speech_sensitivity?: string };
     };
@@ -175,6 +176,7 @@ describe("Gemini Live Voice API & transcript turn builder", () => {
     expect(createBody.generation_config.thinking_level).toBe("minimal");
     expect(createBody.generation_config.speech_config[0]?.voice).toBe("Charon");
     expect(createBody.audio_config?.start_of_speech_sensitivity).toBe("low");
+    expect(createBody.tools?.[0]?.name).toBe("record_turn_feedback");
 
     // Cross-user turn injection must be blocked (404)
     const evilSave = await postLiveTurns(
@@ -197,7 +199,16 @@ describe("Gemini Live Voice API & transcript turn builder", () => {
           nonceId: json.nonceId,
           turns: [
             { turnNumber: 1, questionText: "Introduce yourself.", answerText: "I am Aarav.", timestampSec: 0, durationSec: 12 },
-            { turnNumber: 2, questionText: "What is HashMap?", answerText: "Key-value store.", timestampSec: 15, durationSec: 10 },
+            {
+              turnNumber: 2,
+              questionText: "What is HashMap?",
+              answerText: "Key-value store.",
+              timestampSec: 15,
+              durationSec: 10,
+              score: 52,
+              mistake: "Missed O(1) average lookup and null-key note.",
+              correctAnswer: "HashMap stores key-value pairs using hashing for O(1) average lookup and allows one null key.",
+            },
           ],
         },
         cookie
@@ -207,5 +218,7 @@ describe("Gemini Live Voice API & transcript turn builder", () => {
     const saved = await listTurnsByNonce(json.nonceId);
     expect(saved).toHaveLength(2);
     expect(saved[1]?.answerText).toBe("Key-value store.");
+    expect(saved[1]?.evaluation?.scoreEstimate).toBe(52);
+    expect(saved[1]?.evaluation?.modelAnswer30s).toContain("O(1) average lookup");
   });
 });

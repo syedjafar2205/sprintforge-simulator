@@ -110,11 +110,20 @@ export async function POST(request: Request) {
       )
       .join("\n\n") || sanitizeText(input.localTranscriptFallback ?? "", 6000);
 
-  // Never lose a completed report if the Bar-Raiser LLM times out or throws —
-  // fall back immediately to per-turn AI evaluations + deterministic rubric!
+  // Fast path: if every turn was already graded live (e.g., Gemini Live record_turn_feedback tool),
+  // build the report instantaneously (~0.2s) instead of waiting on a second LLM pass!
+  const allTurnsPreGraded =
+    turns.length > 0 && turns.every((t) => Boolean(t.evaluation?.modelAnswer30s || (t.evaluation && t.evaluation.scoreEstimate >= 75)));
   let graded: Awaited<ReturnType<typeof gradeCompletedCameraInterview>>;
-  try {
-    graded = await gradeCompletedCameraInterview({
+  if (allTurnsPreGraded && consumed.mode !== "pitch") {
+    graded = buildDeterministicRubricAndFixIts({
+      personaId: submission.personaId,
+      prompt,
+      turns,
+    });
+  } else {
+    try {
+      graded = await gradeCompletedCameraInterview({
       personaId: submission.personaId,
       prompt,
       turns,
@@ -134,19 +143,20 @@ export async function POST(request: Request) {
             apiKey: aiAccess.personalKey.apiKey,
           }
         : undefined,
-      userKeyRing: aiAccess.personalKeyRing?.map((k) => ({
-        credentialId: k.credentialId,
-        label: k.label,
-        provider: k.provider,
-        apiKey: k.apiKey,
-      })),
-    });
-  } catch {
-    graded = buildDeterministicRubricAndFixIts({
-      personaId: submission.personaId,
-      prompt,
-      turns,
-    });
+        userKeyRing: aiAccess.personalKeyRing?.map((k) => ({
+          credentialId: k.credentialId,
+          label: k.label,
+          provider: k.provider,
+          apiKey: k.apiKey,
+        })),
+      });
+    } catch {
+      graded = buildDeterministicRubricAndFixIts({
+        personaId: submission.personaId,
+        prompt,
+        turns,
+      });
+    }
   }
   const { rubric, fixItCards } = graded;
 

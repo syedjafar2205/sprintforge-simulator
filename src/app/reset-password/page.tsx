@@ -7,6 +7,7 @@ import { ResetPasswordCard } from "../../components/auth/ResetPasswordCard";
 import { RoleLoopBrand } from "../../components/roleloop/RoleLoopLogo";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { ThemeToggle } from "../../components/roleloop/ui";
+import { HairlineFigure } from "../../components/ui/HairlineFigure";
 
 function ResetPasswordInner() {
   const searchParams = useSearchParams();
@@ -26,7 +27,13 @@ function ResetPasswordInner() {
         </Link>
         <ThemeToggle />
       </header>
-      <main className="flex-1 flex items-center justify-center px-4 pb-[max(3rem,env(safe-area-inset-bottom,0px))] pt-4">
+      <main className="flex-1 flex flex-col items-center justify-center gap-4 px-4 pb-[max(3rem,env(safe-area-inset-bottom,0px))] pt-4">
+        <HairlineFigure
+          name="padlock"
+          size="sm"
+          label="Secure account password reset"
+          className="hidden sm:block !w-[144px]"
+        />
         <ResetPasswordCard
           initialEmail={initialEmail}
           accountType={accountType}

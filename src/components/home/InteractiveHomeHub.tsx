@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { AppIconTile, type AppIconName } from "../roleloop/AppIconTile";
 import { HairlineStack } from "../roleloop/HairlineStack";
+import { HairlineFigure } from "../ui/HairlineFigure";
 import { RoadmapPickerModal } from "../learn/RoadmapPickerModal";
 import { getUserPlanStatus } from "../../domain/plans";
 import type { User } from "../../domain/types";
@@ -560,6 +561,13 @@ export function InteractiveHomeHub() {
               </div>
             </div>
           </div>
+
+          <HairlineFigure
+            name="elevator"
+            size="sm"
+            label="Pick up your learning progress right where you paused"
+            className="hidden md:block !mx-0 !w-[136px] shrink-0"
+          />
 
           <Link
             href={upNext.href}

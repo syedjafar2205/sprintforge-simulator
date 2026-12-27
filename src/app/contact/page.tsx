@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Building2, Clock, Mail, ShieldCheck } from "lucide-react";
 import { PublicPageChrome } from "../../components/landing/PublicPageChrome";
 import { ContactFormClient } from "../../components/landing/ContactFormClient";
+import { HairlineFigure } from "../../components/ui/HairlineFigure";
 
 export const metadata: Metadata = {
   title: "Contact RoleLoop — Support & Campus Partnerships",
@@ -42,17 +43,25 @@ export default function ContactPage() {
   return (
     <PublicPageChrome activePath="/contact">
       <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-10 sm:py-14 space-y-10">
-        <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] space-y-3">
-          <span className="inline-flex items-center rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink)]">
-            Contact Us
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--ink)]">
-            Get in touch with the RoleLoop team.
-          </h1>
-          <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] max-w-2xl">
-            Whether you need help activating your student workspace, verifying a payment, or launching
-            a university batch pilot, we are ready to assist.
-          </p>
+        <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-3 min-w-0 flex-1">
+            <span className="inline-flex items-center rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink)]">
+              Contact Us
+            </span>
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--ink)]">
+              Get in touch with the RoleLoop team.
+            </h1>
+            <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] max-w-2xl">
+              Whether you need help activating your student workspace, verifying a payment, or launching
+              a university batch pilot, we are ready to assist.
+            </p>
+          </div>
+          <HairlineFigure
+            name="dish"
+            size="sm"
+            label="Support communication receiver dish"
+            className="hidden md:block !mx-0 shrink-0"
+          />
         </section>
 
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">

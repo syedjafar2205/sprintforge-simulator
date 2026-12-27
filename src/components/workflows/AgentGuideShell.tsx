@@ -23,6 +23,7 @@ import {
   Zap,
 } from "lucide-react";
 import { Button } from "../roleloop/ui";
+import { HairlineFigure } from "../ui/HairlineFigure";
 
 interface FlowDiagramStep {
   title: string;
@@ -503,6 +504,13 @@ export function AgentGuideShell() {
             </p>
           </div>
         </div>
+
+        <HairlineFigure
+          name="router"
+          size="sm"
+          label="AI agent message routing flow"
+          className="hidden md:block !mx-0 !w-[116px] shrink-0"
+        />
 
         <Link
           href="/workflows"

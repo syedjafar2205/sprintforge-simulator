@@ -30,6 +30,7 @@ import {
   type ArchitectMode,
   type ArchitectTier,
 } from "../../domain/ai-architect";
+import { HairlineFigure } from "../ui/HairlineFigure";
 
 type CategoryKey = ArchitectMode;
 
@@ -535,16 +536,24 @@ export function AiChatLanding({
     <div className="mx-auto flex min-h-full w-full max-w-[720px] flex-col justify-center px-1 sm:px-4 py-6 sm:py-10">
       <div className="flex flex-col gap-7 sm:gap-8">
         {/* Greeting */}
-        <header className="space-y-1.5 text-center sm:text-left">
-          <div className="inline-flex items-center gap-2 text-[var(--ink-2)]">
-            <Sparkles className="h-4 w-4 text-[var(--accent)] shrink-0" aria-hidden="true" />
-            <h2 className="text-[15px] sm:text-[17px] font-semibold leading-snug">
-              Hi, {firstName}
-            </h2>
+        <header className="flex items-center justify-between gap-4">
+          <div className="space-y-1.5 text-center sm:text-left min-w-0 flex-1">
+            <div className="inline-flex items-center gap-2 text-[var(--ink-2)]">
+              <Sparkles className="h-4 w-4 text-[var(--accent)] shrink-0" aria-hidden="true" />
+              <h2 className="text-[15px] sm:text-[17px] font-semibold leading-snug">
+                Hi, {firstName}
+              </h2>
+            </div>
+            <h1 className="headline text-[28px] sm:text-[36px] font-extrabold tracking-tight leading-[1.12] text-[var(--ink)]">
+              Where should we start?
+            </h1>
           </div>
-          <h1 className="headline text-[28px] sm:text-[36px] font-extrabold tracking-tight leading-[1.12] text-[var(--ink)]">
-            Where should we start?
-          </h1>
+          <HairlineFigure
+            name="terminal"
+            size="sm"
+            label="Interactive AI Architect terminal"
+            className="hidden sm:block !mx-0 !w-[144px] shrink-0"
+          />
         </header>
 
         {/* Composer Card */}

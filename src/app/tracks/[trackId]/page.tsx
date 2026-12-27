@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Lock } from "lucide-react";
 import { PublicPageChrome } from "../../../components/landing/PublicPageChrome";
+import { HairlineFigure } from "../../../components/ui/HairlineFigure";
 import { CoreCsRapidFireQuiz } from "../../../components/learn/CoreCsRapidFireQuiz";
 import {
   VISUAL_TRACK_CATALOG,
@@ -83,34 +84,44 @@ export default async function PublicTrackDetailPage({
         </div>
 
         <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase text-[#111]">
-              <BookOpen className="h-3.5 w-3.5" />
-              {meta.moduleCount} Modules · {meta.lessonCount} Lessons
-            </span>
-            <span
-              className={`inline-flex items-center gap-1 rounded-full border-2 border-[var(--ink)] px-3 py-1 font-mono text-[10px] font-extrabold ${
-                isFree ? "bg-[var(--acid)] text-[#111]" : "bg-[var(--paper-2)] text-[var(--ink)]"
-              }`}
-            >
-              {isFree ? (
-                <>
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Track 1 Free After Login
-                </>
-              ) : (
-                <>
-                  <Lock className="h-3.5 w-3.5" /> Unlocked in Pro (₹199/mo)
-                </>
-              )}
-            </span>
-          </div>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+            <div className="space-y-3 min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase text-[#111]">
+                  <BookOpen className="h-3.5 w-3.5" />
+                  {meta.moduleCount} Modules · {meta.lessonCount} Lessons
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1 rounded-full border-2 border-[var(--ink)] px-3 py-1 font-mono text-[10px] font-extrabold ${
+                    isFree ? "bg-[var(--acid)] text-[#111]" : "bg-[var(--paper-2)] text-[var(--ink)]"
+                  }`}
+                >
+                  {isFree ? (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Track 1 Free After Login
+                    </>
+                  ) : (
+                    <>
+                      <Lock className="h-3.5 w-3.5" /> Unlocked in Pro (₹199/mo)
+                    </>
+                  )}
+                </span>
+              </div>
 
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--ink)] leading-[1.08]">
-            {meta.name} — Interactive Visual Syllabus
-          </h1>
-          <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
-            {meta.tagline}
-          </p>
+              <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--ink)] leading-[1.08]">
+                {meta.name} — Interactive Visual Syllabus
+              </h1>
+              <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
+                {meta.tagline}
+              </p>
+            </div>
+            <HairlineFigure
+              name="phosphor"
+              size="md"
+              label="Interactive visual learning display"
+              className="hidden md:block !mx-0 shrink-0"
+            />
+          </div>
 
           <div className="rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-4 space-y-1.5">
             <p className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">

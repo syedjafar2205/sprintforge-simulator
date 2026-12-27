@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { getRoadmapTrack, readLocalStudyProfile } from "../../domain/year-roadmaps";
 import { AiSourceBadge, type ClientAiSource } from "../../components/roleloop/AiSourceBadge";
+import { HairlineFigure } from "../../components/ui/HairlineFigure";
 import {
   BookmarkPlus,
   Bug,
@@ -1732,23 +1733,34 @@ export default function ZeroInstallPlaygroundPage() {
                     </div>
                   )}
                 </div>
-                <pre
-                  className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] p-3 text-xs font-mono min-h-[160px] md:min-h-[210px] max-h-[260px] md:max-h-[340px] overflow-auto whitespace-pre-wrap break-words ${
-                    running
-                      ? "bg-[#1B1B1A] text-[#FDE68A]"
-                      : output === null
-                        ? "bg-[#1B1B1A] text-[#9CA3AF]"
-                        : output.ok
+                {!running && output === null ? (
+                  <div className="rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[#1B1B1A] text-[#9CA3AF] p-4 min-h-[160px] md:min-h-[210px] flex flex-col items-center justify-center gap-2 text-center">
+                    <HairlineFigure
+                      name="phosphor"
+                      theme="dark"
+                      size="sm"
+                      label="Interactive code playground console ready"
+                      className="!w-[152px] opacity-90"
+                    />
+                    <p className="text-xs font-mono leading-relaxed max-w-sm">
+                      Tap &ldquo;Run Code&rdquo; to execute this program right in your browser with zero setup.
+                    </p>
+                  </div>
+                ) : (
+                  <pre
+                    className={`rounded-[var(--r-sm)] border-2 border-[var(--ink)] p-3 text-xs font-mono min-h-[160px] md:min-h-[210px] max-h-[260px] md:max-h-[340px] overflow-auto whitespace-pre-wrap break-words ${
+                      running
+                        ? "bg-[#1B1B1A] text-[#FDE68A]"
+                        : output?.ok
                           ? "bg-[#102218] text-[#6EE7B7]"
                           : "bg-[#2C1215] text-[#FCA5A5]"
-                  }`}
-                >
-                  {running
-                    ? (runningStatus ?? "Executing in browser...")
-                    : output
-                      ? output.text
-                      : `Tap "Run Code" to execute this program right in your browser with zero setup.`}
-                </pre>
+                    }`}
+                  >
+                    {running
+                      ? (runningStatus ?? "Executing in browser...")
+                      : output?.text}
+                  </pre>
+                )}
               </Card>
             )}
 

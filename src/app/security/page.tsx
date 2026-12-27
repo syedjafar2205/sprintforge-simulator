@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DatabaseZap, FileCheck2, KeyRound, Lock, ShieldAlert, ShieldCheck } from "lucide-react";
 import { PublicPageChrome } from "../../components/landing/PublicPageChrome";
+import { HairlineFigure } from "../../components/ui/HairlineFigure";
 
 export const metadata: Metadata = {
   title: "Security & Trust — RoleLoop",
@@ -53,19 +54,27 @@ export default function SecurityPage() {
   return (
     <PublicPageChrome activePath="/security">
       <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-10 sm:py-14 space-y-10">
-        <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] space-y-4">
-          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--mint)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink)]">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Security Architecture
-          </span>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--ink)] max-w-3xl">
-            Built with defense-in-depth across sessions, billing entitlements, and academic integrity.
-          </h1>
-          <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
-            RoleLoop combines Edge route isolation, server-verified subscription enforcement, encrypted
-            session cookies, and verified payment signatures so students, colleges, and hiring partners
-            can trust every submission on the platform.
-          </p>
+        <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-4 min-w-0 flex-1">
+            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--mint)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink)]">
+              <ShieldCheck className="h-3.5 w-3.5" />
+              Security Architecture
+            </span>
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--ink)] max-w-3xl">
+              Built with defense-in-depth across sessions, billing entitlements, and academic integrity.
+            </h1>
+            <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
+              RoleLoop combines Edge route isolation, server-verified subscription enforcement, encrypted
+              session cookies, and verified payment signatures so students, colleges, and hiring partners
+              can trust every submission on the platform.
+            </p>
+          </div>
+          <HairlineFigure
+            name="lockers"
+            size="md"
+            label="Isolated encrypted lockers representing defense-in-depth security"
+            className="hidden md:block !mx-0 shrink-0"
+          />
         </section>
 
         <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ClipboardCheck, Lock, Timer } from "lucide-react";
 import { PublicPageChrome } from "../../components/landing/PublicPageChrome";
+import { HairlineFigure } from "../../components/ui/HairlineFigure";
 import {
   QUALIFIER_ALL_APTITUDE,
   QUALIFIER_ALL_CODING,
@@ -22,35 +23,43 @@ export default function PublicMockTestsPage() {
   return (
     <PublicPageChrome activePath="/mock-tests">
       <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-10 sm:py-14 space-y-8">
-        <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] space-y-4">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase text-[var(--ink)]">
-            <ClipboardCheck className="h-3.5 w-3.5" />
-            10 Placement Qualifier Mocks · 300 Verified Questions
-          </span>
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--ink)] leading-[1.08]">
-            Practice Real MNC Placement Aptitude &amp; Coding Tests Under Exam Pressure.
-          </h1>
-          <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
-            Every Qualifier Mock contains <strong>15 Aptitude</strong> + <strong>15 Coding &amp; CS</strong>{" "}
-            questions with a 45-minute countdown timer, detailed step-by-step solutions, and new
-            weekly question drops every Monday at 04:00 AM IST.
-          </p>
-          <div className="flex flex-wrap gap-3 pt-1">
-            <Link
-              href="/pricing?upgrade=pro"
-              className="btn btn-primary press !h-11 px-5 text-sm font-extrabold inline-flex items-center gap-2 no-underline"
-            >
-              <Lock className="h-4 w-4" />
-              Unlock All 10 Mocks (Pro ₹199/mo) →
-            </Link>
-            <Link
-              href="/?login=required"
-              className="btn press !h-11 px-5 text-sm font-extrabold inline-flex items-center gap-2 no-underline bg-[var(--surface)]"
-            >
-              Sign In / Create Account
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+        <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-4 min-w-0 flex-1">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase text-[var(--ink)]">
+              <ClipboardCheck className="h-3.5 w-3.5" />
+              10 Placement Qualifier Mocks · 300 Verified Questions
+            </span>
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--ink)] leading-[1.08]">
+              Practice Real MNC Placement Aptitude &amp; Coding Tests Under Exam Pressure.
+            </h1>
+            <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
+              Every Qualifier Mock contains <strong>15 Aptitude</strong> + <strong>15 Coding &amp; CS</strong>{" "}
+              questions with a 45-minute countdown timer, detailed step-by-step solutions, and new
+              weekly question drops every Monday at 04:00 AM IST.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Link
+                href="/pricing?upgrade=pro"
+                className="btn btn-primary press !h-11 px-5 text-sm font-extrabold inline-flex items-center gap-2 no-underline"
+              >
+                <Lock className="h-4 w-4" />
+                Unlock All 10 Mocks (Pro ₹199/mo) →
+              </Link>
+              <Link
+                href="/?login=required"
+                className="btn press !h-11 px-5 text-sm font-extrabold inline-flex items-center gap-2 no-underline bg-[var(--surface)]"
+              >
+                Sign In / Create Account
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
           </div>
+          <HairlineFigure
+            name="plot"
+            size="md"
+            label="Placement test score curve and analytics plot"
+            className="hidden md:block !mx-0 shrink-0"
+          />
         </section>
 
         {/* 2 Public Teaser Questions */}

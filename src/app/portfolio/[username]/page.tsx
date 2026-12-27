@@ -8,6 +8,7 @@ import { JdMatcherPanel } from "../../../components/portfolio/JdMatcherPanel";
 import { PortfolioActions } from "../../../components/portfolio/PortfolioActions";
 import { PortfolioInteractiveHub } from "../../../components/portfolio/PortfolioInteractiveHub";
 import { PortfolioShell } from "../../../components/portfolio/PortfolioShell";
+import { HairlineFigure } from "../../../components/ui/HairlineFigure";
 import { getUserPlanStatus } from "../../../domain/plans";
 import { verifySessionToken } from "../../../domain/security";
 import { computeEvidenceSkillMatrix } from "../../../domain/skill-matrix";
@@ -92,6 +93,11 @@ export default async function PortfolioPage({
     return (
       <PortfolioShell username={username} isInstituteView={isInstituteView}>
         <div className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-8 text-center shadow-[var(--sh-sm)] space-y-3">
+          <HairlineFigure
+            name="query"
+            size="sm"
+            label="Portfolio not found"
+          />
           <span className="inline-flex items-center rounded-full bg-[var(--paper-2)] px-3 py-1 font-mono text-[11px] font-semibold text-[var(--ink-3)]">
             404 · Portfolio Not Found
           </span>
@@ -217,7 +223,15 @@ export default async function PortfolioPage({
             </div>
 
             {/* Circular SVG ATS Readiness Score Ring */}
-            <div className="flex items-center justify-between sm:justify-center sm:flex-col sm:items-center gap-3 sm:gap-1.5 w-full sm:w-auto shrink-0 self-start sm:self-center rounded-2xl bg-white/[0.06] border border-white/10 px-4 py-3">
+            <div className="flex items-center gap-4 shrink-0 self-start sm:self-center">
+              <HairlineFigure
+                name="terrain"
+                theme="dark"
+                size="sm"
+                label="Verified engineering proof-of-work terrain"
+                className="hidden lg:block !mx-0 !w-[136px] shrink-0 opacity-90"
+              />
+              <div className="flex items-center justify-between sm:justify-center sm:flex-col sm:items-center gap-3 sm:gap-1.5 w-full sm:w-auto shrink-0 rounded-2xl bg-white/[0.06] border border-white/10 px-4 py-3">
               <div className="relative h-[96px] w-[96px] flex items-center justify-center shrink-0">
                 <svg
                   width="96"
@@ -264,6 +278,7 @@ export default async function PortfolioPage({
                   {portfolio.atsScore.tierLabel}
                 </p>
               </div>
+            </div>
             </div>
           </div>
 

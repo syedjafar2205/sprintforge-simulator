@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, Cpu, Layers, Lock } from "lucide-react";
 import { PublicPageChrome } from "../../components/landing/PublicPageChrome";
+import { HairlineFigure } from "../../components/ui/HairlineFigure";
 import { ProjectProductLogo } from "../../components/roleloop/ProjectProductLogo";
 import { getDetailedProjectSpec } from "../../domain/projects-100";
 
@@ -23,35 +24,43 @@ export default function PublicProjectsCatalogPage() {
   return (
     <PublicPageChrome activePath="/projects">
       <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-10 sm:py-14 space-y-8">
-        <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] space-y-4">
-          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase text-[#111]">
-            <Layers className="h-3.5 w-3.5" />
-            100 Core Projects + 25 AI Live Labs
-          </span>
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--ink)] leading-[1.08]">
-            Build Real Production Fixes Across 14 Team Roles — Zero Toy Clones.
-          </h1>
-          <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
-            Every RoleLoop project mirrors a genuine engineering problem: flash-sale overbooking,
-            UPI double-debit ledgers, grounded RAG citations, prompt firewalls, and canary
-            rollbacks. Start <strong>Project #1 free</strong>, or unlock all 125 with Pro.
-          </p>
-          <div className="flex flex-wrap gap-3 pt-1">
-            <Link
-              href="/?login=required"
-              className="btn btn-primary press !h-11 px-5 text-sm font-extrabold inline-flex items-center gap-2 no-underline"
-            >
-              Start Project #1 Free
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/ai-projects"
-              className="btn press !h-11 px-5 text-sm font-extrabold inline-flex items-center gap-2 no-underline bg-[var(--surface)]"
-            >
-              <Cpu className="h-4 w-4" />
-              See 25 AI Live Labs (#101–#125)
-            </Link>
+        <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-4 min-w-0 flex-1">
+            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase text-[#111]">
+              <Layers className="h-3.5 w-3.5" />
+              100 Core Projects + 25 AI Live Labs
+            </span>
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--ink)] leading-[1.08]">
+              Build Real Production Fixes Across 14 Team Roles — Zero Toy Clones.
+            </h1>
+            <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
+              Every RoleLoop project mirrors a genuine engineering problem: flash-sale overbooking,
+              UPI double-debit ledgers, grounded RAG citations, prompt firewalls, and canary
+              rollbacks. Start <strong>Project #1 free</strong>, or unlock all 125 with Pro.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Link
+                href="/?login=required"
+                className="btn btn-primary press !h-11 px-5 text-sm font-extrabold inline-flex items-center gap-2 no-underline"
+              >
+                Start Project #1 Free
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/ai-projects"
+                className="btn press !h-11 px-5 text-sm font-extrabold inline-flex items-center gap-2 no-underline bg-[var(--surface)]"
+              >
+                <Cpu className="h-4 w-4" />
+                See 25 AI Live Labs (#101–#125)
+              </Link>
+            </div>
           </div>
+          <HairlineFigure
+            name="stack"
+            size="md"
+            label="Stacked layers of real-world engineering projects"
+            className="hidden md:block !mx-0 shrink-0"
+          />
         </section>
 
         {/* Highlighted AI Live Labs Strip */}

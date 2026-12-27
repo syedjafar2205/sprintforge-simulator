@@ -23,6 +23,7 @@ import {
 } from "../roleloop/PersonalAiKeyModal";
 import { InterviewAiKeyGate } from "./InterviewAiKeyGate";
 import { GeminiLiveVoiceStage } from "./GeminiLiveVoiceStage";
+import { HairlineFigure } from "../ui/HairlineFigure";
 import {
   buildSessionNumberMap,
   CAMERA_LIMITS,
@@ -1716,7 +1717,7 @@ export function TalkingCameraInterviewer() {
           </Card>
 
           {/* Right: Live Interviewer Preview Tile */}
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-5 space-y-3">
             <InterviewerTile
               personaId={personaId}
               state="idle"
@@ -1725,6 +1726,25 @@ export function TalkingCameraInterviewer() {
               muted={muted}
               onToggleMute={() => setMuted((m) => !m)}
             />
+            <div className="hidden lg:flex items-center justify-between gap-3 rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)]">
+              <div className="space-y-0.5 min-w-0">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
+                  Live Voice Pipeline
+                </p>
+                <p className="text-xs font-bold text-[var(--ink)]">
+                  Interrupt anytime · Instant coaching report
+                </p>
+                <p className="text-[11px] text-[var(--ink-3)] leading-snug">
+                  Every missed concept &amp; stronger sample answer saves automatically to your session history.
+                </p>
+              </div>
+              <HairlineFigure
+                name="dish"
+                size="sm"
+                label="Live voice interview signal receiver"
+                className="!mx-0 !w-[116px] shrink-0"
+              />
+            </div>
           </div>
         </div>
       )}

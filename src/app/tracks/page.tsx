@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, BookOpen, CheckCircle2, Lock, Sparkles } from "lucide-react";
 import { PublicPageChrome } from "../../components/landing/PublicPageChrome";
+import { HairlineFigure } from "../../components/ui/HairlineFigure";
 import {
   TOTAL_VISUAL_LESSONS,
   VISUAL_TRACK_CATALOG,
@@ -19,34 +20,42 @@ export default function PublicTracksHubPage() {
   return (
     <PublicPageChrome activePath="/tracks">
       <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-10 sm:py-14 space-y-8">
-        <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] space-y-4">
-          <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink)]">
-            <BookOpen className="h-3.5 w-3.5" />
-            18 Visual Courses · {TOTAL_VISUAL_LESSONS} Lessons
-          </span>
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--ink)] leading-[1.08]">
-            Learn Coding, SQL, DSA &amp; System Design Visually — Zero Passive Videos.
-          </h1>
-          <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
-            Explore the full syllabus for every RoleLoop interactive track below. Track 1
-            (<strong>SQL &amp; Databases · 57 lessons</strong>) is free after creating an account;
-            Tracks 2–18 unlock with RoleLoop Pro (₹199/mo).
-          </p>
-          <div className="flex flex-wrap gap-3 pt-1">
-            <Link
-              href="/?login=required"
-              className="btn btn-primary press !h-11 px-5 text-sm font-extrabold inline-flex items-center gap-2 no-underline"
-            >
-              Start Free Account (Unlock SQL Track)
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              href="/ai-projects"
-              className="btn press !h-11 px-5 text-sm font-extrabold inline-flex items-center gap-2 no-underline bg-[var(--surface)]"
-            >
-              Explore 25 AI Live Labs →
-            </Link>
+        <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-4 min-w-0 flex-1">
+            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[var(--ink)] bg-[var(--yellow)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink)]">
+              <BookOpen className="h-3.5 w-3.5" />
+              18 Visual Courses · {TOTAL_VISUAL_LESSONS} Lessons
+            </span>
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--ink)] leading-[1.08]">
+              Learn Coding, SQL, DSA &amp; System Design Visually — Zero Passive Videos.
+            </h1>
+            <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
+              Explore the full syllabus for every RoleLoop interactive track below. Track 1
+              (<strong>SQL &amp; Databases · 57 lessons</strong>) is free after creating an account;
+              Tracks 2–18 unlock with RoleLoop Pro (₹199/mo).
+            </p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Link
+                href="/?login=required"
+                className="btn btn-primary press !h-11 px-5 text-sm font-extrabold inline-flex items-center gap-2 no-underline"
+              >
+                Start Free Account (Unlock SQL Track)
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+              <Link
+                href="/ai-projects"
+                className="btn press !h-11 px-5 text-sm font-extrabold inline-flex items-center gap-2 no-underline bg-[var(--surface)]"
+              >
+                Explore 25 AI Live Labs →
+              </Link>
+            </div>
           </div>
+          <HairlineFigure
+            name="branches"
+            size="md"
+            label="18 interactive engineering learning tracks branching outward"
+            className="hidden md:block !mx-0 shrink-0"
+          />
         </section>
 
         <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

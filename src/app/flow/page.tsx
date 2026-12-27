@@ -6,6 +6,7 @@ import { ArrowRight, Bot, CheckCircle2, GitBranch, Layers, ShieldCheck, Users } 
 import { AppShell } from "../../components/roleloop/AppShell";
 import { RoleLoopIsoIcon, getRoleIsoIconName } from "../../components/roleloop/RoleLoopIsoIcon";
 import { FlowBlueprintDiagram } from "../../components/flow/FlowBlueprintDiagram";
+import { HairlineFigure } from "../../components/ui/HairlineFigure";
 import { useScreenReady } from "../../components/roleloop/ScreenLoader";
 import { Button, Card, Label, Mark } from "../../components/roleloop/ui";
 import type { ProjectTrack } from "../../domain/blueprints";
@@ -317,6 +318,12 @@ export default function SprintDeliveryFlowPage() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
+                  <HairlineFigure
+                    name="rail"
+                    size="sm"
+                    label="Five-stage sprint delivery pipeline"
+                    className="hidden xl:block !mx-0 !w-[108px] shrink-0"
+                  />
                   {roadmapRec && (
                     <div
                       role="group"

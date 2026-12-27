@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Award, Code2, Layers, ShieldCheck, Sparkles, Users } from "lucide-react";
 import { PublicPageChrome } from "../../components/landing/PublicPageChrome";
+import { HairlineFigure } from "../../components/ui/HairlineFigure";
 
 export const metadata: Metadata = {
   title: "About RoleLoop — Learn by Shipping Inside a Real Team",
@@ -43,20 +44,28 @@ export default function AboutPage() {
     <PublicPageChrome activePath="/about">
       <div className="mx-auto max-w-[1120px] px-4 sm:px-6 py-10 sm:py-14 space-y-10">
         {/* Hero */}
-        <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] space-y-5">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink)]">
-            <Sparkles className="h-3.5 w-3.5" />
-            About RoleLoop
-          </span>
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--ink)] leading-[1.08] max-w-4xl">
-            Stop studying software like a spectator. Start shipping like an engineering squad.
-          </h1>
-          <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
-            Millions of students graduate knowing syntax, yet freeze on Day 1 at their
-            first engineering job—because college syllabi rarely teach ticket triage, pull-request reviews,
-            database concurrency bugs, QA edge testing, or production deployments. RoleLoop (roleloop.in)
-            exists to close that exact gap.
-          </p>
+        <section className="rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--canvas)] p-6 sm:p-10 shadow-[var(--sh-lg)] flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-5 min-w-0 flex-1">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink)]">
+              <Sparkles className="h-3.5 w-3.5" />
+              About RoleLoop
+            </span>
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--ink)] leading-[1.08] max-w-4xl">
+              Stop studying software like a spectator. Start shipping like an engineering squad.
+            </h1>
+            <p className="text-sm sm:text-base font-medium text-[var(--ink-2)] leading-relaxed max-w-3xl">
+              Millions of students graduate knowing syntax, yet freeze on Day 1 at their
+              first engineering job—because college syllabi rarely teach ticket triage, pull-request reviews,
+              database concurrency bugs, QA edge testing, or production deployments. RoleLoop (roleloop.in)
+              exists to close that exact gap.
+            </p>
+          </div>
+          <HairlineFigure
+            name="terrain"
+            size="md"
+            label="Isometric engineering terrain representing career growth"
+            className="hidden md:block !mx-0 shrink-0"
+          />
         </section>
 
         {/* Metrics Strip */}

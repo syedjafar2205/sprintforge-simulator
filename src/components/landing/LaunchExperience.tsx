@@ -31,6 +31,7 @@ import { RoleLoopBrand } from "../roleloop/RoleLoopLogo";
 import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
 import { RoleLoopSocialLinks } from "./RoleLoopSocialLinks";
 import { Button, Mark, ThemeToggle } from "../roleloop/ui";
+import { HairlineFigure } from "../ui/HairlineFigure";
 
 export interface OpenAuthModalOptions {
   portal?: "student" | "institute";
@@ -837,18 +838,24 @@ export function LaunchExperience({
           className="border-b border-[var(--line-soft)] bg-[var(--surface)] py-12 sm:py-16 scroll-mt-20"
         >
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
-              <div className="space-y-2">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="space-y-2 min-w-0">
                 <p className="font-mono text-xs font-medium text-[var(--accent)]">
                   Curriculum preview
                 </p>
                 <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.02em] text-[var(--ink)]">
                   18 visual tracks built for real software jobs
                 </h2>
+                <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)] max-w-xl">
+                  582 visual lessons, 176 AI lessons, 125 real-time projects, 360 coding problems, and 10 placement mocks.
+                </p>
               </div>
-              <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)] max-w-md">
-                582 visual lessons, 176 AI lessons, 125 real-time projects, 360 coding problems, and 10 placement mocks.
-              </p>
+              <HairlineFigure
+                name="branches"
+                size="md"
+                label="Interactive curriculum tracks branching across 14 engineering roles"
+                className="hidden md:block !mx-0 shrink-0"
+              />
             </div>
 
             <div className="relative">

@@ -2207,7 +2207,7 @@ export function AppShell({
                 <div
                   role="menu"
                   aria-label="Account actions"
-                  className="fixed sm:absolute right-3 sm:right-0 top-[calc(62px+env(safe-area-inset-top,0px))] sm:top-11 z-50 w-[min(264px,calc(100vw-24px))] rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-[var(--sh-xl)] p-1.5 space-y-1 origin-top-right rl-sheet-enter"
+                  className="fixed sm:absolute max-sm:left-3 max-sm:right-3 max-sm:w-auto sm:right-0 top-[calc(62px+env(safe-area-inset-top,0px))] sm:top-11 z-50 sm:w-[272px] rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-[var(--sh-xl)] p-1.5 space-y-1 origin-top-right rl-sheet-enter max-h-[calc(100dvh-7rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] overflow-y-auto no-scrollbar"
                 >
                   <div className="px-2.5 py-2 border-b border-[var(--line-soft)] flex items-center justify-between gap-2">
                     <div className="min-w-0">
@@ -2430,6 +2430,11 @@ export function AppShell({
                       setGateTriggerHref(tab.href);
                       return;
                     }
+                    try {
+                      navigator.vibrate?.(6);
+                    } catch {
+                      // Haptics unavailable
+                    }
                     window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
                     const targetPath = tab.href.split("?")[0];
                     if (targetPath !== pathname) {
@@ -2450,16 +2455,19 @@ export function AppShell({
                   }`}
                 >
                   <span
-                    className={`flex items-center justify-center rounded-full px-3 py-1 ${
+                    className={`rl-mobile-tab-pill flex items-center justify-center rounded-full px-3 py-1 ${
                       tab.active || isTabPending
-                        ? "bg-[#1B1B4B] text-white dark:bg-[#4F46E5] dark:text-white"
+                        ? "bg-[var(--accent)] text-[var(--accent-fg)] shadow-xs"
                         : "bg-transparent"
                     }`}
                   >
                     {isTabPending ? (
                       <Loader2 className="h-[18px] w-[18px] animate-spin text-white" />
                     ) : (
-                      <TabIcon className="h-[18px] w-[18px]" />
+                      <TabIcon
+                        className="h-[18px] w-[18px]"
+                        strokeWidth={tab.active ? 2.25 : 1.75}
+                      />
                     )}
                   </span>
                   <span className="text-[10.5px] leading-none tracking-tight">{tab.label}</span>

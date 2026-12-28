@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import type { MeritRankEntry } from "../../../../domain/camera-types";
+import { readVerifiedSessionFromRequest } from "../../../../domain/security";
 import { getOrLoadCachedValue } from "../../../../lib/response-cache";
+import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import { listAllReadySubmissionsForMerit } from "../../../../repositories/camera-store";
 import {
   ensurePostgresSeededOnce,
@@ -24,7 +26,15 @@ function safeDisplayName(name: string, username: string): string {
  * Verified Merit Rank — strictly separate from Campus XP / likes.
  * Weights: 40% Qualifier/Tasks + 30% Talking Camera Interview + 20% Pitch/Idea Card + 10% Peer Signal.
  */
-export async function GET() {
+export async function GET(request: Request) {
+  const session = readVerifiedSessionFromRequest(request);
+  if (!session) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+  const allowed = await checkDistributedRateLimit(`merit:${session.id}`, 60, 60_000);
+  if (!allowed) {
+    return NextResponse.json({ error: "Rate limit exceeded. Please wait a minute." }, { status: 429 });
+  }
   const payload = await getOrLoadCachedValue<{ entries: MeritRankEntry[]; totalRanked: number }>(
     MERIT_CACHE_KEY,
     MERIT_CACHE_TTL_MS,

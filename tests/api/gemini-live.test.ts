@@ -11,7 +11,15 @@ import {
   listTurnsByNonce,
   resetCameraStoreForTests,
 } from "../../src/repositories/camera-store";
-import { resetStoreForTests, upsertOAuthStudent } from "../../src/repositories/store";
+import { activateStudentFreeTrial, activateStudentProSubscription, resetStoreForTests, upsertOAuthStudent } from "../../src/repositories/store";
+
+function upgradePro(userId: string, tag: string) {
+  activateStudentProSubscription({
+    userId,
+    razorpayOrderId: `order_${tag}`,
+    razorpayPaymentId: `pay_${tag}`,
+  });
+}
 
 function reqJson(url: string, body: unknown, cookie?: string) {
   const headers: Record<string, string> = { "content-type": "application/json" };
@@ -122,9 +130,17 @@ describe("Gemini Live Voice API & transcript turn builder", () => {
     });
     const cookie = `roleloop_session=${signSessionToken({ id: student.id, type: "student" })}`;
 
+    // Active Free trial students are blocked with 403 PRO_REQUIRED
+    activateStudentFreeTrial(student.id, "203.0.113.12");
+    const freeBlocked = await postLiveSession(
+      reqJson("http://localhost/api/camera/live-session", { mode: "tech_interview" }, cookie)
+    );
+    expect(freeBlocked.status).toBe(403);
+
+    upgradePro(student.id, "live_nokey_1");
     vi.spyOn(personalAiKey, "resolveUserAiAccess").mockResolvedValueOnce({
       tenantId: `student:${student.id}`,
-      isPro: false,
+      isPro: true,
       personalKey: null,
       personalKeyRing: [],
     });
@@ -145,6 +161,7 @@ describe("Gemini Live Voice API & transcript turn builder", () => {
       name: "Live Student",
       emailVerified: true,
     });
+    upgradePro(student.id, "live_ok_1");
     const other = upsertOAuthStudent({
       provider: "google",
       oauthId: "live-other-2",
@@ -152,6 +169,7 @@ describe("Gemini Live Voice API & transcript turn builder", () => {
       name: "Other Student",
       emailVerified: true,
     });
+    upgradePro(other.id, "live_other_2");
     const cookie = `roleloop_session=${signSessionToken({ id: student.id, type: "student" })}`;
     const otherCookie = `roleloop_session=${signSessionToken({ id: other.id, type: "student" })}`;
     const secretKey = "AIzaSecretTestKey_DO_NOT_LEAK";

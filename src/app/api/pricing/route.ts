@@ -35,19 +35,21 @@ import {
 export async function GET(request: Request) {
   const session = readVerifiedSessionFromRequest(request);
   const clientIp = extractClientIpAddress(request);
-  await hydrateTrialIpsFromPostgres();
   let studentId: string | undefined;
+  let hydratedStudent: ReturnType<typeof listUsers>[number] | undefined;
   let staleCookie = false;
   if (session?.type === "student") {
     const user = await hydrateUserByIdFromPostgres(session.id);
     if (!user) {
       await ensurePostgresSeededOnce();
     }
-    const found = listUsers().find(
-      (u) => u.id === session.id && u.userType === "student"
-    );
+    const found =
+      user && user.userType === "student"
+        ? user
+        : listUsers().find((u) => u.id === session.id && u.userType === "student");
     if (found) {
       studentId = session.id;
+      hydratedStudent = found;
     } else {
       staleCookie = true;
     }
@@ -78,7 +80,7 @@ export async function GET(request: Request) {
   }
   const res = NextResponse.json(
     {
-      ...getStudentPlanContext(studentId, clientIp),
+      ...getStudentPlanContext(hydratedStudent ? studentId : undefined, clientIp),
       razorpayConfigured: isRazorpayConfigured(),
       razorpayKeyId: getRazorpayPublicKeyId(),
     },
@@ -125,7 +127,6 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "activate_free_trial") {
-      await hydrateTrialIpsFromPostgres();
       const resolved = await resolveAuthenticatedStudent(request);
       if (!resolved.ok) return resolved.response;
 

@@ -7,7 +7,15 @@ import { DELETE as deleteClip, GET as getClip, PATCH as patchClip } from "../../
 import { GET as getPortfolioVideos } from "../../src/app/api/portfolio/[username]/videos/route";
 import { signSessionToken } from "../../src/domain/security";
 import { resetCameraStoreForTests } from "../../src/repositories/camera-store";
-import { resetStoreForTests, upsertOAuthStudent } from "../../src/repositories/store";
+import { activateStudentFreeTrial, activateStudentProSubscription, resetStoreForTests, upsertOAuthStudent } from "../../src/repositories/store";
+
+function upgradePro(userId: string, tag: string) {
+  activateStudentProSubscription({
+    userId,
+    razorpayOrderId: `order_${tag}`,
+    razorpayPaymentId: `pay_${tag}`,
+  });
+}
 
 function reqJson(url: string, method: string, body: unknown, cookie?: string) {
   const headers: Record<string, string> = { "content-type": "application/json" };
@@ -25,11 +33,27 @@ describe("Camera Proof API security, nonce, quota, pin cap & privacy", () => {
     resetCameraStoreForTests();
   });
 
-  it("blocks unauthenticated requests (401)", async () => {
+  it("blocks unauthenticated requests (401) and Free Starter accounts (403 PRO_REQUIRED)", async () => {
     const res = await postPrompt(
       reqJson("http://localhost/api/camera/prompt", "POST", { mode: "tech_interview" })
     );
     expect(res.status).toBe(401);
+
+    const freeUser = upsertOAuthStudent({
+      provider: "google",
+      oauthId: "cam-free-1",
+      email: "free_cam@vit.ac.in",
+      name: "Free Starter",
+      emailVerified: true,
+    });
+    activateStudentFreeTrial(freeUser.id, "203.0.113.10");
+    const freeCookie = `roleloop_session=${signSessionToken({ id: freeUser.id, type: "student" })}`;
+    const blocked = await postPrompt(
+      reqJson("http://localhost/api/camera/prompt", "POST", { mode: "tech_interview" }, freeCookie)
+    );
+    expect(blocked.status).toBe(403);
+    const blockedJson = (await blocked.json()) as { code?: string };
+    expect(blockedJson.code).toBe("PRO_REQUIRED");
   });
 
   it("enforces full 3-turn cap, single-use nonce replay block, consent gate, private 403, and delete", async () => {
@@ -40,6 +64,7 @@ describe("Camera Proof API security, nonce, quota, pin cap & privacy", () => {
       name: "Owner Cam",
       emailVerified: true,
     });
+    upgradePro(owner.id, "cam_owner_1");
     const other = upsertOAuthStudent({
       provider: "google",
       oauthId: "cam-other-2",
@@ -47,6 +72,7 @@ describe("Camera Proof API security, nonce, quota, pin cap & privacy", () => {
       name: "Other Student",
       emailVerified: true,
     });
+    upgradePro(other.id, "cam_other_2");
     const ownerCookie = `roleloop_session=${signSessionToken({ id: owner.id, type: "student" })}`;
     const otherCookie = `roleloop_session=${signSessionToken({ id: other.id, type: "student" })}`;
 
@@ -267,7 +293,15 @@ describe("Camera Proof API security, nonce, quota, pin cap & privacy", () => {
     });
     const cookie = `roleloop_session=${signSessionToken({ id: user.id, type: "student" })}`;
 
-    // Create 2 verified submissions (fills Free tier monthly limit of 2)
+    // Verify active Free Starter trial is blocked on Live Interview prompt (403 PRO_REQUIRED)
+    activateStudentFreeTrial(user.id, "203.0.113.11");
+    const pFree = await postPrompt(
+      reqJson("http://localhost/api/camera/prompt", "POST", { mode: "hr_interview", confidenceLevel: "camera_verified" }, cookie)
+    );
+    expect(pFree.status).toBe(403);
+
+    // Upgrade to Pro -> can start interviews, and pin cap (max 5) is enforced
+    upgradePro(user.id, "cam_quota_1");
     for (let i = 0; i < 2; i++) {
       const p = await postPrompt(
         reqJson("http://localhost/api/camera/prompt", "POST", { mode: "hr_interview", confidenceLevel: "camera_verified" }, cookie)
@@ -285,11 +319,11 @@ describe("Camera Proof API security, nonce, quota, pin cap & privacy", () => {
       expect(f.status).toBe(200);
     }
 
-    // 3rd verified camera prompt must be blocked (429)
+    // Pro has 10/mo quota, so a 3rd verified interview still succeeds
     const p3 = await postPrompt(
       reqJson("http://localhost/api/camera/prompt", "POST", { mode: "hr_interview", confidenceLevel: "camera_verified" }, cookie)
     );
-    expect(p3.status).toBe(429);
+    expect(p3.status).toBe(200);
 
     // Pin 5 audio practice clips cleanly -> 6th pin must fail with 409 PIN_CAP_REACHED
     const ids: string[] = [];
@@ -330,6 +364,7 @@ describe("Camera Proof API security, nonce, quota, pin cap & privacy", () => {
       name: "Focus Student",
       emailVerified: true,
     });
+    upgradePro(student.id, "cam_focus_1");
     const cookie = `roleloop_session=${signSessionToken({ id: student.id, type: "student" })}`;
 
     const pRes = await postPrompt(
@@ -432,6 +467,7 @@ describe("Camera Proof API security, nonce, quota, pin cap & privacy", () => {
       name: "Retry Tester",
       emailVerified: true,
     });
+    upgradePro(student.id, "cam_retry_1");
     const cookie = `roleloop_session=${signSessionToken({ id: student.id, type: "student" })}`;
 
     const pRes = await postPrompt(

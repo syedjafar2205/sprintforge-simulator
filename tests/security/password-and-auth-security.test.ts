@@ -326,17 +326,16 @@ describe("Exhaustive Password, Auth & Session Security Suite", () => {
     expect(verifySessionToken(legacyToken)).toBeNull();
     expect(await verifyEdgeSessionToken(legacyToken, secret)).toBeNull();
 
-    const prevVercel = process.env.VERCEL_ENV;
+    const prevNodeEnv = process.env.NODE_ENV;
     const prevSecret = process.env.SESSION_SECRET;
     try {
-      process.env.VERCEL_ENV = "production";
+      (process.env as Record<string, string | undefined>).NODE_ENV = "production";
       delete process.env.SESSION_SECRET;
       expect(() => signSessionToken({ id: "u-1", type: "student" })).toThrow(/SESSION_SECRET/);
       const defaultSigned = "v1.AAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBBBBBBBB";
       expect(verifySessionToken(defaultSigned)).toBeNull();
     } finally {
-      if (prevVercel === undefined) delete process.env.VERCEL_ENV;
-      else process.env.VERCEL_ENV = prevVercel;
+      (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
       if (prevSecret === undefined) delete process.env.SESSION_SECRET;
       else process.env.SESSION_SECRET = prevSecret;
     }

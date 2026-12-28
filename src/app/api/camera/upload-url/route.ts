@@ -12,6 +12,7 @@ import {
   parseBoundedJson,
   readVerifiedSessionFromRequest,
 } from "../../../../domain/security";
+import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
 import {
   buildR2SubmissionKey,
   createR2PresignedPutUrl,
@@ -81,6 +82,8 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json({ error: "Account not found" }, { status: 404 });
   }
+  const proGate = enforceStudentPlanAccess(session, "pro_interview");
+  if (proGate) return proGate;
 
   const plan = getUserPlanStatus(user);
   const tier = getCameraTierForUser({

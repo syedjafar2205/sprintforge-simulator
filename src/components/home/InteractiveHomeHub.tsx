@@ -234,13 +234,19 @@ export function InteractiveHomeHub() {
           setProfileChecked(true);
         });
     };
+    let lastServerSyncMs = 0;
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
         loadRecent();
-        syncFromServer();
+        const now = Date.now();
+        if (now - lastServerSyncMs > 60_000) {
+          lastServerSyncMs = now;
+          syncFromServer();
+        }
       }
     };
     loadUser();
+    lastServerSyncMs = Date.now();
     syncFromServer();
     const onProfileUpdate = (e: Event) => {
       const detail = (e as CustomEvent<StudyProfile>).detail;

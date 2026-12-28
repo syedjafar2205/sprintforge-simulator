@@ -123,13 +123,25 @@ describe("Zero-cost scale & reliability upgrades", () => {
     expect(conflictAttempts).toBe(1);
   });
 
-  it("4. exposes non-breaking readiness warnings in /api/health", async () => {
+  it("4. redacts diagnostics publicly and exposes readiness warnings to superadmin in /api/health", async () => {
     delete process.env.DATABASE_URL;
     delete process.env.RESEND_API_KEY;
     delete process.env.BREVO_API_KEY;
     delete process.env.SMTP_HOST;
 
-    const res = await getHealth(new Request("http://localhost/api/health"));
+    const pubRes = await getHealth(new Request("http://localhost/api/health"));
+    const pubJson = (await pubRes.json()) as Record<string, unknown>;
+    expect(pubRes.status).toBe(200);
+    expect(pubJson.ok).toBe(true);
+    expect(pubJson.storage).toBeUndefined();
+    expect(pubJson.emailProviders).toBeUndefined();
+    expect(pubJson.warnings).toBeUndefined();
+
+    const { signSessionToken } = await import("../../src/domain/security");
+    const adminCookie = `roleloop_session=${signSessionToken({ id: "superadmin", type: "superadmin" })}`;
+    const res = await getHealth(
+      new Request("http://localhost/api/health", { headers: { cookie: adminCookie } })
+    );
     const json = (await res.json()) as {
       ok: boolean;
       storage: string;

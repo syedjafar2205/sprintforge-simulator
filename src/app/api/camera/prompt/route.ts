@@ -13,10 +13,8 @@ import {
   type ResumeContext,
 } from "../../../../domain/camera-types";
 import { getUserPlanStatus } from "../../../../domain/plans";
-import {
-  readVerifiedSessionFromRequest,
-  sanitizeText,
-} from "../../../../domain/security";
+import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
+import { parseBoundedJson, readVerifiedSessionFromRequest, sanitizeText } from "../../../../domain/security";
 import { buildSessionBlueprint } from "../../../../lib/camera-interviewer-llm";
 import { extractPdfResumeText } from "../../../../lib/pdf-text";
 import { isR2Configured } from "../../../../lib/r2-storage";
@@ -62,6 +60,8 @@ export async function POST(request: Request) {
   if (!user) {
     return NextResponse.json({ error: "Account not found" }, { status: 404 });
   }
+  const proGate = enforceStudentPlanAccess(session, "pro_interview");
+  if (proGate) return proGate;
 
   const plan = getUserPlanStatus(user);
   const tier = getCameraTierForUser({
@@ -77,6 +77,10 @@ export async function POST(request: Request) {
 
   try {
     if (contentType.includes("multipart/form-data")) {
+      const contentLen = Number(request.headers.get("content-length") ?? "0");
+      if (Number.isFinite(contentLen) && contentLen > 6 * 1024 * 1024) {
+        return NextResponse.json({ error: "Request payload too large (max 6 MB)." }, { status: 413 });
+      }
       const form = await request.formData();
       const rawFocus = form.get("focusTopics");
       let parsedFocus: string[] | undefined;
@@ -133,7 +137,11 @@ export async function POST(request: Request) {
         }
       }
     } else {
-      rawBody = (await request.json()) as Record<string, unknown>;
+      const bounded = await parseBoundedJson<Record<string, unknown>>(request, 65_536);
+      if (!bounded.ok) {
+        return NextResponse.json({ error: bounded.error }, { status: bounded.status });
+      }
+      rawBody = bounded.data;
     }
   } catch {
     return NextResponse.json({ error: "Invalid request payload" }, { status: 400 });

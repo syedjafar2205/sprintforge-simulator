@@ -12,7 +12,10 @@ import {
   buildDeterministicRubricAndFixIts,
   gradeCompletedCameraInterview,
 } from "../../../../lib/camera-interviewer-llm";
-import { resolveUserAiAccess } from "../../../../lib/personal-ai-key";
+import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
+import {
+  resolveUserAiAccess,
+} from "../../../../lib/personal-ai-key";
 import {
   createR2PlaybackUrl,
   headR2Object,
@@ -67,12 +70,15 @@ export async function POST(request: Request) {
     if (input.mediaUploadSkipped) {
       mediaMissing = true;
     } else {
+      let raceTimer: ReturnType<typeof setTimeout> | undefined;
       const head = await Promise.race([
         headR2Object(submission.r2Key),
-        new Promise<{ exists: false }>((resolve) =>
-          setTimeout(() => resolve({ exists: false }), 3_000)
-        ),
-      ]);
+        new Promise<{ exists: false }>((resolve) => {
+          raceTimer = setTimeout(() => resolve({ exists: false }), 3_000);
+        }),
+      ]).finally(() => {
+        if (raceTimer) clearTimeout(raceTimer);
+      });
       if (!head.exists) {
         mediaMissing = true;
       } else {
@@ -81,16 +87,14 @@ export async function POST(request: Request) {
     }
   }
 
-  // Fetch turns & user AI access in parallel before consuming the nonce
-  const [turns, , aiAccess] = await Promise.all([
-    listTurnsByNonce(input.nonceId),
-    hydrateStudentWorkspaceFromPostgres(session.id).then((ok) =>
-      ok ? undefined : ensurePostgresSeededOnce()
-    ),
-    resolveUserAiAccess(session),
-  ]);
+  // Hydrate user and enforce Pro plan gate first
+  await hydrateStudentWorkspaceFromPostgres(session.id).then((ok) =>
+    ok ? undefined : ensurePostgresSeededOnce()
+  );
+  const proGate = enforceStudentPlanAccess(session, "pro_interview");
+  if (proGate) return proGate;
 
-  // Atomically consume nonce (blocks replay attacks)
+  // Atomically consume nonce FIRST (blocks replay attacks & unauthorized turn reads!)
   const consumed = await consumeCameraNonceAtomically(input.nonceId, session.id);
   if (!consumed || consumed.promptId !== submission.promptId) {
     return NextResponse.json(
@@ -98,6 +102,11 @@ export async function POST(request: Request) {
       { status: 409 }
     );
   }
+
+  const [turns, aiAccess] = await Promise.all([
+    listTurnsByNonce(consumed.id),
+    resolveUserAiAccess(session),
+  ]);
 
   await attachTurnsToSubmission(consumed.id, submission.id);
   const prompt = getCameraPromptById(submission.promptId) ?? SEEDED_CAMERA_PROMPTS[0]!;
@@ -110,10 +119,12 @@ export async function POST(request: Request) {
       )
       .join("\n\n") || sanitizeText(input.localTranscriptFallback ?? "", 6000);
 
-  // Fast path: if every turn was already graded live (e.g., Gemini Live record_turn_feedback tool),
-  // build the report instantaneously (~0.2s) instead of waiting on a second LLM pass!
+  // Security: NEVER skip server-side grading on verified camera submissions
+  // (client-supplied live-turn scores could otherwise forge Merit Rank / recruiter scores).
   const allTurnsPreGraded =
-    turns.length > 0 && turns.every((t) => Boolean(t.evaluation?.modelAnswer30s || (t.evaluation && t.evaluation.scoreEstimate >= 75)));
+    submission.confidenceLevel !== "camera_verified" &&
+    turns.length > 0 &&
+    turns.every((t) => Boolean(t.evaluation?.modelAnswer30s || (t.evaluation && t.evaluation.scoreEstimate >= 75)));
   let graded: Awaited<ReturnType<typeof gradeCompletedCameraInterview>>;
   if (allTurnsPreGraded && consumed.mode !== "pitch") {
     graded = buildDeterministicRubricAndFixIts({

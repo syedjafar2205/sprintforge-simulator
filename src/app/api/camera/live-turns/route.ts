@@ -7,10 +7,16 @@ import {
   sanitizeText,
 } from "../../../../domain/security";
 import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
+import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
 import {
   getCameraNonceById,
   upsertInterviewTurn,
 } from "../../../../repositories/camera-store";
+import {
+  ensurePostgresSeededOnce,
+  hydrateUserByIdFromPostgres,
+  listUsers,
+} from "../../../../repositories/store";
 
 const LiveTurnsSchema = z.object({
   nonceId: z.string().trim().min(1).max(120),
@@ -41,6 +47,12 @@ export async function POST(request: Request) {
   if (!allowed) {
     return NextResponse.json({ error: "Rate limit exceeded. Please wait a moment." }, { status: 429 });
   }
+  if (!listUsers().some((u) => u.id === session.id)) {
+    const u = await hydrateUserByIdFromPostgres(session.id);
+    if (!u) await ensurePostgresSeededOnce();
+  }
+  const proGate = enforceStudentPlanAccess(session, "pro_interview");
+  if (proGate) return proGate;
 
   const parsedReq = await parseBoundedJson<unknown>(request, 65_536);
   if (!parsedReq.ok) {

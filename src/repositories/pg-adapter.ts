@@ -200,7 +200,7 @@ function createPool(url: string, workersMode: boolean): Pool {
   return new Pool({
     connectionString: url,
     ssl,
-    max: workersMode ? 2 : getDefaultPgPoolMax(),
+    max: workersMode ? 1 : getDefaultPgPoolMax(),
     idleTimeoutMillis: workersMode ? 1_000 : 15_000,
     connectionTimeoutMillis: 5_000,
     statement_timeout: 8_000,
@@ -2757,10 +2757,12 @@ export async function checkAndIncrementPgRateLimit(
       [bucketKey, windowSecs]
     );
     const count = Number(res.rows[0]?.count ?? 1);
-    const now = Date.now();
-    if (now - lastRateLimitCleanupMs > 60 * 60 * 1000) {
-      lastRateLimitCleanupMs = now;
-      void pool.query(`DELETE FROM sf_rate_limits WHERE reset_at < NOW()`).catch(() => {});
+    if (!IS_CLOUDFLARE_WORKERS) {
+      const now = Date.now();
+      if (now - lastRateLimitCleanupMs > 60 * 60 * 1000) {
+        lastRateLimitCleanupMs = now;
+        void pool.query(`DELETE FROM sf_rate_limits WHERE reset_at < NOW()`).catch(() => {});
+      }
     }
     return count <= maxRequests;
   } catch {
@@ -2778,6 +2780,17 @@ export async function deleteInstitutionFromPostgres(
     await pool.query(`DELETE FROM sf_institutions WHERE id = $1`, [institutionId]);
   } catch (err) {
     console.warn("deleteInstitutionFromPostgres skipped:", err);
+  }
+}
+
+export async function pruneExpiredRateLimits(): Promise<void> {
+  const pool = getPool();
+  if (!pool) return;
+  try {
+    await ensureTables(pool);
+    await pool.query(`DELETE FROM sf_rate_limits WHERE reset_at < NOW()`);
+  } catch (err) {
+    console.warn("pruneExpiredRateLimits skipped:", err);
   }
 }
 

@@ -4,7 +4,7 @@ import { GET as getOaChallenges } from "../../src/app/api/playground/oa/route";
 import { GET as getHealth } from "../../src/app/api/health/route";
 import { POST as postGithubWebhook } from "../../src/app/api/webhooks/github/route";
 import { checkRateLimit } from "../../src/domain/edge-security";
-import { isSafeHttpsUrl } from "../../src/domain/security";
+import { isSafeHttpsUrl, signSessionToken } from "../../src/domain/security";
 import { enforceStudentPlanAccess } from "../../src/lib/plan-guard";
 import { recordAiKeyHeadersQuota, clearAiKeyQuotaStoreForTests } from "../../src/lib/ai-key-quota";
 
@@ -15,10 +15,16 @@ describe("Security & scale hardening regressions", () => {
     delete process.env.GITHUB_WEBHOOK_SECRET;
   });
 
-  it("strips hidden OA test cases from GET /api/playground/oa", async () => {
+  it("requires auth and strips hidden OA test cases from GET /api/playground/oa", async () => {
+    const unauth = await getOaChallenges(
+      new Request("https://www.roleloop.in/api/playground/oa")
+    );
+    expect(unauth.status).toBe(401);
+
+    const cookie = `roleloop_session=${signSessionToken({ id: "stu-oa-test", type: "student" })}`;
     const res = await getOaChallenges(
       new Request("https://www.roleloop.in/api/playground/oa", {
-        headers: { "x-forwarded-for": "203.0.113.42" },
+        headers: { cookie, "cf-connecting-ip": "203.0.113.42" },
       })
     );
     expect(res.status).toBe(200);
@@ -62,15 +68,21 @@ describe("Security & scale hardening regressions", () => {
     expect(json.status).toBe("live");
   });
 
-  it("fails closed on GitHub webhook in preview env without secret and deduplicates delivery IDs", async () => {
-    process.env.VERCEL_ENV = "preview";
+  it("fails closed on GitHub webhook in production env without secret and deduplicates delivery IDs", async () => {
+    const prevNodeEnv = process.env.NODE_ENV;
+    (process.env as Record<string, string | undefined>).NODE_ENV = "production";
     delete process.env.GITHUB_WEBHOOK_SECRET;
-    const unconfigured = await postGithubWebhook(
-      new Request("https://www.roleloop.in/api/webhooks/github", {
-        method: "POST",
-        body: "{}",
-      })
-    );
+    let unconfigured: Response;
+    try {
+      unconfigured = await postGithubWebhook(
+        new Request("https://www.roleloop.in/api/webhooks/github", {
+          method: "POST",
+          body: "{}",
+        })
+      );
+    } finally {
+      (process.env as Record<string, string | undefined>).NODE_ENV = prevNodeEnv;
+    }
     expect(unconfigured.status).toBe(503);
 
     process.env.GITHUB_WEBHOOK_SECRET = "test-webhook-secret-123";

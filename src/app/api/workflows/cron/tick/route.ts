@@ -6,6 +6,7 @@ import {
 } from "../../../../../domain/security";
 import { runDueCronWorkflows } from "../../../../../domain/workflows/engine";
 import { checkDistributedRateLimit } from "../../../../../repositories/auth-state";
+import { pruneExpiredRateLimits } from "../../../../../repositories/pg-adapter";
 
 type CronAuthOutcome = "authorized" | "forbidden" | "unauthorized";
 
@@ -54,7 +55,10 @@ async function handleCronTick(request: Request) {
     return NextResponse.json({ error: "Unauthorized cron trigger." }, { status: 401 });
   }
 
-  const result = await runDueCronWorkflows(new Date());
+  const [result] = await Promise.all([
+    runDueCronWorkflows(new Date()),
+    pruneExpiredRateLimits(),
+  ]);
   return NextResponse.json({
     ok: true,
     ...result,

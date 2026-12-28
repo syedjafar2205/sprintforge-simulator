@@ -29,7 +29,7 @@ const pgScope = new AsyncLocalStorage<PgRequestStore>();
 
 function syncHyperdriveUrl(env: WorkerEnv): void {
   const conn = env.HYPERDRIVE?.connectionString?.trim();
-  if (conn && typeof process !== "undefined" && process.env && !process.env.DATABASE_URL) {
+  if (conn && typeof process !== "undefined" && process.env) {
     process.env.DATABASE_URL = conn;
   }
 }

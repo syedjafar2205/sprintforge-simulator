@@ -7,6 +7,11 @@ import {
 } from "../../../../../domain/security";
 import { checkDistributedRateLimit } from "../../../../../repositories/auth-state";
 import {
+  ensurePostgresSeededOnce,
+  hydrateUserByIdFromPostgres,
+  listUsers,
+} from "../../../../../repositories/store";
+import {
   createVideoReport,
   getVideoSubmissionById,
 } from "../../../../../repositories/camera-store";
@@ -29,6 +34,21 @@ export async function POST(
   const sub = await getVideoSubmissionById(id);
   if (!sub || sub.status === "deleted" || (!sub.isPinned && sub.userId !== session.id) || (sub.visibility === "private" && sub.userId !== session.id)) {
     return NextResponse.json({ error: "Recording not found" }, { status: 404 });
+  }
+  if (sub.visibility === "recruiter" && sub.userId !== session.id) {
+    const [viewer, owner] = await Promise.all([
+      hydrateUserByIdFromPostgres(session.id),
+      hydrateUserByIdFromPostgres(sub.userId),
+    ]);
+    if (!viewer || !owner) {
+      await ensurePostgresSeededOnce();
+    }
+    const v = viewer ?? listUsers().find((u) => u.id === session.id);
+    const o = owner ?? listUsers().find((u) => u.id === sub.userId);
+    const sameInstitute = Boolean(v?.institutionId) && v?.institutionId === o?.institutionId;
+    if (!sameInstitute) {
+      return NextResponse.json({ error: "Recording not found" }, { status: 404 });
+    }
   }
 
   const parsedReq = await parseBoundedJson<unknown>(request, 4_096);

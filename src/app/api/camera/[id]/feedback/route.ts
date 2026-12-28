@@ -9,7 +9,11 @@ import {
   getVideoSubmissionById,
   toggleVideoFeedbackChip,
 } from "../../../../../repositories/camera-store";
-import { ensurePostgresSeededOnce, listUsers } from "../../../../../repositories/store";
+import {
+  ensurePostgresSeededOnce,
+  hydrateUserByIdFromPostgres,
+  listUsers,
+} from "../../../../../repositories/store";
 
 export async function POST(
   request: Request,
@@ -40,9 +44,13 @@ export async function POST(
     return NextResponse.json({ error: "Recording is not shared for feedback." }, { status: 403 });
   }
   if (sub.visibility === "recruiter") {
-    await ensurePostgresSeededOnce();
-    const viewer = listUsers().find((u) => u.id === session.id);
-    const owner = listUsers().find((u) => u.id === sub.userId);
+    const [viewerH, ownerH] = await Promise.all([
+      hydrateUserByIdFromPostgres(session.id),
+      hydrateUserByIdFromPostgres(sub.userId),
+    ]);
+    if (!viewerH || !ownerH) await ensurePostgresSeededOnce();
+    const viewer = viewerH ?? listUsers().find((u) => u.id === session.id);
+    const owner = ownerH ?? listUsers().find((u) => u.id === sub.userId);
     const sameInstitute =
       Boolean(viewer?.institutionId) && viewer?.institutionId === owner?.institutionId;
     if (!sameInstitute) {

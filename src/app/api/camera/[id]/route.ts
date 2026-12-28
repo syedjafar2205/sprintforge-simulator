@@ -11,6 +11,7 @@ import {
   createR2PlaybackUrl,
   deleteR2Object,
 } from "../../../../lib/r2-storage";
+import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import {
   deleteVideoSubmissionRecord,
   getIdeaCardBySubmissionId,
@@ -22,7 +23,7 @@ import {
 } from "../../../../repositories/camera-store";
 import {
   ensurePostgresSeededOnce,
-  hydrateStudentWorkspaceFromPostgres,
+  hydrateUserByIdFromPostgres,
   listUsers,
 } from "../../../../repositories/store";
 
@@ -32,6 +33,9 @@ export async function GET(
 ) {
   const { id } = await context.params;
   const session = readVerifiedSessionFromRequest(request);
+  if (session && !(await checkDistributedRateLimit(`cam-get:${session.id}`, 120, 60_000))) {
+    return NextResponse.json({ error: "Rate limit exceeded." }, { status: 429 });
+  }
   const sub = await getVideoSubmissionById(id);
   if (!sub || sub.status === "deleted") {
     return NextResponse.json({ error: "Recording not found" }, { status: 404 });
@@ -42,8 +46,11 @@ export async function GET(
   let isInstitute = false;
   let owner = listUsers().find((u) => u.id === sub.userId);
   if (!owner) {
-    await ensurePostgresSeededOnce();
-    owner = listUsers().find((u) => u.id === sub.userId);
+    owner = (await hydrateUserByIdFromPostgres(sub.userId)) ?? undefined;
+    if (!owner) {
+      await ensurePostgresSeededOnce();
+      owner = listUsers().find((u) => u.id === sub.userId);
+    }
   }
   if (session?.type === "institute") {
     isInstitute = Boolean(owner?.institutionId && owner.institutionId === session.id);
@@ -99,6 +106,9 @@ export async function PATCH(
   if (!session || session.type !== "student") {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
+  if (!(await checkDistributedRateLimit(`cam-patch:${session.id}`, 60, 60_000))) {
+    return NextResponse.json({ error: "Rate limit exceeded." }, { status: 429 });
+  }
 
   const parsedReq = await parseBoundedJson<unknown>(request, 4_096);
   if (!parsedReq.ok) {
@@ -140,9 +150,9 @@ export async function DELETE(
   if (!session || (session.type !== "student" && session.type !== "superadmin")) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
-
-  const ok = session.type === "student" ? await hydrateStudentWorkspaceFromPostgres(session.id) : false;
-  if (!ok) await ensurePostgresSeededOnce();
+  if (!(await checkDistributedRateLimit(`cam-del:${session.id}`, 30, 60_000))) {
+    return NextResponse.json({ error: "Rate limit exceeded." }, { status: 429 });
+  }
 
   const deleted = await deleteVideoSubmissionRecord(
     id,

@@ -6,7 +6,9 @@ import {
   pickNextDistinctPrompt,
 } from "../../../../domain/camera-prompts";
 import { CAMERA_LIMITS } from "../../../../domain/camera-types";
+import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
 import {
+  parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../../domain/security";
@@ -55,6 +57,10 @@ export async function POST(request: Request) {
   const contentType = request.headers.get("content-type") ?? "";
   try {
     if (contentType.includes("multipart/form-data")) {
+      const contentLen = Number(request.headers.get("content-length") ?? "0");
+      if (Number.isFinite(contentLen) && contentLen > 7 * 1024 * 1024) {
+        return NextResponse.json({ error: "Request payload too large (max 7 MB)." }, { status: 413 });
+      }
       const form = await request.formData();
       nonceId = String(form.get("nonceId") ?? "").trim();
       turnNumber = Number(form.get("turnNumber") ?? 1);
@@ -75,7 +81,7 @@ export async function POST(request: Request) {
         audioBytes = await audio.arrayBuffer();
       }
     } else {
-      const json = (await request.json()) as {
+      const bounded = await parseBoundedJson<{
         nonceId?: string;
         turnNumber?: number;
         durationSec?: number;
@@ -83,7 +89,11 @@ export async function POST(request: Request) {
         clientTranscript?: string;
         codeSnippet?: string;
         isRetry?: boolean;
-      };
+      }>(request, 65_536);
+      if (!bounded.ok) {
+        return NextResponse.json({ error: bounded.error }, { status: bounded.status });
+      }
+      const json = bounded.data;
       nonceId = String(json.nonceId ?? "").trim();
       turnNumber = Number(json.turnNumber ?? 1);
       durationSec = Math.max(0, Math.min(180, Number(json.durationSec ?? 0)));
@@ -158,6 +168,8 @@ export async function POST(request: Request) {
     }),
     resolveUserAiAccess(session),
   ]);
+  const proGate = enforceStudentPlanAccess(session, "pro_interview");
+  if (proGate) return proGate;
   const cleanAnswer = sanitizeText(stt.transcript, 3500);
 
   const currentTurn = activeTurns.find((t) => t.turnNumber === turnNumber);

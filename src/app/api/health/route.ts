@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getEmailDeliveryProviders } from "../../../domain/email";
 import { getOrLoadCachedValue } from "../../../lib/response-cache";
+import { readVerifiedSessionFromRequest } from "../../../domain/security";
 import { checkPostgresHealth } from "../../../repositories/pg-adapter";
 
 const HEALTH_CACHE_KEY = "api:health:pg";
@@ -33,6 +34,20 @@ export async function GET(request: Request) {
   if (!emailProviders.resend && !emailProviders.brevo && !emailProviders.smtp) {
     warnings.push(
       "No email provider configured (RESEND_API_KEY, BREVO_API_KEY, or SMTP_*); OTP emails cannot be delivered."
+    );
+  }
+
+  const session = readVerifiedSessionFromRequest(request);
+  const isAdmin = session?.type === "superadmin";
+  if (!isAdmin) {
+    return NextResponse.json(
+      {
+        ok: healthy,
+        service: "roleloop",
+        status: healthy ? "ok" : "degraded",
+        timestamp: new Date().toISOString(),
+      },
+      { status: healthy ? 200 : 503 }
     );
   }
 

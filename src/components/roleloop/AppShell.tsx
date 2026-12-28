@@ -1589,13 +1589,14 @@ export function AppShell({
       badge: undefined,
     },
     {
-      href: "/interviews",
+      href: isProLocked ? "/pricing?upgrade=pro" : "/interviews",
       label: "Live Interview",
       icon: Mic,
       isoIcon: "interviews",
       color: "blue",
       section: "MY WORK & REPORTS",
-      badge: "Live AI · Tech & HR",
+      locked: isProLocked,
+      badge: isProLocked ? "Pro" : "Live AI · Tech & HR",
     },
     {
       href: isProLocked ? "/portfolio/priya_strict" : `/portfolio/${effectivePortfolioUsername}`,

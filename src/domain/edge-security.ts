@@ -58,15 +58,26 @@ function base64UrlToBytes(b64url: string): Uint8Array | null {
   }
 }
 
-async function deriveEdgeAesKey(secret: string): Promise<CryptoKey> {
+const cachedAesKeys = new Map<string, Promise<CryptoKey>>();
+
+function deriveEdgeAesKey(secret: string): Promise<CryptoKey> {
+  const existing = cachedAesKeys.get(secret);
+  if (existing) return existing;
   const enc = new TextEncoder();
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    enc.encode(`roleloop-session-aes256gcm:${secret}`)
-  );
-  return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, [
-    "decrypt",
-  ]);
+  const promise = crypto.subtle
+    .digest("SHA-256", enc.encode(`roleloop-session-aes256gcm:${secret}`))
+    .then((digest) =>
+      crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, [
+        "decrypt",
+      ])
+    )
+    .catch((err) => {
+      cachedAesKeys.delete(secret);
+      throw err;
+    });
+  if (cachedAesKeys.size >= 8) cachedAesKeys.clear();
+  cachedAesKeys.set(secret, promise);
+  return promise;
 }
 
 export type EdgePlanState = "pending" | "free" | "pro";

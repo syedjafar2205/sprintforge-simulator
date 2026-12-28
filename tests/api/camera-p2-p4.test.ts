@@ -324,9 +324,15 @@ describe("Camera Proof Phases 2–4: Idea Cards, Merit Rank, Reels, Spotlight, F
     expect(spotJson.items[0]?.reviewFlags).toBeUndefined();
     expect(spotJson.items[0]?.fixItCards).toBeUndefined();
 
+    // Merit Rank requires auth (401 unauthenticated)
+    const meritUnauth = await getMeritLeaderboard(new Request("http://localhost/api/leaderboard/merit"));
+    expect(meritUnauth.status).toBe(401);
+
     // Merit Rank = 0.4 * 0 (no tasks yet) + 0.3 * 99 (best non-pitch pinned) + 0.2 * 90 + 0.1 * 20
     // = 0 + 29.7 + 18 + 2 = 49.7 -> rounded 50
-    const meritRes = await getMeritLeaderboard();
+    const meritRes = await getMeritLeaderboard(
+      new Request("http://localhost/api/leaderboard/merit", { headers: { cookie: peerCookie } })
+    );
     const meritJson = (await meritRes.json()) as {
       entries: Array<{ username: string; interviewScore: number; pitchScore: number; peerScore: number; meritScore: number }>;
     };

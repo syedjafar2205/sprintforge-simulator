@@ -117,13 +117,19 @@ export async function POST(request: Request) {
   await attachTurnsToSubmission(consumed.id, submission.id);
   const prompt = getCameraPromptById(submission.promptId) ?? SEEDED_CAMERA_PROMPTS[0]!;
 
+  const cleanFallbackTranscript = sanitizeText(input.localTranscriptFallback ?? "", 6000);
+  const hasAnyTurnAnswer = turns.some((t) => Boolean(t.answerText?.trim()));
   const combinedTranscript =
-    turns
-      .map(
-        (t) =>
-          `Turn ${t.turnNumber} (${t.timestampSec}s)\nQ: ${t.questionText}\nA: ${t.answerText || "(no spoken answer)"}`
-      )
-      .join("\n\n") || sanitizeText(input.localTranscriptFallback ?? "", 6000);
+    turns.length > 0
+      ? hasAnyTurnAnswer || !cleanFallbackTranscript
+        ? turns
+            .map(
+              (t) =>
+                `Turn ${t.turnNumber} (${t.timestampSec}s)\nQ: ${t.questionText}\nA: ${t.answerText || "(no spoken answer)"}`
+            )
+            .join("\n\n")
+        : cleanFallbackTranscript
+      : cleanFallbackTranscript;
 
   // Security: NEVER skip server-side grading on verified camera submissions
   // (client-supplied live-turn scores could otherwise forge Merit Rank / recruiter scores).

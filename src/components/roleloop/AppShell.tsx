@@ -1289,17 +1289,53 @@ export function AppShell({
     const onOpenModal = () => setAiKeyModalOpen(true);
     const onKeyUpdated = (ev: Event) => {
       const custom = ev as CustomEvent<PersonalAiKeyMetaClient>;
-      if (custom.detail) setAiKeyMeta(custom.detail);
+      if (custom.detail) {
+        setAiKeyMeta(custom.detail);
+        try {
+          window.sessionStorage.setItem(
+            "roleloop_ai_key_cache",
+            JSON.stringify({ ts: Date.now(), data: custom.detail })
+          );
+        } catch {
+          // ignore storage errors
+        }
+      }
     };
     window.addEventListener(OPEN_AI_KEY_MODAL_EVENT, onOpenModal);
     window.addEventListener(AI_KEY_UPDATED_EVENT, onKeyUpdated);
     if (effectiveUser?.id) {
-      fetch("/api/ai-key", { cache: "no-store" })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data: PersonalAiKeyMetaClient | null) => {
-          if (data) setAiKeyMeta(data);
-        })
-        .catch(() => {});
+      const AI_KEY_CACHE_TTL_MS = 60_000;
+      let cacheHit = false;
+      try {
+        const raw = window.sessionStorage.getItem("roleloop_ai_key_cache");
+        if (raw) {
+          const parsed = JSON.parse(raw) as { ts: number; data: PersonalAiKeyMetaClient };
+          if (Date.now() - parsed.ts < AI_KEY_CACHE_TTL_MS && parsed.data) {
+            setAiKeyMeta(parsed.data);
+            cacheHit = true;
+          }
+        }
+      } catch {
+        // ignore storage errors
+      }
+      if (!cacheHit) {
+        fetch("/api/ai-key", { cache: "no-store" })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((data: PersonalAiKeyMetaClient | null) => {
+            if (data) {
+              setAiKeyMeta(data);
+              try {
+                window.sessionStorage.setItem(
+                  "roleloop_ai_key_cache",
+                  JSON.stringify({ ts: Date.now(), data })
+                );
+              } catch {
+                // ignore storage errors
+              }
+            }
+          })
+          .catch(() => {});
+      }
     }
     return () => {
       window.removeEventListener(OPEN_AI_KEY_MODAL_EVENT, onOpenModal);

@@ -8,6 +8,7 @@ import {
 } from "../../../../domain/security";
 import type { StudentToolWorkspace } from "../../../../domain/types";
 import { enforceStudentPlanAccess } from "../../../../lib/plan-guard";
+import { getCachedValue, invalidateCachePrefix, setCachedValue } from "../../../../lib/response-cache";
 import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import {
   ensurePostgresSeededOnce,
@@ -15,6 +16,7 @@ import {
   getStudentDailyWorkspace,
   getStudentToolWorkspace,
   hydrateStudentWorkspaceFromPostgres,
+  hydrateUserAndToolWorkspaceFromPostgres,
   saveStudentToolWorkspace,
 } from "../../../../repositories/store";
 
@@ -27,13 +29,27 @@ export async function GET(request: Request) {
   if (!session || session.type !== "student") {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
-  const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
+  const cacheKey = `tools-ws:${session.id}`;
+  if (!process.env.VITEST) {
+    const cached = getCachedValue<{ workspace: ReturnType<typeof getStudentToolWorkspace> }>(cacheKey);
+    if (cached) {
+      return NextResponse.json(cached);
+    }
+  }
+  const scopedOk = await hydrateUserAndToolWorkspaceFromPostgres(session.id);
   if (!scopedOk) {
-    await ensurePostgresSeededOnce();
+    const fallbackOk = await hydrateStudentWorkspaceFromPostgres(session.id);
+    if (!fallbackOk) {
+      await ensurePostgresSeededOnce();
+    }
   }
   const blockedGet = enforceStudentPlanAccess(session);
   if (blockedGet) return blockedGet;
-  return NextResponse.json({ workspace: getStudentToolWorkspace(session.id) });
+  const payload = { workspace: getStudentToolWorkspace(session.id) };
+  if (!process.env.VITEST) {
+    setCachedValue(cacheKey, payload, 20_000);
+  }
+  return NextResponse.json(payload);
 }
 
 export async function POST(request: Request) {
@@ -562,6 +578,7 @@ export async function POST(request: Request) {
 
     const updated = saveStudentToolWorkspace(session.id, sanitizedPatch);
     await flushPendingPgWrites();
+    invalidateCachePrefix(`tools-ws:${session.id}`);
     return NextResponse.json({ workspace: updated });
   } catch (err) {
     return NextResponse.json(

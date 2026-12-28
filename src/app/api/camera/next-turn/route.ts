@@ -159,7 +159,7 @@ export async function POST(request: Request) {
   const proGate = enforceStudentPlanAccess(session, "pro_interview");
   if (proGate) return proGate;
 
-  const [stt, aiAccess] = await Promise.all([
+  const [initialStt, aiAccess] = await Promise.all([
     transcribeAudioTurn({
       audioBytes,
       mimeType: audioMime,
@@ -170,6 +170,21 @@ export async function POST(request: Request) {
     }),
     resolveUserAiAccess(session),
   ]);
+  let stt = initialStt;
+  if (stt.provider === "none" && audioBytes && audioBytes.byteLength >= 1_000) {
+    const userGeminiKey =
+      aiAccess.personalKey?.provider === "gemini"
+        ? aiAccess.personalKey.apiKey
+        : aiAccess.personalKeyRing?.find((k) => k.provider === "gemini")?.apiKey;
+    if (userGeminiKey) {
+      stt = await transcribeAudioTurn({
+        audioBytes,
+        mimeType: audioMime,
+        clientFallbackTranscript,
+        geminiApiKey: userGeminiKey,
+      });
+    }
+  }
   const cleanAnswer = sanitizeText(stt.transcript, 3500);
 
   const currentTurn = activeTurns.find((t) => t.turnNumber === turnNumber);

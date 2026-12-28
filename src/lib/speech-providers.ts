@@ -29,7 +29,7 @@ const DEEPGRAM_KEYTERMS = [
 
 export interface SttResult {
   transcript: string;
-  provider: "deepgram_nova3" | "client_fallback" | "none";
+  provider: "deepgram_nova3" | "gemini_audio" | "client_fallback" | "none";
   confidence: number;
 }
 
@@ -91,11 +91,63 @@ export function isDeepgramConfigured(): boolean {
  * Transcribes a short interview turn audio blob using Deepgram Nova-3 (en-IN + keyterms).
  * Falls back cleanly to browser Web Speech transcript when DEEPGRAM_API_KEY is unset in dev.
  */
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  return Buffer.from(buffer).toString("base64");
+}
+
+async function transcribeWithGeminiAudio(options: {
+  audioBytes: ArrayBuffer;
+  mimeType: string;
+  geminiApiKey: string;
+}): Promise<string> {
+  if (options.audioBytes.byteLength < 1_000 || options.audioBytes.byteLength > 2_600_000) {
+    return "";
+  }
+  const cleanMime = (options.mimeType || "audio/webm").split(";")[0].trim() || "audio/webm";
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(options.geminiApiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [
+                {
+                  text: "Transcribe the spoken English answer accurately (Indian English & software engineering terms like Java, SQL, React, API, DBMS). Return ONLY the verbatim transcript with no extra commentary. If silent, return empty string.",
+                },
+                {
+                  inlineData: {
+                    mimeType: cleanMime,
+                    data: arrayBufferToBase64(options.audioBytes),
+                  },
+                },
+              ],
+            },
+          ],
+          generationConfig: { temperature: 0, maxOutputTokens: 512 },
+        }),
+        signal: AbortSignal.timeout(6_000),
+      }
+    );
+    if (!res.ok) return "";
+    const json = (await res.json()) as {
+      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+    };
+    const text = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    return text.trim().slice(0, 4000);
+  } catch {
+    return "";
+  }
+}
+
 export async function transcribeAudioTurn(options: {
   audioBytes?: ArrayBuffer | null;
   mimeType?: string;
   clientFallbackTranscript?: string;
   preferDeepgram?: boolean;
+  geminiApiKey?: string;
 }): Promise<SttResult> {
   const apiKey = process.env.DEEPGRAM_API_KEY?.trim();
   const fallbackText = (options.clientFallbackTranscript ?? "").trim().slice(0, 4000);
@@ -160,6 +212,24 @@ export async function transcribeAudioTurn(options: {
       provider: "client_fallback",
       confidence: 0.75,
     };
+  }
+
+  // Fallback for mobile Safari / Firefox / Android WebView when Web Speech & Deepgram both miss:
+  // transcribe the short turn audio clip using the student's own Gemini key (zero extra cost).
+  const geminiKey = options.geminiApiKey?.trim();
+  if (geminiKey && options.audioBytes && options.audioBytes.byteLength >= 1_000) {
+    const geminiTranscript = await transcribeWithGeminiAudio({
+      audioBytes: options.audioBytes,
+      mimeType: options.mimeType || "audio/webm",
+      geminiApiKey: geminiKey,
+    });
+    if (geminiTranscript) {
+      return {
+        transcript: geminiTranscript,
+        provider: "gemini_audio",
+        confidence: 0.86,
+      };
+    }
   }
 
   return {

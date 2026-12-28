@@ -1760,6 +1760,33 @@ export async function loadScopedUserByEmailFromPostgres(email: string): Promise<
   }
 }
 
+export async function loadScopedUserAndToolWorkspaceFromPostgres(
+  userId: string
+): Promise<{ user: User; toolWorkspace: StudentToolWorkspace | null } | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  try {
+    await ensureTables(pool);
+    const [userRes, toolRes] = await Promise.all([
+      pool.query<{ data: unknown }>(`SELECT data FROM sf_users WHERE id = $1 LIMIT 1`, [userId]),
+      pool.query<{ data: unknown }>(
+        `SELECT data FROM sf_tool_workspaces WHERE user_id = $1 LIMIT 1`,
+        [userId]
+      ),
+    ]);
+    if (userRes.rows.length === 0) return null;
+    const user = decryptAtRest<User>(userRes.rows[0].data);
+    getHashCache().set(`user:${user.id}`, hashPersistedPayload(user));
+    const toolWorkspace =
+      toolRes.rows.length > 0
+        ? decryptAtRest<StudentToolWorkspace>(toolRes.rows[0].data)
+        : null;
+    return { user, toolWorkspace };
+  } catch {
+    return null;
+  }
+}
+
 export async function loadScopedStudentFromPostgres(
   userId: string,
   options?: { throwOnDbError?: boolean }

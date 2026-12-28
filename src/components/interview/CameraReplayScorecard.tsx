@@ -725,6 +725,19 @@ export function CameraReplayScorecard({
         </Card>
       )}
 
+      {/* 3b. Full Interview Transcript (always shows what the student said) */}
+      {isOwner && submission.transcript && submission.transcript.trim().length > 0 && (
+        <details className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] overflow-hidden">
+          <summary className="cursor-pointer select-none px-4 py-3 text-xs font-bold text-[var(--ink)] flex items-center justify-between gap-2 hover:bg-[var(--paper-2)]/60">
+            <span>Full Interview Transcript (Questions &amp; Your Answers)</span>
+            <span className="text-[11px] font-medium text-[var(--ink-3)]">Tap to view</span>
+          </summary>
+          <pre className="px-4 pb-4 pt-1 text-xs text-[var(--ink-2)] whitespace-pre-wrap break-words font-sans leading-relaxed border-t border-[var(--line-soft)] max-h-[420px] overflow-y-auto">
+            {submission.transcript}
+          </pre>
+        </details>
+      )}
+
       {/* 4. Idea Card ONLY on verified video proofs */}
       {isOwner && isVideo && expanded && (
         <IdeaCardEditor

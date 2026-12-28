@@ -20,6 +20,7 @@ import {
   loadScopedStandupsFromPostgres,
   loadScopedStudentFromPostgres,
   loadScopedSubtaskContextFromPostgres,
+  loadScopedUserAndToolWorkspaceFromPostgres,
   loadScopedUserByEmailFromPostgres,
   loadScopedUserByGithubFromPostgres,
   loadScopedUserByIdFromPostgres,
@@ -546,6 +547,21 @@ function mergeScopedGroupBundleIntoState(state: StoreState, bundle: ScopedGroupB
   state.subtasks = mergeById(state.subtasks, bundle.subtasks);
   state.artifacts = mergeById(state.artifacts, bundle.artifacts);
   state.standups = mergeById(state.standups, bundle.standups);
+}
+
+export async function hydrateUserAndToolWorkspaceFromPostgres(
+  userId: string
+): Promise<boolean> {
+  if (IS_TEST || !process.env.DATABASE_URL) return false;
+  const loaded = await loadScopedUserAndToolWorkspaceFromPostgres(userId);
+  if (!loaded) return false;
+  const state = getState();
+  state.users = mergeById(state.users, [loaded.user]);
+  if (loaded.toolWorkspace) {
+    if (!state.toolWorkspaces) state.toolWorkspaces = {};
+    state.toolWorkspaces[userId] = loaded.toolWorkspace;
+  }
+  return true;
 }
 
 export async function hydrateStudentWorkspaceFromPostgres(

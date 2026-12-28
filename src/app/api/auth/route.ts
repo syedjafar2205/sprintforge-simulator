@@ -24,6 +24,10 @@ import { getStudentSessionPlanClaim } from "../../../domain/plans";
 import type { CareerTrackId, Institution, User } from "../../../domain/types";
 import { appendAuditEvent } from "../../../lib/audit-log";
 import {
+  getOrLoadCachedValue,
+  invalidateCachePrefix,
+} from "../../../lib/response-cache";
+import {
   checkDistributedRateLimit,
   clearPersistedFailedLogins,
   isPersistedAccountLocked,
@@ -110,7 +114,17 @@ export async function GET(request: Request) {
   if (session.type === "student") {
     let user: User | null = null;
     try {
-      user = await hydrateUserByIdFromPostgres(session.id, { throwOnDbError: true });
+      const loadUser = async () => {
+        let u = await hydrateUserByIdFromPostgres(session.id, { throwOnDbError: true });
+        if (!u && !process.env.DATABASE_URL) {
+          await hydrateStoreFromPostgres();
+          u = listUsers().find((x) => x.id === session.id) ?? null;
+        }
+        return u;
+      };
+      user = process.env.VITEST
+        ? await loadUser()
+        : await getOrLoadCachedValue(`auth-me:${session.id}`, 10_000, loadUser);
     } catch (err) {
       console.warn("GET /api/auth transient DB error:", err instanceof Error ? err.message : String(err));
       return NextResponse.json(
@@ -118,11 +132,8 @@ export async function GET(request: Request) {
         { status: 503 }
       );
     }
-    if (!user && !process.env.DATABASE_URL) {
-      await hydrateStoreFromPostgres();
-      user = listUsers().find((u) => u.id === session.id) ?? null;
-    }
     if (!user) {
+      invalidateCachePrefix(`auth-me:${session.id}`);
       const res = NextResponse.json({
         authenticated: false,
         githubOAuthEnabled,
@@ -245,10 +256,17 @@ export async function POST(request: Request) {
       await hydrateUserByIdFromPostgres(session.id);
       const updated = dismissStudentTour(session.id, tour);
       await flushPendingPgWrites();
+      invalidateCachePrefix(`auth-me:${session.id}`);
+      invalidateCachePrefix(`auth-refresh:${session.id}`);
       return NextResponse.json({ ok: true, user: updated });
     }
 
     if (body.action === "logout") {
+      const current = readVerifiedSessionFromRequest(request);
+      if (current) {
+        invalidateCachePrefix(`auth-me:${current.id}`);
+        invalidateCachePrefix(`auth-refresh:${current.id}`);
+      }
       const res = NextResponse.json({ ok: true });
       res.cookies.delete("roleloop_session");
       return res;
@@ -265,7 +283,17 @@ export async function POST(request: Request) {
       if (session.type === "student") {
         let user: User | null = null;
         try {
-          user = await hydrateUserByIdFromPostgres(session.id, { throwOnDbError: true });
+          const loadUser = async () => {
+            let u = await hydrateUserByIdFromPostgres(session.id, { throwOnDbError: true });
+            if (!u) {
+              await ensurePostgresSeededOnce();
+              u = listUsers().find((x) => x.id === session.id) ?? null;
+            }
+            return u;
+          };
+          user = process.env.VITEST
+            ? await loadUser()
+            : await getOrLoadCachedValue(`auth-refresh:${session.id}`, 45_000, loadUser);
         } catch (err) {
           console.warn("refresh_session transient DB error:", err instanceof Error ? err.message : String(err));
           return NextResponse.json(
@@ -274,10 +302,7 @@ export async function POST(request: Request) {
           );
         }
         if (!user) {
-          await ensurePostgresSeededOnce();
-          user = listUsers().find((u) => u.id === session.id) ?? null;
-        }
-        if (!user) {
+          invalidateCachePrefix(`auth-refresh:${session.id}`);
           const res = NextResponse.json({ error: "Account not found" }, { status: 401 });
           res.cookies.delete("roleloop_session");
           return res;

@@ -129,6 +129,10 @@ export function GeminiLiveVoiceStage({
   const endAndGradeRef = useRef<() => Promise<void>>(async () => {});
   const transcriptEndRef = useRef<HTMLDivElement | null>(null);
   const liveFeedbackRef = useRef<LiveFeedbackEntry[]>([]);
+  const backupUserSpeechRef = useRef<Array<{ text: string; timestampSec: number }>>([]);
+  const backupRecRef = useRef<{ stop: () => void; onend: (() => void) | null } | null>(null);
+  const micMutedRef = useRef<boolean>(false);
+  micMutedRef.current = micMuted;
   const interviewerStateRef = useRef<InterviewerState>(interviewerState);
   interviewerStateRef.current = interviewerState;
   const modelCaptionRef = useRef<string>(modelCaption);
@@ -149,6 +153,12 @@ export function GeminiLiveVoiceStage({
       handleRef.current.close();
       handleRef.current = null;
     }
+    try {
+      backupRecRef.current?.stop();
+    } catch {
+      // ignore
+    }
+    backupRecRef.current = null;
     try {
       if (recorderRef.current && recorderRef.current.state !== "inactive") {
         recorderRef.current.stop();
@@ -269,11 +279,113 @@ export function GeminiLiveVoiceStage({
     else setModelCaption(finalTxt);
   }, []);
 
+  // Parallel browser SpeechRecognition backup so student answers are ALWAYS captured even if
+  // Gemini Live WebRTC omits user transcript events on mobile/desktop.
+  useEffect(() => {
+    if (status !== "live" || typeof window === "undefined") return;
+    type RecLike = {
+      continuous: boolean;
+      interimResults: boolean;
+      lang: string;
+      onresult: ((ev: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+      onerror: ((ev: { error?: string }) => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+    };
+    const W = window as unknown as {
+      SpeechRecognition?: new () => RecLike;
+      webkitSpeechRecognition?: new () => RecLike;
+    };
+    const Rec = W.SpeechRecognition || W.webkitSpeechRecognition;
+    if (!Rec) return;
+
+    let stopped = false;
+    let activeLang = "en-IN";
+    let restartCount = 0;
+
+    const launch = () => {
+      if (stopped || restartCount >= 40) return;
+      try {
+        const rec = new Rec();
+        rec.continuous = true;
+        rec.interimResults = true;
+        rec.lang = activeLang;
+        let interim = "";
+
+        rec.onresult = (ev) => {
+          if (micMutedRef.current) return;
+          let finalChunk = "";
+          let interimChunk = "";
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const r = ev.results[i];
+            const txt = (r?.[0]?.transcript ?? "").trim();
+            if (!txt) continue;
+            if (r.isFinal) finalChunk += (finalChunk ? " " : "") + txt;
+            else interimChunk += (interimChunk ? " " : "") + txt;
+          }
+          interim = interimChunk;
+          if (finalChunk && interviewerStateRef.current !== "speaking") {
+            const tSec = Math.max(0, Math.round((Date.now() - startMsRef.current) / 1000));
+            backupUserSpeechRef.current.push({ text: finalChunk, timestampSec: tSec });
+            if (!activeUserBufRef.current.trim()) {
+              setUserCaption(finalChunk);
+            }
+          }
+        };
+        rec.onerror = (ev) => {
+          if (ev?.error === "language-not-supported" && activeLang === "en-IN") {
+            activeLang = "en-US";
+          } else if (ev?.error === "not-allowed" || ev?.error === "service-not-allowed") {
+            stopped = true;
+          }
+        };
+        rec.onend = () => {
+          if (interim.trim() && !micMutedRef.current && interviewerStateRef.current !== "speaking") {
+            const tSec = Math.max(0, Math.round((Date.now() - startMsRef.current) / 1000));
+            backupUserSpeechRef.current.push({ text: interim.trim(), timestampSec: tSec });
+            interim = "";
+          }
+          if (!stopped && backupRecRef.current === rec) {
+            restartCount += 1;
+            window.setTimeout(launch, 250);
+          }
+        };
+        rec.start();
+        backupRecRef.current = rec;
+      } catch {
+        // non-fatal
+      }
+    };
+    launch();
+    return () => {
+      stopped = true;
+      try {
+        backupRecRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      backupRecRef.current = null;
+    };
+  }, [status]);
+
   const handleDataEvent = useCallback((ev: GeminiLiveDataEvent) => {
     const tSec = Math.max(0, Math.round((Date.now() - startMsRef.current) / 1000));
     const txId = ev.transcript_id || "";
-    if (ev.event_type === "output.transcript.start") {
-      if (ev.source === "user") {
+    const evType = ev.event_type || "";
+    const evText = ev.text ?? ev.transcript ?? ev.delta ?? "";
+    const isInputTranscript =
+      evType.startsWith("input.transcript") || evType === "input_transcription";
+    const isOutputTranscript =
+      evType.startsWith("output.transcript") || evType === "output_transcription";
+    const inferredSource: "user" | "model" =
+      ev.source === "user" || isInputTranscript ? "user" : "model";
+
+    if (
+      (isInputTranscript || isOutputTranscript) &&
+      evType.endsWith(".start")
+    ) {
+      if (inferredSource === "user") {
         if (activeModelBufRef.current.trim()) flushTranscriptBuffer("model", tSec);
         if (activeUserBufRef.current.trim() && txId && txId !== activeUserIdRef.current) {
           flushTranscriptBuffer("user", tSec);
@@ -288,17 +400,21 @@ export function GeminiLiveVoiceStage({
       }
       return;
     }
-    if (ev.event_type === "output.transcript.delta" && ev.text) {
-      if (ev.source === "user") {
+    if (
+      (isInputTranscript || isOutputTranscript) &&
+      (evType.endsWith(".delta") || evType.endsWith("_transcription")) &&
+      evText
+    ) {
+      if (inferredSource === "user") {
         if (activeModelBufRef.current.trim()) flushTranscriptBuffer("model", tSec);
         if (txId && activeUserIdRef.current && txId !== activeUserIdRef.current && activeUserBufRef.current.trim()) {
           flushTranscriptBuffer("user", tSec);
         }
         activeUserIdRef.current = txId || activeUserIdRef.current;
         if (ev.transcription_type === "interim") {
-          activeUserBufRef.current = ev.text;
+          activeUserBufRef.current = evText;
         } else {
-          activeUserBufRef.current += ev.text;
+          activeUserBufRef.current += evText;
         }
         setUserCaption(activeUserBufRef.current.trim());
         setInterviewerState("listening");
@@ -309,22 +425,22 @@ export function GeminiLiveVoiceStage({
         }
         activeModelIdRef.current = txId || activeModelIdRef.current;
         if (ev.transcription_type === "interim") {
-          activeModelBufRef.current = ev.text;
+          activeModelBufRef.current = evText;
         } else {
-          activeModelBufRef.current += ev.text;
+          activeModelBufRef.current += evText;
         }
         setModelCaption(activeModelBufRef.current.trim());
         setInterviewerState("speaking");
       }
       return;
     }
-    if (ev.event_type === "output.transcript.stop") {
-      if (ev.source === "user") {
-        flushTranscriptBuffer("user", tSec, ev.text);
+    if ((isInputTranscript || isOutputTranscript) && evType.endsWith(".stop")) {
+      if (inferredSource === "user") {
+        flushTranscriptBuffer("user", tSec, evText || undefined);
         activeUserIdRef.current = "";
         setInterviewerState("thinking");
       } else {
-        flushTranscriptBuffer("model", tSec, ev.text);
+        flushTranscriptBuffer("model", tSec, evText || undefined);
         activeModelIdRef.current = "";
         setInterviewerState("listening");
       }
@@ -552,6 +668,25 @@ export function GeminiLiveVoiceStage({
         timestampSec: nowSec,
       });
       activeUserBufRef.current = "";
+    } else if (
+      userCaptionRef.current.trim() &&
+      !segmentsRef.current.some((s) => s.source === "user")
+    ) {
+      segmentsRef.current.push({
+        source: "user",
+        text: userCaptionRef.current.trim(),
+        timestampSec: nowSec,
+      });
+    }
+    // Backfill backup browser SpeechRecognition utterances if Gemini Live omitted user transcripts
+    if (
+      !segmentsRef.current.some((s) => s.source === "user") &&
+      backupUserSpeechRef.current.length > 0
+    ) {
+      for (const u of backupUserSpeechRef.current) {
+        segmentsRef.current.push({ source: "user", text: u.text, timestampSec: u.timestampSec });
+      }
+      segmentsRef.current.sort((a, b) => a.timestampSec - b.timestampSec);
     }
 
     const mime = recorderRef.current?.mimeType || pickSupportedRecorderMime(cameraOn);
@@ -579,12 +714,21 @@ export function GeminiLiveVoiceStage({
     );
     const fallbackTurns =
       mergedTurns.length > 0
-        ? mergedTurns
+        ? mergedTurns.map((t, idx) => {
+            if (t.answerText.trim() || backupUserSpeechRef.current.length === 0) return t;
+            const nextStart = mergedTurns[idx + 1]?.timestampSec ?? nowSec + 5;
+            const matched = backupUserSpeechRef.current
+              .filter((u) => u.timestampSec >= t.timestampSec && u.timestampSec < nextStart)
+              .map((u) => u.text)
+              .join(" ")
+              .trim();
+            return matched ? { ...t, answerText: matched.slice(0, 3500) } : t;
+          })
         : [
             {
               turnNumber: 1,
               questionText: `Introduce yourself for the ${targetRole || "Software Engineer"} role.`,
-              answerText: "",
+              answerText: backupUserSpeechRef.current.map((u) => u.text).join(" ").slice(0, 3500),
               timestampSec: 0,
               durationSec: nowSec,
             },

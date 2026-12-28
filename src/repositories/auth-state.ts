@@ -54,12 +54,37 @@ export async function isPersistedAccountLocked(identifier: string): Promise<bool
  * Uses atomic Postgres window counters across serverless instances when DATABASE_URL is configured,
  * falling back cleanly to bounded in-memory sliding windows locally and in unit tests.
  */
+const DISTRIBUTED_LIMIT_PREFIXES = [
+  "auth-post:",
+  "auth-",
+  "login",
+  "otp",
+  "reset",
+  "register",
+  "pay",
+  "razorpay",
+  "cam-fin:",
+  "admin",
+  "webhook",
+  "recruiter",
+  "wf-run:",
+  "wf-hook",
+];
+
+function shouldUseDistributedRateLimit(key: string): boolean {
+  return DISTRIBUTED_LIMIT_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
+
 export async function checkDistributedRateLimit(
   key: string,
   maxRequests = 60,
   windowMs = 60_000
 ): Promise<boolean> {
-  if (process.env.DATABASE_URL && !process.env.VITEST) {
+  if (
+    process.env.DATABASE_URL &&
+    !process.env.VITEST &&
+    shouldUseDistributedRateLimit(key)
+  ) {
     const allowedRemote = await checkAndIncrementPgRateLimit(
       key,
       maxRequests,

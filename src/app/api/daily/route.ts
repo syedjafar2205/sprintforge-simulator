@@ -20,6 +20,7 @@ import {
   sanitizeText,
 } from "../../../domain/security";
 import { runInWorkerBackground } from "../../../repositories/pg-adapter";
+import { getCachedValue, invalidateCachePrefix, setCachedValue } from "../../../lib/response-cache";
 import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import { enforceStudentPlanAccess } from "../../../lib/plan-guard";
 import { dispatchRoleLoopWorkflowEvent } from "../../../domain/workflows/engine";
@@ -69,6 +70,13 @@ export async function GET(request: Request) {
       { status: 429 }
     );
   }
+  const cacheKey = `daily:${session.id}`;
+  if (!process.env.VITEST) {
+    const cached = getCachedValue<ReturnType<typeof getStudentDailyWorkspace>>(cacheKey);
+    if (cached) {
+      return NextResponse.json(cached);
+    }
+  }
   let scopedOk = false;
   try {
     scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id, { throwOnDbError: true });
@@ -86,7 +94,11 @@ export async function GET(request: Request) {
   if (blockedGet) return blockedGet;
   const userId = session.id;
   try {
-    return NextResponse.json(getStudentDailyWorkspace(userId));
+    const payload = getStudentDailyWorkspace(userId);
+    if (!process.env.VITEST) {
+      setCachedValue(cacheKey, payload, 10_000);
+    }
+    return NextResponse.json(payload);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "User not found";
     const res = NextResponse.json(
@@ -127,6 +139,7 @@ export async function POST(request: Request) {
   }
   const blockedPost = enforceStudentPlanAccess(session);
   if (blockedPost) return blockedPost;
+  invalidateCachePrefix(`daily:${effectiveUserId}`);
   try {
     const parsedReq = await parseBoundedJson<{
       action:

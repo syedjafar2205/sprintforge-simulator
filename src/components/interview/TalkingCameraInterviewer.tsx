@@ -189,6 +189,8 @@ export function TalkingCameraInterviewer() {
   const liveTranscriptRef = useRef<string>("");
   const isAnsweringRef = useRef<boolean>(false);
   const committedTranscriptRef = useRef<string>("");
+  const turnInterimRef = useRef<string>("");
+  const allTranscriptsRef = useRef<Array<{ turnNumber: number; questionText: string; answerText: string }>>([]);
   const finishingTurnRef = useRef<boolean>(false);
   const silenceRafRef = useRef<number>(0);
   const silenceCtxRef = useRef<AudioContext | null>(null);
@@ -569,6 +571,7 @@ export function TalkingCameraInterviewer() {
             ).trim();
           }
           interimBuffer = interimChunk;
+          turnInterimRef.current = interimChunk;
           const combined = (
             committedTranscriptRef.current +
             (interimChunk ? " " + interimChunk : "")
@@ -612,6 +615,7 @@ export function TalkingCameraInterviewer() {
             liveTranscriptRef.current = committedTranscriptRef.current;
             setLiveTranscript(committedTranscriptRef.current);
             interimBuffer = "";
+            turnInterimRef.current = "";
           }
           // Chrome stops SpeechRecognition on short pauses — restart cleanly while still answering!
           if (isAnsweringRef.current && !fatalError && recognitionRef.current === rec && restartCount < 30) {
@@ -731,6 +735,7 @@ export function TalkingCameraInterviewer() {
     isAnsweringRef.current = true;
     liveTranscriptRef.current = "";
     committedTranscriptRef.current = "";
+    turnInterimRef.current = "";
     setPhase("answering");
     setInterviewerState("listening");
     setAnswerSec(0);
@@ -771,6 +776,7 @@ export function TalkingCameraInterviewer() {
     setShowCodePad(false);
     setCodeSnippet("");
     setTurnHistory([]);
+    allTranscriptsRef.current = [];
     const useLevel: ConfidenceLevel = options?.retryCard ? "audio_only" : confidenceLevel;
     const cameraOn = useLevel === "camera_verified";
     if (options?.retryCard) {
@@ -931,9 +937,12 @@ export function TalkingCameraInterviewer() {
       });
     }
 
-    const capturedTranscript = liveTranscriptRef.current.trim();
+    const capturedTranscript = (
+      liveTranscriptRef.current.trim() ||
+      [committedTranscriptRef.current, turnInterimRef.current].filter(Boolean).join(" ").trim()
+    );
     const capturedWords = capturedTranscript ? capturedTranscript.split(/\s+/).length : 0;
-    const shouldSendAudio = capturedWords < 2 && deepgramAvailableRef.current;
+    const shouldSendAudio = capturedWords < 2;
 
     // Only await per-turn MediaRecorder flush when we actually need to upload audio to Deepgram;
     // otherwise stop it asynchronously so we hit /api/camera/next-turn immediately!
@@ -976,7 +985,7 @@ export function TalkingCameraInterviewer() {
       if (codeSnippet.trim()) {
         form.set("codeSnippet", codeSnippet.trim().slice(0, 1500));
       }
-      if (turnBlob && turnBlob.size > 0 && shouldSendAudio) {
+      if (turnBlob && turnBlob.size > 0 && turnBlob.size <= 2_500_000 && shouldSendAudio) {
         form.set("audio", turnBlob, `turn-${turnNumber}.webm`);
       }
 
@@ -994,6 +1003,7 @@ export function TalkingCameraInterviewer() {
         done?: boolean;
         nextTurnNumber?: number;
         nextQuestionText?: string;
+        transcript?: string;
         usedLlm?: boolean;
         aiProvider?: string | null;
         turnMs?: number;
@@ -1023,6 +1033,12 @@ export function TalkingCameraInterviewer() {
         startSilenceAutoSubmitMonitor();
         return;
       }
+
+      const finalTurnAnswer = (data.transcript?.trim() || capturedTranscript).trim();
+      allTranscriptsRef.current = [
+        ...allTranscriptsRef.current.filter((t) => t.turnNumber !== turnNumber),
+        { turnNumber, questionText: currentQuestion, answerText: finalTurnAnswer },
+      ].sort((a, b) => a.turnNumber - b.turnNumber);
 
       if (data.evaluation?.needsHint && data.evaluation.gentleNote) {
         setLiveTip(data.evaluation.gentleNote);
@@ -1192,7 +1208,12 @@ export function TalkingCameraInterviewer() {
           durationSeconds: totalSec,
           tabSwitches,
           unusualPauses: 0,
-          localTranscriptFallback: liveTranscriptRef.current.trim(),
+          localTranscriptFallback:
+            allTranscriptsRef.current.length > 0
+              ? allTranscriptsRef.current
+                  .map((t) => `Turn ${t.turnNumber}\nQ: ${t.questionText}\nA: ${t.answerText || "(no spoken answer)"}`)
+                  .join("\n\n")
+              : liveTranscriptRef.current.trim(),
           ...(mediaUploadSkipped ? { mediaUploadSkipped: true } : {}),
         }),
       });

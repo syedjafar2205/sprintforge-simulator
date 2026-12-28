@@ -21,6 +21,8 @@ export interface GeminiLiveDataEvent {
   transcript_id?: string;
   transcription_type?: "interim" | "final";
   text?: string;
+  transcript?: string;
+  delta?: string;
   status?: string;
   call_id?: string;
   name?: string;

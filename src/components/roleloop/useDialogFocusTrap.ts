@@ -88,9 +88,21 @@ export function useDialogFocusTrap(
       }
     };
 
+    const handleFocusIn = (e: FocusEvent) => {
+      const box = dialogRef.current;
+      if (!box) return;
+      const target = e.target;
+      if (target instanceof Node && !box.contains(target)) {
+        const focusables = getVisibleFocusables(box);
+        (focusables[0] ?? box).focus();
+      }
+    };
+
     window.addEventListener("keydown", handleKeyDown, true);
+    document.addEventListener("focusin", handleFocusIn, true);
     return () => {
       window.removeEventListener("keydown", handleKeyDown, true);
+      document.removeEventListener("focusin", handleFocusIn, true);
     };
   }, [open, dialogRef, initialFocusRef]);
 }

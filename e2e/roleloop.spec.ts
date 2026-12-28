@@ -1,5 +1,6 @@
 // Playwright E2E smoke & authenticated regression test suite
 import { test, expect } from "@playwright/test";
+import { selectRoadmapOnHome } from "./helpers/select-roadmap";
 
 test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD ranker render cleanly", async ({ page }) => {
   test.setTimeout(120000);
@@ -258,6 +259,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.getByLabel("Full Name").fill("Aarav Mehta");
   await page.getByRole("button", { name: /^Start Learning$/i }).click();
   await page.waitForURL(/\/home/);
+  await selectRoadmapOnHome(page);
   await page.goto("/workspace");
   await page.waitForURL(/\/workspace/);
 
@@ -906,6 +908,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /^Start Learning$/i }).click();
 
   await page.waitForURL(/\/home/);
+  await selectRoadmapOnHome(page);
   await page.goto("/workspace");
   await page.waitForURL(/\/workspace/);
   await expect(page.locator("header")).toContainText("Step 1 · Select Project");
@@ -1101,6 +1104,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByLabel("Full Name").fill("Neha Sharma");
   await page.getByRole("button", { name: /^Start Learning$/i }).click();
   await page.waitForURL(/\/home/);
+  await selectRoadmapOnHome(page);
   await expect(page.locator("body")).not.toContainText(/Shared Wi-Fi Limit Reached on This IP|Free Limit Exceeded/i);
   await expect(page.locator("aside")).toContainText(/Starter|Pro/i);
   await page.locator("header").getByRole("button", { name: /Account menu/i }).click();

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { selectRoadmapOnHome } from "./helpers/select-roadmap";
 
 async function assertZeroHorizontalOverflow(page: Page, label: string) {
   const metrics = await page.evaluate(() => ({
@@ -92,6 +93,7 @@ test("AI Studio (/ai-studio): mandatory key gate blocks invalid keys, unlocks on
   await page.getByLabel("Full Name").fill("Aarav Mehta");
   await page.getByRole("button", { name: /^Start Learning$/i }).click();
   await page.waitForURL(/\/home/);
+  await selectRoadmapOnHome(page);
 
   // Navigate to AI Suite -> AI Studio via desktop sidebar (Prefr-style always-open sections)
   const nav = page.getByRole("navigation", { name: "Main navigation" });

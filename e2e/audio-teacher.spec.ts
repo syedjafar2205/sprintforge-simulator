@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { selectRoadmapOnHome } from "./helpers/select-roadmap";
 
 test("Indian English Audio Teacher loads voices asynchronously, prevents stutters, handles remote failover & stops cleanly", async ({
   page,
@@ -190,6 +191,7 @@ test("Indian English Audio Teacher loads voices asynchronously, prevents stutter
   await page.getByLabel("Full Name").fill("Aarav Sharma");
   await page.getByRole("button", { name: /^Start Learning$/i }).click();
   await page.waitForURL(/\/home/);
+  await selectRoadmapOnHome(page);
   await page.goto("/learn?track=sql");
   await page.waitForURL(/\/learn\?track=sql/);
 

@@ -25,6 +25,12 @@ import {
 import { RoleLoopBrand } from "./RoleLoopLogo";
 import type { IsoIconName } from "./RoleLoopIsoIcon";
 import { AppIconTile, type AppIconName } from "./AppIconTile";
+import {
+  getRoadmapGateCopy,
+  isRoadmapGatedPath,
+  OPEN_ROADMAP_PICKER_EVENT,
+  RoadmapGateModal,
+} from "./RoadmapGateModal";
 import { OPEN_SMART_SEARCH_EVENT } from "./SmartSearchPalette";
 import { filterRoleLoopCatalog, type SearchCatalogItem } from "@/lib/smart-search";
 import { useScreenTransition } from "./ScreenLoader";
@@ -193,7 +199,7 @@ function SidebarNavLinks({
 }: {
   navItems: NavItem[];
   pendingKey?: string | null;
-  onNavigate: (href: string, key?: string) => void;
+  onNavigate: (href: string, key?: string) => void | boolean;
   searchQuery?: string;
   onClearSearch?: () => void;
   isProLocked?: boolean;
@@ -378,7 +384,11 @@ function SidebarNavLinks({
         key={item.href + item.label}
         href={item.href}
         data-nav-key={item.label}
-        onClick={() => onNavigate(item.href, item.label)}
+        onClick={(e) => {
+          if (onNavigate(item.href, item.label) === false) {
+            e.preventDefault();
+          }
+        }}
         aria-current={isHrefActive(item.href) ? "page" : undefined}
         className={`group relative -ml-[11px] flex h-[34px] items-center justify-between gap-2 rounded-full pl-[24px] pr-3 text-[13px] leading-tight no-underline transition-[background-color,border-color,color,box-shadow] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] focus-visible:outline-2 focus-visible:outline-white/70 focus-visible:outline-offset-[-2px] ${
           isActive
@@ -776,15 +786,24 @@ export function AppShell({
   const [notifOpen, setNotifOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [headerStudyProfile, setHeaderStudyProfile] = useState<StudyProfile | null>(null);
+  const [hasSavedRoadmap, setHasSavedRoadmap] = useState(true);
+  const [roadmapChecked, setRoadmapChecked] = useState(false);
+  const [homeGateDismissed, setHomeGateDismissed] = useState(false);
+  const [gateTriggerHref, setGateTriggerHref] = useState<string | null>(null);
   const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const notifMenuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     const sync = () => {
       try {
         const rawU = localStorage.getItem("roleloop_user");
         const u = rawU ? (JSON.parse(rawU) as User) : null;
-        if (!u?.id) return;
+        if (!u?.id) {
+          setRoadmapChecked(true);
+          setHasSavedRoadmap(true);
+          return;
+        }
         const lp = readLocalStudyProfile(u.id);
         setHeaderStudyProfile(
           inferStudyProfile({
@@ -794,14 +813,46 @@ export function AppShell({
             graduationYear: u.graduationYear,
           })
         );
+        if (u.userType !== "student") {
+          setHasSavedRoadmap(true);
+          setRoadmapChecked(true);
+          return;
+        }
+        if (lp?.roadmapTrackId) {
+          setHasSavedRoadmap(true);
+          setRoadmapChecked(true);
+          return;
+        }
+        // Check server workspace before locking so returning users on a new device never see a false gate
+        setHasSavedRoadmap(false);
+        void fetch("/api/tools/state", { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d: { workspace?: { roadmapTrackId?: string } } | null) => {
+            if (cancelled) return;
+            const serverTrack = d?.workspace?.roadmapTrackId;
+            if (serverTrack) {
+              setHasSavedRoadmap(true);
+              setGateTriggerHref(null);
+            } else {
+              setHasSavedRoadmap(false);
+            }
+            setRoadmapChecked(true);
+          })
+          .catch(() => {
+            if (!cancelled) setRoadmapChecked(true);
+          });
       } catch {
-        // ignore
+        setRoadmapChecked(true);
       }
     };
     const onUpdate = (e: Event) => {
       const detail = (e as CustomEvent<StudyProfile>).detail;
       if (detail?.studyProgram && detail?.studyYear && detail?.roadmapTrackId) {
         setHeaderStudyProfile(detail);
+        setHasSavedRoadmap(true);
+        setRoadmapChecked(true);
+        setGateTriggerHref(null);
+        setHomeGateDismissed(false);
       } else {
         sync();
       }
@@ -810,6 +861,7 @@ export function AppShell({
     window.addEventListener(STUDY_PROFILE_UPDATED_EVENT, onUpdate);
     window.addEventListener("storage", sync);
     return () => {
+      cancelled = true;
       window.removeEventListener(STUDY_PROFILE_UPDATED_EVENT, onUpdate);
       window.removeEventListener("storage", sync);
     };
@@ -1654,7 +1706,67 @@ export function AppShell({
     },
   ];
 
-  const handleSidebarNavigate = (href: string, key?: string) => {
+  const needsRoadmapGate =
+    roadmapChecked &&
+    !hasSavedRoadmap &&
+    effectiveUser?.userType === "student" &&
+    !isPublicUnauthenticatedPath(pathname) &&
+    pathname !== "/pricing" &&
+    !pathname.startsWith("/onboarding");
+  const isOnHome = pathname === "/home";
+  const shouldInterceptHref = (href: string): boolean => {
+    if (!needsRoadmapGate) return false;
+    const clean = href.split("?")[0] || "";
+    if (clean === "/home" || clean === "/pricing" || clean === "/profile") return false;
+    if (isOnHome) return true;
+    return isRoadmapGatedPath(clean);
+  };
+  const showRoadmapGate =
+    needsRoadmapGate &&
+    (gateTriggerHref !== null ||
+      isRoadmapGatedPath(pathname) ||
+      (isOnHome && !homeGateDismissed));
+  const roadmapGateCopy = getRoadmapGateCopy(gateTriggerHref ?? pathname);
+
+  const handleChooseRoadmap = () => {
+    setGateTriggerHref(null);
+    setMobileOpen(false);
+    if (isOnHome) {
+      setHomeGateDismissed(true);
+      window.dispatchEvent(new Event(OPEN_ROADMAP_PICKER_EVENT));
+      return;
+    }
+    router.push("/home?chooseRoadmap=1");
+  };
+
+  // Capture clicks on any gated link (including Home shortcut cards) so users cannot skip roadmap selection
+  useEffect(() => {
+    if (!needsRoadmapGate || showRoadmapGate) return;
+    const onDocClickCapture = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      const anchor = target?.closest?.("a[href]") as HTMLAnchorElement | null;
+      if (!anchor) return;
+      const rawHref = anchor.getAttribute("href") || "";
+      if (!rawHref.startsWith("/")) return;
+      if (shouldInterceptHref(rawHref)) {
+        e.preventDefault();
+        e.stopPropagation();
+        setMobileOpen(false);
+        setSidebarSearchQuery("");
+        setGateTriggerHref(rawHref);
+      }
+    };
+    document.addEventListener("click", onDocClickCapture, true);
+    return () => document.removeEventListener("click", onDocClickCapture, true);
+  });
+
+  const handleSidebarNavigate = (href: string, key?: string): boolean => {
+    if (shouldInterceptHref(href)) {
+      setMobileOpen(false);
+      setSidebarSearchQuery("");
+      setGateTriggerHref(href);
+      return false;
+    }
     const activeScroller = mobileOpen
       ? mobileSidebarScrollRef.current
       : sidebarScrollRef.current;
@@ -1683,6 +1795,7 @@ export function AppShell({
         setPendingNavKey(null);
       }, 900);
     }
+    return true;
   };
 
   const renderSidebarContent = (isMobileDrawer: boolean) => (
@@ -2272,7 +2385,12 @@ export function AppShell({
                   key={tab.label}
                   href={tab.href}
                   prefetch={true}
-                  onClick={() => {
+                  onClick={(e) => {
+                    if (shouldInterceptHref(tab.href)) {
+                      e.preventDefault();
+                      setGateTriggerHref(tab.href);
+                      return;
+                    }
                     window.scrollTo({ top: 0, left: 0, behavior: "instant" as ScrollBehavior });
                     const targetPath = tab.href.split("?")[0];
                     if (targetPath !== pathname) {
@@ -2312,6 +2430,22 @@ export function AppShell({
           </div>
         </nav>
       </div>
+
+      <RoadmapGateModal
+        open={showRoadmapGate}
+        title={roadmapGateCopy.title}
+        message={roadmapGateCopy.message}
+        dismissible={isOnHome}
+        onClose={
+          isOnHome
+            ? () => {
+                setHomeGateDismissed(true);
+                setGateTriggerHref(null);
+              }
+            : undefined
+        }
+        onChooseRoadmap={handleChooseRoadmap}
+      />
 
       {upgradeModalOpen && (
         <div

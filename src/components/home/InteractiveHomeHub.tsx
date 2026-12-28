@@ -16,6 +16,7 @@ import { AppIconTile, type AppIconName } from "../roleloop/AppIconTile";
 import { HairlineStack } from "../roleloop/HairlineStack";
 import { HairlineFigure } from "../ui/HairlineFigure";
 import { RoadmapPickerModal } from "../learn/RoadmapPickerModal";
+import { OPEN_ROADMAP_PICKER_EVENT } from "../roleloop/RoadmapGateModal";
 import { getUserPlanStatus } from "../../domain/plans";
 import type { User } from "../../domain/types";
 import {
@@ -256,15 +257,33 @@ export function InteractiveHomeHub() {
         setProfileChecked(true);
       }
     };
+    const onOpenPicker = () => setRoadmapPickerOpen(true);
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("chooseRoadmap") === "1") {
+        setRoadmapPickerOpen(true);
+        params.delete("chooseRoadmap");
+        const qs = params.toString();
+        window.history.replaceState(
+          window.history.state,
+          "",
+          `${window.location.pathname}${qs ? `?${qs}` : ""}${window.location.hash}`
+        );
+      }
+    } catch {
+      // ignore URL errors
+    }
     window.addEventListener(SESSION_AUTH_EVENT, loadUser);
     window.addEventListener(RECENT_LEARNING_UPDATED_EVENT, loadRecent);
     window.addEventListener(STUDY_PROFILE_UPDATED_EVENT, onProfileUpdate);
+    window.addEventListener(OPEN_ROADMAP_PICKER_EVENT, onOpenPicker);
     window.addEventListener("storage", loadUser);
     document.addEventListener("visibilitychange", onVisibility);
     return () => {
       window.removeEventListener(SESSION_AUTH_EVENT, loadUser);
       window.removeEventListener(RECENT_LEARNING_UPDATED_EVENT, loadRecent);
       window.removeEventListener(STUDY_PROFILE_UPDATED_EVENT, onProfileUpdate);
+      window.removeEventListener(OPEN_ROADMAP_PICKER_EVENT, onOpenPicker);
       window.removeEventListener("storage", loadUser);
       document.removeEventListener("visibilitychange", onVisibility);
     };

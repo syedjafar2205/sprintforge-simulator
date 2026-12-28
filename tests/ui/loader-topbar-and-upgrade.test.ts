@@ -413,10 +413,9 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(appShellRaw).toContain("RoleLoopBrand");
     expect(appShellRaw).toContain('aria-label="Mobile app navigation"');
     expect(appShellRaw).toContain("Log Out");
-    expect(appShellRaw).toContain('aria-label="Session Inactivity Check"');
-    expect(appShellRaw).toContain(
-      "Still working? You have been inactive for 5 minutes. Continue your session or log out safely."
-    );
+    expect(appShellRaw).toContain('aria-labelledby="rl-idle-dialog-title"');
+    expect(appShellRaw).toContain("Auto-logout in {formatted}");
+    expect(appShellRaw).toContain("inactive for 5 minutes");
     expect(appShellRaw).toContain("Continue Session");
     expect(appShellRaw).toContain('action: "refresh_session"');
 

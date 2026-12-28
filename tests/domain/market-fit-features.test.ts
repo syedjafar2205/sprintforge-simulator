@@ -265,8 +265,16 @@ describe("Spaced Repetition Queue, Proof Cards & Adaptive Onboarding", () => {
         resumeBullets: ["Shipped Project 1"],
       })
     );
-    expect(afterHtml).toContain("Proof Card (1200×630)");
-    expect(afterHtml).toContain("Digital Certificate");
+    expect(afterHtml).toContain('aria-haspopup="menu"');
+    expect(afterHtml).toContain("More");
+    // Source-level guard confirming both actions live inside More menu strictly gated by hasCompletedTaskOrProject
+    const fsMod = require("node:fs") as typeof import("node:fs");
+    const pathMod = require("node:path") as typeof import("node:path");
+    const src = fsMod.readFileSync(
+      pathMod.resolve(__dirname, "../../src/components/portfolio/PortfolioActions.tsx"),
+      "utf8"
+    );
+    expect(src).toMatch(/hasCompletedTaskOrProject\s*&&[\s\S]*Digital Certificate[\s\S]*Proof Card \(1200×630\)/);
   });
 
   it("inserts mobile quick code symbols cleanly between paired delimiters", () => {

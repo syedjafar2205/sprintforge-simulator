@@ -458,8 +458,8 @@ function CompanyToolsContent() {
             </h1>
             <p className="text-sm font-medium text-[var(--ink-2)] leading-relaxed">
               Your 5-day Free Starter trial includes Project 1 Workspace and the Basic Browser IDE.
-              Upgrade to RoleLoop Pro (₹199/mo) for full interactive access to Sprint Board,
-              PR Gate, UI Spec, Copy Studio, SQL Lab, API Sandbox, and Bug Monitor.
+              Upgrade to RoleLoop Pro (₹199/mo) for full interactive access to Task Board,
+              Code Review, Design Spec, Copy Studio, Database Lab, API Tester, and Bug Tracker.
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <Link href="/pricing?upgrade=pro" className="btn btn-primary press text-xs font-extrabold no-underline">

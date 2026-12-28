@@ -84,7 +84,7 @@ export function computeEvidenceSkillMatrix(
             : "not_started",
       evidenceSummary:
         input.oaPassedCount > 0 || input.independentSolves > 0
-          ? `${input.oaPassedCount} OA judges passed · ${input.independentSolves} independent solves`
+          ? `${input.oaPassedCount} coding tests passed · ${input.independentSolves} solved by you`
           : dsaLessons > 0
             ? `${dsaLessons} Python/Java visual lessons mastered`
             : "No timed coding challenges passed yet",

@@ -133,15 +133,15 @@ export const TOOLS_WALKTHROUGH_STEPS: WalkthroughStep[] = [
     badge: "1 · Sticky Tool Switcher",
     title: "Switch All 7 Realistic Company Tools",
     description:
-      "Move cleanly between Sprint Board, PR Gate, UI Spec, Copy Studio, DB Studio, API Sandbox, and Bug Monitor — or click the 1-click guided demo.",
+      "Move cleanly between Task Board, Code Review, Design Spec, Copy Studio, Database Lab, API Tester, and Bug Tracker — or tap the 1-click guided tour.",
   },
   {
     id: "tools-stage",
     targetSelector: '[data-tour="tools-stage"]',
     badge: "2 · Hands-On Delivery",
-    title: "Practice Real Engineering Workflows",
+    title: "Practice How Real Tech Teams Work",
     description:
-      "Run SQL queries, review pull requests, test REST endpoints, and resolve production stack traces right here with automatic state saving.",
+      "Run SQL queries, review code changes, test APIs, and fix real bugs right here with automatic saving.",
   },
 ];
 

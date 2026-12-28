@@ -1798,7 +1798,7 @@ export function AiArchitectConsole() {
             type="button"
             onClick={() => setHarnessMode((v) => !v)}
             aria-pressed={harnessMode}
-            title="Harness Mode: adds Step Plan, Overview, Clean Code, Edge-Case Audit & verification checks"
+            title="Guided Answer Mode: shows a clear step plan, overview, clean code & quick checks"
             className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 font-bold transition-colors cursor-pointer ${
               harnessMode
                 ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
@@ -1806,7 +1806,7 @@ export function AiArchitectConsole() {
             }`}
           >
             <Sparkles className="h-3 w-3" />
-            Harness {harnessMode ? "On" : "Off"}
+            Guided Mode {harnessMode ? "On" : "Off"}
           </button>
           <button
             type="button"

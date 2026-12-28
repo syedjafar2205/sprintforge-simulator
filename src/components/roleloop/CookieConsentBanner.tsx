@@ -63,7 +63,7 @@ export function CookieConsentBanner() {
     <div
       role="region"
       aria-label="Essential cookies notice"
-      className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 sm:w-fit sm:max-w-[calc(100vw-2rem)] z-[75] print:hidden rounded-xl border border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-sm px-3 py-2 shadow-[var(--sh)]"
+      className="fixed bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] left-3 right-3 sm:left-auto sm:right-4 sm:w-fit sm:max-w-[min(480px,calc(100vw-2rem))] z-[75] print:hidden rounded-xl border border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-sm px-3 py-2 shadow-[var(--sh)]"
     >
       <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">

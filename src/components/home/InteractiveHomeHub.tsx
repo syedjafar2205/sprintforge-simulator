@@ -337,7 +337,7 @@ export function InteractiveHomeHub() {
         category: "ai_suite",
         href: "/ai-studio",
         icon: "ai_studio",
-        purpose: "Architecture blueprints, SQL DDL, APIs & starter code on your key.",
+        purpose: "Plan projects, database tables & starter code with your free AI key.",
         meta: "Free AI",
         badgeTone: "bg-[#6D28D9]/10 text-[#6D28D9] dark:text-[#C4B5FD] border-[#6D28D9]/25",
         hoverBorder: "hover:border-[#6D28D9]/45",
@@ -348,7 +348,7 @@ export function InteractiveHomeHub() {
         category: "ai_suite",
         href: isProLocked ? "/pricing?upgrade=pro" : "/workflows",
         icon: "workflows",
-        purpose: "Visual node builder for AI agents, approvals & automated evals.",
+        purpose: "Drag-and-drop builder for AI helpers, approvals & quality checks.",
         meta: isProLocked ? "Pro" : "Builder",
         badgeTone: "bg-[#9333EA]/10 text-[#7E22CE] dark:text-[#D8B4FE] border-[#9333EA]/25",
         hoverBorder: "hover:border-[#9333EA]/45",
@@ -371,7 +371,7 @@ export function InteractiveHomeHub() {
         category: "practice",
         href: "/workspace",
         icon: "my_work",
-        purpose: "Daily engineering tickets, code verification & sprint standups.",
+        purpose: "Today's small coding task, quick checks & team updates.",
         meta: "14 roles",
         badgeTone: "bg-[#059669]/10 text-[#047857] dark:text-[#6EE7B7] border-[#059669]/25",
         hoverBorder: "hover:border-[#059669]/45",
@@ -417,7 +417,7 @@ export function InteractiveHomeHub() {
         category: "practice",
         href: isProLocked ? "/pricing?upgrade=pro" : "/tools",
         icon: "work_tools",
-        purpose: "API Sandbox, DB Studio, PR Gate, Sprint Board & Bug Monitor.",
+        purpose: "Practice APIs, databases, code reviews, task boards & bug fixes.",
         meta: isProLocked ? "Pro" : "7 tools",
         badgeTone: "bg-[#475569]/12 text-[#334155] dark:text-[#CBD5E1] border-[#475569]/25",
         hoverBorder: "hover:border-[#475569]/45",
@@ -525,7 +525,6 @@ export function InteractiveHomeHub() {
   function handleNavigate(id: string) {
     setPendingId(id);
     triggerScreenLoad();
-    window.setTimeout(() => setPendingId(null), 900);
   }
 
   function handleRemoveRecent(id: string) {
@@ -1002,7 +1001,7 @@ export function InteractiveHomeHub() {
                           className="shadow-sm"
                         />
                       )}
-                      <h3 className="text-[14.5px] font-extrabold tracking-[-0.01em] text-[var(--ink)] truncate">
+                      <h3 className="text-[14.5px] font-extrabold leading-snug tracking-[-0.01em] text-[var(--ink)] break-words">
                         {item.title}
                       </h3>
                     </div>

@@ -66,7 +66,7 @@ export function downloadShareableProofCardPng(
   ctx.font = "bold 18px monospace";
   ctx.fillText("ROLELOOP VERIFIED MILESTONE", 102, 115);
 
-  // Verification Hash Pill on Top Right
+  // Verified ID Pill on Top Right
   if (input.verificationHash) {
     ctx.fillStyle = "#ecfdf5";
     ctx.fillRect(820, 86, 280, 44);

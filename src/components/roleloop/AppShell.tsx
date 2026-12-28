@@ -1885,11 +1885,6 @@ export function AppShell({
       setPendingNavKey(key ?? null);
       setNavigating(true);
       triggerScreenLoad();
-      setTimeout(() => {
-        setNavigating(false);
-        setPendingNavHref(null);
-        setPendingNavKey(null);
-      }, 900);
     }
     return true;
   };
@@ -2630,10 +2625,6 @@ export function AppShell({
                       setPendingNavHref(tab.href);
                       setNavigating(true);
                       triggerScreenLoad();
-                      setTimeout(() => {
-                        setNavigating(false);
-                        setPendingNavHref(null);
-                      }, 900);
                     }
                   }}
                   aria-current={tab.active ? "page" : undefined}

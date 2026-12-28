@@ -119,7 +119,6 @@ export function ContinueLearningShelf({
   function handleTap(id: string, href: string) {
     setPendingId(id);
     onNavigate?.(href);
-    window.setTimeout(() => setPendingId(null), 1200);
   }
 
   if (variant === "compact") {

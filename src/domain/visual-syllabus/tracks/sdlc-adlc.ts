@@ -2416,7 +2416,7 @@ console.table(comparison);`,
                 st("adlc_ok", "ADLC: Eval + Guard", "Scored % + hard limits", "active", ">=95%"),
               ],
               inspect: [
-                kv("sdlc_nature", "Deterministic execution", true),
+                kv("sdlc_nature", "Same result every time", true),
                 kv("adlc_nature", "Probabilistic reasoning + hard guards", true),
                 kv("shared_truth", "Both require strict engineering"),
               ],

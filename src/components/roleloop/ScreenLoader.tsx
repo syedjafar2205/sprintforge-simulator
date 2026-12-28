@@ -16,7 +16,8 @@ import { Loader2 } from "lucide-react";
 import { RouteHistoryTracker } from "./BackButton";
 import { SessionGuard } from "./SessionGuard";
 
-const GATE_SAFETY_TIMEOUT_MS = 3500;
+const GATE_SAFETY_TIMEOUT_MS = 1500;
+const PROGRESS_BAR_DELAY_MS = 180;
 
 export function shouldResetPendingGatesOnRouteChange(args: {
   nextPathname: string;
@@ -99,8 +100,11 @@ export function ScreenLoaderProvider({
   const [overrideLabel, setOverrideLabel] = useState<string | undefined>(undefined);
   const [pendingGates, setPendingGates] = useState<Record<string, PendingGate>>({});
 
+  const [showProgressBar, setShowProgressBar] = useState(false);
+
   const gateSafetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navSafetyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const delayBarTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const clearTimers = useCallback(() => {
     if (navSafetyTimerRef.current) {
@@ -111,6 +115,10 @@ export function ScreenLoaderProvider({
       clearTimeout(gateSafetyTimerRef.current);
       gateSafetyTimerRef.current = null;
     }
+    if (delayBarTimerRef.current) {
+      clearTimeout(delayBarTimerRef.current);
+      delayBarTimerRef.current = null;
+    }
   }, []);
 
   const startLoadCycle = useCallback(
@@ -120,11 +128,15 @@ export function ScreenLoaderProvider({
       if (label) {
         setOverrideLabel(label);
       }
-      // Failsafe only if a clicked route does not transition or register gates
+      // Subtle top bar only appears if navigation takes longer than 180ms (zero flash on fast taps)
+      delayBarTimerRef.current = setTimeout(() => {
+        setShowProgressBar(true);
+      }, PROGRESS_BAR_DELAY_MS);
       navSafetyTimerRef.current = setTimeout(() => {
         setNavigatingHold(false);
+        setShowProgressBar(false);
         setOverrideLabel(undefined);
-      }, 1200);
+      }, 900);
       gateSafetyTimerRef.current = setTimeout(() => {
         setPendingGates({});
       }, GATE_SAFETY_TIMEOUT_MS);
@@ -157,15 +169,20 @@ export function ScreenLoaderProvider({
     }
   }, [routeKey, trackedRouteKey, pathname, trackedPath]);
 
-  // Route arrival clears navigation hold immediately; loader stays visible strictly while page gates load
+  // Route arrival clears navigation hold & progress bar immediately — zero full-screen curtain
   useEffect(() => {
     if (pathname === trackedPath) return;
     setTrackedPath(pathname);
     setNavigatingHold(false);
+    setShowProgressBar(false);
     setOverrideLabel(undefined);
     if (navSafetyTimerRef.current) {
       clearTimeout(navSafetyTimerRef.current);
       navSafetyTimerRef.current = null;
+    }
+    if (delayBarTimerRef.current) {
+      clearTimeout(delayBarTimerRef.current);
+      delayBarTimerRef.current = null;
     }
   }, [pathname, trackedPath]);
 
@@ -224,7 +241,10 @@ export function ScreenLoaderProvider({
     [startLoadCycle, setGateState, removeGate]
   );
 
-  const showOverlay = shouldHoldOpen;
+  // Instant, flicker-free navigation: NEVER block the screen with a full-page blur overlay.
+  // Only show a subtle 2px top progress bar if a transition genuinely takes >180ms.
+  const showTopBar = showProgressBar && shouldHoldOpen;
+  void activeLabel;
 
   return (
     <ScreenLoaderContext.Provider value={ctxValue}>
@@ -232,23 +252,13 @@ export function ScreenLoaderProvider({
         <RouteHistoryTracker />
       </Suspense>
       <SessionGuard />
-      <div aria-busy={shouldHoldOpen}>{children}</div>
-      {shouldHoldOpen && (
+      <div>{children}</div>
+      {showTopBar && (
         <div
           aria-hidden="true"
-          className="fixed top-0 left-0 right-0 z-[120] h-[3px] pointer-events-none overflow-hidden bg-transparent"
+          className="fixed top-0 left-0 right-0 z-[120] h-[2px] pointer-events-none overflow-hidden bg-transparent"
         >
           <div className="screen-loader-progress" />
-        </div>
-      )}
-      {showOverlay && (
-        <div
-          role="status"
-          aria-live="polite"
-          aria-label={activeLabel}
-          className="fixed inset-0 z-[100] flex items-center justify-center p-6 screen-loader-backdrop pointer-events-none opacity-100 scale-100"
-        >
-          <ScreenLoaderCard label={activeLabel} />
         </div>
       )}
     </ScreenLoaderContext.Provider>

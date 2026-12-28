@@ -67,7 +67,7 @@ export function buildGitHubBundleFiles(ctx: PortfolioShareContext): Record<strin
     "",
     `**Engineer:** ${cleanName} (\`@${ctx.username}\`)`,
     typeof ctx.atsScore === "number" ? `**RoleLoop Verified ATS Score:** ${ctx.atsScore}/100` : null,
-    ctx.verificationHash ? `**Verification Hash:** \`${ctx.verificationHash}\`` : null,
+    ctx.verificationHash ? `**Verified ID:** \`${ctx.verificationHash}\`` : null,
     `**Public Proof URL:** ${url}`,
     "",
     "## Verified Engineering Highlights",

@@ -59,12 +59,12 @@ const PILLARS: Array<{
       },
       {
         title: "My Work (Live IDE)",
-        subtitle: "VS Code-style workspace with daily tickets, unit tests & live preview",
+        subtitle: "Hands-on coding workspace with daily small tasks, checks & live preview",
         href: "/workspace",
       },
       {
         title: "Work Tools (7 Sandboxes)",
-        subtitle: "API Sandbox, DB Studio, Sprint Board, PR Gate, UI Spec & Bug Monitor",
+        subtitle: "Practice APIs, databases, code reviews, task boards & bug fixes",
         href: "/tools",
       },
     ],

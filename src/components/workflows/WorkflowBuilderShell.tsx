@@ -1744,9 +1744,9 @@ export function WorkflowBuilderShell() {
             onClick={() => setTemplatesOpen(true)}
             className="min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 !h-7.5 !px-2.5 text-[11px] rounded-full"
           >
-            <LayoutTemplate className="h-3.5 w-3.5 text-[#4F46E5]" />
+            <LayoutTemplate className="h-3.5 w-3.5 text-[#4F46E5] dark:text-[#A5B4FC]" />
             <span className="hidden sm:inline">Templates</span>
-            <span className="rounded-full bg-[#4F46E5]/12 text-[#4F46E5] px-1.5 py-0.5 font-mono text-[9.5px] font-black leading-none">
+            <span className="rounded-full bg-[#4F46E5]/12 dark:bg-[#818CF8]/20 text-[#4338CA] dark:text-[#C7D2FE] px-1.5 py-0.5 font-mono text-[9.5px] font-black leading-none tabular-nums">
               {WORKFLOW_STARTER_TEMPLATES.length}
             </span>
           </Button>
@@ -2617,7 +2617,7 @@ export function WorkflowBuilderShell() {
                 />
               }
               title="No matching executions yet."
-              description="Switch to Editor and click Execute Workflow."
+              description="Switch to Editor and click Run Flow."
               action={
                 <Button type="button" size="sm" onClick={() => setViewTab("editor")}>
                   Go to Canvas Editor
@@ -2887,6 +2887,7 @@ export function WorkflowBuilderShell() {
                 <button
                   type="button"
                   disabled={running}
+                  aria-label="Execute Workflow"
                   onClick={() => void handleTestRun()}
                   className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#4F46E5] hover:bg-[#4338CA] text-white px-4 py-1.5 text-[11px] font-extrabold shadow-xs transition-[background-color,transform,opacity] active:scale-[0.97] disabled:opacity-60 cursor-pointer shrink-0"
                 >
@@ -2895,7 +2896,7 @@ export function WorkflowBuilderShell() {
                   ) : (
                     <Play className="h-3 w-3 fill-current" />
                   )}
-                  {running ? "Executing..." : "Execute Workflow"}
+                  {running ? "Running..." : "Run Flow"}
                 </button>
                 {!bottomDockOpen && (
                   <>
@@ -3281,7 +3282,7 @@ export function WorkflowBuilderShell() {
                     )}
                     {latestSteps.length === 0 ? (
                       <p className="text-[11px] text-[var(--ink-3)] py-6 text-center">
-                        No execution logs yet. Click Execute Workflow or press Ctrl+Enter.
+                        No runs yet. Click Run Flow or press Ctrl+Enter to test.
                       </p>
                     ) : (
                       latestSteps.map((s) => (

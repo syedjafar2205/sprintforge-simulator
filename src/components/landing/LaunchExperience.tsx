@@ -380,7 +380,7 @@ export function LaunchExperience({
               </button>
 
               {openMenu === "platform" && (
-                <div className="rl-dropdown-enter absolute left-0 top-[calc(100%+8px)] w-[390px] max-w-[calc(100vw-2rem)] rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 shadow-[var(--sh-lg)] z-50 space-y-0.5">
+                <div className="rl-dropdown-enter fixed md:absolute left-4 right-4 md:left-1/2 md:right-auto md:-translate-x-1/2 lg:left-0 lg:translate-x-0 top-[72px] md:top-[calc(100%+8px)] w-auto md:w-[360px] lg:w-[390px] max-w-[calc(100vw-2rem)] rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 shadow-[var(--sh-lg)] z-50 space-y-0.5">
                   {[
                     {
                       icon: Layers,

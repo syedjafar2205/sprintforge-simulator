@@ -724,7 +724,7 @@ export function QualifierClient({
                       { id: "aptitude", label: "Aptitude", count: 15, iso: "qual_aptitude" as IsoIconName },
                       { id: "technical", label: "Technical", count: 15, iso: "qual_technical" as IsoIconName },
                       { id: "weak", label: "Weak Spots", count: qualWeakItems.length, iso: "qual_weak" as IsoIconName },
-                      { id: "shortcuts", label: "Quant Shortcuts", count: APTITUDE_SHORTCUT_TOPICS.length, iso: "qual_shortcuts" as IsoIconName },
+                      { id: "shortcuts", label: "Quick Math Tricks", count: APTITUDE_SHORTCUT_TOPICS.length, iso: "qual_shortcuts" as IsoIconName },
                     ] as const
                   ).map((tab) => {
                     const active = mockFilter === tab.id;
@@ -772,7 +772,7 @@ export function QualifierClient({
                   />
                   <span>Strict OA Mode</span>
                   <span className="hidden md:inline text-[11px] font-normal text-[var(--ink-3)]">
-                    (Sectional timers + tab guard)
+                    (Real exam timer)
                   </span>
                 </label>
               </div>

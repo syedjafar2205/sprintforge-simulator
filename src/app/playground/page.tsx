@@ -1192,7 +1192,7 @@ export default function ZeroInstallPlaygroundPage() {
             onClick={() => setMobilePane("code")}
             className={`min-h-[42px] rounded-[var(--r-sm)] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-[background-color,color,transform] ${
               mobilePane === "code"
-                ? "bg-[var(--ink)] text-white"
+                ? "bg-[var(--ink)] text-[var(--paper)]"
                 : "text-[var(--ink-2)]"
             }`}
           >
@@ -1206,7 +1206,7 @@ export default function ZeroInstallPlaygroundPage() {
             onClick={() => setMobilePane("console")}
             className={`min-h-[42px] rounded-[var(--r-sm)] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.98] transition-[background-color,color,transform] ${
               mobilePane === "console"
-                ? "bg-[var(--ink)] text-white"
+                ? "bg-[var(--ink)] text-[var(--paper)]"
                 : "text-[var(--ink-2)]"
             }`}
           >
@@ -1368,7 +1368,7 @@ export default function ZeroInstallPlaygroundPage() {
                   }}
                   className={`min-h-[40px] sm:min-h-0 sm:h-9 px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                     rightPanelTab === "console"
-                      ? "bg-[var(--ink)] text-white"
+                      ? "bg-[var(--ink)] text-[var(--paper)]"
                       : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                   }`}
                 >
@@ -1386,7 +1386,7 @@ export default function ZeroInstallPlaygroundPage() {
                   }}
                   className={`min-h-[40px] sm:min-h-0 sm:h-9 px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                     rightPanelTab === "explain"
-                      ? "bg-[var(--ink)] text-white"
+                      ? "bg-[var(--ink)] text-[var(--paper)]"
                       : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                   }`}
                 >
@@ -1401,7 +1401,7 @@ export default function ZeroInstallPlaygroundPage() {
                   onClick={() => setRightPanelTab("debug")}
                   className={`min-h-[40px] sm:min-h-0 sm:h-9 px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                     rightPanelTab === "debug"
-                      ? "bg-[var(--ink)] text-white"
+                      ? "bg-[var(--ink)] text-[var(--paper)]"
                       : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                   }`}
                 >

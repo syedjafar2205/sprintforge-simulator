@@ -1,7 +1,17 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { ArrowRight, ChevronDown, X } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Briefcase,
+  Check,
+  Cloud,
+  Code2,
+  Database,
+  Layout,
+  Map,
+  Sparkles,
+  X,
+} from "lucide-react";
 import {
   formatStudyYearLabel,
   getMaxYearForProgram,
@@ -12,7 +22,19 @@ import {
   type StudyProgram,
   type StudyYear,
 } from "../../domain/year-roadmaps";
-import { AppIconTile } from "../roleloop/AppIconTile";
+import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
+
+const TRACK_ICON: Record<
+  RoadmapTrackId,
+  React.ComponentType<{ className?: string; strokeWidth?: number }>
+> = {
+  fullstack_java: Code2,
+  python_ai: Sparkles,
+  web_frontend: Layout,
+  data_eng: Database,
+  cloud_devops: Cloud,
+  service_oa: Briefcase,
+};
 
 export function RoadmapPickerModal({
   open,
@@ -31,6 +53,9 @@ export function RoadmapPickerModal({
   const [year, setYear] = useState<StudyYear>(initialProfile.studyYear);
   const [trackId, setTrackId] = useState<RoadmapTrackId>(initialProfile.roadmapTrackId);
 
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const saveRef = useRef<HTMLButtonElement | null>(null);
+
   useEffect(() => {
     if (!open) return;
     setProgram(initialProfile.studyProgram);
@@ -38,14 +63,7 @@ export function RoadmapPickerModal({
     setTrackId(initialProfile.roadmapTrackId);
   }, [open, initialProfile.studyProgram, initialProfile.studyYear, initialProfile.roadmapTrackId]);
 
-  useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  useDialogFocusTrap(open, dialogRef, saveRef, onClose);
 
   if (!open) return null;
 
@@ -63,161 +81,233 @@ export function RoadmapPickerModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className="fixed inset-0 z-[125] flex items-end sm:items-center justify-center bg-black/55 backdrop-blur-xs p-0 sm:p-4"
+      className="rl-gate-backdrop fixed inset-0 z-[125] flex items-end sm:items-center justify-center p-0 sm:p-4"
     >
-      <div className="rl-sheet-enter w-full max-w-md max-h-[90dvh] overflow-y-auto overscroll-contain rounded-t-2xl sm:rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] shadow-2xl pb-[env(safe-area-inset-bottom,0px)] sm:pb-0">
-        {/* Compact Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--line-soft)] px-5 py-4">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="rl-picker-sheet flex flex-col w-full sm:max-w-[492px] max-h-[92dvh] overflow-hidden rounded-t-[26px] sm:rounded-[20px] border-t sm:border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] outline-none"
+      >
+        {/* Top accent hairline (desktop) & native grabber handle (mobile) */}
+        <div aria-hidden="true" className="hidden sm:block h-[3px] w-full shrink-0 bg-[var(--accent)]" />
+        <div aria-hidden="true" className="flex sm:hidden justify-center pt-2.5 pb-1 shrink-0">
+          <div className="h-1 w-10 rounded-full bg-[var(--line-mid)]" />
+        </div>
+
+        {/* Header */}
+        <div className="shrink-0 flex items-start justify-between gap-3 px-5 sm:px-6 pt-2.5 sm:pt-5 pb-4 border-b border-[var(--line-soft)]">
           <div className="flex items-center gap-3 min-w-0">
-            <AppIconTile name="roadmap" size={34} />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[var(--active)] text-[var(--accent)]">
+              <Map className="h-5 w-5" strokeWidth={1.9} />
+            </div>
             <div className="min-w-0">
-              <h2 className="text-[15.5px] font-extrabold tracking-[-0.015em] leading-snug">
+              <h2 className="text-[19px] sm:text-[21px] font-bold tracking-[-0.025em] leading-[1.15] text-[var(--ink)]">
                 Set your roadmap
               </h2>
-              <p className="text-xs text-[var(--ink-3)] leading-snug">
+              <p className="mt-0.5 text-[12.5px] text-[var(--ink-3)] leading-snug">
                 Switch anytime — nothing is ever lost.
               </p>
             </div>
           </div>
+
           <button
             type="button"
             onClick={onClose}
             aria-label="Close roadmap picker"
-            className="inline-flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer active:scale-[0.96] transition-transform duration-150"
+            className="rl-gate-close inline-flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] cursor-pointer"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" strokeWidth={1.9} />
           </button>
         </div>
 
-        {/* Clean 3-Dropdown Form */}
-        <div className="p-5 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <label className="block space-y-1.5 min-w-0">
-              <span className="text-[11.5px] font-bold text-[var(--ink-2)]">Program</span>
-              <div className="relative">
-                <select
-                  value={program}
-                  onChange={(e) => {
-                    const next = e.target.value as StudyProgram;
-                    setProgram(next);
-                    if (next === "degree" && year > 3) setYear(3);
-                  }}
-                  aria-label="Study program"
-                  className="rl-input w-full appearance-none !pr-9 min-h-[44px] sm:min-h-[40px] text-base sm:text-[13px] font-semibold bg-[var(--paper)] cursor-pointer"
-                >
-                  <option value="btech">B.Tech (4 yrs)</option>
-                  <option value="degree">Degree (3 yrs)</option>
-                </select>
-                <ChevronDown className="pointer-events-none h-4 w-4 text-[var(--ink-3)] absolute right-3 top-1/2 -translate-y-1/2" />
-              </div>
-            </label>
-
-            <label className="block space-y-1.5 min-w-0">
-              <span className="text-[11.5px] font-bold text-[var(--ink-2)]">Current Year</span>
-              <div className="relative">
-                <select
-                  value={clampedYear}
-                  onChange={(e) => setYear(Number(e.target.value) as StudyYear)}
-                  aria-label="Current study year"
-                  className="rl-input w-full appearance-none !pr-9 min-h-[44px] sm:min-h-[40px] text-base sm:text-[13px] font-semibold bg-[var(--paper)] cursor-pointer"
-                >
-                  {years.map((yr) => {
-                    const lbl =
-                      yr === maxYear
-                        ? "Final Year"
-                        : yr === 1
-                          ? "1st Year"
-                          : yr === 2
-                            ? "2nd Year"
-                            : "3rd Year";
-                    return (
-                      <option key={yr} value={yr}>
-                        {lbl}
-                      </option>
-                    );
-                  })}
-                </select>
-                <ChevronDown className="pointer-events-none h-4 w-4 text-[var(--ink-3)] absolute right-3 top-1/2 -translate-y-1/2" />
-              </div>
-            </label>
-          </div>
-
-          <label className="block space-y-1.5 min-w-0">
-            <span className="text-[11.5px] font-bold text-[var(--ink-2)]">Goal Roadmap</span>
-            <div className="relative">
-              <select
-                value={trackId}
-                onChange={(e) => setTrackId(e.target.value as RoadmapTrackId)}
-                aria-label="Goal roadmap"
-                className="rl-input w-full appearance-none !pr-9 min-h-[44px] sm:min-h-[40px] text-base sm:text-[13px] font-semibold bg-[var(--paper)] cursor-pointer"
-              >
-                {ROADMAP_TRACKS.map((rt) => (
-                  <option key={rt.id} value={rt.id}>
-                    {rt.label}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown className="pointer-events-none h-4 w-4 text-[var(--ink-3)] absolute right-3 top-1/2 -translate-y-1/2" />
-            </div>
-          </label>
-
-          {/* Calm 1-Card Live Preview */}
-          <div className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] px-3.5 py-3 space-y-1">
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <span className="text-xs font-extrabold text-[var(--ink)]">
-                {formatStudyYearLabel(program, clampedYear)} · {selectedTrack.label}
+        {/* Scrollable body */}
+        <div className="overflow-y-auto overscroll-contain flex-1">
+          {/* Program & Year segmented toggles (native-app thumb controls) */}
+          <div className="px-5 sm:px-6 py-4 space-y-3.5 border-b border-[var(--line-soft)]">
+            <div className="space-y-1.5">
+              <span className="block text-[12px] font-medium text-[var(--ink-3)]">
+                Program
               </span>
-              {!fullHubAllowed && startsFreeSql && (
-                <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--success)]">
-                  SQL Free
-                </span>
-              )}
+              <div
+                role="radiogroup"
+                aria-label="Study program"
+                className="grid grid-cols-2 gap-1 rounded-[12px] bg-[var(--paper)] p-1 border border-[var(--line-soft)]"
+              >
+                {(
+                  [
+                    { id: "btech", label: "B.Tech · 4 yrs" },
+                    { id: "degree", label: "Degree · 3 yrs" },
+                  ] as const
+                ).map((opt) => {
+                  const active = program === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => {
+                        setProgram(opt.id);
+                        if (opt.id === "degree" && year > 3) setYear(3);
+                      }}
+                      className={`rl-seg-btn min-h-[42px] sm:min-h-[38px] rounded-[9px] px-3 text-[13px] font-semibold cursor-pointer ${
+                        active
+                          ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-sm)]"
+                          : "text-[var(--ink-2)]"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <p className="text-[11.5px] text-[var(--ink-2)] leading-snug">
-              {selectedTrack.tagline}
-            </p>
+
+            <div className="space-y-1.5">
+              <span className="block text-[12px] font-medium text-[var(--ink-3)]">
+                Current year
+              </span>
+              <div
+                role="radiogroup"
+                aria-label="Current study year"
+                className={`grid gap-1 rounded-[12px] bg-[var(--paper)] p-1 border border-[var(--line-soft)] ${
+                  years.length === 3 ? "grid-cols-3" : "grid-cols-4"
+                }`}
+              >
+                {years.map((yr) => {
+                  const active = clampedYear === yr;
+                  const shortLbl =
+                    yr === maxYear
+                      ? "Final"
+                      : yr === 1
+                        ? "1st"
+                        : yr === 2
+                          ? "2nd"
+                          : "3rd";
+                  return (
+                    <button
+                      key={yr}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => setYear(yr)}
+                      className={`rl-seg-btn min-h-[42px] sm:min-h-[38px] rounded-[9px] px-2 text-[13px] font-semibold cursor-pointer ${
+                        active
+                          ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-sm)]"
+                          : "text-[var(--ink-2)]"
+                      }`}
+                    >
+                      {shortLbl}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
-          {/* Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-[var(--line-soft)]">
-            {!fullHubAllowed ? (
-              <button
-                type="button"
-                onClick={() =>
-                  onSave({
-                    studyProgram: program,
-                    studyYear: clampedYear,
-                    roadmapTrackId: "data_eng",
-                  })
-                }
-                className="text-xs font-bold text-[var(--success)] hover:underline cursor-pointer min-h-[40px] sm:min-h-0"
-              >
-                Try Free SQL Track
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={onClose}
-                className="text-xs font-semibold text-[var(--ink-3)] hover:text-[var(--ink)] cursor-pointer min-h-[40px] sm:min-h-0"
-              >
-                Skip for now
-              </button>
-            )}
+          {/* Hairline-divided selectable roadmap track rows */}
+          <div className="px-5 sm:px-6 pt-4 pb-2">
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <span className="text-[12px] font-medium text-[var(--ink-3)]">
+                Goal roadmap
+              </span>
+              <span className="text-[12px] font-medium text-[var(--ink-2)] truncate">
+                {formatStudyYearLabel(program, clampedYear)}
+              </span>
+            </div>
+
+            <div role="radiogroup" aria-label="Goal roadmap" className="divide-y divide-[var(--line-soft)]">
+              {ROADMAP_TRACKS.map((rt) => {
+                const Icon = TRACK_ICON[rt.id];
+                const active = rt.id === trackId;
+                return (
+                  <button
+                    key={rt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setTrackId(rt.id)}
+                    className={`rl-track-option w-full flex items-center justify-between gap-3 py-3 px-3 text-left rounded-[12px] cursor-pointer ${
+                      active ? "bg-[var(--active)]" : ""
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Icon
+                        className={`h-[18px] w-[18px] shrink-0 ${
+                          active ? "text-[var(--accent)]" : "text-[var(--ink-3)]"
+                        }`}
+                        strokeWidth={1.85}
+                      />
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[13.5px] font-semibold text-[var(--ink)] truncate">
+                            {rt.label}
+                          </span>
+                          {!fullHubAllowed && rt.trackOrder[0] === "sql" && (
+                            <span className="shrink-0 rounded-full bg-[var(--paper)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--success)]">
+                              SQL free
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[12px] text-[var(--ink-3)] truncate">
+                          {rt.tagline}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
+                        active
+                          ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]"
+                          : "border-[var(--line-mid)] bg-transparent"
+                      }`}
+                    >
+                      {active && <Check className="h-3 w-3" strokeWidth={2.8} />}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Flush Action Footer (no "Skip for now") */}
+        <div className="shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-t border-[var(--line-soft)] bg-[var(--paper)] px-5 sm:px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-4">
+          {!fullHubAllowed && !startsFreeSql ? (
             <button
               type="button"
               onClick={() =>
                 onSave({
                   studyProgram: program,
                   studyYear: clampedYear,
-                  roadmapTrackId: trackId,
+                  roadmapTrackId: "data_eng",
                 })
               }
-              className="btn btn-primary press min-h-[44px] sm:!h-10 !px-5 !rounded-xl text-xs font-extrabold cursor-pointer"
+              className="rl-gate-ghost inline-flex min-h-[40px] items-center justify-center rounded-[10px] px-2 text-[13px] font-semibold text-[var(--success)] cursor-pointer"
             >
-              <span>Save Roadmap</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              Try Free SQL Track
             </button>
-          </div>
+          ) : (
+            <span className="hidden sm:inline text-[12px] text-[var(--ink-3)] truncate">
+              {selectedTrack.label}
+            </span>
+          )}
+
+          <button
+            ref={saveRef}
+            type="button"
+            onClick={() =>
+              onSave({
+                studyProgram: program,
+                studyYear: clampedYear,
+                roadmapTrackId: trackId,
+              })
+            }
+            className="rl-gate-cta inline-flex min-h-[48px] sm:min-h-[42px] items-center justify-center rounded-[12px] sm:rounded-[10px] px-5 text-[14px] sm:text-[13.5px] font-semibold tracking-[-0.01em] cursor-pointer w-full sm:w-auto sm:ml-auto"
+          >
+            Save Roadmap
+          </button>
         </div>
       </div>
     </div>

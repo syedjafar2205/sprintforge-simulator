@@ -179,17 +179,13 @@ export function RoadmapGateModal({
         </div>
 
         {/* Action band */}
-        <div className="shrink-0 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 border-t border-[var(--line-soft)] bg-[var(--paper)] px-6 py-4">
-          {dismissible && onClose ? (
-            <button
-              type="button"
-              onClick={onClose}
-              className="rl-gate-ghost inline-flex min-h-[44px] sm:min-h-[40px] items-center justify-center rounded-[10px] px-3.5 text-[13px] font-medium text-[var(--ink-2)] cursor-pointer"
-            >
-              Not now
-            </button>
-          ) : (
+        <div className="shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-t border-[var(--line-soft)] bg-[var(--paper)] px-5 sm:px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-4">
+          {!dismissible ? (
             <span className="text-[12.5px] text-[var(--ink-3)] text-center sm:text-left">
+              Switch tracks anytime later
+            </span>
+          ) : (
+            <span className="hidden sm:inline text-[12.5px] text-[var(--ink-3)]">
               Switch tracks anytime later
             </span>
           )}
@@ -198,7 +194,7 @@ export function RoadmapGateModal({
             ref={ctaRef}
             type="button"
             onClick={onChooseRoadmap}
-            className="rl-gate-cta inline-flex min-h-[44px] sm:min-h-[40px] items-center justify-center rounded-[10px] px-5 text-[13.5px] font-semibold tracking-[-0.01em] cursor-pointer w-full sm:w-auto"
+            className="rl-gate-cta inline-flex min-h-[48px] sm:min-h-[42px] items-center justify-center rounded-[12px] sm:rounded-[10px] px-5 text-[14px] sm:text-[13.5px] font-semibold tracking-[-0.01em] cursor-pointer w-full sm:w-auto sm:ml-auto"
           >
             Choose Roadmap
           </button>

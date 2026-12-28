@@ -59,7 +59,7 @@ describe("RoadmapGateModal & route gating", () => {
     expect(html).not.toContain("Not now");
   });
 
-  it("renders dismissible modal WITH close X button on Home screen", () => {
+  it("renders dismissible modal WITH close X button on Home screen and without Not now", () => {
     const html = renderToStaticMarkup(
       React.createElement(RoadmapGateModal, {
         open: true,
@@ -73,6 +73,6 @@ describe("RoadmapGateModal & route gating", () => {
     expect(html).toContain(ROADMAP_FROM_HOME_MESSAGE);
     expect(html).toContain('data-roadmap-gate-dismissible="true"');
     expect(html).toContain('aria-label="Close roadmap reminder"');
-    expect(html).toContain("Not now");
+    expect(html).not.toContain("Not now");
   });
 });

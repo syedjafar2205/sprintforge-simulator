@@ -440,6 +440,72 @@ html[data-theme=dark] .rl-gate-backdrop {
     0 0 0 1px color-mix(in srgb, var(--surface) 45%, transparent) inset;
 }
 
+@keyframes rl-picker-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.rl-picker-sheet {
+  animation: rl-picker-up 240ms var(--ease-drawer) both;
+  box-shadow:
+    var(--sh-xl),
+    0 0 0 1px color-mix(in srgb, var(--surface) 45%, transparent) inset;
+}
+
+@media (min-width: 640px) {
+  .rl-picker-sheet {
+    animation: rl-gate-panel-in 220ms var(--ease-out) both;
+  }
+}
+
+.rl-seg-btn {
+  transition: transform 130ms var(--ease-out), background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+
+.rl-seg-btn:active {
+  transform: scale(0.97);
+}
+
+.rl-seg-btn:focus-visible,
+.rl-track-option:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+
+.rl-track-option {
+  transition: transform 130ms var(--ease-out), background-color 140ms var(--ease-out);
+}
+
+.rl-track-option:active {
+  transform: scale(0.99);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .rl-track-option:hover {
+    background-color: var(--hover);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rl-picker-sheet {
+    animation: rl-gate-backdrop-in 160ms ease both;
+  }
+  .rl-seg-btn,
+  .rl-track-option {
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+  .rl-seg-btn:active,
+  .rl-track-option:active {
+    transform: none;
+  }
+}
+
 .rl-gate-track-row {
   animation: rl-gate-row-in 240ms var(--ease-out) both;
 }

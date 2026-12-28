@@ -25,6 +25,9 @@ import {
 import { RoleLoopBrand } from "./RoleLoopLogo";
 import type { IsoIconName } from "./RoleLoopIsoIcon";
 import { AppIconTile, type AppIconName } from "./AppIconTile";
+import { AnimatedEmptyState } from "../ui/AnimatedEmptyState";
+import { ElasticScrollArea } from "../ui/ElasticScrollArea";
+import { SwipeActionRow } from "../ui/SwipeActionRow";
 import {
   getRoadmapGateCopy,
   isRoadmapGatedPath,
@@ -867,6 +870,8 @@ export function AppShell({
     };
   }, []);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [dismissedNotifIds, setDismissedNotifIds] = useState<string[]>([]);
+  const visibleNotifications = notifications.filter((n) => !dismissedNotifIds.includes(n.id));
 
   useEffect(() => {
     if (!accountMenuOpen && !notifOpen) return;
@@ -2114,26 +2119,73 @@ export function AppShell({
                 )}
               </button>
               {notifOpen && (
-                <div className="card max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:top-[calc(62px+env(safe-area-inset-top,0px))] sm:absolute sm:right-0 sm:top-11 sm:w-80 p-4 space-y-2.5 z-50 origin-top-right rl-sheet-enter overscroll-contain max-h-[calc(100dvh-8rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] overflow-y-auto">
-                  <Label>Notifications</Label>
-                  {notifications.length === 0 ? (
-                    <div className="flex flex-col items-center gap-2 py-3 text-center">
-                      <AppIconTile name="empty_inbox" size={48} className="mb-1" />
-                      <p className="text-xs font-medium text-[var(--ink-3)]">
-                        No notifications yet.
-                      </p>
-                    </div>
-                  ) : (
-                    notifications.slice(0, 5).map((n) => (
-                      <div
-                        key={n.id}
-                        className="rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] p-3 text-xs space-y-0.5"
+                <div className="card max-sm:fixed max-sm:left-3 max-sm:right-3 max-sm:top-[calc(62px+env(safe-area-inset-top,0px))] sm:absolute sm:right-0 sm:top-11 sm:w-80 p-4 space-y-2.5 z-50 origin-top-right rl-sheet-enter">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label>Notifications</Label>
+                    {dismissedNotifIds.length > 0 && visibleNotifications.length === 0 && (
+                      <button
+                        type="button"
+                        onClick={() => setDismissedNotifIds([])}
+                        className="text-[11px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
                       >
-                        <p className="font-bold text-[var(--ink)]">{n.title}</p>
-                        <p className="text-[var(--ink-2)]">{n.message}</p>
+                        Restore
+                      </button>
+                    )}
+                  </div>
+                  <ElasticScrollArea className="max-h-[calc(100dvh-11rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] space-y-2 pr-0.5">
+                    {visibleNotifications.length === 0 ? (
+                      <AnimatedEmptyState
+                        icon={<AppIconTile name="empty_inbox" size={44} />}
+                        title="No notifications yet."
+                        description="Updates about tasks, PR reviews, and interviews will appear here."
+                        action={
+                          dismissedNotifIds.length > 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => setDismissedNotifIds([])}
+                              className="rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-1.5 text-[11px] font-semibold text-[var(--ink)] hover:bg-[var(--paper-2)] cursor-pointer"
+                            >
+                              Show dismissed
+                            </button>
+                          ) : undefined
+                        }
+                      />
+                    ) : (
+                      <div className="space-y-2">
+                        {visibleNotifications.slice(0, 5).map((n) => (
+                          <SwipeActionRow
+                            key={n.id}
+                            actionLabel="Dismiss"
+                            actionIcon={<X className="h-3.5 w-3.5" />}
+                            onAction={() =>
+                              setDismissedNotifIds((prev) =>
+                                prev.includes(n.id) ? prev : [...prev, n.id]
+                              )
+                            }
+                          >
+                            <div className="flex items-start justify-between gap-2 rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] p-3 text-xs">
+                              <div className="min-w-0 space-y-0.5">
+                                <p className="font-bold text-[var(--ink)]">{n.title}</p>
+                                <p className="text-[var(--ink-2)]">{n.message}</p>
+                              </div>
+                              <button
+                                type="button"
+                                aria-label={`Dismiss notification: ${n.title}`}
+                                onClick={() =>
+                                  setDismissedNotifIds((prev) =>
+                                    prev.includes(n.id) ? prev : [...prev, n.id]
+                                  )
+                                }
+                                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--ink-3)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)]"
+                              >
+                                <X className="h-3.5 w-3.5" aria-hidden="true" />
+                              </button>
+                            </div>
+                          </SwipeActionRow>
+                        ))}
                       </div>
-                    ))
-                  )}
+                    )}
+                  </ElasticScrollArea>
                 </div>
               )}
             </div>

@@ -24,6 +24,7 @@ import {
   type StudyYear,
 } from "../../domain/year-roadmaps";
 import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
+import { triggerParticleBurst } from "../ui/ParticleBurst";
 
 const TRACK_ICON: Record<
   RoadmapTrackId,
@@ -342,13 +343,14 @@ export function RoadmapPickerModal({
           <button
             ref={saveRef}
             type="button"
-            onClick={() =>
+            onClick={() => {
+              triggerParticleBurst(saveRef.current, { count: 10 });
               onSave({
                 studyProgram: program,
                 studyYear: clampedYear,
                 roadmapTrackId: trackId,
-              })
-            }
+              });
+            }}
             className="rl-gate-cta inline-flex min-h-[44px] sm:min-h-[38px] items-center justify-center rounded-[11px] sm:rounded-[9px] px-5 text-[13.5px] sm:text-[13px] font-semibold tracking-[-0.01em] cursor-pointer w-full sm:w-auto"
           >
             Save Roadmap

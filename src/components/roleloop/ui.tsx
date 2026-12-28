@@ -238,24 +238,61 @@ export interface InputProps
   extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   error?: string;
+  helperText?: string;
+  showCharCount?: boolean;
+  /** Increment to trigger a crisp horizontal micro-shake on invalid submit */
+  shakeKey?: number;
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, id, type, className, ...props }, ref) => {
+  (
+    {
+      label,
+      error,
+      helperText,
+      showCharCount = false,
+      shakeKey = 0,
+      id,
+      type,
+      className,
+      maxLength,
+      value,
+      ...props
+    },
+    ref
+  ) => {
     const inputId = id ?? (label ? label.toLowerCase().replace(/\s+/g, "-") : undefined);
     const isPassword = type === "password";
     const [showPassword, setShowPassword] = useState(false);
+    const charLen = typeof value === "string" ? value.length : 0;
 
     return (
       <div className="flex flex-col gap-1.5">
-        {label ? <Label htmlFor={inputId}>{label}</Label> : null}
-        <div className="relative">
+        {(label || (showCharCount && typeof maxLength === "number")) ? (
+          <div className="flex items-center justify-between gap-2">
+            {label ? <Label htmlFor={inputId}>{label}</Label> : <span />}
+            {showCharCount && typeof maxLength === "number" && (
+              <span
+                className={cx(
+                  "font-mono text-[11px] tabular-nums transition-colors duration-150",
+                  charLen >= maxLength ? "text-[var(--danger)]" : "text-[var(--ink-3)]"
+                )}
+              >
+                {charLen}/{maxLength}
+              </span>
+            )}
+          </div>
+        ) : null}
+        <div key={shakeKey} className={cx("relative", shakeKey > 0 && "rl-input-shake")}>
           <input
             ref={ref}
             id={inputId}
+            value={value}
+            maxLength={maxLength}
             type={isPassword && showPassword ? "text" : type}
+            aria-invalid={error ? true : undefined}
             className={cx(
-              "rl-input !border-[var(--line-mid)] focus:!border-[var(--focus)]",
+              "rl-input !border-[var(--line-mid)] focus:!border-[var(--focus)] transition-[border-color,box-shadow] duration-150",
               isPassword && "!pr-10",
               error && "!border-[var(--danger)]",
               className
@@ -278,9 +315,15 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
             </button>
           )}
         </div>
-        {error ? (
-          <span className="text-xs font-semibold text-[var(--danger)]">
-            {error}
+        {(error || helperText) ? (
+          <span
+            role={error ? "alert" : undefined}
+            className={cx(
+              "rl-field-msg text-xs font-semibold",
+              error ? "text-[var(--danger)]" : "text-[var(--ink-3)]"
+            )}
+          >
+            {error || helperText}
           </span>
         ) : null}
       </div>
@@ -292,7 +335,7 @@ Input.displayName = "Input";
 export interface ThemeToggleProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {}
 
-export function ThemeToggle({ className, ...props }: ThemeToggleProps) {
+export function ThemeToggle({ className, onClick, ...props }: ThemeToggleProps) {
   const [theme, setTheme] = useState<"light" | "dark">("light");
 
   useEffect(() => {
@@ -301,8 +344,7 @@ export function ThemeToggle({ className, ...props }: ThemeToggleProps) {
     setTheme(isDark ? "dark" : "light");
   }, []);
 
-  function toggleTheme() {
-    const next = theme === "dark" ? "light" : "dark";
+  function applyTheme(next: "light" | "dark") {
     setTheme(next);
     if (next === "dark") {
       document.documentElement.setAttribute("data-theme", "dark");
@@ -320,6 +362,56 @@ export function ThemeToggle({ className, ...props }: ThemeToggleProps) {
     }
   }
 
+  function toggleTheme(e: React.MouseEvent<HTMLButtonElement>) {
+    onClick?.(e);
+    const next = theme === "dark" ? "light" : "dark";
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    const doc = document as Document & {
+      startViewTransition?: (cb: () => void) => {
+        ready: Promise<void>;
+      };
+    };
+
+    if (reduceMotion || typeof doc.startViewTransition !== "function") {
+      applyTheme(next);
+      return;
+    }
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX > 0 ? e.clientX : rect.left + rect.width / 2;
+    const y = e.clientY > 0 ? e.clientY : rect.top + rect.height / 2;
+    const maxRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+
+    const transition = doc.startViewTransition(() => {
+      applyTheme(next);
+    });
+
+    transition.ready
+      .then(() => {
+        document.documentElement.animate(
+          {
+            clipPath: [
+              `circle(0px at ${x}px ${y}px)`,
+              `circle(${maxRadius}px at ${x}px ${y}px)`,
+            ],
+          },
+          {
+            duration: 400,
+            easing: "cubic-bezier(0.77, 0, 0.175, 1)",
+            pseudoElement: "::view-transition-new(root)",
+          }
+        );
+      })
+      .catch(() => {
+        // Fallback already applied
+      });
+  }
+
   return (
     <Button
       type="button"
@@ -332,12 +424,12 @@ export function ThemeToggle({ className, ...props }: ThemeToggleProps) {
     >
       {theme === "dark" ? (
         <>
-          <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <Sun className="rl-theme-icon h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="font-mono text-[11px] hidden sm:inline">Light</span>
         </>
       ) : (
         <>
-          <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <Moon className="rl-theme-icon h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           <span className="font-mono text-[11px] hidden sm:inline">Dark</span>
         </>
       )}

@@ -15,6 +15,9 @@ import {
 import { AppIconTile, type AppIconName } from "../roleloop/AppIconTile";
 import { HairlineStack } from "../roleloop/HairlineStack";
 import { HairlineFigure } from "../ui/HairlineFigure";
+import { SelectionStackPreview } from "../ui/SelectionStackPreview";
+import { SelectionToolbar } from "../ui/SelectionToolbar";
+import { SkeletonBlock, SkeletonTransition } from "../ui/SkeletonTransition";
 import { RoadmapPickerModal } from "../learn/RoadmapPickerModal";
 import { OPEN_ROADMAP_PICKER_EVENT } from "../roleloop/RoadmapGateModal";
 import { getUserPlanStatus } from "../../domain/plans";
@@ -128,6 +131,12 @@ export function InteractiveHomeHub() {
   const [profileChecked, setProfileChecked] = useState(false);
   const [studyProfile, setStudyProfile] = useState<StudyProfile | null>(null);
   const [masteredCount, setMasteredCount] = useState(0);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const toggleSelected = (id: string) =>
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
 
   useEffect(() => {
     const loadUser = () => {
@@ -948,59 +957,160 @@ export function InteractiveHomeHub() {
             <span className="hidden sm:inline font-mono text-[11px] font-semibold text-[var(--ink-3)] tabular-nums px-2 shrink-0">
               {filteredShortcuts.length} {filteredShortcuts.length === 1 ? "tool" : "tools"}
             </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectMode((v) => {
+                  if (v) setSelectedIds([]);
+                  return !v;
+                });
+              }}
+              aria-pressed={selectMode}
+              className={`hidden sm:inline-flex min-h-[32px] items-center gap-1 rounded-[8px] border px-2.5 text-[11.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] ${
+                selectMode
+                  ? "border-[var(--accent)] bg-[var(--active)] text-[var(--accent)]"
+                  : "border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] hover:text-[var(--ink)]"
+              }`}
+            >
+              {selectMode ? "Done" : "Select"}
+            </button>
           </div>
         </div>
 
+        {selectMode && selectedIds.length >= 2 && (
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] px-4 py-2.5">
+            <span className="text-xs font-medium text-[var(--ink-2)]">
+              Stacked preview · <span className="font-semibold text-[var(--ink)] tabular-nums">{selectedIds.length}</span> selected tools
+            </span>
+            <SelectionStackPreview
+              items={filteredShortcuts
+                .filter((s) => selectedIds.includes(s.id))
+                .map((s) => ({ id: s.id, label: s.title }))}
+            />
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
-          {filteredShortcuts.map((item) => {
+          {filteredShortcuts.map((item, idx) => {
             const isPending = pendingId === item.id;
+            const isSelected = selectedIds.includes(item.id);
+            const cardSkeleton = (
+              <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-3.5 sm:p-5">
+                <div className="flex items-center gap-3">
+                  <SkeletonBlock className="h-10 w-10 rounded-[10px] shrink-0" />
+                  <SkeletonBlock className="h-4 w-32" />
+                </div>
+                <div className="space-y-2">
+                  <SkeletonBlock className="h-3 w-full" />
+                  <SkeletonBlock className="h-3 w-2/3" />
+                </div>
+              </div>
+            );
             return (
-              <Link
+              <SkeletonTransition
                 key={item.id}
-                href={item.href}
-                onClick={() => handleNavigate(item.id)}
-                className={`group flex flex-col justify-between gap-3 rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 sm:p-5 no-underline shadow-[0_2px_8px_-4px_rgba(22,24,46,0.08)] dark:shadow-none hover:shadow-[0_10px_24px_-12px_rgba(22,24,46,0.18)] active:scale-[0.98] transition-[border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${item.hoverBorder}`}
+                loading={!profileChecked && !user}
+                skeleton={cardSkeleton}
+                staggerIndex={idx}
               >
-                <div className="flex items-start justify-between gap-3 min-w-0">
-                  <div className="flex items-center gap-3 min-w-0">
-                    {isPending ? (
-                      <span className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#EEF2FF] dark:bg-[#4F46E5]/20 shrink-0">
-                        <Loader2 className="h-5 w-5 animate-spin text-[#4F46E5] dark:text-[#C7D2FE]" />
+                <Link
+                  href={item.href}
+                  onClick={(e) => {
+                    if (selectMode) {
+                      e.preventDefault();
+                      toggleSelected(item.id);
+                      return;
+                    }
+                    handleNavigate(item.id);
+                  }}
+                  aria-current={selectMode && isSelected ? "true" : undefined}
+                  className={`group flex h-full flex-col justify-between gap-3 rounded-2xl border bg-[var(--surface)] p-3.5 sm:p-5 no-underline shadow-[0_2px_8px_-4px_rgba(22,24,46,0.08)] dark:shadow-none hover:shadow-[0_10px_24px_-12px_rgba(22,24,46,0.18)] active:scale-[0.98] transition-[border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
+                    selectMode && isSelected
+                      ? "border-[var(--accent)] ring-1 ring-[var(--accent)]"
+                      : `border-[var(--line-mid)] ${item.hoverBorder}`
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3 min-w-0">
+                    <div className="flex items-center gap-3 min-w-0">
+                      {isPending ? (
+                        <span className="inline-flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#EEF2FF] dark:bg-[#4F46E5]/20 shrink-0">
+                          <Loader2 className="h-5 w-5 animate-spin text-[#4F46E5] dark:text-[#C7D2FE]" />
+                        </span>
+                      ) : (
+                        <AppIconTile
+                          name={item.icon}
+                          size={40}
+                          className="shadow-sm"
+                        />
+                      )}
+                      <h3 className="text-[14.5px] font-extrabold tracking-[-0.01em] text-[var(--ink)] truncate">
+                        {item.title}
+                      </h3>
+                    </div>
+
+                    {selectMode ? (
+                      <span
+                        aria-hidden="true"
+                        className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ${
+                          isSelected
+                            ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]"
+                            : "border-[var(--line-mid)] bg-[var(--paper)]"
+                        }`}
+                      >
+                        {isSelected && <Check className="h-3 w-3" strokeWidth={3} />}
                       </span>
                     ) : (
-                      <AppIconTile
-                        name={item.icon}
-                        size={40}
-                        className="shadow-sm"
-                      />
+                      <span
+                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-bold tabular-nums shrink-0 whitespace-nowrap ${item.badgeTone}`}
+                      >
+                        {item.locked && <Lock className="h-2.5 w-2.5" />}
+                        {item.meta}
+                      </span>
                     )}
-                    <h3 className="text-[14.5px] font-extrabold tracking-[-0.01em] text-[var(--ink)] truncate">
-                      {item.title}
-                    </h3>
                   </div>
 
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-bold tabular-nums shrink-0 whitespace-nowrap ${item.badgeTone}`}
-                  >
-                    {item.locked && <Lock className="h-2.5 w-2.5" />}
-                    {item.meta}
-                  </span>
-                </div>
+                  <p className="text-[13px] leading-relaxed text-[var(--ink-2)] line-clamp-2">
+                    {item.purpose}
+                  </p>
 
-                <p className="text-[13px] leading-relaxed text-[var(--ink-2)] line-clamp-2">
-                  {item.purpose}
-                </p>
-
-                <div className="flex items-center justify-end pt-0.5">
-                  <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--ink-3)] group-hover:text-[var(--accent)] transition-colors duration-150">
-                    <span>{item.locked ? "Preview" : "Open"}</span>
-                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5" />
-                  </span>
-                </div>
-              </Link>
+                  <div className="flex items-center justify-end pt-0.5">
+                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--ink-3)] group-hover:text-[var(--accent)] transition-colors duration-150">
+                      <span>{selectMode ? (isSelected ? "Selected" : "Tap to select") : item.locked ? "Preview" : "Open"}</span>
+                      {!selectMode && (
+                        <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5" />
+                      )}
+                    </span>
+                  </div>
+                </Link>
+              </SkeletonTransition>
             );
           })}
         </div>
+
+        <SelectionToolbar
+          count={selectedIds.length}
+          unitLabel={selectedIds.length === 1 ? "tool selected" : "tools selected"}
+          onDismiss={() => {
+            setSelectedIds([]);
+            setSelectMode(false);
+          }}
+          actions={[
+            {
+              id: "open-first",
+              label: "Open first",
+              variant: "primary",
+              onClick: () => {
+                const first = filteredShortcuts.find((s) => selectedIds.includes(s.id));
+                if (first) {
+                  setSelectedIds([]);
+                  setSelectMode(false);
+                  handleNavigate(first.id);
+                  window.location.href = first.href;
+                }
+              },
+            },
+          ]}
+        />
       </section>
     </div>
   );

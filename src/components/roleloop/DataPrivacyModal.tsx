@@ -13,6 +13,8 @@ import {
   X,
 } from "lucide-react";
 import { clearAllClientSessionData } from "@/lib/client-logout-cleanup";
+import { HoldToConfirmButton } from "../ui/HoldToConfirmButton";
+import { triggerParticleBurst } from "../ui/ParticleBurst";
 import { SESSION_AUTH_EVENT } from "./SessionGuard";
 import { useDialogFocusTrap } from "./useDialogFocusTrap";
 
@@ -27,6 +29,7 @@ export function DataPrivacyModal({
   const [downloading, setDownloading] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [confirmText, setConfirmText] = useState("");
+  const [shakeKey, setShakeKey] = useState(0);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -77,13 +80,14 @@ export function DataPrivacyModal({
     }
   }
 
-  async function handleDeleteAccount(e: React.FormEvent) {
-    e.preventDefault();
+  async function executeAccountDeletion(burstAnchor?: HTMLElement | null) {
     if (deleting) return;
     if (!isConfirmReady) {
+      setShakeKey((k) => k + 1);
       setErrorMsg('Please type "DELETE" in the box below to confirm.');
       return;
     }
+    triggerParticleBurst(burstAnchor, { count: 10 });
     setDeleting(true);
     setErrorMsg(null);
     setStatusMsg(null);
@@ -214,47 +218,81 @@ export function DataPrivacyModal({
               </p>
             </div>
 
-            <form onSubmit={handleDeleteAccount} className="space-y-2.5">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!isConfirmReady) {
+                  setShakeKey((k) => k + 1);
+                  setErrorMsg('Please type "DELETE" in the box below to confirm.');
+                }
+              }}
+              className="space-y-2.5"
+            >
               <div className="space-y-1">
-                <label
-                  htmlFor="delete-account-confirm"
-                  className="block text-[11px] font-bold text-[var(--ink-2)]"
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="delete-account-confirm"
+                    className="block text-[11px] font-bold text-[var(--ink-2)]"
+                  >
+                    Type <span className="font-mono font-black text-red-700 dark:text-red-300">DELETE</span> to confirm
+                  </label>
+                  <span
+                    className={`font-mono text-[10.5px] font-semibold tabular-nums transition-colors duration-150 ${
+                      isConfirmReady
+                        ? "text-[var(--success)]"
+                        : "text-[var(--ink-3)]"
+                    }`}
+                  >
+                    {Math.min(6, confirmText.trim().length)}/6
+                  </span>
+                </div>
+                <div
+                  key={shakeKey}
+                  className={shakeKey > 0 ? "rl-input-shake" : undefined}
                 >
-                  Type <span className="font-mono font-black text-red-700 dark:text-red-300">DELETE</span> to confirm
-                </label>
-                <input
-                  id="delete-account-confirm"
-                  type="text"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={confirmText}
-                  onChange={(e) => {
-                    setConfirmText(e.target.value);
-                    if (errorMsg) setErrorMsg(null);
-                  }}
-                  placeholder="DELETE"
-                  disabled={deleting}
-                  className="w-full h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 text-xs font-mono font-bold text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:border-red-500 focus:outline-none disabled:opacity-60"
-                />
+                  <input
+                    id="delete-account-confirm"
+                    type="text"
+                    autoComplete="off"
+                    spellCheck={false}
+                    value={confirmText}
+                    onChange={(e) => {
+                      setConfirmText(e.target.value);
+                      if (errorMsg) setErrorMsg(null);
+                    }}
+                    placeholder="DELETE"
+                    disabled={deleting}
+                    aria-invalid={confirmText.length > 0 && !isConfirmReady ? true : undefined}
+                    className={`w-full h-10 rounded-xl border bg-[var(--surface)] px-3 text-xs font-mono font-bold text-[var(--ink)] placeholder:text-[var(--ink-3)] transition-[border-color] duration-150 focus:outline-none disabled:opacity-60 ${
+                      isConfirmReady
+                        ? "border-[var(--success)] focus:border-[var(--success)]"
+                        : "border-[var(--line-mid)] focus:border-red-500"
+                    }`}
+                  />
+                </div>
+                <p
+                  aria-live="polite"
+                  className={`rl-field-msg text-[11px] font-medium ${
+                    isConfirmReady
+                      ? "text-[var(--success)]"
+                      : "text-[var(--ink-3)]"
+                  }`}
+                >
+                  {isConfirmReady
+                    ? "Ready — hold the button below for 1.5s to permanently delete."
+                    : "Match DELETE (case-insensitive) to unlock the hold button."}
+                </p>
               </div>
 
-              <button
-                type="submit"
+              <HoldToConfirmButton
+                label="Hold to Delete Account"
+                holdingLabel="Keep holding to delete…"
+                doneLabel="Deleting Account…"
+                holdMs={1500}
                 disabled={!isConfirmReady || deleting}
-                className="w-full min-h-[40px] inline-flex items-center justify-center gap-2 rounded-xl border border-red-600 bg-red-600 hover:bg-red-700 px-3 py-2 text-xs font-extrabold text-white transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {deleting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Deleting Account...
-                  </>
-                ) : (
-                  <>
-                    <Trash2 className="h-4 w-4" />
-                    Delete My Account &amp; Data
-                  </>
-                )}
-              </button>
+                icon={<Trash2 className="h-4 w-4 shrink-0" />}
+                onConfirm={(el) => void executeAccountDeletion(el)}
+              />
             </form>
           </section>
 

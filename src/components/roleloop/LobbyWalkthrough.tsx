@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeft, ArrowRight, Compass, Sparkles, X } from "lucide-react";
+import { ConnectedStepper } from "../ui/ConnectedStepper";
 
 export interface WalkthroughStep {
   id: string;
@@ -680,24 +681,13 @@ export function LobbyWalkthrough({
         </div>
 
         <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--line-soft)]">
-          {/* Clickable Step Progress Dots */}
-          <div className="flex items-center gap-1.5" aria-label="Walkthrough progress">
-            {steps.map((s, idx) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setStepIndex(idx)}
-                aria-label={`Go to walkthrough step ${idx + 1}: ${s.title}`}
-                className={`h-2 rounded-full border transition-[width,background-color,border-color] cursor-pointer ${
-                  idx === stepIndex
-                    ? "w-5 border-[var(--ink)] bg-[var(--accent)]"
-                    : idx < stepIndex
-                      ? "w-2 border-[var(--ink)] bg-[var(--acid)]"
-                      : "w-2 border-[var(--line-mid)] bg-[var(--paper-2)] hover:border-[var(--ink)]"
-                }`}
-              />
-            ))}
-          </div>
+          {/* Connected GPU scaleX Step Progress Indicator */}
+          <ConnectedStepper
+            steps={steps.map((s) => ({ id: s.id, label: s.title }))}
+            activeIndex={stepIndex}
+            onSelect={(idx) => setStepIndex(idx)}
+            ariaLabel="Walkthrough progress"
+          />
 
           <div className="flex items-center gap-2 shrink-0">
             {!isFirst && (

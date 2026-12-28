@@ -646,6 +646,7 @@ export function AiArchitectConsole() {
   const [artifactTab, setArtifactTab] = useState<ArtifactTabId>("overview");
   const [artifactExpanded, setArtifactExpanded] = useState(false);
   const [harnessMode, setHarnessMode] = useState(true);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [selectedCodeId, setSelectedCodeId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
@@ -1745,17 +1746,16 @@ export function AiArchitectConsole() {
 
           <button
             type="button"
-            onClick={() => setHarnessMode((v) => !v)}
-            aria-pressed={harnessMode}
-            title="Harness Mode: adds Step Plan, Overview, Clean Code, Edge-Case Audit & verification checks"
+            onClick={() => setAdvancedOpen((v) => !v)}
+            aria-expanded={advancedOpen}
             className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 text-[10.5px] font-bold transition-colors cursor-pointer ${
-              harnessMode
-                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+              advancedOpen || useLocalOllama
+                ? "border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]"
                 : "border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-3)] hover:text-[var(--ink)]"
             }`}
           >
-            <Sparkles className="h-3 w-3" />
-            Harness {harnessMode ? "On" : "Off"}
+            Advanced
+            <ChevronDown className={`h-3 w-3 transition-transform duration-150 ${advancedOpen ? "rotate-180" : ""}`} />
           </button>
         </div>
 
@@ -1784,25 +1784,50 @@ export function AiArchitectConsole() {
         </div>
       </div>
 
-      {/* Minimal hint line + optional laptop Local Ollama toggle */}
+      {/* Minimal hint line + collapsible Advanced drawer (Harness, Spec Template, Local Ollama) */}
       <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-[var(--ink-3)]">
         <span className="truncate">
           {useLocalOllama
             ? "Browser-direct Ollama (localhost:11434) · Unlimited ₹0 on laptops"
             : ARCHITECT_TIER_CONFIGS[tier].hint}
         </span>
-        <div className="hidden items-center gap-2 md:flex">
+      </div>
+      {advancedOpen && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] px-2.5 py-2 text-[10.5px]">
+          <button
+            type="button"
+            onClick={() => setHarnessMode((v) => !v)}
+            aria-pressed={harnessMode}
+            title="Harness Mode: adds Step Plan, Overview, Clean Code, Edge-Case Audit & verification checks"
+            className={`inline-flex h-7 items-center gap-1 rounded-lg border px-2 font-bold transition-colors cursor-pointer ${
+              harnessMode
+                ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-3)] hover:text-[var(--ink)]"
+            }`}
+          >
+            <Sparkles className="h-3 w-3" />
+            Harness {harnessMode ? "On" : "Off"}
+          </button>
           <button
             type="button"
             onClick={() => setPromptInput(ARCHITECT_GOAL_TEMPLATE)}
             title="Insert Principal Engineer project goal template"
-            className="text-[10px] font-semibold text-[var(--accent)] underline-offset-2 hover:underline cursor-pointer"
+            className="inline-flex h-7 items-center rounded-lg border border-[var(--line-soft)] bg-[var(--surface)] px-2 font-semibold text-[var(--accent)] hover:border-[var(--accent)]/40 cursor-pointer"
           >
             Spec Template
           </button>
-          <span className="text-[var(--line-mid)]" aria-hidden="true">
-            ·
-          </span>
+          <button
+            type="button"
+            onClick={() => setUseLocalOllama((o) => !o)}
+            title="Works on laptops with Ollama installed; mobile students use Free Key Ring."
+            className={`hidden md:inline-flex h-7 items-center rounded-lg border px-2 font-semibold cursor-pointer ${
+              useLocalOllama
+                ? "border-[var(--accent)]/40 bg-[var(--accent)]/10 text-[var(--accent)]"
+                : "border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink-3)] hover:text-[var(--ink)]"
+            }`}
+          >
+            {useLocalOllama ? "Switch to Key Ring" : "Use Local Ollama"}
+          </button>
           {useLocalOllama && (
             <input
               type="text"
@@ -1810,21 +1835,11 @@ export function AiArchitectConsole() {
               onChange={(e) => setOllamaModel(e.target.value)}
               aria-label="Local Ollama model"
               placeholder="qwen2.5-coder:7b"
-              className="w-32 rounded border border-[var(--line-mid)] bg-[var(--paper)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
+              className="hidden md:inline-flex h-7 w-36 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2 font-mono text-[10px] text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
             />
           )}
-          <button
-            type="button"
-            onClick={() => setUseLocalOllama((o) => !o)}
-            title="Works on laptops with Ollama installed; mobile students use Free Key Ring."
-            className={`text-[10px] font-semibold underline-offset-2 hover:underline cursor-pointer ${
-              useLocalOllama ? "text-[var(--accent)]" : "text-[var(--ink-3)] hover:text-[var(--ink)]"
-            }`}
-          >
-            {useLocalOllama ? "Switch to Key Ring" : "Use Local Ollama"}
-          </button>
         </div>
-      </div>
+      )}
     </form>
     </div>
   );

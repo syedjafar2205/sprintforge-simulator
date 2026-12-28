@@ -135,6 +135,7 @@ export function TalkingCameraInterviewer() {
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [resumeText, setResumeText] = useState("");
   const [showPasteResume, setShowPasteResume] = useState(false);
+  const [showCustomize, setShowCustomize] = useState(false);
   const [pendingRetryCard, setPendingRetryCard] = useState<FixItCard | null>(null);
   const [useGeminiLive, setUseGeminiLive] = useState(true);
   const [geminiLiveActive, setGeminiLiveActive] = useState(false);
@@ -1558,41 +1559,6 @@ export function TalkingCameraInterviewer() {
                   </select>
                 </label>
 
-                {/* Secondary Focus dropdown */}
-                <label className="space-y-1 block">
-                  <span className="text-[11px] font-semibold text-[var(--ink-2)]">Second Skill (optional)</span>
-                  <select
-                    value={focusTopics[1] ?? ""}
-                    onChange={(e) => handleSecondaryTopicChange(e.target.value)}
-                    className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
-                  >
-                    <option value="">None (focus on main skill)</option>
-                    {(personaId === "meera" ? HR_FOCUS_TOPICS : TECH_FOCUS_TOPICS)
-                      .filter((t) => t.id !== focusTopics[0])
-                      .map((topic) => (
-                        <option key={topic.id} value={topic.id}>
-                          {topic.label}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-
-                {/* Company Hiring Bar dropdown */}
-                <label className="space-y-1 block sm:col-span-2">
-                  <span className="text-[11px] font-semibold text-[var(--ink-2)]">Company Bar (Rubric)</span>
-                  <select
-                    value={companyBar}
-                    onChange={(e) => setCompanyBar(e.target.value as CompanyBarId)}
-                    className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
-                  >
-                    {COMPANY_BAR_OPTIONS.map((bar) => (
-                      <option key={bar.id} value={bar.id}>
-                        {bar.label} — {bar.desc}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
                 {/* Level dropdown (clean single-mode live agent — no 5/10 clutter) */}
                 <label className="space-y-1 block sm:col-span-2">
                   <span className="text-[11px] font-semibold text-[var(--ink-2)]">Level</span>
@@ -1621,49 +1587,105 @@ export function TalkingCameraInterviewer() {
                   className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
                 />
               )}
-            </div>
 
-            {/* 4. Compact Optional Resume */}
-            <div className="space-y-2 pt-2 border-t border-[var(--line-soft)]">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <label className="btn press min-h-[44px] sm:!h-9 max-w-full min-w-0 text-xs inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98]">
-                    <Upload className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{resumeFile ? resumeFile.name : "Upload Resume (Optional)"}</span>
-                    <input
-                      type="file"
-                      accept=".pdf,.txt,.md,application/pdf,text/plain"
-                      className="sr-only"
-                      onChange={(e) => setResumeFile(e.target.files?.[0] ?? null)}
-                    />
-                  </label>
-                  {resumeFile && (
-                    <button
-                      type="button"
-                      onClick={() => setResumeFile(null)}
-                      className="text-xs font-semibold text-[var(--danger)] underline cursor-pointer"
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
+              {/* Progressive disclosure for optional interview customizations */}
+              <div className="pt-1">
                 <button
                   type="button"
-                  onClick={() => setShowPasteResume((s) => !s)}
-                  className="text-[11px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                  aria-expanded={showCustomize}
+                  onClick={() => setShowCustomize((v) => !v)}
+                  className="inline-flex items-center gap-2 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[var(--line-mid)] px-3 py-1.5 min-h-[38px] sm:min-h-0 text-[11.5px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] transition-colors cursor-pointer"
                 >
-                  {showPasteResume ? "Hide paste box" : "Paste skills instead"}
+                  <span>{showCustomize ? "Hide Customize (Optional)" : "Customize (Optional)"}</span>
+                  {(focusTopics[1] || resumeFile || resumeText.trim() || companyBar !== "service") && (
+                    <span className="h-2 w-2 rounded-full bg-[#4F46E5]" aria-label="Custom settings active" />
+                  )}
                 </button>
               </div>
-              {showPasteResume && (
-                <textarea
-                  rows={2}
-                  value={resumeText}
-                  onChange={(e) => setResumeText(e.target.value)}
-                  placeholder="Paste 2–3 lines about your skills & project..."
-                  aria-label="Optional resume summary"
-                  className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-2 text-base sm:text-xs text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
-                />
+
+              {showCustomize && (
+                <div className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)]/60 p-3 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {/* Secondary Focus dropdown */}
+                    <label className="space-y-1 block">
+                      <span className="text-[11px] font-semibold text-[var(--ink-2)]">Second Skill (optional)</span>
+                      <select
+                        value={focusTopics[1] ?? ""}
+                        onChange={(e) => handleSecondaryTopicChange(e.target.value)}
+                        className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                      >
+                        <option value="">None (focus on main skill)</option>
+                        {(personaId === "meera" ? HR_FOCUS_TOPICS : TECH_FOCUS_TOPICS)
+                          .filter((t) => t.id !== focusTopics[0])
+                          .map((topic) => (
+                            <option key={topic.id} value={topic.id}>
+                              {topic.label}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+
+                    {/* Company Hiring Bar dropdown */}
+                    <label className="space-y-1 block">
+                      <span className="text-[11px] font-semibold text-[var(--ink-2)]">Company Bar (Rubric)</span>
+                      <select
+                        value={companyBar}
+                        onChange={(e) => setCompanyBar(e.target.value as CompanyBarId)}
+                        className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                      >
+                        {COMPANY_BAR_OPTIONS.map((bar) => (
+                          <option key={bar.id} value={bar.id}>
+                            {bar.label} — {bar.desc}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+
+                  {/* Compact Optional Resume */}
+                  <div className="space-y-2 pt-2 border-t border-[var(--line-soft)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="btn press min-h-[44px] sm:!h-9 max-w-full min-w-0 text-xs inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98]">
+                          <Upload className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{resumeFile ? resumeFile.name : "Upload Resume (Optional)"}</span>
+                          <input
+                            type="file"
+                            accept=".pdf,.txt,.md,application/pdf,text/plain"
+                            className="sr-only"
+                            onChange={(e) => setResumeFile(e.target.files?.[0] ?? null)}
+                          />
+                        </label>
+                        {resumeFile && (
+                          <button
+                            type="button"
+                            onClick={() => setResumeFile(null)}
+                            className="text-xs font-semibold text-[var(--danger)] underline cursor-pointer"
+                          >
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setShowPasteResume((s) => !s)}
+                        className="text-[11px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                      >
+                        {showPasteResume ? "Hide paste box" : "Paste skills instead"}
+                      </button>
+                    </div>
+                    {showPasteResume && (
+                      <textarea
+                        rows={2}
+                        value={resumeText}
+                        onChange={(e) => setResumeText(e.target.value)}
+                        placeholder="Paste 2–3 lines about your skills & project..."
+                        aria-label="Optional resume summary"
+                        className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 py-2 text-base sm:text-xs text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                      />
+                    )}
+                  </div>
+                </div>
               )}
             </div>
 

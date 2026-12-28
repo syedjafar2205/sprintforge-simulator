@@ -299,6 +299,26 @@ export function WorkflowBuilderShell() {
     message: string;
   } | null>(null);
   const [copiedLiveUrl, setCopiedLiveUrl] = useState<"page" | "webhook" | "embed" | null>(null);
+  const [shareEmbedMenuOpen, setShareEmbedMenuOpen] = useState(false);
+  const shareEmbedMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!shareEmbedMenuOpen) return;
+    function onOutside(e: MouseEvent) {
+      if (shareEmbedMenuRef.current && !shareEmbedMenuRef.current.contains(e.target as globalThis.Node)) {
+        setShareEmbedMenuOpen(false);
+      }
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setShareEmbedMenuOpen(false);
+    }
+    document.addEventListener("mousedown", onOutside);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [shareEmbedMenuOpen]);
 
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -1862,50 +1882,75 @@ export function WorkflowBuilderShell() {
               <ExternalLink className="h-3 w-3" />
               Open Form
             </Link>
-            <button
-              type="button"
-              onClick={() => {
-                const origin =
-                  typeof window !== "undefined" ? window.location.origin : "https://www.roleloop.in";
-                void navigator.clipboard?.writeText(`${origin}/chat/${webhook.pathToken}`);
-                setCopiedLiveUrl("page");
-                setTimeout(() => setCopiedLiveUrl(null), 1800);
-              }}
-              className="btn press min-h-[36px] sm:min-h-0 !h-6.5 !px-2 text-[10.5px] rounded-full whitespace-nowrap shrink-0"
-            >
-              <Copy className="h-3 w-3" />
-              {copiedLiveUrl === "page" ? "Copied ✓" : "Copy Chat URL"}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                void navigator.clipboard?.writeText(embedScriptCode);
-                setCopiedLiveUrl("embed");
-                setEmbedModalOpen(true);
-                setTimeout(() => setCopiedLiveUrl(null), 1800);
-              }}
-              className="btn press min-h-[36px] sm:min-h-0 !h-6.5 !px-2 text-[10.5px] rounded-full text-[#4F46E5] border-[#4F46E5]/35 whitespace-nowrap shrink-0"
-            >
-              <Code2 className="h-3 w-3" />
-              <span className="sm:hidden">{copiedLiveUrl === "embed" ? "Copied ✓" : "Embed"}</span>
-              <span className="hidden sm:inline">{copiedLiveUrl === "embed" ? "Copied <script> ✓" : "Copy Embed <script>"}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                const origin =
-                  typeof window !== "undefined" ? window.location.origin : "https://www.roleloop.in";
-                void navigator.clipboard?.writeText(
-                  `${origin}/api/webhooks/workflows/${webhook.pathToken}`
-                );
-                setCopiedLiveUrl("webhook");
-                setTimeout(() => setCopiedLiveUrl(null), 1800);
-              }}
-              className="btn press min-h-[36px] sm:min-h-0 !h-6.5 !px-2 text-[10.5px] rounded-full whitespace-nowrap shrink-0"
-            >
-              <Copy className="h-3 w-3" />
-              {copiedLiveUrl === "webhook" ? "Copied API ✓" : "API"}
-            </button>
+            <div ref={shareEmbedMenuRef} className="relative">
+              <button
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={shareEmbedMenuOpen}
+                onClick={() => setShareEmbedMenuOpen((v) => !v)}
+                className="btn press min-h-[36px] sm:min-h-0 !h-6.5 !px-2.5 text-[10.5px] rounded-full whitespace-nowrap shrink-0"
+              >
+                <Copy className="h-3 w-3" />
+                {copiedLiveUrl ? "Copied ✓" : "Share / Embed ▾"}
+              </button>
+              {shareEmbedMenuOpen && (
+                <div
+                  role="menu"
+                  aria-label="Share and embed workflow links"
+                  className="rl-popover-enter absolute right-0 top-[calc(100%+6px)] z-50 w-52 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-1.5 shadow-[var(--sh-xl)]"
+                >
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      const origin =
+                        typeof window !== "undefined" ? window.location.origin : "https://www.roleloop.in";
+                      void navigator.clipboard?.writeText(`${origin}/chat/${webhook.pathToken}`);
+                      setCopiedLiveUrl("page");
+                      setShareEmbedMenuOpen(false);
+                      setTimeout(() => setCopiedLiveUrl(null), 1800);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-2)] cursor-pointer"
+                  >
+                    <Copy className="h-3.5 w-3.5 shrink-0" />
+                    {copiedLiveUrl === "page" ? "Copied ✓" : "Copy Chat URL"}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(embedScriptCode);
+                      setCopiedLiveUrl("embed");
+                      setShareEmbedMenuOpen(false);
+                      setEmbedModalOpen(true);
+                      setTimeout(() => setCopiedLiveUrl(null), 1800);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-[#4F46E5] hover:bg-[var(--paper-2)] cursor-pointer"
+                  >
+                    <Code2 className="h-3.5 w-3.5 shrink-0" />
+                    Copy Embed &lt;script&gt;
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      const origin =
+                        typeof window !== "undefined" ? window.location.origin : "https://www.roleloop.in";
+                      void navigator.clipboard?.writeText(
+                        `${origin}/api/webhooks/workflows/${webhook.pathToken}`
+                      );
+                      setCopiedLiveUrl("webhook");
+                      setShareEmbedMenuOpen(false);
+                      setTimeout(() => setCopiedLiveUrl(null), 1800);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-2)] cursor-pointer"
+                  >
+                    <Copy className="h-3.5 w-3.5 shrink-0" />
+                    {copiedLiveUrl === "webhook" ? "Copied API ✓" : "Copy API Webhook"}
+                  </button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

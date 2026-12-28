@@ -1,7 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
-import { Award, Check, Download, FileText, Link2, Loader2, Share2 } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Award, Check, ChevronDown, Download, FileText, Link2, Loader2, Share2 } from "lucide-react";
 import {
   buildAuthenticProjectBundle,
   downloadAuthenticProjectZip,
@@ -71,11 +71,31 @@ export function PortfolioActions({
   const [exportingZip, setExportingZip] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLDivElement | null>(null);
   const [tourOpen, setTourOpen, closeTour] = useFirstTimeScreenTour(
     "portfolio",
     true,
     username
   );
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    function onOutside(e: MouseEvent) {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
+        setMoreOpen(false);
+      }
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setMoreOpen(false);
+    }
+    document.addEventListener("mousedown", onOutside);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [moreOpen]);
 
   async function handleCopyShareUrl() {
     const shareUrl = buildPortfolioShareUrl(
@@ -166,9 +186,12 @@ export function PortfolioActions({
   const heroGlassBtn =
     "inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-white/10 hover:bg-white/18 border border-white/15 text-white text-[11.5px] sm:text-xs font-semibold transition-colors cursor-pointer sm:whitespace-nowrap text-center no-underline leading-tight";
 
+  const menuItemClass =
+    "flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 sm:py-2 text-left text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-2)] transition-colors cursor-pointer no-underline disabled:opacity-50";
+
   return (
-    <div data-tour="pf-actions" className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 print:hidden">
-      <div className="col-span-2 sm:col-span-1 flex items-center gap-2">
+    <div data-tour="pf-actions" className="flex flex-wrap items-center gap-2 print:hidden">
+      <div className="flex items-center gap-2 flex-1 sm:flex-none min-w-0">
         <LobbyTourButton
           onClick={() => setTourOpen(true)}
           ariaLabel="Start Verified Portfolio Tour"
@@ -194,22 +217,7 @@ export function PortfolioActions({
           </Button>
         )}
       </div>
-      {hasCompletedTaskOrProject &&
-        (isHero ? (
-          <button
-            type="button"
-            className={heroGlassBtn}
-            onClick={() => setCertOpen(true)}
-          >
-            <Award className="h-3.5 w-3.5 text-indigo-200" />
-            Digital Certificate
-          </button>
-        ) : (
-          <Button size="sm" className="justify-center" onClick={() => setCertOpen(true)}>
-            <Award className="h-3.5 w-3.5" />
-            Digital Certificate
-          </Button>
-        ))}
+
       {isHero ? (
         <button
           type="button"
@@ -221,112 +229,135 @@ export function PortfolioActions({
           ) : (
             <Share2 className="h-3.5 w-3.5 text-indigo-200" />
           )}
-          {copiedUrl ? "Portfolio URL Copied!" : "Share Portfolio"}
+          {copiedUrl ? "Copied!" : "Share Portfolio"}
         </button>
       ) : (
         <Button size="sm" className="justify-center" onClick={handleCopyShareUrl}>
           {copiedUrl ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
-          {copiedUrl ? "Portfolio URL Copied!" : "Share Portfolio"}
+          {copiedUrl ? "Copied!" : "Share Portfolio"}
         </Button>
       )}
-      {hasCompletedTaskOrProject && (
-        <>
-          {isHero ? (
-            <button
-              type="button"
-              className={heroGlassBtn}
-              onClick={() => downloadShareableProofCardPng(proofCardInput)}
-            >
-              <Download className="h-3.5 w-3.5 text-indigo-200" />
-              Proof Card (1200×630)
-            </button>
-          ) : (
-            <Button
-              size="sm"
-              className="justify-center"
-              onClick={() => downloadShareableProofCardPng(proofCardInput)}
-            >
-              <Download className="h-3.5 w-3.5" />
-              Proof Card (1200×630)
-            </Button>
-          )}
-          <a
-            href={whatsAppHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={
-              isHero
-                ? heroGlassBtn
-                : "btn press !h-8 !px-2.5 text-xs justify-center bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]"
-            }
-          >
-            <Share2 className={`h-3.5 w-3.5 ${isHero ? "text-indigo-200" : ""}`} />
-            WhatsApp
-          </a>
-        </>
-      )}
-      <a
-        href={linkedInHref}
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`${
-          isHero
-            ? heroGlassBtn
-            : "btn press min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs justify-center sm:whitespace-nowrap bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--accent)]"
-        } ${hasCompletedTaskOrProject ? "col-span-2 sm:col-span-1" : ""}`}
-      >
-        <Share2 className={`h-3.5 w-3.5 ${isHero ? "text-indigo-200" : ""}`} />
-        Share on LinkedIn
-      </a>
-      {deliverables && deliverables.length > 0 &&
-        (isHero ? (
+
+      <div ref={moreRef} className="relative">
+        {isHero ? (
           <button
             type="button"
-            disabled={exportingZip}
+            aria-haspopup="menu"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((v) => !v)}
             className={heroGlassBtn}
-            onClick={() => void handleExportProjectZip()}
           >
-            {exportingZip ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-200" />
-            ) : (
-              <Download className="h-3.5 w-3.5 text-indigo-200" />
-            )}
-            {exportingZip ? "Zipping…" : "Export Code (.zip)"}
+            More
+            <ChevronDown className={`h-3.5 w-3.5 text-indigo-200 transition-transform duration-150 ${moreOpen ? "rotate-180" : ""}`} />
           </button>
         ) : (
           <Button
             size="sm"
-            disabled={exportingZip}
+            aria-haspopup="menu"
+            aria-expanded={moreOpen}
             className="justify-center"
-            onClick={() => void handleExportProjectZip()}
+            onClick={() => setMoreOpen((v) => !v)}
           >
-            {exportingZip ? (
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-            ) : (
-              <Download className="h-3.5 w-3.5" />
-            )}
-            {exportingZip ? "Zipping…" : "Export Code (.zip)"}
+            More
+            <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-150 ${moreOpen ? "rotate-180" : ""}`} />
           </Button>
-        ))}
-      {isHero ? (
-        <button
-          type="button"
-          className={heroGlassBtn}
-          onClick={() => void handleCopyInviteUrl()}
-        >
-          {copiedInvite ? (
-            <Check className="h-3.5 w-3.5 text-emerald-300" />
-          ) : (
-            <Link2 className="h-3.5 w-3.5 text-indigo-200" />
-          )}
-          {copiedInvite ? "Invite Link Copied!" : "Invite Friends"}
-        </button>
-      ) : (
-        <Button size="sm" className="justify-center" onClick={() => void handleCopyInviteUrl()}>
-          {copiedInvite ? <Check className="h-3.5 w-3.5" /> : <Link2 className="h-3.5 w-3.5" />}
-          {copiedInvite ? "Invite Link Copied!" : "Invite Friends"}
-        </Button>
-      )}
+        )}
+
+        {moreOpen && (
+          <div
+            role="menu"
+            aria-label="More portfolio actions"
+            className="rl-popover-enter absolute right-0 sm:left-0 sm:right-auto top-[calc(100%+6px)] z-50 w-56 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-1.5 shadow-[var(--sh-xl)] text-[var(--ink)]"
+          >
+            {hasCompletedTaskOrProject && (
+              <>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    setCertOpen(true);
+                  }}
+                  className={menuItemClass}
+                >
+                  <Award className="h-3.5 w-3.5 text-[#4F46E5] shrink-0" />
+                  Digital Certificate
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    downloadShareableProofCardPng(proofCardInput);
+                  }}
+                  className={menuItemClass}
+                >
+                  <Download className="h-3.5 w-3.5 text-[var(--ink-2)] shrink-0" />
+                  Proof Card (1200×630)
+                </button>
+                <a
+                  role="menuitem"
+                  href={whatsAppHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setMoreOpen(false)}
+                  className={menuItemClass}
+                >
+                  <Share2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                  WhatsApp
+                </a>
+              </>
+            )}
+            <a
+              role="menuitem"
+              href={linkedInHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setMoreOpen(false)}
+              className={menuItemClass}
+            >
+              <Share2 className="h-3.5 w-3.5 text-sky-600 shrink-0" />
+              Share on LinkedIn
+            </a>
+            {deliverables && deliverables.length > 0 && (
+              <button
+                type="button"
+                role="menuitem"
+                disabled={exportingZip}
+                onClick={() => {
+                  setMoreOpen(false);
+                  void handleExportProjectZip();
+                }}
+                className={menuItemClass}
+              >
+                {exportingZip ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" />
+                ) : (
+                  <Download className="h-3.5 w-3.5 text-[var(--ink-2)] shrink-0" />
+                )}
+                {exportingZip ? "Zipping…" : "Export Code (.zip)"}
+              </button>
+            )}
+            <div className="my-1 border-t border-[var(--line-soft)]" />
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                void handleCopyInviteUrl();
+                setMoreOpen(false);
+              }}
+              className={menuItemClass}
+            >
+              {copiedInvite ? (
+                <Check className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+              ) : (
+                <Link2 className="h-3.5 w-3.5 text-[var(--ink-2)] shrink-0" />
+              )}
+              {copiedInvite ? "Invite Link Copied!" : "Invite Friends"}
+            </button>
+          </div>
+        )}
+      </div>
 
       <LobbyWalkthrough
         steps={PORTFOLIO_WALKTHROUGH_STEPS}

@@ -679,31 +679,40 @@ export function AtsResumeStudioModal({
             </div>
           </div>
 
-          {/* Live Dynamic ATS Breakdown */}
+          {/* Live Dynamic ATS Breakdown (collapsed cleanly by default; score stays visible above) */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-[var(--line-soft)]">
-            <div className="flex flex-wrap gap-1.5 text-[10.5px] font-bold">
-              {audit.checks.map((c) => (
-                <span
-                  key={c.id}
-                  title={c.tip}
-                  className={`inline-flex items-center gap-1 rounded px-2 py-0.5 border ${
-                    c.ok
-                      ? "border-[#12804a]/35 bg-[#12804a]/8 text-[#12804a] dark:text-[#6ee7b7]"
-                      : "border-[#d4291b]/35 bg-[#d4291b]/8 text-[#b91c1c] dark:text-[#fca5a5]"
-                  }`}
-                >
-                  {c.ok ? (
-                    <CheckCircle2 className="h-3 w-3 shrink-0" />
-                  ) : (
-                    <XCircle className="h-3 w-3 shrink-0" />
-                  )}
-                  <span>{c.label}</span>
-                  <span className="font-mono text-[9.5px] opacity-80">
-                    ({c.pts}/{c.maxPts})
-                  </span>
+            <details className="group w-full lg:w-auto lg:flex-1">
+              <summary className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer select-none list-none">
+                <span>
+                  ATS Checklist · {audit.checks.filter((c) => c.ok).length}/{audit.checks.length} passed
                 </span>
-              ))}
-            </div>
+                <span className="font-mono text-[10px] text-[var(--ink-3)] group-open:hidden">▾ Show</span>
+                <span className="font-mono text-[10px] text-[var(--ink-3)] hidden group-open:inline">▴ Hide</span>
+              </summary>
+              <div className="mt-2 flex flex-wrap gap-1.5 text-[10.5px] font-bold">
+                {audit.checks.map((c) => (
+                  <span
+                    key={c.id}
+                    title={c.tip}
+                    className={`inline-flex items-center gap-1 rounded px-2 py-0.5 border ${
+                      c.ok
+                        ? "border-[#12804a]/35 bg-[#12804a]/8 text-[#12804a] dark:text-[#6ee7b7]"
+                        : "border-[#d4291b]/35 bg-[#d4291b]/8 text-[#b91c1c] dark:text-[#fca5a5]"
+                    }`}
+                  >
+                    {c.ok ? (
+                      <CheckCircle2 className="h-3 w-3 shrink-0" />
+                    ) : (
+                      <XCircle className="h-3 w-3 shrink-0" />
+                    )}
+                    <span>{c.label}</span>
+                    <span className="font-mono text-[9.5px] opacity-80">
+                      ({c.pts}/{c.maxPts})
+                    </span>
+                  </span>
+                ))}
+              </div>
+            </details>
 
             <div className="grid grid-cols-2 gap-1 rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-0.5 w-full lg:hidden">
               <button
@@ -765,97 +774,118 @@ export function AtsResumeStudioModal({
                 </select>
               </div>
 
-              <div className="space-y-1.5 pt-1 border-t border-[var(--line-soft)]">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
-                    Paste Job Description (Updates Live ATS Score)
+              <details className="group pt-1.5 border-t border-[var(--line-soft)]">
+                <summary className="flex items-center justify-between gap-2 cursor-pointer select-none list-none py-0.5">
+                  <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-2)] group-hover:text-[var(--ink)]">
+                    JD Matcher &amp; Bullet Coach
                   </span>
-                  {jdAnalysis && (
-                    <span className="font-mono text-[10.5px] font-black text-[var(--accent)]">
-                      {jdAnalysis.matchPct}% JD Match
-                    </span>
-                  )}
-                </div>
-                <textarea
-                  rows={2}
-                  value={jdInput}
-                  onChange={(e) => setJdInput(e.target.value)}
-                  placeholder="Paste any Job Description here — ATS score updates live..."
-                  className="rl-input !py-1.5 text-xs w-full"
-                />
-                {jdAnalysis && jdAnalysis.missing.length > 0 && (
-                  <div className="flex flex-wrap gap-1">
-                    {jdAnalysis.missing.slice(0, 6).map((kw) => (
-                      <button
-                        key={kw}
-                        type="button"
-                        onClick={() =>
-                          updateData((p) => ({
-                            ...p,
-                            skillsLines: [
-                              ...p.skillsLines.slice(0, -1),
-                              p.skillsLines.length > 0
-                                ? `${p.skillsLines[p.skillsLines.length - 1]}, ${kw}`
-                                : `Skills: ${kw}`,
-                            ],
-                          }))
-                        }
-                        className="rounded border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--accent)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--ink)] cursor-pointer"
-                      >
-                        + Add {kw}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Compact Resume Bullet Coach (XYZ Check) */}
-              {bulletAudit.totalBullets > 0 && (
-                <div className="pt-1.5 border-t border-[var(--line-soft)]">
-                  {bulletAudit.issues.length === 0 ? (
-                    <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
-                      <CheckCircle2 className="h-3 w-3 shrink-0" />
-                      All {bulletAudit.totalBullets} bullets pass XYZ impact checks
-                    </div>
-                  ) : (
-                    <div className="rounded-[var(--r)] border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 space-y-1.5">
-                      <div className="flex flex-wrap items-center justify-between gap-1.5">
-                        <span className="font-mono text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-200">
-                          Resume Bullet Coach (XYZ Check) · {bulletAudit.strongCount}/{bulletAudit.totalBullets} strong
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-bold">
+                    {jdAnalysis && (
+                      <span className="text-[var(--accent)]">{jdAnalysis.matchPct}% JD</span>
+                    )}
+                    {bulletAudit.totalBullets > 0 && bulletAudit.issues.length > 0 && (
+                      <span className="text-amber-700 dark:text-amber-300">
+                        {bulletAudit.issues.length} tips
+                      </span>
+                    )}
+                    <span className="text-[var(--ink-3)] group-open:hidden">▾</span>
+                    <span className="text-[var(--ink-3)] hidden group-open:inline">▴</span>
+                  </span>
+                </summary>
+                <div className="mt-2 space-y-2">
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-3)]">
+                        Paste Job Description (Updates Live ATS Score)
+                      </span>
+                      {jdAnalysis && (
+                        <span className="font-mono text-[10.5px] font-black text-[var(--accent)]">
+                          {jdAnalysis.matchPct}% JD Match
                         </span>
-                        <div className="flex flex-wrap gap-1 font-mono text-[9.5px] font-bold">
-                          {bulletAudit.weakPhraseHits > 0 && (
-                            <span className="rounded border border-amber-500/40 bg-[var(--surface)] px-1.5 py-0.5 text-amber-800 dark:text-amber-200">
-                              {bulletAudit.weakPhraseHits} weak
-                            </span>
-                          )}
-                          {bulletAudit.missingMetricsCount > 0 && (
-                            <span className="rounded border border-amber-500/40 bg-[var(--surface)] px-1.5 py-0.5 text-amber-800 dark:text-amber-200">
-                              {bulletAudit.missingMetricsCount} no metric
-                            </span>
-                          )}
-                          {bulletAudit.longBulletsCount > 0 && (
-                            <span className="rounded border border-amber-500/40 bg-[var(--surface)] px-1.5 py-0.5 text-amber-800 dark:text-amber-200">
-                              {bulletAudit.longBulletsCount} &gt;32w
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <ul className="space-y-0.5 text-[10.5px] text-[var(--ink-2)]">
-                        {bulletAudit.issues.slice(0, 3).map((issue, idx) => (
-                          <li key={`${issue.section}-${issue.itemTitle}-${issue.bulletIndex}-${issue.kind}-${idx}`} className="truncate">
-                            <span className="font-bold text-[var(--ink)]">{issue.itemTitle}:</span>{" "}
-                            {issue.hint}
-                          </li>
+                      )}
+                    </div>
+                    <textarea
+                      rows={2}
+                      value={jdInput}
+                      onChange={(e) => setJdInput(e.target.value)}
+                      placeholder="Paste any Job Description here — ATS score updates live..."
+                      className="rl-input !py-1.5 text-xs w-full"
+                    />
+                    {jdAnalysis && jdAnalysis.missing.length > 0 && (
+                      <div className="flex flex-wrap gap-1">
+                        {jdAnalysis.missing.slice(0, 6).map((kw) => (
+                          <button
+                            key={kw}
+                            type="button"
+                            onClick={() =>
+                              updateData((p) => ({
+                                ...p,
+                                skillsLines: [
+                                  ...p.skillsLines.slice(0, -1),
+                                  p.skillsLines.length > 0
+                                    ? `${p.skillsLines[p.skillsLines.length - 1]}, ${kw}`
+                                    : `Skills: ${kw}`,
+                                ],
+                              }))
+                            }
+                            className="rounded border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--accent)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--ink)] cursor-pointer"
+                          >
+                            + Add {kw}
+                          </button>
                         ))}
-                      </ul>
-                      <p className="text-[10px] text-[var(--ink-3)]">
-                        Tip: Click <span className="font-bold text-[var(--ink)]">Improve Bullet (AI)</span> on any card below to rewrite it with the XYZ formula.
-                      </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Compact Resume Bullet Coach (XYZ Check) */}
+                  {bulletAudit.totalBullets > 0 && (
+                    <div className="pt-1.5 border-t border-[var(--line-soft)]">
+                      {bulletAudit.issues.length === 0 ? (
+                        <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
+                          <CheckCircle2 className="h-3 w-3 shrink-0" />
+                          All {bulletAudit.totalBullets} bullets pass XYZ impact checks
+                        </div>
+                      ) : (
+                        <div className="rounded-[var(--r)] border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 space-y-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
+                            <span className="font-mono text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-200">
+                              Resume Bullet Coach (XYZ Check) · {bulletAudit.strongCount}/{bulletAudit.totalBullets} strong
+                            </span>
+                            <div className="flex flex-wrap gap-1 font-mono text-[9.5px] font-bold">
+                              {bulletAudit.weakPhraseHits > 0 && (
+                                <span className="rounded border border-amber-500/40 bg-[var(--surface)] px-1.5 py-0.5 text-amber-800 dark:text-amber-200">
+                                  {bulletAudit.weakPhraseHits} weak
+                                </span>
+                              )}
+                              {bulletAudit.missingMetricsCount > 0 && (
+                                <span className="rounded border border-amber-500/40 bg-[var(--surface)] px-1.5 py-0.5 text-amber-800 dark:text-amber-200">
+                                  {bulletAudit.missingMetricsCount} no metric
+                                </span>
+                              )}
+                              {bulletAudit.longBulletsCount > 0 && (
+                                <span className="rounded border border-amber-500/40 bg-[var(--surface)] px-1.5 py-0.5 text-amber-800 dark:text-amber-200">
+                                  {bulletAudit.longBulletsCount} &gt;32w
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <ul className="space-y-0.5 text-[10.5px] text-[var(--ink-2)]">
+                            {bulletAudit.issues.slice(0, 3).map((issue, idx) => (
+                              <li key={`${issue.section}-${issue.itemTitle}-${issue.bulletIndex}-${issue.kind}-${idx}`} className="truncate">
+                                <span className="font-bold text-[var(--ink)]">{issue.itemTitle}:</span>{" "}
+                                {issue.hint}
+                              </li>
+                            ))}
+                          </ul>
+                          <p className="text-[10px] text-[var(--ink-3)]">
+                            Tip: Click <span className="font-bold text-[var(--ink)]">Improve Bullet (AI)</span> on any card below to rewrite it with the XYZ formula.
+                          </p>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
-              )}
+              </details>
             </div>
 
             {/* 1. Accent Color, Icon Style & Font Picker */}
@@ -968,8 +998,18 @@ export function AtsResumeStudioModal({
                 </label>
               </div>
 
-              {/* Section Order & Toggles */}
-              <div className="space-y-1 pt-1 border-t border-[var(--line-soft)]">
+              {/* Section Order & Toggles (collapsible to bring Contact & Projects above the fold) */}
+              <details className="group pt-1.5 border-t border-[var(--line-soft)]">
+                <summary className="flex items-center justify-between gap-2 cursor-pointer select-none list-none py-0.5">
+                  <span className="font-mono text-[10px] font-bold uppercase text-[var(--ink-2)] group-hover:text-[var(--ink)]">
+                    Section Order &amp; Visibility
+                  </span>
+                  <span className="font-mono text-[10px] text-[var(--ink-3)]">
+                    <span className="group-open:hidden">▾ Customize</span>
+                    <span className="hidden group-open:inline">▴ Hide</span>
+                  </span>
+                </summary>
+                <div className="mt-2 space-y-1">
                 {data.sectionOrder.map((key, idx) => (
                   <div
                     key={key}
@@ -1014,7 +1054,8 @@ export function AtsResumeStudioModal({
                     </div>
                   </div>
                 ))}
-              </div>
+                </div>
+              </details>
             </div>
 
             {/* 2. Header Identity & Contact Bar */}

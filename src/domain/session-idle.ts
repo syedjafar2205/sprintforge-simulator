@@ -1,4 +1,5 @@
 export const IDLE_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes strict inactivity check AFTER login
+export const IDLE_WARNING_GRACE_MS = 2 * 60 * 1000; // 2 minutes visible countdown before automatic logout
 export const IDLE_HEARTBEAT_INTERVAL_MS = 2 * 60 * 1000; // 2-minute active heartbeat refresh
 export const SESSION_COOKIE_TTL_MS = 15 * 60 * 1000; // 15-minute server cookie grace so 5m popup can refresh cleanly
 
@@ -42,4 +43,45 @@ export function shouldTriggerIdleLogout(params: {
   }
   const limit = params.idleTimeoutMs ?? IDLE_TIMEOUT_MS;
   return params.nowMs - params.lastActivityMs >= limit;
+}
+
+/**
+ * Computes remaining milliseconds in the 2-minute warning grace window
+ * from the real timestamp when the warning dialog opened (immune to tab throttling).
+ */
+export function getIdleWarningRemainingMs(params: {
+  warningOpenedAtMs: number;
+  nowMs: number;
+  graceMs?: number;
+}): number {
+  if (!Number.isFinite(params.warningOpenedAtMs) || params.warningOpenedAtMs <= 0) {
+    return params.graceMs ?? IDLE_WARNING_GRACE_MS;
+  }
+  const grace = params.graceMs ?? IDLE_WARNING_GRACE_MS;
+  return Math.max(0, grace - Math.max(0, params.nowMs - params.warningOpenedAtMs));
+}
+
+/**
+ * Pure auto-logout rule once the 5-minute idle popup is visible:
+ * returns true if the user took no action for >= 2 minutes (or phone/laptop slept past it).
+ */
+export function shouldAutoLogoutFromIdleWarning(params: {
+  warningOpenedAtMs: number;
+  nowMs: number;
+  graceMs?: number;
+}): boolean {
+  if (!Number.isFinite(params.warningOpenedAtMs) || params.warningOpenedAtMs <= 0) {
+    return false;
+  }
+  return getIdleWarningRemainingMs(params) === 0;
+}
+
+/**
+ * Formats remaining warning duration as zero-padded `mm:ss`.
+ */
+export function formatIdleCountdown(remainingMs: number): string {
+  const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
+  const mins = Math.floor(totalSeconds / 60);
+  const secs = totalSeconds % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }

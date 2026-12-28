@@ -8,9 +8,13 @@ import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, Chevr
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
 import { TOTAL_VISUAL_LESSONS, VISUAL_TRACK_CATALOG } from "../../domain/visual-syllabus/catalog";
 import {
+  formatIdleCountdown,
+  getIdleWarningRemainingMs,
   IDLE_HEARTBEAT_INTERVAL_MS,
   IDLE_TIMEOUT_MS,
+  IDLE_WARNING_GRACE_MS,
   isPublicUnauthenticatedPath,
+  shouldAutoLogoutFromIdleWarning,
   shouldTriggerIdleLogout,
 } from "../../domain/session-idle";
 import type { AppNotification, User } from "../../domain/types";
@@ -905,9 +909,11 @@ export function AppShell({
   const [aiKeyModalOpen, setAiKeyModalOpen] = useState(false);
   const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
   const [sidebarSearchQuery, setSidebarSearchQuery] = useState("");
+  const [headerSearchOpen, setHeaderSearchOpen] = useState(false);
   const [focusSearchPending, setFocusSearchPending] = useState(false);
   const desktopSearchInputRef = useRef<HTMLInputElement | null>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement | null>(null);
+  const headerSearchBoxRef = useRef<HTMLDivElement | null>(null);
   const firstSearchMatchRef = useRef<string | null>(null);
   const sidebarScrollRef = useRef<HTMLDivElement | null>(null);
   const mobileSidebarScrollRef = useRef<HTMLDivElement | null>(null);
@@ -916,7 +922,7 @@ export function AppShell({
     if (typeof window !== "undefined" && window.innerWidth < 1024) {
       setMobileOpen(true);
     } else {
-      setSidebarHidden(false);
+      setHeaderSearchOpen(true);
     }
     setFocusSearchPending(true);
   };
@@ -933,7 +939,18 @@ export function AppShell({
       setFocusSearchPending(false);
     });
     return () => window.cancelAnimationFrame(raf);
-  }, [focusSearchPending, mobileOpen, sidebarHidden]);
+  }, [focusSearchPending, mobileOpen, headerSearchOpen]);
+
+  useEffect(() => {
+    if (!headerSearchOpen) return;
+    function onOutside(e: MouseEvent) {
+      if (headerSearchBoxRef.current && !headerSearchBoxRef.current.contains(e.target as Node)) {
+        setHeaderSearchOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", onOutside);
+    return () => document.removeEventListener("mousedown", onOutside);
+  }, [headerSearchOpen]);
 
   useEffect(() => {
     const onOpen = () => openAndFocusSidebarSearch();
@@ -1034,12 +1051,15 @@ export function AppShell({
     updatedAt: null,
   });
   const [idleWarningOpen, setIdleWarningOpen] = useState(false);
+  const [idleRemainingMs, setIdleRemainingMs] = useState(IDLE_WARNING_GRACE_MS);
   const [idleRefreshing, setIdleRefreshing] = useState(false);
   const upgradeDialogRef = useRef<HTMLDivElement | null>(null);
   const helpDialogRef = useRef<HTMLDivElement | null>(null);
   const idleDialogRef = useRef<HTMLDivElement | null>(null);
   const idleWarningOpenRef = useRef(false);
   idleWarningOpenRef.current = idleWarningOpen;
+  const idleWarningOpenedAtRef = useRef<number | null>(null);
+  const idleLoggingOutRef = useRef(false);
   const lastActivityRef = useRef<number>(Date.now());
   const lastServerRefreshRef = useRef<number>(Date.now());
 
@@ -1327,17 +1347,22 @@ export function AppShell({
     }
   }
 
-  async function handleUniversalSignOut() {
+  async function handleUniversalSignOut(reason?: "expired") {
+    if (idleLoggingOutRef.current) return;
+    idleLoggingOutRef.current = true;
     setSigningOut(true);
     authVerifyCache = null;
     clearAllClientSessionData();
     window.dispatchEvent(new Event(SESSION_AUTH_EVENT));
-    await fetch("/api/auth", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "logout" }),
-    });
-    window.location.href = "/";
+    try {
+      await fetch("/api/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "logout" }),
+      });
+    } finally {
+      window.location.href = reason === "expired" ? "/?session=expired" : "/";
+    }
   }
 
   const effectiveUser = currentUser ?? savedUser;
@@ -1496,9 +1521,27 @@ export function AppShell({
           idleTimeoutMs: IDLE_TIMEOUT_MS,
         })
       ) {
+        const openedAt = Date.now();
+        idleWarningOpenedAtRef.current = openedAt;
+        setIdleRemainingMs(IDLE_WARNING_GRACE_MS);
         setIdleWarningOpen(true);
       }
     }, 10_000);
+
+    // Sync cross-tab Continue Session / activity so other tabs dismiss the popup immediately
+    const onStorageSync = (ev: StorageEvent) => {
+      if (ev.key !== "roleloop_last_active" || !ev.newValue) return;
+      const nextTs = Number(ev.newValue);
+      if (Number.isFinite(nextTs) && nextTs > 0) {
+        lastActivityRef.current = nextTs;
+        if (idleWarningOpenRef.current && Date.now() - nextTs < IDLE_TIMEOUT_MS) {
+          idleWarningOpenedAtRef.current = null;
+          setIdleWarningOpen(false);
+          setIdleRemainingMs(IDLE_WARNING_GRACE_MS);
+        }
+      }
+    };
+    window.addEventListener("storage", onStorageSync);
 
     return () => {
       win.__roleloopIdlePopupManaged = false;
@@ -1508,12 +1551,56 @@ export function AppShell({
       window.removeEventListener("scroll", handleActivity, {
         capture: true,
       });
+      window.removeEventListener("storage", onStorageSync);
       window.clearInterval(intervalId);
     };
   }, [isAuthenticatedShell, pathname]);
 
+  // 2-minute timestamp-based countdown while the idle warning popup is open
+  // (catches up immediately if the device slept or the browser throttled the tab)
+  useEffect(() => {
+    if (!idleWarningOpen || !isAuthenticatedShell) return;
+    if (!idleWarningOpenedAtRef.current) {
+      idleWarningOpenedAtRef.current = Date.now();
+    }
+
+    const syncCountdown = () => {
+      const openedAt = idleWarningOpenedAtRef.current ?? Date.now();
+      const now = Date.now();
+      const remaining = getIdleWarningRemainingMs({
+        warningOpenedAtMs: openedAt,
+        nowMs: now,
+        graceMs: IDLE_WARNING_GRACE_MS,
+      });
+      setIdleRemainingMs(remaining);
+      if (
+        shouldAutoLogoutFromIdleWarning({
+          warningOpenedAtMs: openedAt,
+          nowMs: now,
+          graceMs: IDLE_WARNING_GRACE_MS,
+        })
+      ) {
+        void handleUniversalSignOut("expired");
+      }
+    };
+
+    syncCountdown();
+    const timerId = window.setInterval(syncCountdown, 1_000);
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        syncCountdown();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      window.clearInterval(timerId);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [idleWarningOpen, isAuthenticatedShell]);
+
   async function handleContinueSession() {
-    if (idleRefreshing) return;
+    if (idleRefreshing || idleLoggingOutRef.current) return;
     setIdleRefreshing(true);
     try {
       const res = await fetch("/api/auth", {
@@ -1522,26 +1609,30 @@ export function AppShell({
         body: JSON.stringify({ action: "refresh_session" }),
       });
       if (res.status === 401) {
-        await handleUniversalSignOut();
+        await handleUniversalSignOut("expired");
         return;
       }
       const now = Date.now();
       lastActivityRef.current = now;
       lastServerRefreshRef.current = now;
+      idleWarningOpenedAtRef.current = null;
       try {
         localStorage.setItem("roleloop_last_active", String(now));
       } catch {
         // ignore storage errors
       }
+      setIdleRemainingMs(IDLE_WARNING_GRACE_MS);
       setIdleWarningOpen(false);
     } catch {
       const now = Date.now();
       lastActivityRef.current = now;
+      idleWarningOpenedAtRef.current = null;
       try {
         localStorage.setItem("roleloop_last_active", String(now));
       } catch {
         // ignore storage errors
       }
+      setIdleRemainingMs(IDLE_WARNING_GRACE_MS);
       setIdleWarningOpen(false);
     } finally {
       setIdleRefreshing(false);
@@ -1829,53 +1920,50 @@ export function AppShell({
         </button>
       </div>
 
-      {/* Inline Sidebar Menu Search (filters the menu directly — no popup modal) */}
-      <div className="px-3 pt-3 shrink-0">
-        <div className="flex h-11 lg:h-9 w-full items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3 transition-colors duration-150 focus-within:border-[#818cf8]/75 focus-within:bg-white/[0.13] focus-within:ring-2 focus-within:ring-[#818cf8]/25">
-          <Search className="h-3.5 w-3.5 shrink-0 text-white/70" aria-hidden="true" />
-          <input
-            ref={isMobileDrawer ? mobileSearchInputRef : desktopSearchInputRef}
-            type="search"
-            value={sidebarSearchQuery}
-            onChange={(e) => setSidebarSearchQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                e.preventDefault();
-                setSidebarSearchQuery("");
-                e.currentTarget.blur();
-              } else if (e.key === "Enter" && firstSearchMatchRef.current) {
-                e.preventDefault();
-                const targetHref = firstSearchMatchRef.current;
-                handleSidebarNavigate(targetHref);
-                router.push(targetHref);
-              }
-            }}
-            placeholder="Search menu..."
-            aria-label="Search menu"
-            autoComplete="off"
-            spellCheck={false}
-            className="min-w-0 flex-1 bg-transparent text-[13px] font-medium text-white placeholder:text-white/55 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
-          />
-          {sidebarSearchQuery ? (
-            <button
-              type="button"
-              onClick={() => {
-                setSidebarSearchQuery("");
-                const el = isMobileDrawer ? mobileSearchInputRef.current : desktopSearchInputRef.current;
-                el?.focus();
+      {/* Inline Sidebar Menu Search — mobile drawer only (desktop search lives cleanly in the top header bar) */}
+      {isMobileDrawer && (
+        <div className="px-3 pt-3 shrink-0">
+          <div className="flex h-11 w-full items-center gap-2 rounded-full border border-white/15 bg-white/[0.08] px-3 transition-colors duration-150 focus-within:border-[#818cf8]/75 focus-within:bg-white/[0.13] focus-within:ring-2 focus-within:ring-[#818cf8]/25">
+            <Search className="h-3.5 w-3.5 shrink-0 text-white/70" aria-hidden="true" />
+            <input
+              ref={mobileSearchInputRef}
+              type="search"
+              value={sidebarSearchQuery}
+              onChange={(e) => setSidebarSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  e.preventDefault();
+                  setSidebarSearchQuery("");
+                  e.currentTarget.blur();
+                } else if (e.key === "Enter" && firstSearchMatchRef.current) {
+                  e.preventDefault();
+                  const targetHref = firstSearchMatchRef.current;
+                  handleSidebarNavigate(targetHref);
+                  router.push(targetHref);
+                }
               }}
-              aria-label="Clear search"
-              className="inline-flex h-9 w-9 lg:h-5 lg:w-5 shrink-0 items-center justify-center rounded-full bg-white/15 text-white/85 hover:bg-white/25 hover:text-white cursor-pointer"
-            >
-              <X className="h-3 w-3" />
-            </button>
-          ) : (
-            <span className="hidden lg:inline-flex items-center gap-1 rounded-md bg-white/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white/85 whitespace-nowrap leading-normal shrink-0">
-              Ctrl K
-            </span>
-          )}
+              placeholder="Search menu..."
+              aria-label="Search menu"
+              autoComplete="off"
+              spellCheck={false}
+              className="min-w-0 flex-1 bg-transparent text-[13px] font-medium text-white placeholder:text-white/55 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+            />
+            {sidebarSearchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSidebarSearchQuery("");
+                  mobileSearchInputRef.current?.focus();
+                }}
+                aria-label="Clear search"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 text-white/85 hover:bg-white/25 hover:text-white cursor-pointer"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+      )}
 
       <div
         ref={isMobileDrawer ? mobileSidebarScrollRef : sidebarScrollRef}
@@ -1890,12 +1978,11 @@ export function AppShell({
             <SidebarNavLinks
               navItems={navItems}
               pendingKey={pendingNavKey}
-              searchQuery={sidebarSearchQuery}
+              searchQuery={isMobileDrawer ? sidebarSearchQuery : ""}
               isProLocked={isProLocked}
               onClearSearch={() => {
                 setSidebarSearchQuery("");
-                const el = isMobileDrawer ? mobileSearchInputRef.current : desktopSearchInputRef.current;
-                el?.focus();
+                mobileSearchInputRef.current?.focus();
               }}
               onFirstMatchChange={(href) => {
                 firstSearchMatchRef.current = href;
@@ -2053,16 +2140,118 @@ export function AppShell({
 
           <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 lg:flex-1 relative">
             {headerRight}
+            {/* Desktop Command Search Bar (moved cleanly out of dark sidebar into top header) */}
+            <div ref={headerSearchBoxRef} className="hidden lg:block relative w-full max-w-[260px] mr-1">
+              <div className="flex h-9 w-full items-center gap-2 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 transition-[border-color,background-color,box-shadow] duration-150 focus-within:border-[#4F46E5] focus-within:bg-[var(--surface)] focus-within:ring-2 focus-within:ring-[#4F46E5]/15">
+                <Search className="h-3.5 w-3.5 shrink-0 text-[var(--ink-3)]" aria-hidden="true" />
+                <input
+                  ref={desktopSearchInputRef}
+                  type="search"
+                  value={sidebarSearchQuery}
+                  onFocus={() => setHeaderSearchOpen(true)}
+                  onChange={(e) => {
+                    setSidebarSearchQuery(e.target.value);
+                    setHeaderSearchOpen(true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      e.preventDefault();
+                      setSidebarSearchQuery("");
+                      setHeaderSearchOpen(false);
+                      e.currentTarget.blur();
+                    } else if (e.key === "Enter") {
+                      const trimmed = sidebarSearchQuery.trim();
+                      const firstCatalog = trimmed ? filterRoleLoopCatalog(trimmed).items[0] : undefined;
+                      const firstNav = trimmed
+                        ? navItems.find((n) => n.label.toLowerCase().includes(trimmed.toLowerCase()))
+                        : undefined;
+                      const targetHref = firstCatalog?.href ?? firstNav?.href;
+                      if (targetHref) {
+                        e.preventDefault();
+                        setHeaderSearchOpen(false);
+                        setSidebarSearchQuery("");
+                        router.push(targetHref);
+                      }
+                    }
+                  }}
+                  placeholder="Search menu..."
+                  aria-label="Search menu"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="min-w-0 flex-1 bg-transparent text-xs font-medium text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+                />
+                {sidebarSearchQuery ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSidebarSearchQuery("");
+                      desktopSearchInputRef.current?.focus();
+                    }}
+                    aria-label="Clear search"
+                    className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] border border-[var(--line-soft)] text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                ) : (
+                  <kbd className="inline-flex items-center rounded border border-[var(--line-mid)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[var(--ink-3)] leading-none shrink-0">
+                    Ctrl K
+                  </kbd>
+                )}
+              </div>
+              {headerSearchOpen && sidebarSearchQuery.trim().length > 0 && (() => {
+                const trimmed = sidebarSearchQuery.trim();
+                const matches = filterRoleLoopCatalog(trimmed).items.slice(0, 7);
+                return (
+                  <div
+                    role="listbox"
+                    aria-label="Search results"
+                    className="rl-popover-enter absolute right-0 top-[calc(100%+8px)] z-[110] w-[320px] rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-1.5 shadow-[var(--sh-xl)]"
+                  >
+                    {matches.length === 0 ? (
+                      <div className="px-3 py-4 text-center text-xs font-medium text-[var(--ink-3)]">
+                        No matches for &ldquo;{trimmed}&rdquo;
+                      </div>
+                    ) : (
+                      matches.map((item) => (
+                        <Link
+                          key={`${item.href}-${item.title}`}
+                          href={item.href}
+                          onClick={() => {
+                            setHeaderSearchOpen(false);
+                            setSidebarSearchQuery("");
+                          }}
+                          className="flex items-start justify-between gap-2 rounded-xl px-3 py-2 text-left no-underline transition-colors hover:bg-[var(--paper-2)]"
+                        >
+                          <div className="min-w-0">
+                            <p className="truncate text-xs font-bold text-[var(--ink)]">
+                              {item.title}
+                            </p>
+                            {item.subtitle && (
+                              <p className="truncate text-[11px] text-[var(--ink-3)]">
+                                {item.subtitle}
+                              </p>
+                            )}
+                          </div>
+                          <span className="shrink-0 rounded-full bg-[var(--paper-2)] px-2 py-0.5 font-mono text-[9.5px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
+                            {item.group}
+                          </span>
+                        </Link>
+                      ))
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+            {/* Mobile compact search icon */}
             <button
               type="button"
               onClick={openAndFocusSidebarSearch}
               aria-label="Search menu"
               title="Search menu (Ctrl K)"
-              className={`${sidebarHidden ? "inline-flex" : "inline-flex lg:hidden"} btn press min-h-[40px] min-w-[40px] !h-11 !w-11 !p-0 sm:!h-9 sm:!w-auto sm:!px-2.5 items-center justify-center gap-1.5 !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/45 text-xs font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] active:scale-95 transition-transform`}
+              className="inline-flex lg:hidden btn press min-h-[40px] min-w-[40px] !h-11 !w-11 !p-0 sm:!h-9 sm:!w-auto sm:!px-2.5 items-center justify-center gap-1.5 !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/45 text-xs font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] active:scale-95 transition-transform"
             >
               <Search className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden md:inline">Search</span>
-              <span className="hidden lg:inline-flex rl-kbd !min-w-0 !h-[20px] !px-1.5 !text-[9.5px]">Ctrl K</span>
             </button>
             {aiKeyMeta.configured && (
               <button
@@ -2604,48 +2793,94 @@ export function AppShell({
           </div>
         </div>
       )}
-      {idleWarningOpen && (
-        <div
-          ref={idleDialogRef}
-          tabIndex={-1}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Session Inactivity Check"
-          className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 backdrop-blur-md p-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))]"
-        >
-          <div className="w-full max-w-md rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] p-5 sm:p-6 shadow-[var(--sh-xl)] space-y-4">
-            <div className="space-y-1.5">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[#4F46E5] dark:text-[#A5B4FC]">
-                <Clock className="h-3.5 w-3.5 shrink-0" />
-                Session Inactivity Check
-              </span>
-              <h2 className="text-lg font-extrabold text-[var(--ink)] tracking-tight">
-                Session Timeout Check
-              </h2>
-              <p className="text-sm font-medium text-[var(--ink-2)] leading-relaxed">
-                Still working? You have been inactive for 5 minutes. Continue your session or log out safely.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={() => void handleUniversalSignOut()}
-                className="rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] hover:bg-[var(--paper-2)] px-4 py-2 text-sm font-bold text-[var(--ink)] transition-colors cursor-pointer"
-              >
-                Log Out
-              </button>
-              <button
-                type="button"
-                disabled={idleRefreshing}
-                onClick={() => void handleContinueSession()}
-                className="rounded-[var(--r-sm)] border border-[#4F46E5] bg-[#4F46E5] hover:bg-[#4338CA] px-4 py-2 text-sm font-bold text-white transition-colors cursor-pointer disabled:opacity-60"
-              >
-                {idleRefreshing ? "Continuing..." : "Continue Session"}
-              </button>
+      {idleWarningOpen && (() => {
+        const ratio = Math.max(0, Math.min(1, idleRemainingMs / IDLE_WARNING_GRACE_MS));
+        const urgent = idleRemainingMs <= 30_000;
+        const warning = idleRemainingMs <= 60_000 && !urgent;
+        const formatted = formatIdleCountdown(idleRemainingMs);
+        return (
+          <div
+            ref={idleDialogRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rl-idle-dialog-title"
+            aria-describedby="rl-idle-dialog-desc"
+            className="fixed inset-0 z-[120] flex items-center justify-center bg-black/65 backdrop-blur-md p-4 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))]"
+          >
+            <div className="rl-sheet-enter w-full max-w-[400px] overflow-hidden rounded-[22px] border border-[var(--line-mid)] bg-[var(--surface)] shadow-[var(--sh-xl)]">
+              <div className="p-5 sm:p-6 space-y-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC]">
+                    <Clock className="h-5 w-5" aria-hidden="true" />
+                  </div>
+                  <span
+                    aria-live="polite"
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 font-mono text-[11px] font-extrabold tabular-nums ${
+                      urgent
+                        ? "border-rose-500/40 bg-rose-500/12 text-rose-700 dark:text-rose-300"
+                        : warning
+                          ? "border-amber-500/40 bg-amber-500/12 text-amber-800 dark:text-amber-300"
+                          : "border-[#4F46E5]/30 bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC]"
+                    }`}
+                  >
+                    Auto-logout in {formatted}
+                  </span>
+                </div>
+
+                <div className="space-y-1.5">
+                  <h2
+                    id="rl-idle-dialog-title"
+                    className="text-lg font-extrabold tracking-tight text-[var(--ink)]"
+                  >
+                    Still working?
+                  </h2>
+                  <p
+                    id="rl-idle-dialog-desc"
+                    className="text-sm font-medium leading-relaxed text-[var(--ink-2)]"
+                  >
+                    You&rsquo;ve been inactive for 5 minutes. Continue to stay signed in, or we&rsquo;ll log you out safely when the timer reaches 00:00.
+                  </p>
+                </div>
+
+                <div
+                  aria-hidden="true"
+                  className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--paper-2)]"
+                >
+                  <div
+                    className={`h-full w-full origin-left rounded-full transition-transform duration-1000 ease-linear motion-reduce:transition-none ${
+                      urgent
+                        ? "bg-rose-500"
+                        : warning
+                          ? "bg-amber-500"
+                          : "bg-[#4F46E5]"
+                    }`}
+                    style={{ transform: `scaleX(${ratio})` }}
+                  />
+                </div>
+
+                <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => void handleUniversalSignOut()}
+                    className="min-h-[48px] sm:min-h-[40px] w-full sm:w-auto rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] hover:bg-[var(--surface)] px-4 text-sm font-bold text-[var(--ink)] transition-colors cursor-pointer"
+                  >
+                    Log Out Now
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idleRefreshing}
+                    onClick={() => void handleContinueSession()}
+                    className="min-h-[48px] sm:min-h-[40px] w-full sm:w-auto rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] px-5 text-sm font-bold text-white shadow-sm transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {idleRefreshing ? "Continuing..." : "Continue Session"}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
       <RoleLoopGuideAgent
         userContext={{
           studentName: effectiveUser?.name,

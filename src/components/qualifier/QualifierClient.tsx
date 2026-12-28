@@ -729,30 +729,36 @@ export function QualifierClient({
                   ).map((tab) => {
                     const active = mockFilter === tab.id;
                     return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        onClick={() => setMockFilter(tab.id)}
-                        className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-9 px-3 rounded-full text-xs font-bold active:scale-[0.98] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer border ${
-                          active
-                            ? "border-[var(--ink)] bg-[#4F46E5] text-white shadow-sm"
-                            : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[#4F46E5]/50 hover:bg-[var(--surface)]"
-                        }`}
-                      >
-                        <RoleLoopIsoIcon name={tab.iso} size={16} />
-                        <span>{tab.label}</span>
-                        <span
-                          className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums ${
+                      <React.Fragment key={tab.id}>
+                        {tab.id === "shortcuts" && (
+                          <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-[var(--line-mid)] shrink-0" />
+                        )}
+                        <button
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setMockFilter(tab.id)}
+                          className={`shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-9 px-3 rounded-full text-xs font-bold active:scale-[0.98] transition-[background-color,border-color,color,transform] duration-150 cursor-pointer border ${
                             active
-                              ? "bg-white/20 text-white"
-                              : "bg-[var(--surface)] text-[var(--ink-2)]"
+                              ? "border-[var(--ink)] bg-[#4F46E5] text-white shadow-sm"
+                              : tab.id === "shortcuts"
+                                ? "border-transparent bg-transparent text-[var(--ink-2)] hover:bg-[var(--paper-2)] hover:text-[var(--ink)]"
+                                : "border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink)] hover:border-[#4F46E5]/50 hover:bg-[var(--surface)]"
                           }`}
                         >
-                          {tab.count}
-                        </span>
-                      </button>
+                          <RoleLoopIsoIcon name={tab.iso} size={16} />
+                          <span>{tab.label}</span>
+                          <span
+                            className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums ${
+                              active
+                                ? "bg-white/20 text-white"
+                                : "bg-[var(--surface)] text-[var(--ink-2)]"
+                            }`}
+                          >
+                            {tab.count}
+                          </span>
+                        </button>
+                      </React.Fragment>
                     );
                   })}
                 </div>

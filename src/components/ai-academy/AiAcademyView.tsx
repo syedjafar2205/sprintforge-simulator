@@ -111,6 +111,26 @@ export function AiAcademyView({
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
   const [selectedLabNum, setSelectedLabNum] = useState<number>(101);
   const [showAttnLab, setShowAttnLab] = useState(false);
+  const [toolsMenuOpen, setToolsMenuOpen] = useState(false);
+  const toolsMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!toolsMenuOpen) return;
+    function onOutside(e: MouseEvent) {
+      if (toolsMenuRef.current && !toolsMenuRef.current.contains(e.target as Node)) {
+        setToolsMenuOpen(false);
+      }
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setToolsMenuOpen(false);
+    }
+    document.addEventListener("mousedown", onOutside);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [toolsMenuOpen]);
 
   const [sandboxOpen, setSandboxOpen] = useState(false);
   const [sandboxLang, setSandboxLang] = useState<SandboxLang>("python");
@@ -414,36 +434,70 @@ export function AiAcademyView({
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div ref={toolsMenuRef} className="relative">
             <Button
               type="button"
               size="sm"
-              onClick={() => setShowAttnLab((v) => !v)}
-              className={`min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs font-bold whitespace-nowrap ${
-                showAttnLab ? "!border-[var(--accent)] !bg-[var(--accent)] !text-white" : ""
+              aria-haspopup="menu"
+              aria-expanded={toolsMenuOpen}
+              onClick={() => setToolsMenuOpen((v) => !v)}
+              className={`min-h-[40px] sm:min-h-0 sm:!h-8 !px-3 text-xs font-bold whitespace-nowrap ${
+                showAttnLab ? "!border-[var(--accent)]/50 !text-[var(--accent)]" : ""
               }`}
             >
-              <Brain className="h-3.5 w-3.5 shrink-0" />
-              <span>{showAttnLab ? "Hide Attention Lab" : "Attention & Temp"}</span>
+              <span>Tools</span>
+              <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-150 ${toolsMenuOpen ? "rotate-180" : ""}`} />
             </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setWarmupOpen(true)}
-              className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
-            >
-              <Flame className="h-3.5 w-3.5 text-[#EA580C] shrink-0" />
-              <span>Daily 5m Warmup</span>
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={() => setCertOpen(true)}
-              className="min-h-[40px] sm:min-h-0 sm:!h-8 !px-2.5 text-xs font-bold whitespace-nowrap"
-            >
-              <Award className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
-              <span>Track Certificate</span>
-            </Button>
+
+            {toolsMenuOpen && (
+              <div
+                role="menu"
+                aria-label="AI Academy tools"
+                className="rl-popover-enter absolute right-0 top-[calc(100%+6px)] z-50 w-56 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-1.5 shadow-[var(--sh-xl)]"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setShowAttnLab((v) => !v);
+                    setToolsMenuOpen(false);
+                  }}
+                  className="flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2.5 sm:py-2 text-left text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-2)] cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Brain className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+                    {showAttnLab ? "Hide Attention Lab" : "Attention & Temp"}
+                  </span>
+                  {showAttnLab && (
+                    <span className="h-2 w-2 rounded-full bg-[var(--accent)] shrink-0" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setToolsMenuOpen(false);
+                    setWarmupOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 sm:py-2 text-left text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-2)] cursor-pointer"
+                >
+                  <Flame className="h-3.5 w-3.5 text-[#EA580C] shrink-0" />
+                  Daily 5m Warmup
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setToolsMenuOpen(false);
+                    setCertOpen(true);
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 sm:py-2 text-left text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-2)] cursor-pointer"
+                >
+                  <Award className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
+                  Track Certificate
+                </button>
+              </div>
+            )}
           </div>
 
           {!effectivePro && (

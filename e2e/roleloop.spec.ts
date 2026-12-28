@@ -582,7 +582,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.waitForURL(/\/learn/);
 
   // Coding Arena (/challenges): first-time Tour auto-opens, clean LanguageIconBar + sticky search + Skill Assessments + Python solve
-  await page.goto("/challenges");
+  await page.goto("/challenges?lang=python&difficulty=Easy");
   const chTourDialog = page.getByRole("dialog", { name: /Coding Arena Walkthrough/i });
   await expect(chTourDialog).toBeVisible();
   await chTourDialog.getByRole("button", { name: /^Skip Tour$/i }).click();
@@ -789,7 +789,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.getByRole("button", { name: /Take Quiz|Take Topic Quiz/i })).toBeVisible();
   await expect(page.locator("body")).toContainText("Plain Symbol Translator");
   await expect(page.locator("body")).toContainText("Quick 10-Second Check");
-  await page.goto("/challenges");
+  await page.goto("/challenges?difficulty=Easy");
   await page.locator('button:has-text("Easy"):has-text("Solve")').first().click();
   await expect(page.getByRole("button", { name: /Code & Run/i })).toBeVisible();
   await expect(page.getByRole("toolbar", { name: /Mobile quick code symbols/i })).toBeVisible();

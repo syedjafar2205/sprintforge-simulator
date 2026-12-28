@@ -18,6 +18,7 @@ import { HairlineFigure } from "../ui/HairlineFigure";
 import { SelectionStackPreview } from "../ui/SelectionStackPreview";
 import { SelectionToolbar } from "../ui/SelectionToolbar";
 import { SkeletonBlock, SkeletonTransition } from "../ui/SkeletonTransition";
+import { SwipeActionRow } from "../ui/SwipeActionRow";
 import { RoadmapPickerModal } from "../learn/RoadmapPickerModal";
 import { OPEN_ROADMAP_PICKER_EVENT } from "../roleloop/RoadmapGateModal";
 import { getUserPlanStatus } from "../../domain/plans";
@@ -872,10 +873,14 @@ export function InteractiveHomeHub() {
           </div>
           <div className="divide-y divide-[var(--line-soft)] rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-[var(--sh-sm)] overflow-hidden">
             {secondaryRecent.map((item) => (
-              <div
+              <SwipeActionRow
                 key={item.id}
-                className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--paper)] transition-colors duration-150 min-w-0"
+                actionLabel="Dismiss"
+                actionIcon={<X className="h-3.5 w-3.5" />}
+                onAction={() => handleRemoveRecent(item.id)}
+                className="!rounded-none"
               >
+                <div className="flex items-center justify-between gap-3 bg-[var(--surface)] px-4 py-3 hover:bg-[var(--paper)] transition-colors duration-150 min-w-0">
                 <Link
                   href={item.href}
                   onClick={() => handleNavigate(`recent-${item.id}`)}
@@ -915,6 +920,7 @@ export function InteractiveHomeHub() {
                   <X className="h-3.5 w-3.5" />
                 </button>
               </div>
+              </SwipeActionRow>
             ))}
           </div>
         </section>

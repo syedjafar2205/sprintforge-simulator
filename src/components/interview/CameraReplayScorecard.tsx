@@ -25,6 +25,8 @@ import {
   getTrackDisplayName,
   matchPromptByQuestionText,
 } from "../../domain/camera-prompts";
+import { HoldToConfirmButton } from "../ui/HoldToConfirmButton";
+import { triggerParticleBurst } from "../ui/ParticleBurst";
 import {
   HR_FOCUS_TOPICS,
   INTERVIEW_DIFFICULTY_OPTIONS,
@@ -769,16 +771,21 @@ export function CameraReplayScorecard({
                 Private practice report (recruiters never see this).
               </span>
             )}
-            <Button
-              type="button"
-              size="sm"
-              disabled={busy}
-              onClick={() => void handleDelete()}
-              className="min-h-[40px] sm:!h-8 text-xs !text-[var(--danger)] hover:!border-[var(--danger)] active:scale-[0.98]"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Delete Report
-            </Button>
+            <div className="w-full sm:w-auto sm:min-w-[190px]">
+              <HoldToConfirmButton
+                label="Hold to Delete Report"
+                holdingLabel="Keep holding…"
+                doneLabel="Deleting…"
+                holdMs={1200}
+                disabled={busy}
+                icon={<Trash2 className="h-3.5 w-3.5 shrink-0" />}
+                onConfirm={(el) => {
+                  triggerParticleBurst(el, { count: 10 });
+                  void handleDelete();
+                }}
+                className="!min-h-[40px] sm:!min-h-[34px] !rounded-lg text-xs"
+              />
+            </div>
           </div>
 
           {isVideo && sharingOpen && (

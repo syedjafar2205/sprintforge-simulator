@@ -4,6 +4,8 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AiSourceBadge, type ClientAiSource } from "../roleloop/AiSourceBadge";
 import { HairlineFigure } from "../ui/HairlineFigure";
+import { AnimatedEmptyState } from "../ui/AnimatedEmptyState";
+import { triggerParticleBurst } from "../ui/ParticleBurst";
 import {
   ArrowLeft,
   ArrowRight,
@@ -676,6 +678,13 @@ export function CodingArena({
               (parsed.allPassed && !(attempt?.solutionViewed ?? false)),
           });
           recordArenaSpacedRepetition(q, parsed.allPassed);
+          if (parsed.allPassed) {
+            const anchor =
+              document.activeElement instanceof HTMLElement
+                ? document.activeElement
+                : document.getElementById("arena-code-editor");
+            triggerParticleBurst(anchor, { count: 12 });
+          }
         } else {
           setResultState({
             passed: false,
@@ -1344,28 +1353,34 @@ export function CodingArena({
           {/* Right Clean Problem Table */}
           <div className="lg:col-span-9 min-w-0 space-y-3">
             {filteredQuestions.length === 0 ? (
-              <Card className="p-6 text-center space-y-2 bg-[var(--surface)]">
-                <HairlineFigure
-                  name="loupe"
-                  size="sm"
-                  label="No matching coding challenges"
+              <Card className="p-6 bg-[var(--surface)]">
+                <AnimatedEmptyState
+                  icon={
+                    <HairlineFigure
+                      name="loupe"
+                      size="sm"
+                      label="No matching coding challenges"
+                    />
+                  }
+                  title={
+                    difficultyFilter === "Solved"
+                      ? "No solved challenges in this language yet — start with Easy Step #1!"
+                      : "No challenges match your search yet."
+                  }
+                  action={
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => {
+                        setSearchQuery("");
+                        setDifficultyFilter("Easy");
+                        setCurrentPage(1);
+                      }}
+                    >
+                      Back to Easy Step
+                    </Button>
+                  }
                 />
-                <p className="text-sm font-bold text-[var(--ink)]">
-                  {difficultyFilter === "Solved"
-                    ? "No solved challenges in this language yet — start with Easy Step #1!"
-                    : "No challenges match your search yet."}
-                </p>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setDifficultyFilter("Easy");
-                    setCurrentPage(1);
-                  }}
-                >
-                  Back to Easy Step
-                </Button>
               </Card>
             ) : (
               <>

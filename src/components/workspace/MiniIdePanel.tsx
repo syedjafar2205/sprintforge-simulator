@@ -26,6 +26,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { buildUiPreviewSrcdoc } from "../../domain/browser-runner";
+import { triggerParticleBurst } from "../ui/ParticleBurst";
 import {
   executeIdeFileInBrowser,
   getStarterIdeFiles,
@@ -686,6 +687,11 @@ export function MiniIdePanel({
         : `✕ Expected output did NOT match (${passedCount}/${results.length} checks passed). Fix the failing checks below and click ${isUnitRun ? "Run Unit Tests" : "Run Code"} again.`;
       setTestResults(results);
       onTestsUpdated?.(allMatched, summary, results);
+      if (allMatched) {
+        const anchor =
+          document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        triggerParticleBurst(anchor, { count: 12 });
+      }
       setRunOutput({
         ok: allMatched,
         label: res.runtimeLabel,

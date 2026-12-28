@@ -4,6 +4,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import dagre from "@dagrejs/dagre";
 import { HairlineFigure } from "../ui/HairlineFigure";
+import { AnimatedEmptyState } from "../ui/AnimatedEmptyState";
+import { HoldToConfirmButton } from "../ui/HoldToConfirmButton";
+import { SkeletonBlock } from "../ui/SkeletonTransition";
 import {
   addEdge,
   Background,
@@ -1803,13 +1806,15 @@ export function WorkflowBuilderShell() {
               >
                 <Upload className="h-3.5 w-3.5" /> Import JSON
               </button>
-              <button
-                type="button"
-                onClick={() => void handleDeleteCurrentWorkflow()}
-                className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 hover:bg-rose-500/10 text-rose-600 text-left font-bold cursor-pointer"
-              >
-                <Trash2 className="h-3.5 w-3.5" /> Delete Workflow
-              </button>
+              <HoldToConfirmButton
+                label="Hold to Delete Workflow"
+                holdingLabel="Keep holding…"
+                doneLabel="Deleting…"
+                holdMs={1200}
+                icon={<Trash2 className="h-3.5 w-3.5 shrink-0" />}
+                onConfirm={() => void handleDeleteCurrentWorkflow()}
+                className="!min-h-[34px] !rounded-lg !border-rose-500/40 !bg-rose-500/8 !text-rose-600 dark:!text-rose-300 !text-[11px]"
+              />
             </div>
           )}
         </div>
@@ -1964,19 +1969,32 @@ export function WorkflowBuilderShell() {
           </div>
 
           {directoryLoading && agentDirectory.length === 0 ? (
-            <div className="py-12 flex items-center justify-center gap-2 text-xs font-semibold text-[var(--ink-3)]">
-              <Loader2 className="h-4 w-4 animate-spin text-[#4F46E5]" />
-              Loading workspace workflows...
+            <div aria-busy="true" className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {[0, 1, 2, 3].map((i) => (
+                <div
+                  key={i}
+                  className="rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] p-4 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <SkeletonBlock className="h-4 w-36" />
+                    <SkeletonBlock className="h-5 w-14 rounded-full" />
+                  </div>
+                  <SkeletonBlock className="h-3 w-full" />
+                  <SkeletonBlock className="h-3 w-2/3" />
+                </div>
+              ))}
             </div>
           ) : (agentDirectory.length === 0 && workflows.length === 0) ? (
-            <div className="py-12 text-center space-y-2">
-              <p className="text-xs text-[var(--ink-3)]">
-                No workflows found in this tenant yet. Create one in the Editor or start from a template.
-              </p>
-              <Button type="button" size="sm" onClick={() => setViewTab("editor")}>
-                Go to Canvas Editor
-              </Button>
-            </div>
+            <AnimatedEmptyState
+              className="py-10"
+              title="No workflows found yet."
+              description="Create one in the Editor or start from a template."
+              action={
+                <Button type="button" size="sm" onClick={() => setViewTab("editor")}>
+                  Go to Canvas Editor
+                </Button>
+              }
+            />
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               {(agentDirectory.length > 0
@@ -2544,19 +2562,23 @@ export function WorkflowBuilderShell() {
           </div>
 
           {filteredRuns.length === 0 ? (
-            <div className="py-10 text-center space-y-2.5">
-              <HairlineFigure
-                name="relay"
-                size="md"
-                label="Interactive relay nodes awaiting workflow execution runs"
-              />
-              <p className="text-xs text-[var(--ink-3)]">
-                No matching executions yet. Switch to Editor and click Execute Workflow.
-              </p>
-              <Button type="button" size="sm" onClick={() => setViewTab("editor")}>
-                Go to Canvas Editor
-              </Button>
-            </div>
+            <AnimatedEmptyState
+              className="py-10"
+              icon={
+                <HairlineFigure
+                  name="relay"
+                  size="md"
+                  label="Interactive relay nodes awaiting workflow execution runs"
+                />
+              }
+              title="No matching executions yet."
+              description="Switch to Editor and click Execute Workflow."
+              action={
+                <Button type="button" size="sm" onClick={() => setViewTab("editor")}>
+                  Go to Canvas Editor
+                </Button>
+              }
+            />
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
               <div className="lg:col-span-5 space-y-1.5">

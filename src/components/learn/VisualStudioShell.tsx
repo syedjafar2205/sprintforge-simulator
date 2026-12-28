@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { triggerParticleBurst } from "../ui/ParticleBurst";
 import {
   ArrowRight,
   Atom,
@@ -596,6 +597,10 @@ export function VisualStudioShell({
     completedIdsRef.current = next;
     setCompletedIds(next);
     recordTrackQuizActivity(next);
+    triggerParticleBurst(
+      document.activeElement instanceof HTMLElement ? document.activeElement : null,
+      { count: 12 }
+    );
 
     try {
       localStorage.setItem(`roleloop_learn_done_${userScope}`, JSON.stringify(next));

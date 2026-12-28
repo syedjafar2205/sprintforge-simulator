@@ -77,7 +77,9 @@ function applySecurityHeaders(
     "Content-Security-Policy",
     "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://unpkg.com https://checkout.razorpay.com https://*.razorpay.com blob:; worker-src 'self' blob:; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com data: blob:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://*.razorpay.com; img-src 'self' data: https:; media-src 'self' blob: https://*.r2.cloudflarestorage.com https://*.r2.dev; connect-src 'self' http://localhost:11434 http://127.0.0.1:11434 https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://unpkg.com https://api.razorpay.com https://lumberjack.razorpay.com https://*.razorpay.com https://*.r2.cloudflarestorage.com https://*.r2.dev https://generativelanguage.googleapis.com; font-src 'self' data: https://cdn.jsdelivr.net https://*.razorpay.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
   );
-  if (pathname.startsWith("/api/") || !isPublicPage(pathname)) {
+  const routeManagesCache =
+    pathname === "/api/pricing" || pathname === "/api/leaderboard";
+  if ((pathname.startsWith("/api/") && !routeManagesCache) || !isPublicPage(pathname)) {
     if (!response.headers.has("Cache-Control")) {
       response.headers.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
       response.headers.set("Pragma", "no-cache");

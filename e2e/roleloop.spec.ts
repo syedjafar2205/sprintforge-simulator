@@ -556,6 +556,11 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.getByRole("button", { name: /Replay step/i })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Pause stage/i })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("Hover or tap any server");
+  // Expand from the active roadmap's filtered tabs to all tracks before iterating every tab
+  const showAllTracksBtn = page.getByRole("button", { name: /^\+ All$/i });
+  if (await showAllTracksBtn.isVisible().catch(() => false)) {
+    await showAllTracksBtn.click();
+  }
   for (const trackLabel of [/^HTML\/CSS \(/i, /^Backend \(/i, /^JS\/React \(/i, /^Git \(/i, /^QA & Sec \(/i, /^DevOps \(/i, /^Data Eng \(/i, /^Cloud \(/i, /^CyberSec \(/i, /^PM \(/i, /^SDLC \/ ADLC \(/i]) {
     await trackTabs.getByRole("tab", { name: trackLabel }).click();
     await expect(page.locator(".pipe-node").first()).toBeVisible();

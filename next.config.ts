@@ -37,58 +37,15 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      {
-        source: "/apple-touch-icon.png",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=86400, immutable",
-          },
-          {
-            key: "Cross-Origin-Resource-Policy",
-            value: "cross-origin",
-          },
-        ],
-      },
-      {
-        source: "/apple-touch-icon-precomposed.png",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=86400, immutable",
-          },
-          {
-            key: "Cross-Origin-Resource-Policy",
-            value: "cross-origin",
-          },
-        ],
-      },
-      {
-        source: "/apple-icon",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=86400, immutable",
-          },
-          {
-            key: "Cross-Origin-Resource-Policy",
-            value: "cross-origin",
-          },
-        ],
-      },
-      {
-        source: "/favicon-:size.png",
-        headers: [
-          {
-            key: "Cache-Control",
-            value: "public, max-age=86400, immutable",
-          },
-          {
-            key: "Cross-Origin-Resource-Policy",
-            value: "cross-origin",
-          },
-        ],
-      },
+      ...["/apple-touch-icon.png", "/apple-touch-icon-precomposed.png", "/apple-icon", "/favicon-:size.png"].map(
+        (source) => ({
+          source,
+          headers: [
+            { key: "Cache-Control", value: "public, max-age=86400, immutable" },
+            { key: "Cross-Origin-Resource-Policy", value: "cross-origin" },
+          ],
+        })
+      ),
       {
         source: "/offline.html",
         headers: [

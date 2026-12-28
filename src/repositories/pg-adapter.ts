@@ -51,7 +51,15 @@ const globalForPg = globalThis as unknown as {
   __roleloopPgPool?: Pool;
   __roleloopPgInit?: Promise<void>;
   __roleloopPgSchemaReady?: boolean;
-  __roleloopPgScope?: { getStore: () => { pool?: Pool } | undefined };
+  __roleloopPgScope?: {
+    getStore: () =>
+      | {
+          pool?: Pool;
+          connectionString?: string;
+          waitUntil?: (promise: Promise<unknown>) => void;
+        }
+      | undefined;
+  };
   __roleloopPgHashes?: Map<string, string>;
   __roleloopPgWriteQueue?: Promise<void>;
 };
@@ -209,18 +217,29 @@ function createPool(url: string, workersMode: boolean): Pool {
   });
 }
 
+/** Attaches background promises (emails, workflow triggers) to Workers ctx.waitUntil when available. */
+export function runInWorkerBackground(promise: Promise<unknown>): void {
+  const safe = promise.catch((err) => {
+    console.warn("Background task error:", err instanceof Error ? err.message : String(err));
+  });
+  const reqStore = globalForPg.__roleloopPgScope?.getStore();
+  if (reqStore?.waitUntil) {
+    reqStore.waitUntil(safe);
+  }
+}
+
 function getPool(): Pool | null {
-  const url = process.env.DATABASE_URL;
+  const reqStore = globalForPg.__roleloopPgScope?.getStore();
+  const url = reqStore?.connectionString || process.env.DATABASE_URL;
   if (!url) return null;
   if (IS_CLOUDFLARE_WORKERS) {
-    const reqStore = globalForPg.__roleloopPgScope?.getStore();
     if (reqStore) {
       if (!reqStore.pool) {
         reqStore.pool = createPool(url, true);
       }
       return reqStore.pool;
     }
-    return createPool(url, true);
+    return null;
   }
   if (!globalForPg.__roleloopPgPool) {
     globalForPg.__roleloopPgPool = createPool(url, false);

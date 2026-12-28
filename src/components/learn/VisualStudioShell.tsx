@@ -88,10 +88,24 @@ import { DailyWarmupModal } from "./DailyWarmupModal";
 import { LiveSandboxDrawer, type SandboxLang } from "./LiveSandboxDrawer";
 import { TopicMasteryQuiz } from "./TopicMasteryQuiz";
 import { TrackCertificateModal } from "./TrackCertificateModal";
-import { AlgoCanvasEngine } from "./engines/AlgoCanvasEngine";
-import { AppliedTechCanvasEngine } from "./engines/AppliedTechCanvasEngine";
-import { SqlCanvasEngine } from "./engines/SqlCanvasEngine";
-import { SystemDesignCanvasEngine } from "./engines/SystemDesignCanvasEngine";
+import dynamic from "next/dynamic";
+
+const AlgoCanvasEngine = dynamic(
+  () => import("./engines/AlgoCanvasEngine").then((m) => m.AlgoCanvasEngine),
+  { ssr: false }
+);
+const AppliedTechCanvasEngine = dynamic(
+  () => import("./engines/AppliedTechCanvasEngine").then((m) => m.AppliedTechCanvasEngine),
+  { ssr: false }
+);
+const SqlCanvasEngine = dynamic(
+  () => import("./engines/SqlCanvasEngine").then((m) => m.SqlCanvasEngine),
+  { ssr: false }
+);
+const SystemDesignCanvasEngine = dynamic(
+  () => import("./engines/SystemDesignCanvasEngine").then((m) => m.SystemDesignCanvasEngine),
+  { ssr: false }
+);
 
 export interface VisualStudioShellProps {
   initialTrackParam?: string | null;

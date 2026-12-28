@@ -8,6 +8,7 @@ import {
   parseBoundedJson,
   readVerifiedSessionFromRequest,
 } from "../../../domain/security";
+import { deleteR2Object } from "../../../lib/r2-storage";
 import { appendAuditEvent } from "../../../lib/audit-log";
 import {
   deletePersonalAiKey,
@@ -101,43 +102,63 @@ function purgeUserFromInMemoryAndLocalStore(userId: string): string | null {
 
 async function purgeUserFromPostgres(userId: string, tenantId: string): Promise<void> {
   if (!process.env.DATABASE_URL || process.env.VITEST) return;
+  const pool = await getWorkflowPgPool();
+  if (!pool) return;
+
+  // Fetch R2 object keys before deleting submission rows so media never leaks
+  let r2Keys: string[] = [];
   try {
-    const pool = await getWorkflowPgPool();
-    if (!pool) return;
-
-    const queries: Array<[string, unknown[]]> = [
-      ["DELETE FROM sf_student_progress WHERE user_id = $1", [userId]],
-      ["DELETE FROM sf_tool_workspaces WHERE user_id = $1", [userId]],
-      ["DELETE FROM sf_notifications WHERE user_id = $1", [userId]],
-      ["DELETE FROM sf_interview_scores WHERE user_id = $1", [userId]],
-      ["DELETE FROM sf_memberships WHERE user_id = $1", [userId]],
-      ["DELETE FROM sf_idea_cards WHERE user_id = $1", [userId]],
-      ["DELETE FROM sf_video_feedback WHERE voter_id = $1 OR submission_id IN (SELECT id FROM sf_video_submissions WHERE user_id = $1)", [userId]],
-      ["DELETE FROM sf_video_reports WHERE reporter_id = $1 OR submission_id IN (SELECT id FROM sf_video_submissions WHERE user_id = $1)", [userId]],
-      ["DELETE FROM sf_interview_turns WHERE submission_id IN (SELECT id FROM sf_video_submissions WHERE user_id = $1) OR nonce_id IN (SELECT id FROM sf_camera_nonces WHERE user_id = $1)", [userId]],
-      ["DELETE FROM sf_video_submissions WHERE user_id = $1", [userId]],
-      ["DELETE FROM sf_camera_nonces WHERE user_id = $1", [userId]],
-      ["DELETE FROM sf_wf_agent_memory WHERE tenant_id = $1", [tenantId]],
-      ["DELETE FROM sf_wf_credentials WHERE tenant_id = $1", [tenantId]],
-      ["DELETE FROM sf_users WHERE id = $1", [userId]],
-    ];
-
-    for (const [sql, params] of queries) {
-      try {
-        await pool.query(sql, params);
-      } catch {
-        // Keep deletion best-effort across optional tables
-      }
-    }
-    await appendAuditEvent({
-      actorId: userId,
-      actorType: "student",
-      action: "account_deleted",
-      target: userId,
-    });
-  } catch {
-    // Never crash account deletion if PG is unconfigured or unreachable
+    const mediaRes = await pool.query<{ r2_key: string | null }>(
+      `SELECT data->>'r2Key' AS r2_key FROM sf_video_submissions WHERE user_id = $1`,
+      [userId]
+    );
+    r2Keys = mediaRes.rows
+      .map((r) => r.r2_key?.trim() ?? "")
+      .filter((k) => Boolean(k) && !k.startsWith("local://"));
+  } catch (err) {
+    console.warn("Account delete: failed to list R2 keys:", err);
   }
+
+  const optionalQueries: Array<[string, unknown[]]> = [
+    ["DELETE FROM sf_student_progress WHERE user_id = $1", [userId]],
+    ["DELETE FROM sf_tool_workspaces WHERE user_id = $1", [userId]],
+    ["DELETE FROM sf_notifications WHERE user_id = $1", [userId]],
+    ["DELETE FROM sf_interview_scores WHERE user_id = $1", [userId]],
+    ["DELETE FROM sf_memberships WHERE user_id = $1", [userId]],
+    ["DELETE FROM sf_idea_cards WHERE user_id = $1", [userId]],
+    ["DELETE FROM sf_video_feedback WHERE voter_id = $1 OR submission_id IN (SELECT id FROM sf_video_submissions WHERE user_id = $1)", [userId]],
+    ["DELETE FROM sf_video_reports WHERE reporter_id = $1 OR submission_id IN (SELECT id FROM sf_video_submissions WHERE user_id = $1)", [userId]],
+    ["DELETE FROM sf_interview_turns WHERE submission_id IN (SELECT id FROM sf_video_submissions WHERE user_id = $1) OR nonce_id IN (SELECT id FROM sf_camera_nonces WHERE user_id = $1)", [userId]],
+    ["DELETE FROM sf_video_submissions WHERE user_id = $1", [userId]],
+    ["DELETE FROM sf_camera_nonces WHERE user_id = $1", [userId]],
+    ["DELETE FROM sf_wf_step_logs WHERE run_id IN (SELECT id FROM sf_wf_runs WHERE tenant_id = $1)", [tenantId]],
+    ["DELETE FROM sf_wf_runs WHERE tenant_id = $1", [tenantId]],
+    ["DELETE FROM sf_wf_cron_state WHERE workflow_id IN (SELECT id FROM sf_wf_workflows WHERE tenant_id = $1)", [tenantId]],
+    ["DELETE FROM sf_wf_webhooks WHERE workflow_id IN (SELECT id FROM sf_wf_workflows WHERE tenant_id = $1)", [tenantId]],
+    ["DELETE FROM sf_wf_versions WHERE workflow_id IN (SELECT id FROM sf_wf_workflows WHERE tenant_id = $1)", [tenantId]],
+    ["DELETE FROM sf_wf_workflows WHERE tenant_id = $1", [tenantId]],
+    ["DELETE FROM sf_wf_agent_memory WHERE tenant_id = $1", [tenantId]],
+    ["DELETE FROM sf_wf_credentials WHERE tenant_id = $1", [tenantId]],
+  ];
+
+  for (const [sql, params] of optionalQueries) {
+    try {
+      await pool.query(sql, params);
+    } catch (err) {
+      console.warn("Account delete cleanup query skipped:", err);
+    }
+  }
+
+  // Core user deletion must succeed (do not silently return 200 if it fails)
+  await pool.query("DELETE FROM sf_users WHERE id = $1", [userId]);
+
+  await Promise.allSettled(r2Keys.map((k) => deleteR2Object(k)));
+  await appendAuditEvent({
+    actorId: userId,
+    actorType: "student",
+    action: "account_deleted",
+    target: userId,
+  }).catch(() => {});
 }
 
 /**

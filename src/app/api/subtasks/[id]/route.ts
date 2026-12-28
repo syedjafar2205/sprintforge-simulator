@@ -72,7 +72,7 @@ export async function POST(
     const scopedOk = await hydrateSubtaskContextFromPostgres(
       body.action === "report_bug" ? { storyId: body.storyId } : { subtaskId: id }
     );
-    if (!scopedOk) {
+    if (!scopedOk && !process.env.DATABASE_URL) {
       await hydrateStoreFromPostgres();
     }
     const blocked = enforceStudentPlanAccess(session);
@@ -105,15 +105,11 @@ export async function POST(
         }
         cleanPayload.prUrl = rawPayload.prUrl.trim();
       }
-      const safeCiStatus: CiStatus =
-        body.ciStatus && ALLOWED_CI_STATUS.has(body.ciStatus)
-          ? body.ciStatus
-          : "not_required";
       const res = submitSubtaskArtifact(id, {
         submittedBy: actorId,
         artifactType: body.artifactType ?? "user_story",
         payload: cleanPayload,
-        ciStatus: safeCiStatus,
+        ciStatus: "not_required",
       });
       await flushPendingPgWrites();
       return NextResponse.json(res, {

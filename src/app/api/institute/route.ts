@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import {
   isStrongPassword,
+  PASSWORD_POLICY_ERROR,
   parseBoundedJson,
   readVerifiedSessionFromRequest,
   sanitizeText,
@@ -131,7 +132,7 @@ export async function POST(request: Request) {
     if (body.action === "reset_student_password") {
       if (!body.studentId || !body.newPassword || !isStrongPassword(body.newPassword)) {
         return NextResponse.json(
-          { error: "Student ID and a strong password (min 8 chars, letter + number) are required" },
+          { error: `Student ID and a valid password required. ${PASSWORD_POLICY_ERROR}` },
           { status: 400 }
         );
       }

@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     }
     const blockedSql = enforceStudentPlanAccess(session, "pro_tools");
     if (blockedSql) return blockedSql;
-  } else {
+  } else if (!process.env.DATABASE_URL) {
     await hydrateStoreFromPostgres();
   }
   try {

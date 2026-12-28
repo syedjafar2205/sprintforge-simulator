@@ -19,6 +19,7 @@ import {
   sanitizeSubmissionPayload,
   sanitizeText,
 } from "../../../domain/security";
+import { runInWorkerBackground } from "../../../repositories/pg-adapter";
 import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import { enforceStudentPlanAccess } from "../../../lib/plan-guard";
 import { dispatchRoleLoopWorkflowEvent } from "../../../domain/workflows/engine";
@@ -296,15 +297,11 @@ export async function POST(request: Request) {
           cleanPayload.prVerification = prVerification;
         }
       }
-      const safeCiStatus: CiStatus =
-        body.ciStatus && ALLOWED_CI_STATUS.has(body.ciStatus)
-          ? body.ciStatus
-          : "not_required";
       const res = submitStudentDailyTask(
         effectiveUserId,
         sanitizeText(body.taskId, 120),
         cleanPayload,
-        safeCiStatus,
+        "not_required",
         typeof body.subItemId === "string" ? sanitizeText(body.subItemId, 80) : undefined
       );
       await flushPendingPgWrites();
@@ -315,11 +312,11 @@ export async function POST(request: Request) {
           institutionId: actor?.institutionId,
           userType: actor?.userType ?? "student",
         });
-        void dispatchRoleLoopWorkflowEvent(tenantId, "task_submitted", {
+        runInWorkerBackground(dispatchRoleLoopWorkflowEvent(tenantId, "task_submitted", {
           taskId: sanitizeText(body.taskId, 120),
           userId: effectiveUserId,
           passed: true,
-        }).catch(() => {});
+        }));
       }
       return NextResponse.json(
         { ...res, prVerification },

@@ -27,7 +27,6 @@ import {
   ensurePostgresSeededOnce,
   flushPendingPgWrites,
   getStudentPlanContext,
-  hydrateTrialIpsFromPostgres,
   hydrateUserByIdFromPostgres,
   listUsers,
 } from "../../../repositories/store";

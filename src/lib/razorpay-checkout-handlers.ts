@@ -184,7 +184,16 @@ export async function handleCreateOrderRequest(
       },
     });
     if (process.env.DATABASE_URL && !process.env.VITEST) {
-      await recordRazorpayOrderInPostgres(order.id, student.id, order.amount);
+      let saved = await recordRazorpayOrderInPostgres(order.id, student.id, order.amount);
+      if (!saved) {
+        saved = await recordRazorpayOrderInPostgres(order.id, student.id, order.amount);
+      }
+      if (!saved) {
+        return NextResponse.json(
+          { error: "Unable to persist payment order. Please retry checkout." },
+          { status: 503, headers: NO_STORE_HEADERS }
+        );
+      }
     }
     return NextResponse.json(
       {
@@ -357,7 +366,7 @@ export async function handleVerifyPaymentRequest(
 
   let upgraded: User;
   if (alreadyProcessedForSameUser) {
-    upgraded = student;
+    upgraded = (await hydrateUserByIdFromPostgres(student.id)) ?? student;
   } else if (committedAtomicUser) {
     upgraded = syncCommittedProSubscription({
       user: committedAtomicUser,

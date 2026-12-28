@@ -13,7 +13,7 @@ const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers":
-    "Content-Type, X-RoleLoop-Signature, X-RoleLoop-Source, X-RoleLoop-UI-Token",
+    "Content-Type, X-RoleLoop-Signature, X-RoleLoop-Timestamp, X-RoleLoop-Source, X-RoleLoop-UI-Token",
 };
 
 async function handleIncomingWebhook(

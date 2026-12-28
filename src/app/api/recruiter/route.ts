@@ -10,6 +10,7 @@ import {
   readVerifiedSessionFromRequest,
   sanitizeText,
 } from "../../../domain/security";
+import { runInWorkerBackground } from "../../../repositories/pg-adapter";
 import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import {
   createInterviewRequest,
@@ -154,7 +155,7 @@ export async function POST(request: Request) {
     });
     await flushPendingPgWrites();
 
-    void sendRoleLoopEmail({
+    runInWorkerBackground(sendRoleLoopEmail({
       to: result.student.email,
       subject: `RoleLoop Interview Request from ${companyName}`,
       heading: `${companyName} Wants to Interview You!`,
@@ -165,7 +166,7 @@ export async function POST(request: Request) {
         recruiterEmail,
         message: result.request.message,
       }),
-    });
+    }));
 
     return NextResponse.json({ ok: true, request: result.request }, { status: 201 });
   } catch {

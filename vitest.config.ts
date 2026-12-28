@@ -7,9 +7,6 @@ export default defineConfig({
   resolve: {
     alias: [
       { find: "@", replacement: path.resolve(__dirname, "./src") },
-      { find: /^wobli$/, replacement: path.resolve(__dirname, "./node_modules/wobli/dist/index.js") },
-      { find: /^wobli\/react$/, replacement: path.resolve(__dirname, "./node_modules/wobli/dist/Sticker.js") },
-      { find: /^wobli\/icons\/(.*)$/, replacement: path.resolve(__dirname, "./node_modules/wobli/dist/icons/$1.js") },
     ],
   },
   test: {

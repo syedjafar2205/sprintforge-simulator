@@ -25,15 +25,6 @@
     "paths": {
       "@/*": [
         "./src/*"
-      ],
-      "wobli": [
-        "./node_modules/wobli/dist/index.d.ts"
-      ],
-      "wobli/react": [
-        "./node_modules/wobli/dist/Sticker.d.ts"
-      ],
-      "wobli/icons/*": [
-        "./node_modules/wobli/dist/icons/*.d.ts"
       ]
     }
   },

@@ -4,9 +4,9 @@ import { createR2PlaybackUrl } from "../../../../../lib/r2-storage";
 import { NO_STORE_HEADERS } from "../../../../../lib/razorpay-checkout-handlers";
 import { checkDistributedRateLimit } from "../../../../../repositories/auth-state";
 import {
-  getIdeaCardBySubmissionId,
-  getVideoFeedbackSummary,
+  listIdeaCardsBySubmissionIds,
   listRecruiterReelVideosForUsers,
+  listVideoFeedbackSummariesBySubmissionIds,
 } from "../../../../../repositories/camera-store";
 import {
   getRecruiterShortlistByCode,
@@ -54,20 +54,31 @@ export async function GET(
   const usersById = new Map(users.map((u) => [u.id, u]));
   const subs = await listRecruiterReelVideosForUsers(users.map((u) => u.id));
 
-  const reels = await Promise.all(
-    subs.map(async (sub) => {
+  const subIds = subs.map((s) => s.id);
+  const [ideaMap, feedbackMap, playbackUrls] = await Promise.all([
+    listIdeaCardsBySubmissionIds(subIds),
+    listVideoFeedbackSummariesBySubmissionIds(subIds, null),
+    Promise.all(
+      subs.map((sub) =>
+        createR2PlaybackUrl(sub.r2Key, {
+          isPublic: sub.visibility === "public",
+          expiresInSec: 1800,
+        })
+      )
+    ),
+  ]);
+
+  const reels = subs.map((sub, idx) => {
       const owner = usersById.get(sub.userId);
       const candidate = owner
         ? candidateByUsername.get((owner.githubUsername || "").toLowerCase())
         : undefined;
-      const [ideaCard, feedback, playbackUrl] = await Promise.all([
-        getIdeaCardBySubmissionId(sub.id),
-        getVideoFeedbackSummary(sub.id, null),
-        createR2PlaybackUrl(sub.r2Key, {
-          isPublic: sub.visibility === "public",
-          expiresInSec: 1800,
-        }),
-      ]);
+      const ideaCard = ideaMap.get(sub.id) ?? null;
+      const feedback = feedbackMap.get(sub.id) ?? {
+        counts: { clear_explanation: 0, strong_hook: 0, learned_something: 0, build_with_me: 0 },
+        myChips: [],
+      };
+      const playbackUrl = playbackUrls[idx] ?? null;
 
       // Never expose private reviewFlags or fixItCards to recruiters
       return {
@@ -92,8 +103,7 @@ export async function GET(
           graduationYear: candidate?.graduationYear ?? owner?.graduationYear ?? 0,
         },
       };
-    })
-  );
+  });
 
   return NextResponse.json(
     {

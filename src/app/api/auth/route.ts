@@ -55,7 +55,7 @@ import {
   submitInstituteApplication,
   validateStudentRegistrationEligibility,
 } from "../../../repositories/store";
-import { countStudentsByInstitutionFromPostgres } from "../../../repositories/pg-adapter";
+import { countStudentsByInstitutionFromPostgres, runInWorkerBackground } from "../../../repositories/pg-adapter";
 
 function isLocalhostRequest(request: Request): boolean {
   try {
@@ -493,9 +493,19 @@ export async function POST(request: Request) {
         );
       }
       resetPasswordByVerifiedEmail(cleanResetEmail, accType, body.newPassword);
-      await clearPersistedFailedLogins(
-        accType === "institute" ? `inst:${cleanResetEmail}` : cleanResetEmail
-      );
+      if (accType === "institute") {
+        const inst = listInstitutions().find(
+          (i) => i.adminEmail.trim().toLowerCase() === cleanResetEmail
+        );
+        await Promise.all([
+          clearPersistedFailedLogins(`inst:${cleanResetEmail}`),
+          ...(inst?.code
+            ? [clearPersistedFailedLogins(`inst:${inst.code.toUpperCase()}:${cleanResetEmail}`)]
+            : []),
+        ]);
+      } else {
+        await clearPersistedFailedLogins(cleanResetEmail);
+      }
       await flushPendingPgWrites();
       return NextResponse.json({
         ok: true,
@@ -681,7 +691,7 @@ export async function POST(request: Request) {
       });
       await clearPersistedFailedLogins(cleanEmail);
       await flushPendingPgWrites();
-      void sendRoleLoopEmail({
+      runInWorkerBackground(sendRoleLoopEmail({
         to: result.user.email,
         subject: "Welcome to RoleLoop!",
         heading: "Your Verified Engineering Workspace Is Ready",
@@ -690,7 +700,7 @@ export async function POST(request: Request) {
           result.institution.name,
           result.user.githubUsername
         ),
-      });
+      }));
       const res = NextResponse.json(
         {
           ok: true,

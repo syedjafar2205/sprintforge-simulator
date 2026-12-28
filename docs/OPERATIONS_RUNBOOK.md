@@ -13,7 +13,7 @@ This runbook documents RoleLoop's backup/restore, rollback, monitoring, migratio
 ## 2. Structured Request Logging & Tracing
 - Middleware attaches `X-Request-Id` to every response and propagates it downstream.
 - Server logs emit single-line JSON via `src/lib/logger.ts` (`logStructuredEvent`) with automatic redaction of `password`, `secret`, `token`, `cookie`, `otp`, `authorization`, `signature`, and `razorpay` keys.
-- **Debugging a failed user request:** Ask the user for the `requestId` returned in the error JSON or `X-Request-Id` response header, then filter Vercel Logs by that ID.
+- **Debugging a failed user request:** Ask the user for the `requestId` returned in the error JSON or `X-Request-Id` response header, then filter Cloudflare Workers Observability logs by that ID.
 
 ## 3. Backup & Isolated Restore Rehearsal
 - **Automated host backups:** Enable daily encrypted backups + point-in-time recovery (PITR) on the managed Postgres provider (Neon / Supabase). Target **RPO: 24h** (or PITR), **RTO: 30 min**.
@@ -37,11 +37,12 @@ This runbook documents RoleLoop's backup/restore, rollback, monitoring, migratio
 - Never drop or rename active columns in the same release that removes their code usage (use expand → deploy → contract across two releases).
 
 ## 5. Rollback Strategy
-- **Application rollback (1-click, < 60s):** In Vercel → Deployments → select the previous healthy production deployment → **Promote to Production** (Instant Rollback).
+- **Application rollback (1-click, < 60s):** In Cloudflare Dashboard → Workers & Pages → `roleloop` → **Deployments** → select the previous healthy version → **Rollback** (or run `npx wrangler rollback`).
 - **Because migrations are additive**, rolling back application code never requires destructively reverting database tables.
 - **Post-rollback verification:** Check `/api/health`, login/logout, `/learn`, and `/api/webhooks/razorpay` logs.
 
 ## 6. Deployment Pipeline & Branch Protection
+- `.github/workflows/deploy-cloudflare.yml` auto-deploys `main` to Cloudflare Workers via OpenNext + Wrangler (`CLOUDFLARE_API_TOKEN` secret).
 - `.github/workflows/ci.yml` runs on every push/PR: secret scan → dependency audit report → `tsc --noEmit` → `vitest run` → `next build` → Playwright E2E.
 - **Recommended GitHub setting:** *Settings → Branches → Branch protection rules → `main`* → enable **Require status checks to pass before merging** and select `verify`.
 

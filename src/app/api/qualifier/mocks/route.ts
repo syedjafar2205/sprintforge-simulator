@@ -13,6 +13,7 @@ import {
 } from "../../../../domain/security";
 import { dispatchRoleLoopWorkflowEvent } from "../../../../domain/workflows/engine";
 import { resolveWorkflowTenantId } from "../../../../domain/workflows/types";
+import { runInWorkerBackground } from "../../../../repositories/pg-adapter";
 import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import {
   ensurePostgresSeededOnce,
@@ -152,13 +153,13 @@ export async function POST(request: Request) {
       institutionId: actor?.institutionId,
       userType: actor?.userType ?? "student",
     });
-    void dispatchRoleLoopWorkflowEvent(tenantId, "qualifier_completed", {
+    runInWorkerBackground(dispatchRoleLoopWorkflowEvent(tenantId, "qualifier_completed", {
       mockId: mock.id,
       week: safeWeek,
       score: evalSummary.score,
       total: evalSummary.total,
       passed: evalSummary.score >= mock.passingScore,
-    }).catch(() => {});
+    }));
   }
 
   return NextResponse.json({

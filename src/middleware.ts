@@ -33,7 +33,8 @@ function isShareableAssetPath(pathname: string): boolean {
     pathname.startsWith("/icon") ||
     pathname.startsWith("/apple-icon") ||
     pathname.startsWith("/apple-touch-icon") ||
-    pathname.endsWith("/opengraph-image")
+    pathname.endsWith("/opengraph-image") ||
+    pathname.startsWith("/api/workflows/widget/")
   );
 }
 
@@ -141,6 +142,7 @@ function isPublicApi(pathname: string, method: string): boolean {
     pathname === "/api/webhooks/github" ||
     pathname === "/api/webhooks/razorpay" ||
     pathname.startsWith("/api/webhooks/workflows/") ||
+    (pathname.startsWith("/api/workflows/widget/") && method === "GET") ||
     pathname === "/api/workflows/cron/tick" ||
     (pathname === "/api/recruiter" && method === "POST") ||
     (pathname.startsWith("/api/recruiter/") && method === "GET") ||

@@ -62,7 +62,7 @@ export async function GET(request: Request) {
       hydrateGroupBundleFromPostgres(groupId),
       session.type === "student" ? hydrateUserByIdFromPostgres(session.id) : Promise.resolve(null),
     ]);
-    if (!scopedGroupOk || (session.type === "student" && !scopedUser)) {
+    if ((!scopedGroupOk || (session.type === "student" && !scopedUser)) && !process.env.DATABASE_URL) {
       await hydrateStoreFromPostgres();
     }
   } else {
@@ -70,7 +70,7 @@ export async function GET(request: Request) {
       hydrateGroupsSummaryFromPostgres(),
       session.type === "student" ? hydrateUserByIdFromPostgres(session.id) : Promise.resolve(null),
     ]);
-    if (!summaryOk || (session.type === "student" && !scopedUser)) {
+    if ((!summaryOk || (session.type === "student" && !scopedUser)) && !process.env.DATABASE_URL) {
       await hydrateStoreFromPostgres();
     }
   }

@@ -2260,6 +2260,13 @@ export function getInstituteDashboard(
   const duplicateSamples: SubmissionSample[] = [];
   const pasteSamples: PasteTelemetrySample[] = [];
 
+  const latestFacultyNoteByUser = new Map<string, string>();
+  for (const n of state.notifications) {
+    if (!latestFacultyNoteByUser.has(n.userId) && n.title.startsWith("Faculty Feedback")) {
+      latestFacultyNoteByUser.set(n.userId, n.message);
+    }
+  }
+
   const enrichedStudents: InstituteStudentRow[] = allStudents.map((u) => {
     const prog = state.studentProgress[u.id];
     if (prog && !hasFreshIntegrityCache) {
@@ -2308,10 +2315,6 @@ export function getInstituteDashboard(
       : 0;
     const status: InstituteStudentRow["status"] =
       projectNumber > 14 ? "specialized" : missedCount >= 2 ? "at_risk" : "active";
-    const latestNotif = state.notifications.find(
-      (n) => n.userId === u.id && n.title.startsWith("Faculty Feedback")
-    );
-
     return {
       user: stripUserSecrets(u),
       projectNumber,
@@ -2322,7 +2325,7 @@ export function getInstituteDashboard(
       completedTasksCount,
       missedCount,
       status,
-      mentorNote: latestNotif?.message,
+      mentorNote: latestFacultyNoteByUser.get(u.id),
     };
   });
 
@@ -2370,6 +2373,10 @@ export function getInstituteDashboard(
   } else {
     duplicateAlerts = detectBatchDuplicateSubmissions(duplicateSamples);
     pasteRiskAlerts = detectSoloPasteRisk(pasteSamples);
+    if (globalForStore.__roleloopIntegrityCache.size >= 200) {
+      const oldestKey = globalForStore.__roleloopIntegrityCache.keys().next().value;
+      if (oldestKey !== undefined) globalForStore.__roleloopIntegrityCache.delete(oldestKey);
+    }
     globalForStore.__roleloopIntegrityCache.set(institutionId, {
       duplicateAlerts,
       pasteRiskAlerts,
@@ -4095,6 +4102,9 @@ export function resetInstitutePasswordByAdmin(
   }
   inst.adminPasswordHash = hashPassword(newPassword);
   clearFailedLogins(`inst:${inst.adminEmail}`);
+  if (inst.code) {
+    clearFailedLogins(`inst:${inst.code.toUpperCase()}:${inst.adminEmail.trim().toLowerCase()}`);
+  }
   persistSingleInstitution(inst);
   persistState(state);
 }
@@ -4128,6 +4138,9 @@ export function resetPasswordByVerifiedEmail(
   if (!inst) return false;
   inst.adminPasswordHash = hashPassword(newPassword);
   clearFailedLogins(`inst:${inst.adminEmail}`);
+  if (inst.code) {
+    clearFailedLogins(`inst:${inst.code.toUpperCase()}:${inst.adminEmail.trim().toLowerCase()}`);
+  }
   persistSingleInstitution(inst);
   persistState(state);
   return true;

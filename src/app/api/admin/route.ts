@@ -13,7 +13,7 @@ import {
 } from "../../../domain/security";
 import { appendAuditEvent } from "../../../lib/audit-log";
 import { checkDistributedRateLimit } from "../../../repositories/auth-state";
-import { checkPostgresHealth } from "../../../repositories/pg-adapter";
+import { checkPostgresHealth, runInWorkerBackground } from "../../../repositories/pg-adapter";
 import {
   approveInstituteApplication,
   createCommercialInstitution,
@@ -205,7 +205,7 @@ export async function POST(request: Request) {
         seatLimit: body.seatLimit,
         planName: body.planName,
       });
-      void sendRoleLoopEmail({
+      runInWorkerBackground(sendRoleLoopEmail({
         to: institution.adminEmail,
         subject: `RoleLoop Campus Approved · Code ${institution.code}`,
         heading: "Your Campus Pilot Is Now Active",
@@ -214,7 +214,7 @@ export async function POST(request: Request) {
           institution.code,
           institution.seatLimit ?? 14
         ),
-      });
+      }));
       const safe = { ...institution };
       delete safe.adminPasswordHash;
       await flushPendingPgWrites();

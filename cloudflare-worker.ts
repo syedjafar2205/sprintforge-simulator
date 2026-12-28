@@ -21,26 +21,24 @@ interface ExecutionContextLike {
 
 interface PgRequestStore {
   pool?: { end: () => Promise<void> };
+  connectionString?: string;
+  waitUntil?: (promise: Promise<unknown>) => void;
 }
 
 const pgScope = new AsyncLocalStorage<PgRequestStore>();
 (globalThis as unknown as { __roleloopPgScope?: AsyncLocalStorage<PgRequestStore> }).__roleloopPgScope =
   pgScope;
 
-function syncHyperdriveUrl(env: WorkerEnv): void {
-  const conn = env.HYPERDRIVE?.connectionString?.trim();
-  if (conn && typeof process !== "undefined" && process.env) {
-    process.env.DATABASE_URL = conn;
-  }
-}
-
 async function runScoped<T>(
   env: WorkerEnv,
   ctx: ExecutionContextLike,
   fn: () => Promise<T>
 ): Promise<T> {
-  syncHyperdriveUrl(env);
-  const store: PgRequestStore = {};
+  const conn = env.HYPERDRIVE?.connectionString?.trim();
+  const store: PgRequestStore = {
+    ...(conn ? { connectionString: conn } : {}),
+    waitUntil: (p) => ctx.waitUntil(p.catch(() => {})),
+  };
   return pgScope.run(store, async () => {
     try {
       return await fn();

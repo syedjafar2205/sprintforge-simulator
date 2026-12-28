@@ -63,6 +63,22 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Recording not found" }, { status: 404 });
   }
 
+  // Hydrate user and enforce Pro plan gate BEFORE any R2 HEAD / AI work
+  await hydrateStudentWorkspaceFromPostgres(session.id).then((ok) =>
+    ok ? undefined : ensurePostgresSeededOnce()
+  );
+  const proGate = enforceStudentPlanAccess(session, "pro_interview");
+  if (proGate) return proGate;
+
+  // Atomically consume nonce FIRST (blocks replay attacks & unauthorized turn/R2 reads!)
+  const consumed = await consumeCameraNonceAtomically(input.nonceId, session.id);
+  if (!consumed || consumed.promptId !== submission.promptId) {
+    return NextResponse.json(
+      { error: "Interview nonce is expired, invalid, or already used." },
+      { status: 409 }
+    );
+  }
+
   // Verify uploaded object exists in Cloudflare R2 (bounded 3s race so R2 never blocks saving!)
   let verifiedSize = submission.sizeBytes;
   let mediaMissing = false;
@@ -86,20 +102,10 @@ export async function POST(request: Request) {
       }
     }
   }
-
-  // Hydrate user and enforce Pro plan gate first
-  await hydrateStudentWorkspaceFromPostgres(session.id).then((ok) =>
-    ok ? undefined : ensurePostgresSeededOnce()
-  );
-  const proGate = enforceStudentPlanAccess(session, "pro_interview");
-  if (proGate) return proGate;
-
-  // Atomically consume nonce FIRST (blocks replay attacks & unauthorized turn reads!)
-  const consumed = await consumeCameraNonceAtomically(input.nonceId, session.id);
-  if (!consumed || consumed.promptId !== submission.promptId) {
+  if (mediaMissing && submission.confidenceLevel === "camera_verified") {
     return NextResponse.json(
-      { error: "Interview nonce is expired, invalid, or already used." },
-      { status: 409 }
+      { error: "Verified camera recording is missing from storage. Please retry upload." },
+      { status: 400 }
     );
   }
 

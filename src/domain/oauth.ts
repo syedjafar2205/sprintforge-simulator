@@ -117,6 +117,9 @@ export function resolvePostOAuthRedirectPath(user: User): string {
     return "/onboarding";
   }
   const plan = getUserPlanStatus(user);
+  if (plan.proExpired) {
+    return "/pricing?upgrade=pro";
+  }
   if (plan.planSelectionPending || plan.trialExpired) {
     return "/pricing?onboarding=1";
   }

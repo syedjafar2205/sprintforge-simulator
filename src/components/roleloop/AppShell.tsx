@@ -1579,14 +1579,14 @@ export function AppShell({
       section: "LEARN & BUILD LABS",
     },
     {
-      href: "/qualifier",
+      href: isProLocked ? "/pricing?upgrade=pro" : "/qualifier",
       label: "Qualifier Test",
       icon: ClipboardCheck,
       isoIcon: "qualifier",
       color: "mint",
       section: "MY WORK & REPORTS",
       locked: isProLocked,
-      badge: undefined,
+      badge: isProLocked ? "Pro" : undefined,
     },
     {
       href: isProLocked ? "/pricing?upgrade=pro" : "/interviews",

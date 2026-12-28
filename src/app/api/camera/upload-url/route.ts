@@ -20,7 +20,7 @@ import {
 } from "../../../../lib/r2-storage";
 import { checkDistributedRateLimit } from "../../../../repositories/auth-state";
 import {
-  createVideoSubmission,
+  createVideoSubmissionWithinQuota,
   getCameraNonceById,
   getCameraQuotaInfo,
   getCameraTierForUser,
@@ -126,7 +126,7 @@ export async function POST(request: Request) {
         ).toISOString()
       : null;
 
-  const submission = await createVideoSubmission({
+  const created = await createVideoSubmissionWithinQuota({
     id: submissionId,
     userId: session.id,
     promptId: nonce.promptId,
@@ -153,7 +153,14 @@ export async function POST(request: Request) {
     fixItCards: [],
     reviewFlags: { tabSwitches: 0, unusualPauses: 0, status: "ok" },
     expiresAt,
-  });
+  }, tier);
+  if (!created.ok) {
+    return NextResponse.json(
+      { error: "Monthly ranked camera interview quota reached.", code: "CAMERA_QUOTA_REACHED", quota: created.quota },
+      { status: 429 }
+    );
+  }
+  const submission = created.submission;
 
   return NextResponse.json({
     ok: true,

@@ -314,7 +314,7 @@ export async function upsertInterviewTurn(
   const nowIso = new Date().toISOString();
   const record: InterviewTurnRecord = {
     ...turn,
-    id: turn.id ?? `it-${crypto.randomUUID()}`,
+    id: turn.id ?? `it-${turn.nonceId}-${turn.turnNumber}`,
     createdAt: nowIso,
   };
 
@@ -457,6 +457,90 @@ export async function deleteTurnsAfter(
       (t) => !(t.nonceId === nonceId && t.turnNumber > turnNumber)
     );
     persistLocalState(state);
+  }
+}
+
+export async function createVideoSubmissionWithinQuota(
+  input: Omit<VideoSubmissionRecord, "createdAt" | "updatedAt">,
+  tier: "free" | "pro" | "institute"
+): Promise<{ ok: true; submission: VideoSubmissionRecord } | { ok: false; quota: CameraQuotaInfo }> {
+  if (input.confidenceLevel !== "camera_verified") {
+    return { ok: true, submission: await createVideoSubmission(input) };
+  }
+  const pool = await getWorkflowPgPool();
+  if (!pool) {
+    const quota = await getCameraQuotaInfo(input.userId, tier);
+    if (quota.remaining <= 0) return { ok: false, quota };
+    return { ok: true, submission: await createVideoSubmission(input) };
+  }
+  const monthStart = startOfMonthIso();
+  const monthlyLimit = getMonthlyLimit(tier);
+  const nowIso = new Date().toISOString();
+  const record: VideoSubmissionRecord = {
+    ...input,
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`cam_quota:${input.userId}`]);
+    const res = await client.query<{ used_count: string; pinned_count: string }>(
+      `SELECT
+         COUNT(*) FILTER (
+           WHERE status <> 'deleted'
+             AND created_at >= $2::timestamptz
+             AND (data->>'confidenceLevel') = 'camera_verified'
+         )::text AS used_count,
+         COUNT(*) FILTER (
+           WHERE status <> 'deleted' AND is_pinned = TRUE
+         )::text AS pinned_count
+       FROM sf_video_submissions
+       WHERE user_id = $1`,
+      [input.userId, monthStart]
+    );
+    const usedThisMonth = Number(res.rows[0]?.used_count ?? 0);
+    const pinnedCount = Number(res.rows[0]?.pinned_count ?? 0);
+    if (usedThisMonth >= monthlyLimit) {
+      await client.query("ROLLBACK");
+      return {
+        ok: false,
+        quota: {
+          tier,
+          monthlyLimit,
+          usedThisMonth,
+          remaining: 0,
+          pinnedCount,
+          maxPinned: CAMERA_LIMITS.MAX_PINNED_VIDEOS,
+        },
+      };
+    }
+    await client.query(
+      `INSERT INTO sf_video_submissions (
+         id, user_id, prompt_id, mode, visibility, is_pinned, status,
+         data, expires_at, created_at, updated_at
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::timestamptz,$10::timestamptz,$11::timestamptz)`,
+      [
+        record.id,
+        record.userId,
+        record.promptId,
+        record.mode,
+        record.visibility,
+        record.isPinned,
+        record.status,
+        JSON.stringify(record),
+        record.expiresAt,
+        record.createdAt,
+        record.updatedAt,
+      ]
+    );
+    await client.query("COMMIT");
+    return { ok: true, submission: record };
+  } catch (err) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw err;
+  } finally {
+    client.release();
   }
 }
 
@@ -764,6 +848,72 @@ export async function getVideoFeedbackSummary(
     }
   }
   return { counts, myChips };
+}
+
+export async function listIdeaCardsBySubmissionIds(
+  submissionIds: string[]
+): Promise<Map<string, IdeaCardRecord>> {
+  const out = new Map<string, IdeaCardRecord>();
+  const unique = Array.from(new Set(submissionIds.filter(Boolean)));
+  if (unique.length === 0) return out;
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const res = await pool.query<{ submission_id: string; data: IdeaCardRecord }>(
+      `SELECT submission_id, data FROM sf_idea_cards WHERE submission_id = ANY($1::text[])`,
+      [unique]
+    );
+    for (const row of res.rows) {
+      out.set(row.submission_id, row.data);
+    }
+  } else {
+    const idSet = new Set(unique);
+    for (const c of loadLocalState().ideaCards) {
+      if (idSet.has(c.submissionId)) out.set(c.submissionId, c);
+    }
+  }
+  return out;
+}
+
+export async function listVideoFeedbackSummariesBySubmissionIds(
+  submissionIds: string[],
+  viewerUserId?: string | null
+): Promise<Map<string, { counts: VideoFeedbackCounts; myChips: VideoFeedbackChipType[] }>> {
+  const out = new Map<string, { counts: VideoFeedbackCounts; myChips: VideoFeedbackChipType[] }>();
+  const unique = Array.from(new Set(submissionIds.filter(Boolean)));
+  for (const id of unique) {
+    out.set(id, {
+      counts: emptyFeedbackCounts(),
+      myChips: [],
+    });
+  }
+  if (unique.length === 0) return out;
+  const pool = await getWorkflowPgPool();
+  if (pool) {
+    const res = await pool.query<{
+      submission_id: string;
+      voter_id: string;
+      chip_type: VideoFeedbackChipType;
+    }>(
+      `SELECT submission_id, voter_id, chip_type FROM sf_video_feedback WHERE submission_id = ANY($1::text[])`,
+      [unique]
+    );
+    for (const row of res.rows) {
+      const entry = out.get(row.submission_id);
+      if (!entry) continue;
+      if (row.chip_type in entry.counts) entry.counts[row.chip_type] += 1;
+      if (viewerUserId && row.voter_id === viewerUserId) entry.myChips.push(row.chip_type);
+    }
+  } else {
+    const idSet = new Set(unique);
+    for (const row of loadLocalState().feedback) {
+      if (!idSet.has(row.submissionId)) continue;
+      const entry = out.get(row.submissionId);
+      if (!entry) continue;
+      if (row.chipType in entry.counts) entry.counts[row.chipType] += 1;
+      if (viewerUserId && row.voterId === viewerUserId) entry.myChips.push(row.chipType);
+    }
+  }
+  return out;
 }
 
 export async function toggleVideoFeedbackChip(

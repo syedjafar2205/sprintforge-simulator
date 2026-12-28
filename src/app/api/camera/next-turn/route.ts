@@ -150,14 +150,16 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Interview prompt not found" }, { status: 404 });
   }
 
-  // Run workspace hydration (only if cold), STT, and AI access lookup in parallel!
+  // Hydrate user (only if cold) and enforce Pro gate BEFORE spending paid Deepgram STT / AI lookup
   const warmUser = listUsers().find((u) => u.id === session.id);
-  const [, stt, aiAccess] = await Promise.all([
-    warmUser
-      ? Promise.resolve()
-      : hydrateStudentWorkspaceFromPostgres(session.id).then((ok) =>
-          ok ? undefined : ensurePostgresSeededOnce()
-        ),
+  if (!warmUser) {
+    const ok = await hydrateStudentWorkspaceFromPostgres(session.id);
+    if (!ok) await ensurePostgresSeededOnce();
+  }
+  const proGate = enforceStudentPlanAccess(session, "pro_interview");
+  if (proGate) return proGate;
+
+  const [stt, aiAccess] = await Promise.all([
     transcribeAudioTurn({
       audioBytes,
       mimeType: audioMime,
@@ -168,8 +170,6 @@ export async function POST(request: Request) {
     }),
     resolveUserAiAccess(session),
   ]);
-  const proGate = enforceStudentPlanAccess(session, "pro_interview");
-  if (proGate) return proGate;
   const cleanAnswer = sanitizeText(stt.transcript, 3500);
 
   const currentTurn = activeTurns.find((t) => t.turnNumber === turnNumber);

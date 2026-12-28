@@ -7,6 +7,7 @@ import { listAllReadySubmissionsForMerit } from "../../../../repositories/camera
 import {
   ensurePostgresSeededOnce,
   getStudentQualifierScores,
+  hydrateUserByIdFromPostgres,
   listUsers,
 } from "../../../../repositories/store";
 
@@ -40,13 +41,25 @@ export async function GET(request: Request) {
     MERIT_CACHE_TTL_MS,
     async () => {
       await ensurePostgresSeededOnce();
-      const [{ submissions, ideaCardSubmissionIds, peerChipsByUser }, allUsers] = await Promise.all([
+      const [{ submissions, ideaCardSubmissionIds, peerChipsByUser }] = await Promise.all([
         listAllReadySubmissionsForMerit(),
-        Promise.resolve(listUsers()),
       ]);
 
+      const knownUsers = new Map(listUsers().map((u) => [u.id, u]));
+      const missingIds = Array.from(new Set(submissions.map((s) => s.userId))).filter(
+        (id) => !knownUsers.has(id)
+      );
+      if (missingIds.length > 0) {
+        const hydrated = await Promise.all(
+          missingIds.map((id) => hydrateUserByIdFromPostgres(id))
+        );
+        for (const u of hydrated) {
+          if (u) knownUsers.set(u.id, u);
+        }
+      }
+
       const studentsById = new Map(
-        allUsers
+        Array.from(knownUsers.values())
           .filter((u) => u.userType === "student" && !u.isSandboxTester)
           .map((u) => [u.id, u])
       );

@@ -195,7 +195,10 @@ export async function POST(request: Request) {
         k !== "wrongAnswerQueue" &&
         k !== "bugFixSolvedIds" &&
         k !== "recentLearning" &&
-        k !== "dismissedTours"
+        k !== "dismissedTours" &&
+        k !== "studyProgram" &&
+        k !== "studyYear" &&
+        k !== "roadmapTrackId"
     );
     if (hasProOnlyFields) {
       const proErr = enforceStudentPlanAccess(session, "pro_tools");

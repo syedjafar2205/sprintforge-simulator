@@ -390,6 +390,119 @@ html[data-theme="dark"] .rl-mobile-tabbar {
   }
 }
 
+/* Hallmark-crafted Roadmap Gate Modal (compositor-only, token-driven) */
+@keyframes rl-gate-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes rl-gate-panel-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes rl-gate-row-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.rl-gate-backdrop {
+  background-color: color-mix(in srgb, var(--sidebar-bg) 56%, transparent);
+  backdrop-filter: blur(8px) saturate(1.15);
+  -webkit-backdrop-filter: blur(8px) saturate(1.15);
+  animation: rl-gate-backdrop-in 180ms var(--ease-out) both;
+}
+
+html[data-theme=dark] .rl-gate-backdrop {
+  background-color: color-mix(in srgb, var(--sidebar-bg) 78%, transparent);
+}
+
+.rl-gate-panel {
+  animation: rl-gate-panel-in 220ms var(--ease-out) both;
+  box-shadow:
+    var(--sh-xl),
+    0 0 0 1px color-mix(in srgb, var(--surface) 45%, transparent) inset;
+}
+
+.rl-gate-track-row {
+  animation: rl-gate-row-in 240ms var(--ease-out) both;
+}
+
+.rl-gate-cta {
+  background-color: var(--accent);
+  color: var(--accent-fg);
+  transition: transform 140ms var(--ease-out), opacity 140ms var(--ease-out);
+}
+
+.rl-gate-cta:active {
+  transform: scale(0.97);
+}
+
+.rl-gate-cta:focus-visible,
+.rl-gate-ghost:focus-visible,
+.rl-gate-close:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.rl-gate-ghost,
+.rl-gate-close {
+  transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.rl-gate-ghost:active,
+.rl-gate-close:active {
+  transform: scale(0.96);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .rl-gate-cta:hover {
+    opacity: 0.92;
+  }
+  .rl-gate-ghost:hover {
+    background-color: var(--hover);
+    color: var(--ink);
+  }
+  .rl-gate-close:hover {
+    background-color: var(--hover);
+    color: var(--ink);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rl-gate-backdrop,
+  .rl-gate-panel,
+  .rl-gate-track-row {
+    animation: rl-gate-backdrop-in 160ms ease both;
+  }
+  .rl-gate-cta,
+  .rl-gate-ghost,
+  .rl-gate-close {
+    transition: opacity 140ms ease, background-color 140ms ease, color 140ms ease;
+  }
+  .rl-gate-cta:active,
+  .rl-gate-ghost:active,
+  .rl-gate-close:active {
+    transform: none;
+  }
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;

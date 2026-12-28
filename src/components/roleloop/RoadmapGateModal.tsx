@@ -1,8 +1,18 @@
 "use client";
 
-import React, { useEffect } from "react";
-import { ArrowRight, X } from "lucide-react";
-import { AppIconTile } from "./AppIconTile";
+import React, { useRef } from "react";
+import {
+  Briefcase,
+  Cloud,
+  Code2,
+  Database,
+  Layout,
+  Map,
+  Sparkles,
+  X,
+} from "lucide-react";
+import { ROADMAP_TRACKS, type RoadmapTrackId } from "../../domain/year-roadmaps";
+import { useDialogFocusTrap } from "./useDialogFocusTrap";
 
 export const OPEN_ROADMAP_PICKER_EVENT = "roleloop:open-roadmap-picker";
 
@@ -47,6 +57,15 @@ export function getRoadmapGateCopy(hrefOrPath: string): {
   };
 }
 
+const TRACK_ICON: Record<RoadmapTrackId, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
+  fullstack_java: Code2,
+  python_ai: Sparkles,
+  web_frontend: Layout,
+  data_eng: Database,
+  cloud_devops: Cloud,
+  service_oa: Briefcase,
+};
+
 export function RoadmapGateModal({
   open,
   title,
@@ -62,14 +81,15 @@ export function RoadmapGateModal({
   onClose?: () => void;
   onChooseRoadmap: () => void;
 }) {
-  useEffect(() => {
-    if (!open || !dismissible || !onClose) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, dismissible, onClose]);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const ctaRef = useRef<HTMLButtonElement | null>(null);
+
+  useDialogFocusTrap(
+    open,
+    dialogRef,
+    ctaRef,
+    dismissible && onClose ? onClose : undefined
+  );
 
   if (!open) return null;
 
@@ -85,54 +105,103 @@ export function RoadmapGateModal({
           onClose();
         }
       }}
-      className="fixed inset-0 z-[120] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+      className="rl-gate-backdrop fixed inset-0 z-[120] flex items-center justify-center p-4"
     >
-      <div className="rl-sheet-enter w-full max-w-md rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] shadow-2xl overflow-hidden">
-        <div className="flex items-start justify-between gap-3 border-b border-[var(--line-soft)] px-5 py-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <AppIconTile name="roadmap" size={38} />
-            <div className="min-w-0">
-              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
-                Roadmap Required
-              </p>
-              <h2
-                id="rl-roadmap-gate-title"
-                className="text-base font-extrabold tracking-[-0.015em] leading-snug text-[var(--ink)]"
-              >
-                {title}
-              </h2>
-            </div>
-          </div>
-          {dismissible && onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close roadmap reminder"
-              className="inline-flex h-9 w-9 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] hover:text-[var(--ink)] cursor-pointer active:scale-[0.96] transition-transform duration-150"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="rl-gate-panel flex flex-col w-full max-w-[460px] max-h-[90dvh] overflow-hidden rounded-[20px] border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] outline-none"
+      >
+        {/* Top accent hairline */}
+        <div aria-hidden="true" className="h-[3px] w-full shrink-0 bg-[var(--accent)]" />
 
-        <div className="p-5 space-y-5">
+        <div className="overflow-y-auto overscroll-contain">
+          {/* Header + lead copy */}
+          <div className="px-6 pt-5 pb-5">
+          <div className="flex items-start justify-between gap-4">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] bg-[var(--active)] text-[var(--accent)]">
+              <Map className="h-5 w-5" strokeWidth={1.9} />
+            </div>
+
+            {dismissible && onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close roadmap reminder"
+                className="rl-gate-close inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] cursor-pointer"
+              >
+                <X className="h-4 w-4" strokeWidth={1.9} />
+              </button>
+            )}
+          </div>
+
+          <h2
+            id="rl-roadmap-gate-title"
+            className="mt-4 text-[22px] sm:text-[24px] font-bold tracking-[-0.03em] leading-[1.15] text-[var(--ink)] [overflow-wrap:break-word]"
+          >
+            {title}
+          </h2>
           <p
             id="rl-roadmap-gate-desc"
-            className="text-sm text-[var(--ink-2)] leading-relaxed"
+            className="mt-2 text-[14.5px] leading-[1.55] text-[var(--ink-2)] max-w-[40ch]"
           >
             {message}
           </p>
+        </div>
 
-          <div className="flex items-center justify-end gap-2 pt-1">
+        {/* Hairline-divided directory of real RoleLoop tracks (no nested cards) */}
+        <div className="border-t border-[var(--line-soft)] px-6 py-4">
+          <p className="text-[12px] font-medium text-[var(--ink-3)] mb-2.5">
+            Available roadmaps
+          </p>
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-5">
+            {ROADMAP_TRACKS.map((track, idx) => {
+              const Icon = TRACK_ICON[track.id];
+              return (
+                <li
+                  key={track.id}
+                  style={{ animationDelay: `${60 + idx * 30}ms` }}
+                  className="rl-gate-track-row flex items-center gap-2.5 border-b border-[var(--line-soft)] py-2.5 last:border-b-0 sm:[&:nth-last-child(-n+2)]:border-b-0 min-w-0"
+                >
+                  <Icon
+                    className="h-4 w-4 shrink-0 text-[var(--accent)]"
+                    strokeWidth={1.85}
+                  />
+                  <span className="text-[13px] font-medium text-[var(--ink)] truncate">
+                    {track.label}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        </div>
+
+        {/* Action band */}
+        <div className="shrink-0 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-2.5 border-t border-[var(--line-soft)] bg-[var(--paper)] px-6 py-4">
+          {dismissible && onClose ? (
             <button
               type="button"
-              onClick={onChooseRoadmap}
-              className="btn btn-primary press inline-flex min-h-[44px] sm:!h-10 items-center justify-center gap-1.5 rounded-xl px-5 text-xs font-extrabold cursor-pointer w-full sm:w-auto"
+              onClick={onClose}
+              className="rl-gate-ghost inline-flex min-h-[44px] sm:min-h-[40px] items-center justify-center rounded-[10px] px-3.5 text-[13px] font-medium text-[var(--ink-2)] cursor-pointer"
             >
-              <span>Choose Roadmap</span>
-              <ArrowRight className="h-3.5 w-3.5" />
+              Not now
             </button>
-          </div>
+          ) : (
+            <span className="text-[12.5px] text-[var(--ink-3)] text-center sm:text-left">
+              Switch tracks anytime later
+            </span>
+          )}
+
+          <button
+            ref={ctaRef}
+            type="button"
+            onClick={onChooseRoadmap}
+            className="rl-gate-cta inline-flex min-h-[44px] sm:min-h-[40px] items-center justify-center rounded-[10px] px-5 text-[13.5px] font-semibold tracking-[-0.01em] cursor-pointer w-full sm:w-auto"
+          >
+            Choose Roadmap
+          </button>
         </div>
       </div>
     </div>

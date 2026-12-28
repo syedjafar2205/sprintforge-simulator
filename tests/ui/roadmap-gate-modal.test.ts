@@ -52,8 +52,11 @@ describe("RoadmapGateModal & route gating", () => {
     );
     expect(html).toContain(ROADMAP_LEARN_HUB_MESSAGE);
     expect(html).toContain("Choose Roadmap");
+    expect(html).toContain("Full Stack Java");
+    expect(html).toContain("Python + AI / ML");
     expect(html).toContain('data-roadmap-gate-dismissible="false"');
     expect(html).not.toContain('aria-label="Close roadmap reminder"');
+    expect(html).not.toContain("Not now");
   });
 
   it("renders dismissible modal WITH close X button on Home screen", () => {
@@ -70,5 +73,6 @@ describe("RoadmapGateModal & route gating", () => {
     expect(html).toContain(ROADMAP_FROM_HOME_MESSAGE);
     expect(html).toContain('data-roadmap-gate-dismissible="true"');
     expect(html).toContain('aria-label="Close roadmap reminder"');
+    expect(html).toContain("Not now");
   });
 });

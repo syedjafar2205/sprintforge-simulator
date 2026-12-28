@@ -158,7 +158,7 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
     .locator("span")
     .first()
     .evaluate((el) => window.getComputedStyle(el).backgroundColor);
-  expect(learnTabPillBg).toBe("rgb(27, 27, 75)");
+  expect(learnTabPillBg).toBe("rgb(79, 70, 229)");
 
   // Verify Install App menuitem hides immediately when app is already installed
   await page.evaluate(() => {

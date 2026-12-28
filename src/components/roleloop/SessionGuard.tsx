@@ -187,10 +187,13 @@ export function SessionGuard() {
         if (t - lastFocusVerifyTs >= 15_000) {
           lastFocusVerifyTs = t;
           void fetch("/api/auth", { cache: "no-store" })
-            .then((r) => (r.ok ? r.json() : { authenticated: false }))
-            .then((d: { authenticated?: boolean }) => {
-              if (cancelled || !serverAuthenticatedRef.current) return;
-              if (!d?.authenticated) {
+            .then(async (r) => {
+              if (!r.ok) return null;
+              return (await r.json()) as { authenticated?: boolean };
+            })
+            .then((d) => {
+              if (!d || cancelled || !serverAuthenticatedRef.current) return;
+              if (d.authenticated === false) {
                 serverAuthenticatedRef.current = false;
                 clearAllClientSessionData();
                 window.dispatchEvent(new Event(SESSION_INVALIDATED_EVENT));
@@ -219,10 +222,13 @@ export function SessionGuard() {
 
     // Confirm real server auth first so signed-out visitors on "/" never hit stale localStorage logouts
     void fetch("/api/auth", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : { authenticated: false }))
-      .then((authData: { authenticated?: boolean }) => {
-        if (cancelled) return;
-        const authed = Boolean(authData?.authenticated);
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as { authenticated?: boolean };
+      })
+      .then((authData) => {
+        if (!authData || cancelled) return;
+        const authed = Boolean(authData.authenticated);
         serverAuthenticatedRef.current = authed;
         if (!authed) {
           localStorage.removeItem(LAST_ACTIVE_KEY);

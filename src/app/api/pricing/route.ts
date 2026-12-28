@@ -38,8 +38,15 @@ export async function GET(request: Request) {
   let hydratedStudent: ReturnType<typeof listUsers>[number] | undefined;
   let staleCookie = false;
   if (session?.type === "student") {
-    const user = await hydrateUserByIdFromPostgres(session.id);
-    if (!user) {
+    let user: ReturnType<typeof listUsers>[number] | null = null;
+    let dbUnavailable = false;
+    try {
+      user = await hydrateUserByIdFromPostgres(session.id, { throwOnDbError: true });
+    } catch (err) {
+      dbUnavailable = true;
+      console.warn("GET /api/pricing transient DB error:", err instanceof Error ? err.message : String(err));
+    }
+    if (!user && !dbUnavailable) {
       await ensurePostgresSeededOnce();
     }
     const found =
@@ -49,7 +56,7 @@ export async function GET(request: Request) {
     if (found) {
       studentId = session.id;
       hydratedStudent = found;
-    } else {
+    } else if (!dbUnavailable) {
       staleCookie = true;
     }
   }

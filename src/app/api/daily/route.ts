@@ -69,7 +69,16 @@ export async function GET(request: Request) {
       { status: 429 }
     );
   }
-  const scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id);
+  let scopedOk = false;
+  try {
+    scopedOk = await hydrateStudentWorkspaceFromPostgres(session.id, { throwOnDbError: true });
+  } catch (err) {
+    console.warn("GET /api/daily transient DB error:", err instanceof Error ? err.message : String(err));
+    return NextResponse.json(
+      { error: "Temporary database error. Please retry." },
+      { status: 503 }
+    );
+  }
   if (!scopedOk) {
     await ensurePostgresSeededOnce();
   }

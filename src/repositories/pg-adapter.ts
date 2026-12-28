@@ -205,16 +205,20 @@ function createPool(url: string, workersMode: boolean): Pool {
     : url.includes("localhost") || url.includes("127.0.0.1")
       ? undefined
       : { rejectUnauthorized: !allowInsecureSsl };
-  return new Pool({
+  const pool = new Pool({
     connectionString: url,
     ssl,
-    max: workersMode ? 1 : getDefaultPgPoolMax(),
-    idleTimeoutMillis: workersMode ? 1_000 : 15_000,
-    connectionTimeoutMillis: 5_000,
+    max: workersMode ? 3 : getDefaultPgPoolMax(),
+    idleTimeoutMillis: 15_000,
+    connectionTimeoutMillis: 8_000,
     statement_timeout: 8_000,
     idle_in_transaction_session_timeout: 10_000,
     keepAlive: !workersMode,
   });
+  pool.on("error", (err) => {
+    console.warn("PG pool idle error:", err instanceof Error ? err.message : String(err));
+  });
+  return pool;
 }
 
 /** Attaches background promises (emails, workflow triggers) to Workers ctx.waitUntil when available. */
@@ -258,72 +262,61 @@ export async function closePostgresPool(): Promise<void> {
 
 const SCHEMA_MIGRATION_VERSION = "v9_audit_log";
 
-async function ensureTables(pool: Pool): Promise<void> {
-  if (globalForPg.__roleloopPgSchemaReady) return;
-  if (IS_CLOUDFLARE_WORKERS) {
-    try {
-      const fastCheck = await pool.query<{ data: unknown }>(
-        `SELECT data FROM sf_collections WHERE key = 'schemaMigrationVersion' LIMIT 1`
-      );
-      if (
-        fastCheck.rows.length > 0 &&
-        decryptAtRest<string>(fastCheck.rows[0].data) === SCHEMA_MIGRATION_VERSION
-      ) {
-        globalForPg.__roleloopPgSchemaReady = true;
-        return;
-      }
-    } catch {
-      // Fall through to full migration below
-    }
-    globalForPg.__roleloopPgInit = undefined;
-  }
-  if (!globalForPg.__roleloopPgInit) {
-    globalForPg.__roleloopPgInit = (async () => {
-      try {
-        const fastCheck = await pool.query<{ data: unknown }>(
-          `SELECT data FROM sf_collections WHERE key = 'schemaMigrationVersion' LIMIT 1`
-        );
-        if (
-          fastCheck.rows.length > 0 &&
-          decryptAtRest<string>(fastCheck.rows[0].data) === SCHEMA_MIGRATION_VERSION
-        ) {
-          return;
-        }
-      } catch {
-        // Table or schema not initialized yet; run full DDL migration below
-      }
+function isMissingRelationPgError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const code = (err as { code?: unknown }).code;
+  return code === "42P01";
+}
 
-      const lockClient = await pool.connect();
-      let lockHeld = false;
-      try {
-        // Advisory lock avoids concurrent serverless cold starts racing on DDL
-        const lockRes = await lockClient.query<{ locked: boolean }>(
-          `SELECT pg_try_advisory_lock(842910374) AS locked`
-        );
-        lockHeld = Boolean(lockRes.rows[0]?.locked);
-        if (!lockHeld) {
-          for (let attempt = 0; attempt < 10; attempt += 1) {
-            await new Promise((r) => setTimeout(r, 400));
-            try {
-              const check = await pool.query<{ data: unknown }>(
-                `SELECT data FROM sf_collections WHERE key = 'schemaMigrationVersion' LIMIT 1`
-              );
-              if (
-                check.rows.length > 0 &&
-                decryptAtRest<string>(check.rows[0].data) === SCHEMA_MIGRATION_VERSION
-              ) {
-                return;
-              }
-            } catch {
-              // Leader still creating tables
-            }
+async function runSchemaInit(pool: Pool): Promise<void> {
+  try {
+    const fastCheck = await pool.query<{ data: unknown }>(
+      `SELECT data FROM sf_collections WHERE key = 'schemaMigrationVersion' LIMIT 1`
+    );
+    if (
+      fastCheck.rows.length > 0 &&
+      decryptAtRest<string>(fastCheck.rows[0].data) === SCHEMA_MIGRATION_VERSION
+    ) {
+      globalForPg.__roleloopPgSchemaReady = true;
+      return;
+    }
+  } catch (err) {
+    // Only run full DDL when the table itself does not exist yet; re-throw transient socket/timeout errors.
+    if (!isMissingRelationPgError(err)) {
+      throw err;
+    }
+  }
+
+  const lockClient = await pool.connect();
+  let lockHeld = false;
+  try {
+    // Advisory lock avoids concurrent serverless cold starts racing on DDL
+    const lockRes = await lockClient.query<{ locked: boolean }>(
+      `SELECT pg_try_advisory_lock(842910374) AS locked`
+    );
+    lockHeld = Boolean(lockRes.rows[0]?.locked);
+    if (!lockHeld) {
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        await new Promise((r) => setTimeout(r, 400));
+        try {
+          const check = await lockClient.query<{ data: unknown }>(
+            `SELECT data FROM sf_collections WHERE key = 'schemaMigrationVersion' LIMIT 1`
+          );
+          if (
+            check.rows.length > 0 &&
+            decryptAtRest<string>(check.rows[0].data) === SCHEMA_MIGRATION_VERSION
+          ) {
+            globalForPg.__roleloopPgSchemaReady = true;
+            return;
           }
-          // Clear cached promise so the next request retries cleanly instead of assuming DDL finished
-          globalForPg.__roleloopPgInit = undefined;
-          throw new Error("Database initialization timed out waiting for migration lock.");
+        } catch {
+          // Leader still creating tables
         }
-        await pool.query(
-          `CREATE TABLE IF NOT EXISTS sf_institutions (
+      }
+      throw new Error("Database initialization timed out waiting for migration lock.");
+    }
+    await lockClient.query(
+      `CREATE TABLE IF NOT EXISTS sf_institutions (
           id TEXT PRIMARY KEY,
           data JSONB NOT NULL,
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -635,28 +628,37 @@ async function ensureTables(pool: Pool): Promise<void> {
         CREATE INDEX IF NOT EXISTS idx_sf_audit_logs_actor ON sf_audit_logs(actor_id, created_at DESC);
         CREATE INDEX IF NOT EXISTS idx_sf_artifacts_submitted_by ON sf_artifacts(submitted_by);`
       );
-      await runVersionedMigrations(pool);
+      await runVersionedMigrations(pool, lockClient);
       await applyOneTimeDbEpochReset(pool);
       await backfillScopedLookupColumns(pool);
       // Non-destructive cleanup of retired demo accounts (keeps all real student rows)
-      await Promise.all([
-        pool.query(`DELETE FROM sf_users WHERE id IN ('u-real-demo', 'u-fe-1')`),
-        pool.query(`DELETE FROM sf_student_progress WHERE user_id IN ('u-real-demo', 'u-fe-1')`),
-        pool.query(`DELETE FROM sf_memberships WHERE user_id IN ('u-real-demo', 'u-fe-1')`),
-      ]);
-      await pool.query(
+      await lockClient.query(`DELETE FROM sf_users WHERE id IN ('u-real-demo', 'u-fe-1')`);
+      await lockClient.query(`DELETE FROM sf_student_progress WHERE user_id IN ('u-real-demo', 'u-fe-1')`);
+      await lockClient.query(`DELETE FROM sf_memberships WHERE user_id IN ('u-real-demo', 'u-fe-1')`);
+      await lockClient.query(
         `INSERT INTO sf_collections (key, data, updated_at)
          VALUES ('schemaMigrationVersion', $1::jsonb, NOW())
          ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
         [JSON.stringify(encryptAtRest(SCHEMA_MIGRATION_VERSION))]
       );
-      } finally {
-        if (lockHeld) {
-          await lockClient.query(`SELECT pg_advisory_unlock(842910374)`).catch(() => {});
-        }
-        lockClient.release();
+      globalForPg.__roleloopPgSchemaReady = true;
+    } finally {
+      if (lockHeld) {
+        await lockClient.query(`SELECT pg_advisory_unlock(842910374)`).catch(() => {});
       }
-    })().catch((err) => {
+      lockClient.release();
+    }
+}
+
+async function ensureTables(pool: Pool): Promise<void> {
+  if (globalForPg.__roleloopPgSchemaReady) return;
+  if (IS_CLOUDFLARE_WORKERS) {
+    // Never share an init promise across per-request Worker pools.
+    await runSchemaInit(pool);
+    return;
+  }
+  if (!globalForPg.__roleloopPgInit) {
+    globalForPg.__roleloopPgInit = runSchemaInit(pool).catch((err) => {
       globalForPg.__roleloopPgInit = undefined;
       throw err;
     });
@@ -1717,7 +1719,10 @@ export interface ScopedStudentSnapshot {
   standups: Standup[];
 }
 
-export async function loadScopedUserByIdFromPostgres(userId: string): Promise<User | null> {
+export async function loadScopedUserByIdFromPostgres(
+  userId: string,
+  options?: { throwOnDbError?: boolean }
+): Promise<User | null> {
   const pool = getPool();
   if (!pool) return null;
   try {
@@ -1730,7 +1735,8 @@ export async function loadScopedUserByIdFromPostgres(userId: string): Promise<Us
     const user = decryptAtRest<User>(res.rows[0].data);
     getHashCache().set(`user:${user.id}`, hashPersistedPayload(user));
     return user;
-  } catch {
+  } catch (err) {
+    if (options?.throwOnDbError) throw err;
     return null;
   }
 }
@@ -1755,7 +1761,8 @@ export async function loadScopedUserByEmailFromPostgres(email: string): Promise<
 }
 
 export async function loadScopedStudentFromPostgres(
-  userId: string
+  userId: string,
+  options?: { throwOnDbError?: boolean }
 ): Promise<ScopedStudentSnapshot | null> {
   const pool = getPool();
   if (!pool) return null;
@@ -1873,7 +1880,8 @@ export async function loadScopedStudentFromPostgres(
       subtasks,
       standups,
     };
-  } catch {
+  } catch (err) {
+    if (options?.throwOnDbError) throw err;
     return null;
   }
 }
@@ -2250,7 +2258,8 @@ export async function loadScopedNotificationsFromPostgres(
 }
 
 export async function loadScopedInstitutionOnlyFromPostgres(
-  institutionIdOrCode: string
+  institutionIdOrCode: string,
+  options?: { throwOnDbError?: boolean }
 ): Promise<Institution | null> {
   const pool = getPool();
   if (!pool) return null;
@@ -2266,7 +2275,8 @@ export async function loadScopedInstitutionOnlyFromPostgres(
     if (!target) return null;
     getHashCache().set(`inst:${target.id}`, hashPersistedPayload(target));
     return target;
-  } catch {
+  } catch (err) {
+    if (options?.throwOnDbError) throw err;
     return null;
   }
 }
@@ -2616,14 +2626,23 @@ export const VERSIONED_SCHEMA_MIGRATIONS: readonly VersionedSchemaMigration[] = 
   },
 ];
 
-async function runVersionedMigrations(pool: Pool): Promise<void> {
+async function runVersionedMigrations(
+  pool: Pool,
+  existingClient?: { query: Pool["query"] }
+): Promise<void> {
   for (const mig of VERSIONED_SCHEMA_MIGRATIONS) {
-    const existing = await pool.query<{ version: string }>(
+    const queryRunner = existingClient ?? pool;
+    const existing = await queryRunner.query<{ version: string }>(
       `SELECT version FROM sf_schema_migrations WHERE version = $1 LIMIT 1`,
       [mig.version]
     );
     if (existing.rows.length > 0) continue;
-    const client = await pool.connect();
+    const client = existingClient ?? (await pool.connect());
+    const release = () => {
+      if (!existingClient && "release" in client && typeof client.release === "function") {
+        client.release();
+      }
+    };
     try {
       await client.query("BEGIN");
       await client.query(mig.sql);
@@ -2638,7 +2657,7 @@ async function runVersionedMigrations(pool: Pool): Promise<void> {
       await client.query("ROLLBACK").catch(() => {});
       throw err;
     } finally {
-      client.release();
+      release();
     }
   }
 }

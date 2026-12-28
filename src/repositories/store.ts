@@ -548,9 +548,12 @@ function mergeScopedGroupBundleIntoState(state: StoreState, bundle: ScopedGroupB
   state.standups = mergeById(state.standups, bundle.standups);
 }
 
-export async function hydrateStudentWorkspaceFromPostgres(userId: string): Promise<boolean> {
+export async function hydrateStudentWorkspaceFromPostgres(
+  userId: string,
+  options?: { throwOnDbError?: boolean }
+): Promise<boolean> {
   if (IS_TEST || !process.env.DATABASE_URL) return false;
-  const snapshot = await loadScopedStudentFromPostgres(userId);
+  const snapshot = await loadScopedStudentFromPostgres(userId, options);
   if (!snapshot) return false;
 
   const state = getState();
@@ -575,9 +578,12 @@ export async function hydrateStudentWorkspaceFromPostgres(userId: string): Promi
   return true;
 }
 
-export async function hydrateUserByIdFromPostgres(userId: string): Promise<User | null> {
+export async function hydrateUserByIdFromPostgres(
+  userId: string,
+  options?: { throwOnDbError?: boolean }
+): Promise<User | null> {
   if (IS_TEST || !process.env.DATABASE_URL) return null;
-  const user = await loadScopedUserByIdFromPostgres(userId);
+  const user = await loadScopedUserByIdFromPostgres(userId, options);
   if (!user) return null;
   const state = getState();
   state.users = mergeById(state.users, [user]);
@@ -585,10 +591,11 @@ export async function hydrateUserByIdFromPostgres(userId: string): Promise<User 
 }
 
 export async function hydrateInstitutionOnlyFromPostgres(
-  institutionIdOrCode: string
+  institutionIdOrCode: string,
+  options?: { throwOnDbError?: boolean }
 ): Promise<Institution | null> {
   if (IS_TEST || !process.env.DATABASE_URL) return null;
-  const inst = await loadScopedInstitutionOnlyFromPostgres(institutionIdOrCode);
+  const inst = await loadScopedInstitutionOnlyFromPostgres(institutionIdOrCode, options);
   if (!inst) return null;
   const state = getState();
   state.institutions = mergeById(state.institutions, [inst]);

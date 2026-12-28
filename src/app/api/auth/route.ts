@@ -108,7 +108,16 @@ export async function GET(request: Request) {
   }
 
   if (session.type === "student") {
-    let user = await hydrateUserByIdFromPostgres(session.id);
+    let user: User | null = null;
+    try {
+      user = await hydrateUserByIdFromPostgres(session.id, { throwOnDbError: true });
+    } catch (err) {
+      console.warn("GET /api/auth transient DB error:", err instanceof Error ? err.message : String(err));
+      return NextResponse.json(
+        { error: "Temporary database error. Please retry.", transient: true },
+        { status: 503 }
+      );
+    }
     if (!user && !process.env.DATABASE_URL) {
       await hydrateStoreFromPostgres();
       user = listUsers().find((u) => u.id === session.id) ?? null;
@@ -133,7 +142,16 @@ export async function GET(request: Request) {
   }
 
   if (session.type === "institute") {
-    let institution = await hydrateInstitutionOnlyFromPostgres(session.id);
+    let institution: Institution | null = null;
+    try {
+      institution = await hydrateInstitutionOnlyFromPostgres(session.id, { throwOnDbError: true });
+    } catch (err) {
+      console.warn("GET /api/auth transient DB error:", err instanceof Error ? err.message : String(err));
+      return NextResponse.json(
+        { error: "Temporary database error. Please retry.", transient: true },
+        { status: 503 }
+      );
+    }
     if (!institution && !process.env.DATABASE_URL) {
       await hydrateStoreFromPostgres();
       institution = listInstitutions().find((i) => i.id === session.id) ?? null;
@@ -245,7 +263,16 @@ export async function POST(request: Request) {
       }
       let studentPlanClaim: ReturnType<typeof getStudentSessionPlanClaim> | undefined;
       if (session.type === "student") {
-        let user = await hydrateUserByIdFromPostgres(session.id);
+        let user: User | null = null;
+        try {
+          user = await hydrateUserByIdFromPostgres(session.id, { throwOnDbError: true });
+        } catch (err) {
+          console.warn("refresh_session transient DB error:", err instanceof Error ? err.message : String(err));
+          return NextResponse.json(
+            { error: "Temporary database error. Please retry.", transient: true },
+            { status: 503 }
+          );
+        }
         if (!user) {
           await ensurePostgresSeededOnce();
           user = listUsers().find((u) => u.id === session.id) ?? null;
@@ -257,7 +284,15 @@ export async function POST(request: Request) {
         }
         studentPlanClaim = getStudentSessionPlanClaim(user);
       } else if (session.type === "institute") {
-        await hydrateInstitutionOnlyFromPostgres(session.id);
+        try {
+          await hydrateInstitutionOnlyFromPostgres(session.id, { throwOnDbError: true });
+        } catch (err) {
+          console.warn("refresh_session transient DB error:", err instanceof Error ? err.message : String(err));
+          return NextResponse.json(
+            { error: "Temporary database error. Please retry.", transient: true },
+            { status: 503 }
+          );
+        }
         const inst = listInstitutions().find((i) => i.id === session.id);
         if (!inst) {
           await ensurePostgresSeededOnce();

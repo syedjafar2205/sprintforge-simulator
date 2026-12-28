@@ -164,9 +164,17 @@ export default async function PortfolioPage({
   const cleanStudentName = portfolio.user.name
     .replace(/\s*\(Interactive Demo\)/gi, "")
     .trim();
-  const publishedDemos = await listPublishedWorkflowDemosForTenant(
-    `user:${portfolio.user.id}`
-  );
+  let publishedDemos: Awaited<ReturnType<typeof listPublishedWorkflowDemosForTenant>> = [];
+  try {
+    publishedDemos = await listPublishedWorkflowDemosForTenant(
+      `user:${portfolio.user.id}`
+    );
+  } catch (err) {
+    console.warn(
+      "Portfolio workflow demos unavailable:",
+      err instanceof Error ? err.message : String(err)
+    );
+  }
 
   return (
     <PortfolioShell username={username} isInstituteView={isInstituteView}>

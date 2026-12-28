@@ -22,6 +22,7 @@ interface ExecutionContextLike {
 interface PgRequestStore {
   pool?: { end: () => Promise<void> };
   connectionString?: string;
+  bgPromises?: Promise<unknown>[];
   waitUntil?: (promise: Promise<unknown>) => void;
 }
 
@@ -35,16 +36,27 @@ async function runScoped<T>(
   fn: () => Promise<T>
 ): Promise<T> {
   const conn = env.HYPERDRIVE?.connectionString?.trim();
+  const bgPromises: Promise<unknown>[] = [];
   const store: PgRequestStore = {
     ...(conn ? { connectionString: conn } : {}),
-    waitUntil: (p) => ctx.waitUntil(p.catch(() => {})),
+    bgPromises,
+    waitUntil: (p) => {
+      const safe = p.catch(() => {});
+      bgPromises.push(safe);
+      ctx.waitUntil(safe);
+    },
   };
   return pgScope.run(store, async () => {
     try {
       return await fn();
     } finally {
       if (store.pool) {
-        ctx.waitUntil(store.pool.end().catch(() => {}));
+        const poolToEnd = store.pool;
+        ctx.waitUntil(
+          (bgPromises.length > 0 ? Promise.allSettled(bgPromises) : Promise.resolve()).finally(
+            () => poolToEnd.end().catch(() => {})
+          )
+        );
       }
     }
   });

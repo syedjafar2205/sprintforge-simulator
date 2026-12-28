@@ -15,8 +15,6 @@ import {
 import { AppIconTile, type AppIconName } from "../roleloop/AppIconTile";
 import { HairlineStack } from "../roleloop/HairlineStack";
 import { HairlineFigure } from "../ui/HairlineFigure";
-import { SelectionStackPreview } from "../ui/SelectionStackPreview";
-import { SelectionToolbar } from "../ui/SelectionToolbar";
 import { SkeletonBlock, SkeletonTransition } from "../ui/SkeletonTransition";
 import { SwipeActionRow } from "../ui/SwipeActionRow";
 import { RoadmapPickerModal } from "../learn/RoadmapPickerModal";
@@ -132,12 +130,7 @@ export function InteractiveHomeHub() {
   const [profileChecked, setProfileChecked] = useState(false);
   const [studyProfile, setStudyProfile] = useState<StudyProfile | null>(null);
   const [masteredCount, setMasteredCount] = useState(0);
-  const [selectMode, setSelectMode] = useState(false);
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const toggleSelected = (id: string) =>
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
+  const [showAllTools, setShowAllTools] = useState(false);
 
   useEffect(() => {
     const loadUser = () => {
@@ -345,7 +338,7 @@ export function InteractiveHomeHub() {
         href: "/ai-studio",
         icon: "ai_studio",
         purpose: "Architecture blueprints, SQL DDL, APIs & starter code on your key.",
-        meta: "BYOK",
+        meta: "Free AI",
         badgeTone: "bg-[#6D28D9]/10 text-[#6D28D9] dark:text-[#C4B5FD] border-[#6D28D9]/25",
         hoverBorder: "hover:border-[#6D28D9]/45",
       },
@@ -367,7 +360,7 @@ export function InteractiveHomeHub() {
         category: "ai_suite",
         href: "/agent-guide",
         icon: "agent_guide",
-        purpose: "Step-by-step guide to building RAG, MCP & tool-calling agents.",
+        purpose: "Step-by-step guide to building AI agents, search & automations.",
         meta: "Guide",
         badgeTone: "bg-[#2563EB]/10 text-[#1D4ED8] dark:text-[#93C5FD] border-[#2563EB]/25",
         hoverBorder: "hover:border-[#2563EB]/45",
@@ -963,43 +956,15 @@ export function InteractiveHomeHub() {
             <span className="hidden sm:inline font-mono text-[11px] font-semibold text-[var(--ink-3)] tabular-nums px-2 shrink-0">
               {filteredShortcuts.length} {filteredShortcuts.length === 1 ? "tool" : "tools"}
             </span>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectMode((v) => {
-                  if (v) setSelectedIds([]);
-                  return !v;
-                });
-              }}
-              aria-pressed={selectMode}
-              className={`hidden sm:inline-flex min-h-[32px] items-center gap-1 rounded-[8px] border px-2.5 text-[11.5px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)] ${
-                selectMode
-                  ? "border-[var(--accent)] bg-[var(--active)] text-[var(--accent)]"
-                  : "border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] hover:text-[var(--ink)]"
-              }`}
-            >
-              {selectMode ? "Done" : "Select"}
-            </button>
           </div>
         </div>
 
-        {selectMode && selectedIds.length >= 2 && (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--line-soft)] bg-[var(--paper)] px-4 py-2.5">
-            <span className="text-xs font-medium text-[var(--ink-2)]">
-              Stacked preview · <span className="font-semibold text-[var(--ink)] tabular-nums">{selectedIds.length}</span> selected tools
-            </span>
-            <SelectionStackPreview
-              items={filteredShortcuts
-                .filter((s) => selectedIds.includes(s.id))
-                .map((s) => ({ id: s.id, label: s.title }))}
-            />
-          </div>
-        )}
-
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-4">
-          {filteredShortcuts.map((item, idx) => {
+          {(category === "all" && !showAllTools
+            ? filteredShortcuts.slice(0, 6)
+            : filteredShortcuts
+          ).map((item, idx) => {
             const isPending = pendingId === item.id;
-            const isSelected = selectedIds.includes(item.id);
             const cardSkeleton = (
               <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-3.5 sm:p-5">
                 <div className="flex items-center gap-3">
@@ -1021,20 +986,8 @@ export function InteractiveHomeHub() {
               >
                 <Link
                   href={item.href}
-                  onClick={(e) => {
-                    if (selectMode) {
-                      e.preventDefault();
-                      toggleSelected(item.id);
-                      return;
-                    }
-                    handleNavigate(item.id);
-                  }}
-                  aria-current={selectMode && isSelected ? "true" : undefined}
-                  className={`group flex h-full flex-col justify-between gap-3 rounded-2xl border bg-[var(--surface)] p-3.5 sm:p-5 no-underline shadow-[0_2px_8px_-4px_rgba(22,24,46,0.08)] dark:shadow-none hover:shadow-[0_10px_24px_-12px_rgba(22,24,46,0.18)] active:scale-[0.98] transition-[border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${
-                    selectMode && isSelected
-                      ? "border-[var(--accent)] ring-1 ring-[var(--accent)]"
-                      : `border-[var(--line-mid)] ${item.hoverBorder}`
-                  }`}
+                  onClick={() => handleNavigate(item.id)}
+                  className={`group flex h-full flex-col justify-between gap-3 rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 sm:p-5 no-underline shadow-[0_2px_8px_-4px_rgba(22,24,46,0.08)] dark:shadow-none hover:shadow-[0_10px_24px_-12px_rgba(22,24,46,0.18)] active:scale-[0.98] transition-[border-color,box-shadow,transform] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] min-w-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] ${item.hoverBorder}`}
                 >
                   <div className="flex items-start justify-between gap-3 min-w-0">
                     <div className="flex items-center gap-3 min-w-0">
@@ -1054,25 +1007,12 @@ export function InteractiveHomeHub() {
                       </h3>
                     </div>
 
-                    {selectMode ? (
-                      <span
-                        aria-hidden="true"
-                        className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ${
-                          isSelected
-                            ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]"
-                            : "border-[var(--line-mid)] bg-[var(--paper)]"
-                        }`}
-                      >
-                        {isSelected && <Check className="h-3 w-3" strokeWidth={3} />}
-                      </span>
-                    ) : (
-                      <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-bold tabular-nums shrink-0 whitespace-nowrap ${item.badgeTone}`}
-                      >
-                        {item.locked && <Lock className="h-2.5 w-2.5" />}
-                        {item.meta}
-                      </span>
-                    )}
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-bold tabular-nums shrink-0 whitespace-nowrap ${item.badgeTone}`}
+                    >
+                      {item.locked && <Lock className="h-2.5 w-2.5" />}
+                      {item.meta}
+                    </span>
                   </div>
 
                   <p className="text-[13px] leading-relaxed text-[var(--ink-2)] line-clamp-2">
@@ -1081,10 +1021,8 @@ export function InteractiveHomeHub() {
 
                   <div className="flex items-center justify-end pt-0.5">
                     <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--ink-3)] group-hover:text-[var(--accent)] transition-colors duration-150">
-                      <span>{selectMode ? (isSelected ? "Selected" : "Tap to select") : item.locked ? "Preview" : "Open"}</span>
-                      {!selectMode && (
-                        <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5" />
-                      )}
+                      <span>{item.locked ? "Preview" : "Open"}</span>
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] group-hover:translate-x-0.5" />
                     </span>
                   </div>
                 </Link>
@@ -1093,30 +1031,26 @@ export function InteractiveHomeHub() {
           })}
         </div>
 
-        <SelectionToolbar
-          count={selectedIds.length}
-          unitLabel={selectedIds.length === 1 ? "tool selected" : "tools selected"}
-          onDismiss={() => {
-            setSelectedIds([]);
-            setSelectMode(false);
-          }}
-          actions={[
-            {
-              id: "open-first",
-              label: "Open first",
-              variant: "primary",
-              onClick: () => {
-                const first = filteredShortcuts.find((s) => selectedIds.includes(s.id));
-                if (first) {
-                  setSelectedIds([]);
-                  setSelectMode(false);
-                  handleNavigate(first.id);
-                  window.location.href = first.href;
-                }
-              },
-            },
-          ]}
-        />
+        {category === "all" && filteredShortcuts.length > 6 && (
+          <div className="flex justify-center pt-1">
+            <button
+              type="button"
+              onClick={() => setShowAllTools((v) => !v)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--line-mid)] bg-[var(--surface)] px-4 text-xs font-semibold text-[var(--ink-2)] hover:border-[var(--accent)] hover:text-[var(--ink)] cursor-pointer active:scale-[0.97] transition-[border-color,color,transform] duration-150"
+            >
+              <span>
+                {showAllTools
+                  ? "Show top 6 tools"
+                  : `Show all ${filteredShortcuts.length} tools`}
+              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform duration-150 ${
+                  showAllTools ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+          </div>
+        )}
       </section>
     </div>
   );

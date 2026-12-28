@@ -2051,17 +2051,6 @@ export function AppShell({
             )}
           </div>
 
-          {headerStudyProfile && effectiveUser?.userType === "student" && (
-            <span className="hidden lg:inline-flex items-center gap-1.5 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 py-1 text-[11.5px] font-bold text-[var(--ink-2)] whitespace-nowrap shrink-0 select-none">
-              <GraduationCap className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
-              <span className="text-[var(--ink)] font-extrabold">
-                {formatStudyYearLabel(headerStudyProfile.studyProgram, headerStudyProfile.studyYear)}
-              </span>
-              <span className="text-[var(--ink-3)]">·</span>
-              <span>{getRoadmapTrack(headerStudyProfile.roadmapTrackId).label}</span>
-            </span>
-          )}
-
           <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 lg:flex-1 relative">
             {headerRight}
             <button
@@ -2075,32 +2064,30 @@ export function AppShell({
               <span className="hidden md:inline">Search</span>
               <span className="hidden lg:inline-flex rl-kbd !min-w-0 !h-[20px] !px-1.5 !text-[9.5px]">Ctrl K</span>
             </button>
-            <button
-              type="button"
-              onClick={() => setAiKeyModalOpen(true)}
-              aria-label="My AI Key"
-              title={aiKeyMeta.configured ? "Manage Personal AI API Key" : "Add Free Personal AI API Key"}
-              className={`hidden sm:inline-flex btn press !h-9 !px-2.5 text-xs font-bold items-center gap-1.5 tabular-nums ${
-                !aiKeyMeta.configured
-                  ? "!border-[#4F46E5]/35 !bg-[#EEF2FF] !text-[#4338CA] dark:!border-[#818CF8]/40 dark:!bg-[#4F46E5]/20 dark:!text-[#C7D2FE]"
-                  : aiKeyMeta.keys?.[0]?.quota?.status === "cooldown"
+            {aiKeyMeta.configured && (
+              <button
+                type="button"
+                onClick={() => setAiKeyModalOpen(true)}
+                aria-label="My AI Key"
+                title="Manage Personal AI API Key"
+                className={`hidden sm:inline-flex btn press !h-9 !px-2.5 text-xs font-bold items-center gap-1.5 tabular-nums ${
+                  aiKeyMeta.keys?.[0]?.quota?.status === "cooldown"
                     ? "!border-rose-500/45 !bg-rose-500/12 !text-rose-700 dark:!text-rose-300"
                     : aiKeyMeta.keys?.[0]?.quota?.status === "low"
                       ? "!border-amber-500/45 !bg-amber-500/12 !text-amber-700 dark:!text-amber-300"
                       : "!border-emerald-600/40 !bg-emerald-500/12 !text-emerald-700 dark:!text-emerald-300"
-              }`}
-            >
-              <KeyRound className="h-3.5 w-3.5 shrink-0" />
-              <span>
-                {!aiKeyMeta.configured
-                  ? "AI Key"
-                  : aiKeyMeta.keys?.[0]?.quota
+                }`}
+              >
+                <KeyRound className="h-3.5 w-3.5 shrink-0" />
+                <span>
+                  {aiKeyMeta.keys?.[0]?.quota
                     ? aiKeyMeta.keys[0].quota.status === "cooldown"
                       ? "0%"
                       : `${aiKeyMeta.keys[0].quota.remainingPct}%`
                     : "Ready"}
-              </span>
-            </button>
+                </span>
+              </button>
+            )}
             <div ref={notifMenuRef} className="relative">
               <button
                 type="button"

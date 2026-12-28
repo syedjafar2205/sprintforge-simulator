@@ -353,7 +353,7 @@ export function PricingPlansSection({
           </h2>
         )}
         <p className={compactHeader ? "text-[11px] sm:text-xs text-[var(--ink-2)]" : "text-xs sm:text-sm text-[var(--ink-2)]"}>
-          Start 5 days free in Project 1, or unlock all 125 projects, 14 roles, 580+ visual lessons &amp; 360 coding challenges from ₹100/mo on the 1-Year Pass.
+          Start 5 days free in Project 1, or unlock all 125 projects, 14 roles, 720+ visual &amp; AI lessons &amp; 360 coding challenges from ₹100/mo on the 1-Year Pass.
         </p>
       </div>
 
@@ -643,7 +643,7 @@ export function PricingPlansSection({
         <strong className="font-extrabold text-[var(--ink)]">
           RoleLoop Pro Unlocks Everything:
         </strong>{" "}
-        580+ Visual Lessons (Core CS, Java, Python, SQL &amp; AI), Live Interview, 1-Page ATS Portfolio, 360 Coding Challenges, 12 Skill Assessments &amp; 125 Projects · Instant Razorpay activation.
+        720+ Visual &amp; AI Lessons (Core CS, Java, Python, SQL &amp; AI), Live Interview, 1-Page ATS Portfolio, 360 Coding Challenges, 12 Skill Assessments &amp; 125 Projects · Instant Razorpay activation.
       </div>
     </div>
   );

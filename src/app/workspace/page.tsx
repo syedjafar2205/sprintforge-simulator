@@ -436,7 +436,7 @@ function StrictRoleDailyWorkspaceContent() {
   const [selectingInlineRoleId, setSelectingInlineRoleId] = useState<RoleId | null>(null);
   const [pendingRoleId, setPendingRoleId] = useState<RoleId>("backend");
   const [roleTrackFilter, setRoleTrackFilter] = useState<
-    "all" | "popular" | "coding" | "data_sec" | "qa_ops" | "product_design"
+    "all" | "coding" | "non_coding"
   >("all");
   const [expandedProjNum, setExpandedProjNum] = useState<number | null>(null);
   const [shippedModalOpen, setShippedModalOpen] = useState(false);
@@ -1909,32 +1909,44 @@ function StrictRoleDailyWorkspaceContent() {
           </div>
           );
         })() : needsRoleSelection ? (() => {
-          const ROLE_GROUP_MAP: Record<
-            "popular" | "coding" | "data_sec" | "qa_ops" | "product_design",
-            RoleId[]
-          > = {
-            popular: ["backend", "frontend", "data_eng", "auto_qa"],
-            coding: ["backend", "frontend", "designer"],
-            data_sec: ["data_eng", "security", "prod_ops"],
-            qa_ops: ["manual_qa", "auto_qa", "test_lead", "devops"],
-            product_design: ["ba", "po", "ui_ux", "scrum_master"],
+          const ROLE_GROUP_MAP: Record<"coding" | "non_coding", RoleId[]> = {
+            coding: ["backend", "frontend", "designer", "data_eng", "security", "devops"],
+            non_coding: [
+              "manual_qa",
+              "auto_qa",
+              "test_lead",
+              "prod_ops",
+              "ba",
+              "po",
+              "ui_ux",
+              "scrum_master",
+            ],
           };
           const roleTrackOptions: Array<{
             id: typeof roleTrackFilter;
             label: string;
           }> = [
             { id: "all", label: "All Roles (14)" },
-            { id: "popular", label: "Most Popular (4)" },
-            { id: "coding", label: "Coding & APIs (3)" },
-            { id: "data_sec", label: "Data & Security (3)" },
-            { id: "qa_ops", label: "Testing & DevOps (4)" },
-            { id: "product_design", label: "Product & UI/UX (4)" },
+            { id: "coding", label: "Coding & Tech (6)" },
+            { id: "non_coding", label: "Non-Coding & QA (8)" },
           ];
+          const recommendedForRoadmap: RoleId[] = savedRoadmapId
+            ? getRoadmapTrack(savedRoadmapId).recommendedRoles
+            : ["backend", "frontend", "data_eng"];
           const allRoleIds = Object.keys(ROLE_CATALOG) as RoleId[];
-          const visibleRoleIds =
+          const filteredRoleIds =
             roleTrackFilter === "all"
               ? allRoleIds
               : allRoleIds.filter((id) => ROLE_GROUP_MAP[roleTrackFilter].includes(id));
+          // Pin roadmap-recommended "Best fit" roles at the top while keeping all roles reachable
+          const visibleRoleIds = [...filteredRoleIds].sort((a, b) => {
+            const ia = recommendedForRoadmap.indexOf(a);
+            const ib = recommendedForRoadmap.indexOf(b);
+            if (ia === -1 && ib === -1) return 0;
+            if (ia === -1) return 1;
+            if (ib === -1) return -1;
+            return ia - ib;
+          });
           const activePickedDef = ROLE_CATALOG[pendingRoleId] ?? ROLE_CATALOG.backend;
           return (
           <div className="space-y-4">
@@ -2061,7 +2073,7 @@ function StrictRoleDailyWorkspaceContent() {
               {visibleRoleIds.map((rId) => {
                 const def = ROLE_CATALOG[rId];
                 const isSelected = pendingRoleId === rId;
-                const isPopular = ROLE_GROUP_MAP.popular.includes(rId);
+                const isBestFit = recommendedForRoadmap.includes(rId);
                 return (
                   <button
                     key={rId}
@@ -2087,9 +2099,9 @@ function StrictRoleDailyWorkspaceContent() {
                             <Check className="h-3 w-3" />
                             Selected
                           </span>
-                        ) : isPopular ? (
-                          <span className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[var(--ink-2)] shrink-0">
-                            Popular
+                        ) : isBestFit ? (
+                          <span className="rounded border border-[var(--accent)]/40 bg-[var(--active)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--accent)] shrink-0">
+                            Best fit
                           </span>
                         ) : null}
                       </div>

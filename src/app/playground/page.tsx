@@ -929,10 +929,10 @@ export default function ZeroInstallPlaygroundPage() {
                 setSelectedExplainLine(1);
               }}
               options={[
-                { id: "python", label: "Python 3.12 (WASM)", shortLabel: "Python" },
+                { id: "python", label: "Python", shortLabel: "Python" },
                 { id: "java", label: "Java 17", shortLabel: "Java" },
                 { id: "js", label: "JavaScript / TypeScript", shortLabel: "JS" },
-                { id: "sql", label: "SQL (PostgreSQL)", shortLabel: "SQL" },
+                { id: "sql", label: "SQL", shortLabel: "SQL" },
                 { id: "html", label: "HTML / CSS", shortLabel: "HTML" },
               ]}
             />
@@ -958,12 +958,6 @@ export default function ZeroInstallPlaygroundPage() {
               {item.title}
             </button>
           ))}
-          <Link
-            href="/challenges"
-            className="shrink-0 h-8 px-2.5 rounded-[8px] border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--accent)] inline-flex items-center text-[11px] font-extrabold text-[var(--accent)] no-underline whitespace-nowrap"
-          >
-            Coding Arena →
-          </Link>
           <LobbyTourButton
             onClick={() => setPgTourOpen(true)}
             ariaLabel="Start Coding Playground Tour"

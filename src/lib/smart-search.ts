@@ -242,6 +242,13 @@ export const ROLELOOP_SEARCH_CATALOG: SearchCatalogItem[] = [
   { id: "wt-sentry", title: "Bug Monitor (Sentry Sim)", subtitle: "Triage stack traces & incidents", href: "/tools?tool=sentry", group: "Work Tools", icon: "bug_monitor", keywords: ["sentry", "bug", "bugs", "errors", "logs", "tools"] },
 ];
 
+const INDEXED_ROLELOOP_CATALOG = ROLELOOP_SEARCH_CATALOG.map((item) => ({
+  item,
+  titleLower: item.title.toLowerCase(),
+  subtitleLower: item.subtitle.toLowerCase(),
+  haystack: `${item.title} ${item.subtitle} ${item.group} ${item.keywords.join(" ")} ${item.badge ?? ""}`.toLowerCase(),
+}));
+
 export function filterRoleLoopCatalog(query: string): {
   items: SearchCatalogItem[];
   parsed: ParsedSmartQuery;
@@ -252,33 +259,56 @@ export function filterRoleLoopCatalog(query: string): {
     return { items: ROLELOOP_SEARCH_CATALOG.slice(0, 12), parsed };
   }
 
-  const positiveChips = parsed.chips.filter((c) => !c.negated);
-  const negatedChips = parsed.chips.filter((c) => c.negated);
+  const positiveChips: Array<{ value: string; labelLower: string }> = [];
+  const negatedChips: Array<{ value: string; labelLower: string }> = [];
+  for (let i = 0; i < parsed.chips.length; i++) {
+    const c = parsed.chips[i];
+    const entry = { value: c.value, labelLower: c.label.toLowerCase() };
+    if (c.negated) negatedChips.push(entry);
+    else positiveChips.push(entry);
+  }
 
   const scored: Array<{ item: SearchCatalogItem; score: number }> = [];
-  for (const item of ROLELOOP_SEARCH_CATALOG) {
-    const haystack = `${item.title} ${item.subtitle} ${item.group} ${item.keywords.join(" ")} ${item.badge ?? ""}`.toLowerCase();
+  for (let i = 0; i < INDEXED_ROLELOOP_CATALOG.length; i++) {
+    const { item, titleLower, subtitleLower, haystack } = INDEXED_ROLELOOP_CATALOG[i];
 
     // Respect negated tokens (e.g. -java, -pro)
-    if (negatedChips.some((c) => haystack.includes(c.value) || haystack.includes(c.label.toLowerCase()))) {
-      continue;
+    let excluded = false;
+    for (let j = 0; j < negatedChips.length; j++) {
+      const c = negatedChips[j];
+      if (haystack.includes(c.value) || haystack.includes(c.labelLower)) {
+        excluded = true;
+        break;
+      }
     }
+    if (excluded) continue;
 
     let score = 0;
-    if (item.title.toLowerCase().includes(trimmed)) score += 10;
-    if (item.subtitle.toLowerCase().includes(trimmed)) score += 5;
+    if (titleLower.includes(trimmed)) score += 10;
+    if (subtitleLower.includes(trimmed)) score += 5;
 
-    for (const c of positiveChips) {
-      const hitTitle = item.title.toLowerCase().includes(c.value) || item.title.toLowerCase().includes(c.label.toLowerCase());
-      const hitKey = item.keywords.some((k) => k === c.value || k.includes(c.value));
-      const hitBody = haystack.includes(c.value) || haystack.includes(c.label.toLowerCase());
-      if (hitTitle) score += 8;
-      else if (hitKey) score += 6;
-      else if (hitBody) score += 3;
+    for (let j = 0; j < positiveChips.length; j++) {
+      const c = positiveChips[j];
+      if (titleLower.includes(c.value) || titleLower.includes(c.labelLower)) {
+        score += 8;
+        continue;
+      }
+      let hitKey = false;
+      const keywords = item.keywords;
+      for (let k = 0; k < keywords.length; k++) {
+        const kw = keywords[k];
+        if (kw === c.value || kw.includes(c.value)) {
+          hitKey = true;
+          break;
+        }
+      }
+      if (hitKey) score += 6;
+      else if (haystack.includes(c.value) || haystack.includes(c.labelLower)) score += 3;
     }
 
-    for (const t of parsed.terms) {
-      if (item.title.toLowerCase().includes(t)) score += 6;
+    for (let j = 0; j < parsed.terms.length; j++) {
+      const t = parsed.terms[j];
+      if (titleLower.includes(t)) score += 6;
       else if (haystack.includes(t)) score += 3;
     }
 

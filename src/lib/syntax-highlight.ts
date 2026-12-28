@@ -118,6 +118,77 @@ export function formatLanguageBadge(lang?: string, code?: string): string {
   }
 }
 
+function isDigitCode(c: number): boolean {
+  return c >= 48 && c <= 57;
+}
+
+function isIdentStartCode(c: number): boolean {
+  return (c >= 65 && c <= 90) || (c >= 97 && c <= 122) || c === 95 || c === 36;
+}
+
+function isIdentCharCode(c: number): boolean {
+  return isIdentStartCode(c) || isDigitCode(c);
+}
+
+function isNumberCharCode(c: number): boolean {
+  return (
+    isDigitCode(c) ||
+    c === 46 || // .
+    c === 95 || // _
+    c === 120 || // x
+    c === 88 || // X
+    (c >= 97 && c <= 102) || // a-f
+    (c >= 65 && c <= 70) // A-F
+  );
+}
+
+function isOperatorCode(c: number): boolean {
+  switch (c) {
+    case 61: // =
+    case 60: // <
+    case 62: // >
+    case 33: // !
+    case 43: // +
+    case 45: // -
+    case 42: // *
+    case 47: // /
+    case 37: // %
+    case 38: // &
+    case 124: // |
+    case 94: // ^
+    case 126: // ~
+    case 63: // ?
+    case 58: // :
+      return true;
+    default:
+      return false;
+  }
+}
+
+function isSpaceCode(c: number): boolean {
+  return c === 32 || c === 9 || c === 13 || c === 10 || c === 12 || c === 11;
+}
+
+function hasCallParenAhead(line: string, start: number, len: number): boolean {
+  let k = start;
+  while (k < len && isSpaceCode(line.charCodeAt(k))) k += 1;
+  return k < len && line.charCodeAt(k) === 40;
+}
+
+function isPascalCase(word: string): boolean {
+  const len = word.length;
+  if (len <= 1) return false;
+  const first = word.charCodeAt(0);
+  if (first < 65 || first > 90) return false;
+  for (let k = 1; k < len; k++) {
+    const c = word.charCodeAt(k);
+    if (!((c >= 65 && c <= 90) || (c >= 97 && c <= 122) || isDigitCode(c) || c === 95)) {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function tokenizeCodeLine(line: string, language: string): SyntaxToken[] {
   const tokens: SyntaxToken[] = [];
   if (!line) return tokens;
@@ -137,23 +208,23 @@ export function tokenizeCodeLine(line: string, language: string): SyntaxToken[] 
   };
 
   while (i < len) {
-    const ch = line[i];
-    const next = i + 1 < len ? line[i + 1] : "";
+    const code = line.charCodeAt(i);
+    const nextCode = i + 1 < len ? line.charCodeAt(i + 1) : -1;
 
     // Line comments
     if (
-      (lang === "python" && ch === "#") ||
-      (lang === "sql" && ch === "-" && next === "-") ||
+      (lang === "python" && code === 35) || // #
+      (lang === "sql" && code === 45 && nextCode === 45) || // --
       ((lang === "typescript" || lang === "javascript" || lang === "java" || lang === "css" || lang === "code") &&
-        ch === "/" &&
-        next === "/")
+        code === 47 &&
+        nextCode === 47) // //
     ) {
       push("comment", line.slice(i));
       break;
     }
 
     // Inline block comment /* ... */
-    if (ch === "/" && next === "*") {
+    if (code === 47 && nextCode === 42) {
       const endIdx = line.indexOf("*/", i + 2);
       if (endIdx >= 0) {
         push("comment", line.slice(i, endIdx + 2));
@@ -166,15 +237,15 @@ export function tokenizeCodeLine(line: string, language: string): SyntaxToken[] 
     }
 
     // Strings: '...', "...", `...`
-    if (ch === "'" || ch === '"' || ch === "`") {
-      const quote = ch;
+    if (code === 39 || code === 34 || code === 96) {
       let j = i + 1;
       while (j < len) {
-        if (line[j] === "\\" && j + 1 < len) {
+        const c = line.charCodeAt(j);
+        if (c === 92 && j + 1 < len) {
           j += 2;
           continue;
         }
-        if (line[j] === quote) {
+        if (c === code) {
           j += 1;
           break;
         }
@@ -186,20 +257,20 @@ export function tokenizeCodeLine(line: string, language: string): SyntaxToken[] 
     }
 
     // Numbers
-    if (/\d/.test(ch) && (i === 0 || !/[A-Za-z0-9_$]/.test(line[i - 1]))) {
+    if (isDigitCode(code) && (i === 0 || !isIdentCharCode(line.charCodeAt(i - 1)))) {
       let j = i + 1;
-      while (j < len && /[0-9._xXa-fA-F]/.test(line[j])) j += 1;
+      while (j < len && isNumberCharCode(line.charCodeAt(j))) j += 1;
       push("number", line.slice(i, j));
       i = j;
       continue;
     }
 
     // Identifiers / keywords / types / function calls
-    if (/[A-Za-z_$]/.test(ch)) {
+    if (isIdentStartCode(code)) {
       let j = i + 1;
-      while (j < len && /[A-Za-z0-9_$]/.test(line[j])) j += 1;
+      while (j < len && isIdentCharCode(line.charCodeAt(j))) j += 1;
       const word = line.slice(i, j);
-      const afterSpaces = line.slice(j).match(/^\s*\(/);
+      const isCall = hasCallParenAhead(line, j, len);
 
       let type: SyntaxTokenType = "plain";
       if (lang === "sql" && SQL_KEYWORDS.has(word.toUpperCase())) {
@@ -210,9 +281,9 @@ export function tokenizeCodeLine(line: string, language: string): SyntaxToken[] 
         type = "keyword";
       } else if ((lang === "typescript" || lang === "javascript" || lang === "code") && JS_TS_KEYWORDS.has(word)) {
         type = "keyword";
-      } else if (BUILTIN_TYPES.has(word) || (/^[A-Z][A-Za-z0-9_]*$/.test(word) && word.length > 1 && !afterSpaces)) {
+      } else if (BUILTIN_TYPES.has(word) || (isPascalCase(word) && !isCall)) {
         type = "type";
-      } else if (afterSpaces) {
+      } else if (isCall) {
         type = "function";
       }
 
@@ -222,13 +293,13 @@ export function tokenizeCodeLine(line: string, language: string): SyntaxToken[] 
     }
 
     // Operators & punctuation
-    if (/[=<>!+\-*/%&|^~?:]/.test(ch)) {
-      push("operator", ch);
+    if (isOperatorCode(code)) {
+      push("operator", line[i]);
       i += 1;
       continue;
     }
 
-    push("plain", ch);
+    push("plain", line[i]);
     i += 1;
   }
 

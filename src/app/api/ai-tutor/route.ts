@@ -149,7 +149,7 @@ function buildSystemPrompt(mode: AiTutorMode): string {
         : mode === "explain_mcq"
           ? "Explain clearly in simple words why the chosen option is wrong and walk through the right answer with a tiny example."
           : mode === "improve_resume_bullet"
-            ? "Rewrite the student's weak resume bullet into 2 crisp, honest, ATS-friendly single-line bullets starting with strong action verbs and clear impact metrics. Put the best rewritten bullet in `analogy` and 2 alternate phrasings in `examples`."
+            ? "Rewrite the student's resume bullet using the XYZ Tech Resume formula: Start with a strong action verb + what you built + tech stack + measurable impact. Keep each bullet ≤26 words and single-line. Never use weak openers or buzzwords (\"worked on\", \"helped\", \"responsible for\", \"assisted with\", \"synergy\", \"rockstar\"). Never invent fake company metrics — if the student gave no number, use honest bracket placeholders like [X%] or [N users]. Put the best rewritten bullet in `analogy` and 2 alternate phrasings in `examples`."
             : mode === "explain_work_task"
               ? "Act as a helpful senior teammate explaining a real IT company task in clear, simple everyday words: why this task matters to users, and exact step-by-step actions to complete it."
               : "Teach this exact topic using short, crystal-clear everyday words (no complex jargon). Start with an everyday real-world example, give 2 concrete input->output examples for this exact topic, and name 1 mistake to avoid.";

@@ -32,6 +32,7 @@ import {
   ATS_ROLE_PRESETS,
   ATS_SECTION_LABELS,
   analyzeResumeAgainstJd,
+  auditResumeBullets,
   buildDefaultAtsResumeData,
   computeResumeA4Fit,
   evaluateAtsResumeScore,
@@ -114,6 +115,8 @@ export function AtsResumeStudioModal({
     () => evaluateAtsResumeScore(data, jdInput),
     [data, jdInput]
   );
+
+  const bulletAudit = useMemo(() => auditResumeBullets(data), [data]);
 
   // Auto-fit entire resume dynamically onto 1 single A4 page when sections/bullets are added or removed
   useLayoutEffect(() => {
@@ -805,6 +808,54 @@ export function AtsResumeStudioModal({
                   </div>
                 )}
               </div>
+
+              {/* Compact Resume Bullet Coach (XYZ Check) */}
+              {bulletAudit.totalBullets > 0 && (
+                <div className="pt-1.5 border-t border-[var(--line-soft)]">
+                  {bulletAudit.issues.length === 0 ? (
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
+                      <CheckCircle2 className="h-3 w-3 shrink-0" />
+                      All {bulletAudit.totalBullets} bullets pass XYZ impact checks
+                    </div>
+                  ) : (
+                    <div className="rounded-[var(--r)] border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 space-y-1.5">
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="font-mono text-[10px] font-black uppercase tracking-wider text-amber-800 dark:text-amber-200">
+                          Resume Bullet Coach (XYZ Check) · {bulletAudit.strongCount}/{bulletAudit.totalBullets} strong
+                        </span>
+                        <div className="flex flex-wrap gap-1 font-mono text-[9.5px] font-bold">
+                          {bulletAudit.weakPhraseHits > 0 && (
+                            <span className="rounded border border-amber-500/40 bg-[var(--surface)] px-1.5 py-0.5 text-amber-800 dark:text-amber-200">
+                              {bulletAudit.weakPhraseHits} weak
+                            </span>
+                          )}
+                          {bulletAudit.missingMetricsCount > 0 && (
+                            <span className="rounded border border-amber-500/40 bg-[var(--surface)] px-1.5 py-0.5 text-amber-800 dark:text-amber-200">
+                              {bulletAudit.missingMetricsCount} no metric
+                            </span>
+                          )}
+                          {bulletAudit.longBulletsCount > 0 && (
+                            <span className="rounded border border-amber-500/40 bg-[var(--surface)] px-1.5 py-0.5 text-amber-800 dark:text-amber-200">
+                              {bulletAudit.longBulletsCount} &gt;32w
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      <ul className="space-y-0.5 text-[10.5px] text-[var(--ink-2)]">
+                        {bulletAudit.issues.slice(0, 3).map((issue, idx) => (
+                          <li key={`${issue.section}-${issue.itemTitle}-${issue.bulletIndex}-${issue.kind}-${idx}`} className="truncate">
+                            <span className="font-bold text-[var(--ink)]">{issue.itemTitle}:</span>{" "}
+                            {issue.hint}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="text-[10px] text-[var(--ink-3)]">
+                        Tip: Click <span className="font-bold text-[var(--ink)]">Improve Bullet (AI)</span> on any card below to rewrite it with the XYZ formula.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* 1. Accent Color, Icon Style & Font Picker */}

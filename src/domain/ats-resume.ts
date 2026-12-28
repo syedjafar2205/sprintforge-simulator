@@ -534,6 +534,137 @@ export function evaluateAtsResumeScore(
   };
 }
 
+export type AtsBulletIssueKind = "weak_phrase" | "missing_metric" | "length";
+
+export interface AtsBulletIssue {
+  section: "experience" | "projects";
+  itemTitle: string;
+  bulletIndex: number;
+  preview: string;
+  kind: AtsBulletIssueKind;
+  hint: string;
+}
+
+export interface AtsBulletAuditResult {
+  totalBullets: number;
+  strongCount: number;
+  weakPhraseHits: number;
+  missingMetricsCount: number;
+  longBulletsCount: number;
+  issues: AtsBulletIssue[];
+}
+
+const COACH_WEAK_PHRASE_RE =
+  /\b(worked on|helped(?: with)?|responsible for|duties included|assisted (?:with|in)|participated in|involved in|tasked with|was part of|handled|did coding|made website)\b|^(?:i|we|made|did)\s+/i;
+
+const ISSUE_PRIORITY: Record<AtsBulletIssueKind, number> = {
+  weak_phrase: 0,
+  missing_metric: 1,
+  length: 2,
+};
+
+/**
+ * Deterministic XYZ Tech Resume bullet audit inspired by MIT-licensed ResumeSkills.
+ * Flags passive/weak openers, missing measurable impact metrics, and bullets that are
+ * too long (>32 words) or too vague (<6 words) across enabled Experience & Project items.
+ */
+export function auditResumeBullets(data: AtsResumeData): AtsBulletAuditResult {
+  const issues: AtsBulletIssue[] = [];
+  let totalBullets = 0;
+  let strongCount = 0;
+  let weakPhraseHits = 0;
+  let missingMetricsCount = 0;
+  let longBulletsCount = 0;
+
+  const sections: Array<{ section: "experience" | "projects"; items: AtsResumeItem[] }> = [];
+  if (data.enabledSections.experience) {
+    sections.push({ section: "experience", items: data.experiences });
+  }
+  if (data.enabledSections.projects) {
+    sections.push({ section: "projects", items: data.projects });
+  }
+
+  for (const { section, items } of sections) {
+    for (const item of items) {
+      const itemTitle = item.title.trim() || (section === "experience" ? "Experience" : "Project");
+      item.bullets.forEach((raw, bulletIndex) => {
+        const plain = raw.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+        if (!plain) return;
+        totalBullets += 1;
+
+        const preview = plain.length > 64 ? `${plain.slice(0, 61)}…` : plain;
+        const wordCount = plain.split(/\s+/).filter(Boolean).length;
+        let hasIssue = false;
+
+        const weakMatch = plain.match(COACH_WEAK_PHRASE_RE);
+        if (weakMatch) {
+          hasIssue = true;
+          weakPhraseHits += 1;
+          issues.push({
+            section,
+            itemTitle,
+            bulletIndex,
+            preview,
+            kind: "weak_phrase",
+            hint: `Replace "${weakMatch[0].trim()}" with a strong verb (Engineered, Built, Optimized, Automated, Deployed, or Led).`,
+          });
+        }
+
+        if (!QUANTIFIED_METRIC_RE.test(plain)) {
+          hasIssue = true;
+          missingMetricsCount += 1;
+          issues.push({
+            section,
+            itemTitle,
+            bulletIndex,
+            preview,
+            kind: "missing_metric",
+            hint: "Add a real number (%, ms, x, users, tests, or endpoints) to show measurable impact.",
+          });
+        }
+
+        if (wordCount > 32) {
+          hasIssue = true;
+          longBulletsCount += 1;
+          issues.push({
+            section,
+            itemTitle,
+            bulletIndex,
+            preview,
+            kind: "length",
+            hint: `${wordCount} words is too long — tighten to 1 crisp line (≤26–32 words).`,
+          });
+        } else if (wordCount < 6) {
+          hasIssue = true;
+          issues.push({
+            section,
+            itemTitle,
+            bulletIndex,
+            preview,
+            kind: "length",
+            hint: `${wordCount} words is too vague — name what you built, the tech stack, and the result.`,
+          });
+        }
+
+        if (!hasIssue) {
+          strongCount += 1;
+        }
+      });
+    }
+  }
+
+  issues.sort((a, b) => ISSUE_PRIORITY[a.kind] - ISSUE_PRIORITY[b.kind]);
+
+  return {
+    totalBullets,
+    strongCount,
+    weakPhraseHits,
+    missingMetricsCount,
+    longBulletsCount,
+    issues,
+  };
+}
+
 export interface AtsRolePreset {
   id: string;
   label: string;

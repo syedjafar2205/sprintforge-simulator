@@ -41,12 +41,10 @@ function getSessionSecret(): string {
   const configured = process.env.SESSION_SECRET?.trim();
   if (configured) return configured;
   if (
-    process.env.VERCEL_ENV === "production" ||
-    process.env.VERCEL_ENV === "preview" ||
-    (process.env.NODE_ENV === "production" &&
-      process.env.ROLELOOP_E2E_LOCAL_MAILBOX !== "1")
+    process.env.NODE_ENV === "production" &&
+    process.env.ROLELOOP_E2E_LOCAL_MAILBOX !== "1"
   ) {
-    throw new Error("SESSION_SECRET must be configured in production and preview.");
+    throw new Error("SESSION_SECRET must be configured in production.");
   }
   return "roleloop-local-session-secret";
 }
@@ -123,23 +121,13 @@ export function decryptAtRestWithSecret<T>(raw: unknown, secret: string): T {
 }
 
 /**
- * Decrypts AES-256-GCM payloads stored at rest; also reads unencrypted legacy records cleanly
- * and supports seamless key rotation via NEW_DATA_ENCRYPTION_KEY.
+ * Decrypts AES-256-GCM payloads stored at rest; also reads unencrypted legacy records cleanly.
  */
 export function decryptAtRest<T>(raw: unknown): T {
   if (!isEncryptedEnvelope(raw)) {
     return raw as T;
   }
-  const primary = getDataEncryptionSecret();
-  try {
-    return decryptAtRestWithSecret<T>(raw, primary);
-  } catch (err) {
-    const rotated = process.env.NEW_DATA_ENCRYPTION_KEY?.trim();
-    if (rotated && rotated !== primary) {
-      return decryptAtRestWithSecret<T>(raw, rotated);
-    }
-    throw err;
-  }
+  return decryptAtRestWithSecret<T>(raw, getDataEncryptionSecret());
 }
 
 export type SessionPrincipalType = "student" | "institute" | "superadmin";
@@ -533,14 +521,13 @@ export function isHttpsRequest(request: Request): boolean {
 }
 
 /**
- * Normalizes and extracts the caller client IP across reverse proxies (Vercel / Cloudflare)
+ * Normalizes and extracts the caller client IP behind Cloudflare (or reverse proxies)
  * or falls back cleanly to "loopback" for local test/dev connections.
  */
 export function extractClientIpAddress(request: Request): string {
   const candidate =
-    request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
-    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     request.headers.get("cf-connecting-ip")?.trim() ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     request.headers.get("x-real-ip")?.trim() ||
     "";
   const cleaned = candidate.replace(/^::ffff:/i, "").trim().toLowerCase();

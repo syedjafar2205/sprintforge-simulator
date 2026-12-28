@@ -12,10 +12,8 @@ function getEdgeSessionSecret(): string {
   const configured = process.env.SESSION_SECRET?.trim();
   if (configured) return configured;
   if (
-    process.env.VERCEL_ENV === "production" ||
-    process.env.VERCEL_ENV === "preview" ||
-    (process.env.NODE_ENV === "production" &&
-      process.env.ROLELOOP_E2E_LOCAL_MAILBOX !== "1")
+    process.env.NODE_ENV === "production" &&
+    process.env.ROLELOOP_E2E_LOCAL_MAILBOX !== "1"
   ) {
     return "";
   }
@@ -150,7 +148,7 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const requestId = resolveRequestId(request);
   const ip =
-    request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
+    request.headers.get("cf-connecting-ip")?.trim() ||
     request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
     "local-client";
 

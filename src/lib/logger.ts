@@ -70,7 +70,7 @@ export interface StructuredLogEntry {
 
 /**
  * Emits single-line structured JSON logs with automatic credential/PII redaction.
- * Safe for Vercel Log Drains, Datadog, Better Stack, and local troubleshooting.
+ * Safe for Cloudflare Observability, Datadog, Better Stack, and local troubleshooting.
  */
 export function logStructuredEvent(entry: StructuredLogEntry): void {
   const payload = {

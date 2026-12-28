@@ -15,6 +15,7 @@ import {
   loadScopedInstitutionOnlyFromPostgres,
   loadScopedInstitutionsListFromPostgres,
   loadScopedInstituteApplicationsFromPostgres,
+  loadScopedInterviewRequestsFromPostgres,
   loadScopedNotificationsFromPostgres,
   loadScopedPortfolioByUsernameFromPostgres,
   loadScopedStandupsFromPostgres,
@@ -604,6 +605,36 @@ export async function hydrateUserByIdFromPostgres(
   const state = getState();
   state.users = mergeById(state.users, [user]);
   return user;
+}
+
+export async function hydrateUserByGithubFromPostgres(
+  githubUsername: string
+): Promise<User | null> {
+  if (IS_TEST || !process.env.DATABASE_URL) return null;
+  const clean = githubUsername.trim().replace(/^@/, "");
+  if (!clean) return null;
+  const user = await loadScopedUserByGithubFromPostgres(clean);
+  if (!user) return null;
+  const state = getState();
+  state.users = mergeById(state.users, [user]);
+  return user;
+}
+
+export async function hydrateInterviewRequestsForInstitutionFromPostgres(
+  institutionIdOrCode: string
+): Promise<boolean> {
+  if (IS_TEST || !process.env.DATABASE_URL) return false;
+  const inst = await hydrateInstitutionOnlyFromPostgres(institutionIdOrCode);
+  if (!inst) return false;
+  const rows = await loadScopedInterviewRequestsFromPostgres(inst.code);
+  if (!rows) return false;
+  const state = getState();
+  const upperCode = inst.code.toUpperCase();
+  const others = (state.interviewRequests ?? []).filter(
+    (r) => r.institutionCode.toUpperCase() !== upperCode
+  );
+  state.interviewRequests = [...rows, ...others];
+  return true;
 }
 
 export async function hydrateInstitutionOnlyFromPostgres(
@@ -3567,6 +3598,9 @@ export function updateSubtaskCiByPrUrl(
   state.subtasks = state.subtasks.map((sb) => {
     if (sb.prUrl === prUrl) {
       const next = { ...sb, ciStatus };
+      if (process.env.DATABASE_URL && !IS_TEST) {
+        trackPgWrite(upsertNormalizedSubtask(next));
+      }
       updated.push(next);
       return next;
     }
@@ -5135,7 +5169,7 @@ export function createInterviewRequest(input: {
   };
   state.interviewRequests.unshift(reqRecord);
   if (process.env.DATABASE_URL && !IS_TEST) {
-    void upsertNormalizedInterviewRequest(reqRecord);
+    trackPgWrite(upsertNormalizedInterviewRequest(reqRecord));
   }
   pushNotification(
     student.id,
@@ -5162,7 +5196,7 @@ export function updateInterviewRequestStatus(input: {
   if (!req) throw new Error("Interview request not found");
   req.status = input.status;
   if (process.env.DATABASE_URL && !IS_TEST) {
-    void upsertNormalizedInterviewRequest(req);
+    trackPgWrite(upsertNormalizedInterviewRequest(req));
   }
   persistState(state);
   return req;

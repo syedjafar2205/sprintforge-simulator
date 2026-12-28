@@ -2288,6 +2288,30 @@ export async function loadScopedNotificationsFromPostgres(
   }
 }
 
+export async function loadScopedInterviewRequestsFromPostgres(
+  institutionCode: string,
+  limit = 200
+): Promise<InterviewRequest[] | null> {
+  const pool = getPool();
+  if (!pool) return null;
+  const code = institutionCode.trim().toUpperCase();
+  if (!code) return [];
+  try {
+    await ensureTables(pool);
+    const safeLimit = Math.min(Math.max(limit, 1), 500);
+    const res = await pool.query<{ data: unknown }>(
+      `SELECT data FROM sf_interview_requests
+       WHERE UPPER(institution_code) = $1
+       ORDER BY created_at DESC
+       LIMIT $2`,
+      [code, safeLimit]
+    );
+    return res.rows.map((r) => decryptAtRest<InterviewRequest>(r.data));
+  } catch {
+    return null;
+  }
+}
+
 export async function loadScopedInstitutionOnlyFromPostgres(
   institutionIdOrCode: string,
   options?: { throwOnDbError?: boolean }

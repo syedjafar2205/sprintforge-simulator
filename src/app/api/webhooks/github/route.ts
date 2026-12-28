@@ -100,9 +100,21 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Malformed JSON payload" }, { status: 400 });
   }
 
-  await hydrateStoreFromPostgres();
-
   if (event.check_run) {
+    const validPrUrls = (event.check_run.pull_requests ?? [])
+      .map((pr) => pr.html_url)
+      .filter(
+        (url): url is string =>
+          Boolean(url) &&
+          isSafeHttpsUrl(url!) &&
+          url!.toLowerCase().startsWith("https://github.com/")
+      );
+    if (validPrUrls.length === 0) {
+      return NextResponse.json({ ok: true });
+    }
+
+    await hydrateStoreFromPostgres();
+
     const conclusion = event.check_run.conclusion;
     const ciStatus =
       conclusion === "success"
@@ -111,14 +123,8 @@ export async function POST(request: Request) {
           ? "failed"
           : "pending";
 
-    for (const pr of event.check_run.pull_requests ?? []) {
-      if (
-        pr.html_url &&
-        isSafeHttpsUrl(pr.html_url) &&
-        pr.html_url.toLowerCase().startsWith("https://github.com/")
-      ) {
-        updateSubtaskCiByPrUrl(pr.html_url, ciStatus);
-      }
+    for (const prUrl of validPrUrls) {
+      updateSubtaskCiByPrUrl(prUrl, ciStatus);
     }
     await flushPendingPgWrites();
   }

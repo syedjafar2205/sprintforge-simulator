@@ -15,7 +15,10 @@ import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import {
   createInterviewRequest,
   flushPendingPgWrites,
+  hydrateInstitutionOnlyFromPostgres,
+  hydrateInterviewRequestsForInstitutionFromPostgres,
   hydrateStoreFromPostgres,
+  hydrateUserByGithubFromPostgres,
   listInterviewRequestsForInstitution,
   updateInterviewRequestStatus,
 } from "../../../repositories/store";
@@ -29,11 +32,15 @@ export async function GET(request: Request) {
   if (!(await checkDistributedRateLimit(`recruiter-get:${session.id}`, 90, 60_000))) {
     return NextResponse.json({ error: "Too many requests. Please wait a minute." }, { status: 429 });
   }
-  await hydrateStoreFromPostgres();
   const targetInst =
     session.type === "superadmin"
       ? new URL(request.url).searchParams.get("institutionId") ?? "inst-vit"
       : session.id;
+  if (process.env.DATABASE_URL) {
+    await hydrateInterviewRequestsForInstitutionFromPostgres(targetInst);
+  } else {
+    await hydrateStoreFromPostgres();
+  }
   const all = listInterviewRequestsForInstitution(targetInst);
   return NextResponse.json({
     requests: all.slice(0, 100),
@@ -49,7 +56,6 @@ export async function PATCH(request: Request) {
   if (!(await checkDistributedRateLimit(`recruiter-patch:${session.id}`, 45, 60_000))) {
     return NextResponse.json({ error: "Too many updates. Please wait a minute." }, { status: 429 });
   }
-  await hydrateStoreFromPostgres();
   try {
     const parsedReq = await parseBoundedJson<{
       requestId?: string;
@@ -73,6 +79,11 @@ export async function PATCH(request: Request) {
       session.type === "superadmin"
         ? body.institutionId ?? "inst-vit"
         : session.id;
+    if (process.env.DATABASE_URL) {
+      await hydrateInterviewRequestsForInstitutionFromPostgres(targetInstitutionId);
+    } else {
+      await hydrateStoreFromPostgres();
+    }
     const updated = updateInterviewRequestStatus({
       requestId: sanitizeText(body.requestId, 80),
       institutionId: targetInstitutionId,
@@ -96,8 +107,6 @@ export async function POST(request: Request) {
       { status: 429, headers: { "Cache-Control": "no-store" } }
     );
   }
-  await hydrateStoreFromPostgres();
-
   try {
     const parsedReq = await parseBoundedJson<{
       institutionCode?: string;
@@ -143,6 +152,15 @@ export async function POST(request: Request) {
         { error: "Too many interview requests for this student recently. Please try again later." },
         { status: 429, headers: { "Cache-Control": "no-store" } }
       );
+    }
+
+    if (process.env.DATABASE_URL) {
+      await Promise.all([
+        hydrateInstitutionOnlyFromPostgres(cleanCode),
+        hydrateUserByGithubFromPostgres(cleanUsername),
+      ]);
+    } else {
+      await hydrateStoreFromPostgres();
     }
 
     const result = createInterviewRequest({

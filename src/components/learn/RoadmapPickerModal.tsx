@@ -12,6 +12,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import type { VisualTrackId } from "../../domain/visual-syllabus/types";
 import {
   formatStudyYearLabel,
   getMaxYearForProgram,
@@ -34,6 +35,27 @@ const TRACK_ICON: Record<
   data_eng: Database,
   cloud_devops: Cloud,
   service_oa: Briefcase,
+};
+
+const MODULE_SHORT: Record<VisualTrackId, string> = {
+  java: "Java",
+  python: "Python",
+  sql: "SQL",
+  web: "HTML/CSS",
+  js_react: "React",
+  backend: "Backend",
+  sysdesign: "Sys Design",
+  git: "Git",
+  cloud: "Cloud",
+  devops: "DevOps",
+  data_eng: "Data Eng",
+  ml: "ML",
+  llm: "LLMs",
+  cybersec: "Security",
+  core_cs: "Core CS",
+  qa_security: "QA",
+  pm: "PM",
+  sdlc_adlc: "SDLC",
 };
 
 export function RoadmapPickerModal({
@@ -72,6 +94,8 @@ export function RoadmapPickerModal({
   const clampedYear = Math.min(year, maxYear) as StudyYear;
   const selectedTrack = getRoadmapTrack(trackId);
   const startsFreeSql = selectedTrack.trackOrder[0] === "sql";
+  const previewModules = selectedTrack.trackOrder.slice(0, 5);
+  const extraCount = Math.max(0, selectedTrack.trackOrder.length - previewModules.length);
 
   return (
     <div
@@ -86,26 +110,26 @@ export function RoadmapPickerModal({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        className="rl-picker-sheet flex flex-col w-full sm:max-w-[492px] max-h-[92dvh] overflow-hidden rounded-t-[26px] sm:rounded-[20px] border-t sm:border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] outline-none"
+        className="rl-picker-sheet flex flex-col w-full sm:max-w-[500px] max-h-[90dvh] overflow-hidden rounded-t-[24px] sm:rounded-[18px] border-t sm:border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] outline-none"
       >
         {/* Top accent hairline (desktop) & native grabber handle (mobile) */}
-        <div aria-hidden="true" className="hidden sm:block h-[3px] w-full shrink-0 bg-[var(--accent)]" />
+        <div aria-hidden="true" className="hidden sm:block h-[2.5px] w-full shrink-0 bg-[var(--accent)]" />
         <div aria-hidden="true" className="flex sm:hidden justify-center pt-2.5 pb-1 shrink-0">
-          <div className="h-1 w-10 rounded-full bg-[var(--line-mid)]" />
+          <div className="h-1 w-9 rounded-full bg-[var(--line-mid)]" />
         </div>
 
-        {/* Header */}
-        <div className="shrink-0 flex items-start justify-between gap-3 px-5 sm:px-6 pt-2.5 sm:pt-5 pb-4 border-b border-[var(--line-soft)]">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[var(--active)] text-[var(--accent)]">
-              <Map className="h-5 w-5" strokeWidth={1.9} />
+        {/* Compact Header */}
+        <div className="shrink-0 flex items-center justify-between gap-3 px-5 pt-2 sm:pt-4 pb-3.5 border-b border-[var(--line-soft)]">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[var(--active)] text-[var(--accent)]">
+              <Map className="h-[18px] w-[18px]" strokeWidth={1.85} />
             </div>
             <div className="min-w-0">
-              <h2 className="text-[19px] sm:text-[21px] font-bold tracking-[-0.025em] leading-[1.15] text-[var(--ink)]">
+              <h2 className="text-[16.5px] sm:text-[17.5px] font-bold tracking-[-0.02em] leading-tight text-[var(--ink)]">
                 Set your roadmap
               </h2>
-              <p className="mt-0.5 text-[12.5px] text-[var(--ink-3)] leading-snug">
-                Switch anytime — nothing is ever lost.
+              <p className="text-[12px] text-[var(--ink-3)] leading-snug">
+                Switch anytime — progress stays saved.
               </p>
             </div>
           </div>
@@ -114,29 +138,29 @@ export function RoadmapPickerModal({
             type="button"
             onClick={onClose}
             aria-label="Close roadmap picker"
-            className="rl-gate-close inline-flex h-10 w-10 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-[10px] border border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] cursor-pointer"
+            className="rl-gate-close inline-flex h-9 w-9 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-[9px] border border-[var(--line-soft)] bg-[var(--paper)] text-[var(--ink-2)] cursor-pointer"
           >
-            <X className="h-4 w-4" strokeWidth={1.9} />
+            <X className="h-4 w-4" strokeWidth={1.85} />
           </button>
         </div>
 
-        {/* Scrollable body */}
-        <div className="overflow-y-auto overscroll-contain flex-1">
-          {/* Program & Year segmented toggles (native-app thumb controls) */}
-          <div className="px-5 sm:px-6 py-4 space-y-3.5 border-b border-[var(--line-soft)]">
-            <div className="space-y-1.5">
-              <span className="block text-[12px] font-medium text-[var(--ink-3)]">
+        {/* Compact scrollbar-free body */}
+        <div className="no-scrollbar overflow-y-auto overscroll-contain px-5 py-4 space-y-4">
+          {/* Program & Year side-by-side compact segmented controls */}
+          <div className="grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-3 items-end">
+            <div className="space-y-1">
+              <span className="block text-[11.5px] font-medium text-[var(--ink-3)]">
                 Program
               </span>
               <div
                 role="radiogroup"
                 aria-label="Study program"
-                className="grid grid-cols-2 gap-1 rounded-[12px] bg-[var(--paper)] p-1 border border-[var(--line-soft)]"
+                className="inline-grid w-full sm:w-auto grid-cols-2 gap-0.5 rounded-[10px] bg-[var(--paper)] p-0.5 border border-[var(--line-soft)]"
               >
                 {(
                   [
-                    { id: "btech", label: "B.Tech · 4 yrs" },
-                    { id: "degree", label: "Degree · 3 yrs" },
+                    { id: "btech", label: "B.Tech" },
+                    { id: "degree", label: "Degree" },
                   ] as const
                 ).map((opt) => {
                   const active = program === opt.id;
@@ -150,10 +174,10 @@ export function RoadmapPickerModal({
                         setProgram(opt.id);
                         if (opt.id === "degree" && year > 3) setYear(3);
                       }}
-                      className={`rl-seg-btn min-h-[42px] sm:min-h-[38px] rounded-[9px] px-3 text-[13px] font-semibold cursor-pointer ${
+                      className={`rl-seg-btn min-h-[38px] sm:min-h-[34px] rounded-[8px] px-3.5 text-[12.5px] cursor-pointer ${
                         active
-                          ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-sm)]"
-                          : "text-[var(--ink-2)]"
+                          ? "bg-[var(--surface)] text-[var(--ink)] font-semibold shadow-[var(--sh-sm)]"
+                          : "text-[var(--ink-2)] font-medium"
                       }`}
                     >
                       {opt.label}
@@ -163,14 +187,14 @@ export function RoadmapPickerModal({
               </div>
             </div>
 
-            <div className="space-y-1.5">
-              <span className="block text-[12px] font-medium text-[var(--ink-3)]">
-                Current year
+            <div className="space-y-1">
+              <span className="block text-[11.5px] font-medium text-[var(--ink-3)]">
+                Year
               </span>
               <div
                 role="radiogroup"
                 aria-label="Current study year"
-                className={`grid gap-1 rounded-[12px] bg-[var(--paper)] p-1 border border-[var(--line-soft)] ${
+                className={`grid gap-0.5 rounded-[10px] bg-[var(--paper)] p-0.5 border border-[var(--line-soft)] ${
                   years.length === 3 ? "grid-cols-3" : "grid-cols-4"
                 }`}
               >
@@ -191,10 +215,10 @@ export function RoadmapPickerModal({
                       role="radio"
                       aria-checked={active}
                       onClick={() => setYear(yr)}
-                      className={`rl-seg-btn min-h-[42px] sm:min-h-[38px] rounded-[9px] px-2 text-[13px] font-semibold cursor-pointer ${
+                      className={`rl-seg-btn min-h-[38px] sm:min-h-[34px] rounded-[8px] px-2 text-[12.5px] cursor-pointer ${
                         active
-                          ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-sm)]"
-                          : "text-[var(--ink-2)]"
+                          ? "bg-[var(--surface)] text-[var(--ink)] font-semibold shadow-[var(--sh-sm)]"
+                          : "text-[var(--ink-2)] font-medium"
                       }`}
                     >
                       {shortLbl}
@@ -205,18 +229,22 @@ export function RoadmapPickerModal({
             </div>
           </div>
 
-          {/* Hairline-divided selectable roadmap track rows */}
-          <div className="px-5 sm:px-6 pt-4 pb-2">
-            <div className="flex items-center justify-between gap-2 mb-2">
-              <span className="text-[12px] font-medium text-[var(--ink-3)]">
-                Goal roadmap
+          {/* Compact 2-column interactive roadmap grid */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11.5px] font-medium text-[var(--ink-3)]">
+                Choose a track
               </span>
-              <span className="text-[12px] font-medium text-[var(--ink-2)] truncate">
+              <span className="text-[11.5px] font-medium text-[var(--ink-2)]">
                 {formatStudyYearLabel(program, clampedYear)}
               </span>
             </div>
 
-            <div role="radiogroup" aria-label="Goal roadmap" className="divide-y divide-[var(--line-soft)]">
+            <div
+              role="radiogroup"
+              aria-label="Goal roadmap"
+              className="grid grid-cols-1 sm:grid-cols-2 gap-1.5"
+            >
               {ROADMAP_TRACKS.map((rt) => {
                 const Icon = TRACK_ICON[rt.id];
                 const active = rt.id === trackId;
@@ -227,54 +255,75 @@ export function RoadmapPickerModal({
                     role="radio"
                     aria-checked={active}
                     onClick={() => setTrackId(rt.id)}
-                    className={`rl-track-option w-full flex items-center justify-between gap-3 py-3 px-3 text-left rounded-[12px] cursor-pointer ${
-                      active ? "bg-[var(--active)]" : ""
+                    className={`rl-track-option flex items-center justify-between gap-2.5 min-h-[46px] sm:min-h-[42px] px-3 rounded-[10px] border text-left cursor-pointer ${
+                      active
+                        ? "border-[var(--accent)] bg-[var(--active)]"
+                        : "border-[var(--line-soft)] bg-[var(--surface)]"
                     }`}
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <span className="flex items-center gap-2 min-w-0">
                       <Icon
-                        className={`h-[18px] w-[18px] shrink-0 ${
+                        className={`h-4 w-4 shrink-0 ${
                           active ? "text-[var(--accent)]" : "text-[var(--ink-3)]"
                         }`}
                         strokeWidth={1.85}
                       />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[13.5px] font-semibold text-[var(--ink)] truncate">
-                            {rt.label}
-                          </span>
-                          {!fullHubAllowed && rt.trackOrder[0] === "sql" && (
-                            <span className="shrink-0 rounded-full bg-[var(--paper)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--success)]">
-                              SQL free
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[12px] text-[var(--ink-3)] truncate">
-                          {rt.tagline}
-                        </p>
-                      </div>
-                    </div>
-
-                    <span
-                      aria-hidden="true"
-                      className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${
-                        active
-                          ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)]"
-                          : "border-[var(--line-mid)] bg-transparent"
-                      }`}
-                    >
-                      {active && <Check className="h-3 w-3" strokeWidth={2.8} />}
+                      <span
+                        className={`text-[12.5px] truncate ${
+                          active
+                            ? "font-semibold text-[var(--ink)]"
+                            : "font-medium text-[var(--ink-2)]"
+                        }`}
+                      >
+                        {rt.label}
+                      </span>
                     </span>
+
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--accent-fg)]"
+                      >
+                        <Check className="h-2.5 w-2.5" strokeWidth={3} />
+                      </span>
+                    )}
                   </button>
                 );
               })}
             </div>
           </div>
+
+          {/* Live interactive path preview for the selected track */}
+          <div className="rounded-[12px] bg-[var(--paper)] px-3.5 py-2.5 space-y-2 border border-[var(--line-soft)]">
+            <p className="text-[12px] text-[var(--ink-2)] leading-snug">
+              {selectedTrack.tagline}
+            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {previewModules.map((mod) => (
+                <span
+                  key={mod}
+                  className="inline-flex items-center rounded-md bg-[var(--surface)] border border-[var(--line-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-2)]"
+                >
+                  {MODULE_SHORT[mod] ?? mod}
+                </span>
+              ))}
+              {extraCount > 0 && (
+                <span className="text-[11px] font-medium text-[var(--ink-3)] pl-0.5">
+                  +{extraCount} more
+                </span>
+              )}
+              {!fullHubAllowed && startsFreeSql && (
+                <span className="ml-auto rounded-full bg-[var(--active)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--success)]">
+                  SQL free
+                </span>
+              )}
+            </div>
+          </div>
         </div>
 
-        {/* Flush Action Footer (no "Skip for now") */}
-        <div className="shrink-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-t border-[var(--line-soft)] bg-[var(--paper)] px-5 sm:px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-4">
-          {!fullHubAllowed && !startsFreeSql ? (
+        {/* Clean Action Footer (no duplicate track label, no "Skip for now") */}
+        <div className="shrink-0 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2 border-t border-[var(--line-soft)] bg-[var(--paper)] px-5 py-3.5 pb-[calc(0.9rem+env(safe-area-inset-bottom,0px))] sm:pb-3.5">
+          {!fullHubAllowed && !startsFreeSql && (
             <button
               type="button"
               onClick={() =>
@@ -284,14 +333,10 @@ export function RoadmapPickerModal({
                   roadmapTrackId: "data_eng",
                 })
               }
-              className="rl-gate-ghost inline-flex min-h-[40px] items-center justify-center rounded-[10px] px-2 text-[13px] font-semibold text-[var(--success)] cursor-pointer"
+              className="rl-gate-ghost inline-flex min-h-[40px] sm:min-h-[38px] items-center justify-center rounded-[10px] px-3 text-[12.5px] font-semibold text-[var(--success)] cursor-pointer sm:mr-auto"
             >
               Try Free SQL Track
             </button>
-          ) : (
-            <span className="hidden sm:inline text-[12px] text-[var(--ink-3)] truncate">
-              {selectedTrack.label}
-            </span>
           )}
 
           <button
@@ -304,7 +349,7 @@ export function RoadmapPickerModal({
                 roadmapTrackId: trackId,
               })
             }
-            className="rl-gate-cta inline-flex min-h-[48px] sm:min-h-[42px] items-center justify-center rounded-[12px] sm:rounded-[10px] px-5 text-[14px] sm:text-[13.5px] font-semibold tracking-[-0.01em] cursor-pointer w-full sm:w-auto sm:ml-auto"
+            className="rl-gate-cta inline-flex min-h-[44px] sm:min-h-[38px] items-center justify-center rounded-[11px] sm:rounded-[9px] px-5 text-[13.5px] sm:text-[13px] font-semibold tracking-[-0.01em] cursor-pointer w-full sm:w-auto"
           >
             Save Roadmap
           </button>

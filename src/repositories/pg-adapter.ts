@@ -200,11 +200,15 @@ let lastRateLimitCleanupMs = 0;
 function createPool(url: string, workersMode: boolean): Pool {
   const caCert = process.env.PGSSL_CA_CERT?.replace(/\\n/g, "\n");
   const allowInsecureSsl = process.env.PGSSL_REJECT_UNAUTHORIZED === "false";
-  const ssl = caCert
-    ? { ca: caCert, rejectUnauthorized: true }
-    : url.includes("localhost") || url.includes("127.0.0.1")
-      ? undefined
-      : { rejectUnauthorized: !allowInsecureSsl };
+  const isHyperdriveProxy =
+    url.includes(".hyperdrive.local") || url.includes("hyperdrive.local");
+  const ssl = isHyperdriveProxy
+    ? undefined
+    : caCert
+      ? { ca: caCert, rejectUnauthorized: true }
+      : url.includes("localhost") || url.includes("127.0.0.1")
+        ? undefined
+        : { rejectUnauthorized: !allowInsecureSsl };
   const pool = new Pool({
     connectionString: url,
     ssl,

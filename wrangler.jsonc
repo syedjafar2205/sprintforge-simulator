@@ -28,5 +28,11 @@
   },
   "vars": {
     "NEXT_PUBLIC_SITE_URL": "https://www.roleloop.in"
-  }
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "96debd92ddd34f39856b80c09b6365f1"
+    }
+  ]
 }

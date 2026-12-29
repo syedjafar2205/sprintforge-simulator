@@ -102,7 +102,7 @@ describe("Batch B & C: Visual Aptitude Shortcuts, Git/Linux Lab, System Design S
       "utf8"
     );
 
-    expect(qualSrc).toContain("Quant Shortcuts");
+    expect(qualSrc).toContain("Quick Math Tricks");
     expect(qualSrc).toContain("AptitudeShortcutsPanel");
     expect(pgSrc).toContain("Git & Linux Lab");
     expect(pgSrc).toContain("System Design Sim");

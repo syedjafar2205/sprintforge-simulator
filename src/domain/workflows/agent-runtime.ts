@@ -1,6 +1,3 @@
-import type { Agent as MastraAgent } from "@mastra/core/agent";
-import type { createTool as MastraCreateTool } from "@mastra/core/tools";
-import { z } from "zod";
 import {
   PERSONAL_AI_PROVIDERS,
   resolvePersonalAiKeyRing,
@@ -22,11 +19,8 @@ import {
 import { callMcpServerTool, listMcpServerTools } from "./mcp-client";
 import type { WorkflowNodeConfig, WorkflowTokenUsage } from "./types";
 
-type AgentModelConfig = ConstructorParameters<typeof MastraAgent>[0]["model"];
-type AgentGenerateResult = Awaited<ReturnType<MastraAgent["generate"]>>;
-type AgentTool = ReturnType<typeof MastraCreateTool>;
-
 const TENANT_MEMORY_MAX_TURNS = 10;
+const MAX_TOOL_STEPS = 3;
 
 export interface AgentRunResult {
   text: string;
@@ -38,6 +32,29 @@ export interface AgentRunResult {
   model: string;
   mode: "live" | "dry_run_no_key";
   knowledgeMatches?: KnowledgeMatch[];
+}
+
+export interface AttachedMcpEndpoint {
+  serverUrl: string;
+  credentialId?: string;
+}
+
+interface AgentToolDef {
+  id: string;
+  description: string;
+  parameters: Record<string, unknown>;
+  execute: (args: Record<string, unknown>) => Promise<unknown>;
+}
+
+interface ChatTurn {
+  role: "user" | "assistant";
+  content: string;
+}
+
+interface ProviderGenerateResult {
+  text: string;
+  toolCalls: Array<{ toolName: string; args: unknown }>;
+  usage: { inputTokens: number; outputTokens: number; totalTokens: number };
 }
 
 function estimateUsdCost(provider: string, totalTokens: number): number {
@@ -80,37 +97,38 @@ function normalizeProviderKind(raw?: string): "flash_api" | "chat_v1" | "message
   return "flash_api";
 }
 
-export interface AttachedMcpEndpoint {
-  serverUrl: string;
-  credentialId?: string;
-}
-
 async function buildAgentTools(
   tenantId: string,
   enabledTools: Array<"http_request" | "roleloop_action">,
   mcpEndpoints: AttachedMcpEndpoint[],
   internalActionSink: Array<{ action: string; detail: string; ts: string }>
-) {
-  const { createTool } = await import("@mastra/core/tools");
-  const tools: Record<string, AgentTool> = {};
+): Promise<Record<string, AgentToolDef>> {
+  const tools: Record<string, AgentToolDef> = {};
 
   if (enabledTools.includes("http_request")) {
-    tools.http_request = createTool({
+    tools.http_request = {
       id: "http_request",
       description:
         "Fetch JSON or text from a public HTTPS API URL (SSRF-guarded, no private/local IPs).",
-      inputSchema: z.object({
-        url: z.string().describe("Public https:// URL"),
-        method: z.enum(["GET", "POST"]).optional().default("GET"),
-        bodyJson: z.string().optional().describe("Optional JSON request body string"),
-      }),
+      parameters: {
+        type: "object",
+        properties: {
+          url: { type: "string", description: "Public https:// URL" },
+          method: { type: "string", enum: ["GET", "POST"], description: "HTTP method" },
+          bodyJson: { type: "string", description: "Optional JSON request body string" },
+        },
+        required: ["url"],
+      },
       execute: async (input) => {
-        const safeUrl = await assertSafePublicTargetUrlWithDns(input.url);
+        const url = String(input.url ?? "");
+        const method = input.method === "POST" ? "POST" : "GET";
+        const bodyJson = typeof input.bodyJson === "string" ? input.bodyJson : undefined;
+        const safeUrl = await assertSafePublicTargetUrlWithDns(url);
         const res = await pinnedPublicHttpRequest({
           url: safeUrl.toString(),
-          method: input.method ?? "GET",
+          method,
           headers: { "Content-Type": "application/json" },
-          body: input.method === "POST" && input.bodyJson ? input.bodyJson : undefined,
+          body: method === "POST" && bodyJson ? bodyJson : undefined,
           timeoutMs: 8000,
         });
         return {
@@ -119,28 +137,40 @@ async function buildAgentTools(
           body: res.text.slice(0, 4000),
         };
       },
-    });
+    };
   }
 
   if (enabledTools.includes("roleloop_action")) {
-    tools.roleloop_action = createTool({
+    tools.roleloop_action = {
       id: "roleloop_action",
       description:
         "Record a scoped workflow note, escalation alert, or audit entry inside this tenant workspace.",
-      inputSchema: z.object({
-        actionType: z.enum(["save_note", "log_audit", "escalate"]).default("save_note"),
-        summary: z.string().min(3).max(500),
-      }),
+      parameters: {
+        type: "object",
+        properties: {
+          actionType: {
+            type: "string",
+            enum: ["save_note", "log_audit", "escalate"],
+          },
+          summary: { type: "string", description: "Concise action summary (3-500 chars)" },
+        },
+        required: ["summary"],
+      },
       execute: async (input) => {
+        const actionType =
+          input.actionType === "log_audit" || input.actionType === "escalate"
+            ? input.actionType
+            : "save_note";
+        const summary = String(input.summary ?? "").slice(0, 500);
         const entry = {
-          action: `${tenantId}:${input.actionType}`,
-          detail: input.summary,
+          action: `${tenantId}:${actionType}`,
+          detail: summary,
           ts: new Date().toISOString(),
         };
         internalActionSink.push(entry);
         return { recorded: true, ...entry };
       },
-    });
+    };
   }
 
   for (const ep of mcpEndpoints.slice(0, 4)) {
@@ -149,18 +179,18 @@ async function buildAgentTools(
       const discovered = await listMcpServerTools(ep.serverUrl, authHeader);
       for (const toolDesc of discovered.slice(0, 8)) {
         const safeToolId = `mcp_${toolDesc.name.replace(/[^a-zA-Z0-9_]/g, "_")}`.slice(0, 48);
-        tools[safeToolId] = createTool({
+        tools[safeToolId] = {
           id: safeToolId,
           description: toolDesc.description,
-          inputSchema: z.record(z.string(), z.unknown()),
+          parameters: { type: "object", properties: {} },
           execute: async (args) =>
             callMcpServerTool({
               serverUrl: ep.serverUrl,
               toolName: toolDesc.name,
-              args: args as Record<string, unknown>,
+              args,
               authHeader,
             }),
-        });
+        };
       }
     } catch {
       // Do not crash agent if an optional MCP endpoint is temporarily unreachable
@@ -189,6 +219,318 @@ function extractJsonObject(text: string): Record<string, unknown> | null {
   return null;
 }
 
+function addUsage(
+  acc: { inputTokens: number; outputTokens: number; totalTokens: number },
+  prompt: number,
+  completion: number,
+  total?: number
+) {
+  acc.inputTokens += Number(prompt || 0);
+  acc.outputTokens += Number(completion || 0);
+  acc.totalTokens += Number(total ?? (prompt || 0) + (completion || 0));
+}
+
+async function readErrorBody(res: Response): Promise<string> {
+  const raw = await res.text().catch(() => "");
+  const parsed = safeJsonParse<{ error?: { message?: string } | string; message?: string } | null>(
+    raw,
+    null
+  );
+  if (typeof parsed?.error === "string") return parsed.error;
+  if (parsed?.error?.message) return parsed.error.message;
+  if (parsed?.message) return parsed.message;
+  return raw.slice(0, 300) || `HTTP ${res.status}`;
+}
+
+async function runOpenAiCompatAgent(opts: {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  system: string;
+  history: ChatTurn[];
+  temperature: number;
+  tools: Record<string, AgentToolDef>;
+  fetchImpl: typeof fetch;
+}): Promise<ProviderGenerateResult> {
+  const cleanBase = opts.baseUrl.replace(/\/+$/, "");
+  const endpoint = cleanBase.endsWith("/chat/completions")
+    ? cleanBase
+    : `${cleanBase}/chat/completions`;
+  const toolList = Object.values(opts.tools);
+  const openAiTools = toolList.map((t) => ({
+    type: "function",
+    function: { name: t.id, description: t.description, parameters: t.parameters },
+  }));
+  const messages: Array<Record<string, unknown>> = [
+    { role: "system", content: opts.system },
+    ...opts.history.map((m) => ({ role: m.role, content: m.content })),
+  ];
+  const recordedCalls: Array<{ toolName: string; args: unknown }> = [];
+  const usage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
+  const maxSteps = toolList.length > 0 ? MAX_TOOL_STEPS : 1;
+  let lastText = "";
+
+  for (let step = 0; step < maxSteps; step++) {
+    const res = await opts.fetchImpl(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${opts.apiKey}`,
+      },
+      body: JSON.stringify({
+        model: opts.model,
+        messages,
+        temperature: opts.temperature,
+        ...(openAiTools.length > 0 ? { tools: openAiTools } : {}),
+      }),
+    });
+    if (!res.ok) throw new Error(await readErrorBody(res));
+    const json = (await res.json()) as {
+      choices?: Array<{
+        message?: {
+          content?: string | null;
+          tool_calls?: Array<{
+            id?: string;
+            function?: { name?: string; arguments?: string };
+          }>;
+        };
+      }>;
+      usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+    };
+    addUsage(
+      usage,
+      json.usage?.prompt_tokens ?? 0,
+      json.usage?.completion_tokens ?? 0,
+      json.usage?.total_tokens
+    );
+    const msg = json.choices?.[0]?.message;
+    lastText = typeof msg?.content === "string" ? msg.content : "";
+    const calls = msg?.tool_calls ?? [];
+    if (calls.length === 0 || step === maxSteps - 1) {
+      break;
+    }
+    messages.push({ role: "assistant", content: msg?.content ?? null, tool_calls: calls });
+    for (const tc of calls) {
+      const name = tc.function?.name ?? "";
+      const args = safeJsonParse<Record<string, unknown>>(tc.function?.arguments ?? "{}", {});
+      recordedCalls.push({ toolName: name, args });
+      const toolDef = opts.tools[name];
+      let output: unknown = { error: `Unknown tool: ${name}` };
+      if (toolDef) {
+        try {
+          output = await toolDef.execute(args);
+        } catch (err) {
+          output = { error: err instanceof Error ? err.message : String(err) };
+        }
+      }
+      messages.push({
+        role: "tool",
+        tool_call_id: tc.id ?? name,
+        content: JSON.stringify(output).slice(0, 6000),
+      });
+    }
+  }
+
+  return { text: lastText, toolCalls: recordedCalls, usage };
+}
+
+async function runAnthropicAgent(opts: {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  system: string;
+  history: ChatTurn[];
+  temperature: number;
+  tools: Record<string, AgentToolDef>;
+  fetchImpl: typeof fetch;
+}): Promise<ProviderGenerateResult> {
+  const cleanBase = opts.baseUrl.replace(/\/+$/, "");
+  const endpoint = cleanBase.endsWith("/messages")
+    ? cleanBase
+    : cleanBase.endsWith("/v1")
+      ? `${cleanBase}/messages`
+      : `${cleanBase}/v1/messages`;
+  const toolList = Object.values(opts.tools);
+  const anthropicTools = toolList.map((t) => ({
+    name: t.id,
+    description: t.description,
+    input_schema: t.parameters,
+  }));
+  const messages: Array<Record<string, unknown>> = opts.history.map((m) => ({
+    role: m.role,
+    content: m.content,
+  }));
+  const recordedCalls: Array<{ toolName: string; args: unknown }> = [];
+  const usage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
+  const maxSteps = toolList.length > 0 ? MAX_TOOL_STEPS : 1;
+  let lastText = "";
+
+  for (let step = 0; step < maxSteps; step++) {
+    const res = await opts.fetchImpl(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": opts.apiKey,
+        "anthropic-version": "2023-06-01",
+      },
+      body: JSON.stringify({
+        model: opts.model,
+        max_tokens: 1024,
+        system: opts.system,
+        temperature: opts.temperature,
+        messages,
+        ...(anthropicTools.length > 0 ? { tools: anthropicTools } : {}),
+      }),
+    });
+    if (!res.ok) throw new Error(await readErrorBody(res));
+    const json = (await res.json()) as {
+      content?: Array<{
+        type?: string;
+        text?: string;
+        id?: string;
+        name?: string;
+        input?: Record<string, unknown>;
+      }>;
+      usage?: { input_tokens?: number; output_tokens?: number };
+    };
+    addUsage(usage, json.usage?.input_tokens ?? 0, json.usage?.output_tokens ?? 0);
+    const blocks = json.content ?? [];
+    lastText = blocks
+      .filter((b) => b.type === "text" && typeof b.text === "string")
+      .map((b) => b.text as string)
+      .join("\n");
+    const toolUses = blocks.filter((b) => b.type === "tool_use" && b.name);
+    if (toolUses.length === 0 || step === maxSteps - 1) {
+      break;
+    }
+    messages.push({ role: "assistant", content: blocks });
+    const toolResults: Array<Record<string, unknown>> = [];
+    for (const tu of toolUses) {
+      const name = tu.name ?? "";
+      const args = tu.input ?? {};
+      recordedCalls.push({ toolName: name, args });
+      const toolDef = opts.tools[name];
+      let output: unknown = { error: `Unknown tool: ${name}` };
+      if (toolDef) {
+        try {
+          output = await toolDef.execute(args);
+        } catch (err) {
+          output = { error: err instanceof Error ? err.message : String(err) };
+        }
+      }
+      toolResults.push({
+        type: "tool_result",
+        tool_use_id: tu.id ?? name,
+        content: JSON.stringify(output).slice(0, 6000),
+      });
+    }
+    messages.push({ role: "user", content: toolResults });
+  }
+
+  return { text: lastText, toolCalls: recordedCalls, usage };
+}
+
+async function runGeminiAgent(opts: {
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  system: string;
+  history: ChatTurn[];
+  temperature: number;
+  tools: Record<string, AgentToolDef>;
+  fetchImpl: typeof fetch;
+}): Promise<ProviderGenerateResult> {
+  const cleanBase = opts.baseUrl.replace(/\/+$/, "");
+  const modelId = opts.model.replace(/^models\//, "");
+  const endpoint = `${cleanBase}/models/${encodeURIComponent(modelId)}:generateContent`;
+  const toolList = Object.values(opts.tools);
+  const functionDeclarations = toolList.map((t) => ({
+    name: t.id,
+    description: t.description,
+    parameters: t.parameters,
+  }));
+  const contents: Array<Record<string, unknown>> = opts.history.map((m) => ({
+    role: m.role === "assistant" ? "model" : "user",
+    parts: [{ text: m.content }],
+  }));
+  const recordedCalls: Array<{ toolName: string; args: unknown }> = [];
+  const usage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
+  const maxSteps = toolList.length > 0 ? MAX_TOOL_STEPS : 1;
+  let lastText = "";
+
+  for (let step = 0; step < maxSteps; step++) {
+    const res = await opts.fetchImpl(endpoint, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": opts.apiKey,
+      },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: opts.system }] },
+        contents,
+        generationConfig: { temperature: opts.temperature },
+        ...(functionDeclarations.length > 0 ? { tools: [{ functionDeclarations }] } : {}),
+      }),
+    });
+    if (!res.ok) throw new Error(await readErrorBody(res));
+    const json = (await res.json()) as {
+      candidates?: Array<{
+        content?: {
+          parts?: Array<{
+            text?: string;
+            functionCall?: { name?: string; args?: Record<string, unknown> };
+          }>;
+        };
+      }>;
+      usageMetadata?: {
+        promptTokenCount?: number;
+        candidatesTokenCount?: number;
+        totalTokenCount?: number;
+      };
+    };
+    addUsage(
+      usage,
+      json.usageMetadata?.promptTokenCount ?? 0,
+      json.usageMetadata?.candidatesTokenCount ?? 0,
+      json.usageMetadata?.totalTokenCount
+    );
+    const parts = json.candidates?.[0]?.content?.parts ?? [];
+    lastText = parts
+      .filter((p) => typeof p.text === "string")
+      .map((p) => p.text as string)
+      .join("");
+    const calls = parts.filter((p) => p.functionCall?.name);
+    if (calls.length === 0 || step === maxSteps - 1) {
+      break;
+    }
+    contents.push({ role: "model", parts });
+    const responseParts: Array<Record<string, unknown>> = [];
+    for (const part of calls) {
+      const name = part.functionCall?.name ?? "";
+      const args = part.functionCall?.args ?? {};
+      recordedCalls.push({ toolName: name, args });
+      const toolDef = opts.tools[name];
+      let output: unknown = { error: `Unknown tool: ${name}` };
+      if (toolDef) {
+        try {
+          output = await toolDef.execute(args);
+        } catch (err) {
+          output = { error: err instanceof Error ? err.message : String(err) };
+        }
+      }
+      responseParts.push({
+        functionResponse: {
+          name,
+          response: { result: output },
+        },
+      });
+    }
+    contents.push({ role: "user", parts: responseParts });
+  }
+
+  return { text: lastText, toolCalls: recordedCalls, usage };
+}
+
 export async function runWorkflowAgent(params: {
   tenantId: string;
   workflowId: string;
@@ -213,7 +555,8 @@ export async function runWorkflowAgent(params: {
 
   let apiKey = "";
   let customBaseUrl = config.baseUrl?.trim() || "";
-  let keySource: "none" | "tenant_vault" | "tenant_personal_key" | "server_env" | "local_default" = "none";
+  let keySource: "none" | "tenant_vault" | "tenant_personal_key" | "server_env" | "local_default" =
+    "none";
   let personalFallbackModel = "";
 
   if (config.credentialId) {
@@ -233,7 +576,6 @@ export async function runWorkflowAgent(params: {
       keySource = "tenant_vault";
       if (tenantDefaultCred.baseUrl) customBaseUrl = tenantDefaultCred.baseUrl;
     } else {
-      // Automatically reuse the student's shared /api/ai-key Key Ring so 1 key powers 100% of RoleLoop
       const ring = await resolvePersonalAiKeyRing(tenantId).catch(() => []);
       const wantedKey =
         provider === "flash_api"
@@ -308,7 +650,9 @@ export async function runWorkflowAgent(params: {
   const fullInstructions = `${resolvedSystemPrompt || "You are a helpful RoleLoop workflow AI agent."}${knowledgeInstructions}${structuredInstructions}`;
 
   const runSandboxFallback = async (): Promise<AgentRunResult> => {
-    const isUrgent = /\b(urgent|friday|120|high|fail(?:ed|ing)?|critical|down|error|pro\s+plan)\b/i.test(resolvedUserPrompt);
+    const isUrgent = /\b(urgent|friday|120|high|fail(?:ed|ing)?|critical|down|error|pro\s+plan)\b/i.test(
+      resolvedUserPrompt
+    );
     const priorityVal = isUrgent ? "high" : "normal";
     const mcpNote = mcpEndpoints.length > 0 ? ` [${mcpEndpoints.length} MCP endpoint(s) attached]` : "";
     const kbSnippet =
@@ -320,11 +664,12 @@ export async function runWorkflowAgent(params: {
       ? {
           priority: priorityVal,
           summary: summaryText,
-          reply: matches.length > 0
-            ? `Based on ${matches[0].sourceName}: ${matches[0].text.slice(0, 180)}`
-            : isUrgent
-              ? "Escalating high-priority request for immediate follow-up."
-              : "Logged request for standard processing.",
+          reply:
+            matches.length > 0
+              ? `Based on ${matches[0].sourceName}: ${matches[0].text.slice(0, 180)}`
+              : isUrgent
+                ? "Escalating high-priority request for immediate follow-up."
+                : "Logged request for standard processing.",
         }
       : null;
 
@@ -349,7 +694,6 @@ export async function runWorkflowAgent(params: {
     };
   };
 
-  // Zero-cost sandbox simulation when no BYOK secret is attached yet
   if (!apiKey) {
     return runSandboxFallback();
   }
@@ -366,53 +710,34 @@ export async function runWorkflowAgent(params: {
   const noRedirectFetch: typeof fetch = (input, init) =>
     fetch(input, { ...init, redirect: "manual" });
 
-  let languageModel: AgentModelConfig;
+  let effectiveBaseUrl: string;
+  let fetchImpl: typeof fetch = fetch;
   if (provider === "chat_v1") {
     if (customBaseUrl) {
       await assertSafePublicTargetUrlWithDns(customBaseUrl);
+      fetchImpl = noRedirectFetch;
     }
-    const { createOpenAI } = await import("@ai-sdk/openai");
-    const chatClient = createOpenAI({
-      apiKey,
-      ...(customBaseUrl ? { baseURL: customBaseUrl, fetch: noRedirectFetch } : {}),
-    });
-    // Use .chat() so @ai-sdk/openai sends /chat/completions instead of OpenAI-only /responses
-    languageModel = chatClient.chat(runtimeModelId) as unknown as AgentModelConfig;
+    effectiveBaseUrl = customBaseUrl || "https://api.openai.com/v1";
   } else if (provider === "messages_v1") {
     if (customBaseUrl) {
       await assertSafePublicTargetUrlWithDns(customBaseUrl);
+      fetchImpl = noRedirectFetch;
     }
-    const { createAnthropic } = await import("@ai-sdk/anthropic");
-    const msgClient = createAnthropic({
-      apiKey,
-      ...(customBaseUrl ? { baseURL: customBaseUrl, fetch: noRedirectFetch } : {}),
-    });
-    languageModel = msgClient(runtimeModelId) as unknown as AgentModelConfig;
+    effectiveBaseUrl = customBaseUrl || "https://api.anthropic.com/v1";
   } else if (provider === "local_v1") {
     const localUrl = customBaseUrl || "https://localhost.invalid/v1";
     await assertSafePublicTargetUrlWithDns(localUrl);
-    const { createOpenAI } = await import("@ai-sdk/openai");
-    const compat = createOpenAI({
-      apiKey: apiKey || "local-token",
-      baseURL: localUrl,
-      fetch: noRedirectFetch,
-    });
-    languageModel = compat.chat(runtimeModelId) as unknown as AgentModelConfig;
+    effectiveBaseUrl = localUrl;
+    fetchImpl = noRedirectFetch;
   } else {
     if (customBaseUrl) {
       await assertSafePublicTargetUrlWithDns(customBaseUrl);
+      fetchImpl = noRedirectFetch;
     }
-    const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
-    const flashClient = createGoogleGenerativeAI({
-      apiKey,
-      ...(customBaseUrl ? { baseURL: customBaseUrl, fetch: noRedirectFetch } : {}),
-    });
-    languageModel = flashClient(runtimeModelId) as unknown as AgentModelConfig;
+    effectiveBaseUrl = customBaseUrl || "https://generativelanguage.googleapis.com/v1beta";
   }
 
   const internalActionSink: Array<{ action: string; detail: string; ts: string }> = [];
-  // Structured-JSON agents with Groq / OpenAI-compatible keys can trigger pseudo-tool errors ("attempted to call tool 'JSON'")
-  // if unneeded tools are sent in request.tools, so omit default internal tools unless explicitly configured or MCP is attached.
   const requestedToolList =
     config.enabledTools !== undefined
       ? config.enabledTools
@@ -424,15 +749,12 @@ export async function runWorkflowAgent(params: {
     ? await buildAgentTools(tenantId, requestedToolList, mcpEndpoints, internalActionSink)
     : {};
 
-  const messages: Array<
-    { role: "user"; content: string } | { role: "assistant"; content: string }
-  > = [
-    ...history.map((m) =>
-      m.role === "assistant"
-        ? { role: "assistant" as const, content: m.content }
-        : { role: "user" as const, content: m.content }
-    ),
-    { role: "user" as const, content: resolvedUserPrompt },
+  const messages: ChatTurn[] = [
+    ...history.map((m) => ({
+      role: m.role === "assistant" ? ("assistant" as const) : ("user" as const),
+      content: m.content,
+    })),
+    { role: "user", content: resolvedUserPrompt },
   ];
 
   const temperature =
@@ -440,22 +762,23 @@ export async function runWorkflowAgent(params: {
       ? Math.max(0, Math.min(1, config.temperature))
       : 0.3;
 
-  const runGenerate = async (toolSet: Record<string, AgentTool>) => {
-    const { Agent } = await import("@mastra/core/agent");
-    const agent = new Agent({
-      id: `wf-agent-${tenantId}-${nodeId}`.slice(0, 64),
-      name: `Workflow Agent ${nodeId}`,
-      instructions: fullInstructions,
-      model: languageModel,
+  const runGenerate = (toolSet: Record<string, AgentToolDef>) => {
+    const common = {
+      baseUrl: effectiveBaseUrl,
+      apiKey,
+      model: runtimeModelId,
+      system: fullInstructions,
+      history: messages,
+      temperature,
       tools: toolSet,
-    });
-    return agent.generate(messages, {
-      maxSteps: Object.keys(toolSet).length > 0 ? 3 : 1,
-      modelSettings: { temperature },
-    });
+      fetchImpl,
+    };
+    if (provider === "messages_v1") return runAnthropicAgent(common);
+    if (provider === "flash_api") return runGeminiAgent(common);
+    return runOpenAiCompatAgent(common);
   };
 
-  let result: AgentGenerateResult;
+  let result: ProviderGenerateResult;
   try {
     result = await runGenerate(tools);
   } catch (err) {
@@ -486,12 +809,6 @@ export async function runWorkflowAgent(params: {
         reply: text,
       })
     : null;
-  const usageRaw = result.usage as
-    | { inputTokens?: number; outputTokens?: number; totalTokens?: number }
-    | undefined;
-  const promptTokens = Number(usageRaw?.inputTokens ?? 0);
-  const completionTokens = Number(usageRaw?.outputTokens ?? 0);
-  const totalTokens = Number(usageRaw?.totalTokens ?? promptTokens + completionTokens);
 
   if (config.memoryEnabled) {
     const nextTurns = [
@@ -502,23 +819,16 @@ export async function runWorkflowAgent(params: {
     await saveAgentMemoryTurns(tenantId, memKey, nextTurns);
   }
 
-  const toolCalls = Array.isArray(result.toolCalls)
-    ? result.toolCalls.map((tc) => ({
-        toolName: String((tc as { payload?: { toolName?: string } }).payload?.toolName ?? "tool"),
-        args: (tc as { payload?: { args?: unknown } }).payload?.args ?? {},
-      }))
-    : [];
-
   return {
     text,
     object: parsedObj,
-    toolCalls,
+    toolCalls: result.toolCalls,
     ...(internalActionSink.length > 0 ? { internalActions: internalActionSink } : {}),
     tokenUsage: {
-      promptTokens,
-      completionTokens,
-      totalTokens,
-      estimatedCostUsd: estimateUsdCost(provider, totalTokens),
+      promptTokens: result.usage.inputTokens,
+      completionTokens: result.usage.outputTokens,
+      totalTokens: result.usage.totalTokens,
+      estimatedCostUsd: estimateUsdCost(provider, result.usage.totalTokens),
     },
     provider,
     model: displayModel,

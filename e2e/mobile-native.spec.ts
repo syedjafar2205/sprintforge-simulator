@@ -140,14 +140,14 @@ test("Mobile Portrait (360x800 Android & 375x812 iPhone) native app shell, botto
   await expect(mobileDrawerNav.getByRole("link", { name: /Visual Learning Hub/i })).toBeVisible();
   await page.getByRole("button", { name: /Close navigation/i }).click();
 
-  // Verify minimal mobile header (Notifications + unified Account menu containing Install App & Ask AI Copilot)
+  // Verify minimal mobile header (Notifications + unified Account menu containing Install App & Voice Teacher)
   const bellBtn = page.locator("header").getByRole("button", { name: /Notifications/i });
   const accountBtn = page.locator("header").getByRole("button", { name: /Account menu/i });
   await expect(bellBtn).toBeVisible();
   await expect(accountBtn).toBeVisible();
   await accountBtn.click();
   await expect(page.getByRole("menuitem", { name: /Install App/i })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: /Ask AI Copilot/i })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: /Voice Teacher/i })).toBeVisible();
   await page.keyboard.press("Escape");
 
   // Verify active bottom tab has crisp dark pill state

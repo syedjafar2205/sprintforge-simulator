@@ -761,18 +761,18 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.getByRole("button", { name: /Question Map/i })).toBeVisible();
 
   await page.goto("/workspace");
-  // 360px Mobile AI Help popup opens cleanly via unified Account menu and fits inside viewport
+  // 360px Mobile Voice Teacher opens cleanly via unified Account menu and fits inside viewport
   await page.locator("header").getByRole("button", { name: /Account menu/i }).click();
-  await page.getByRole("menuitem", { name: /Ask AI Copilot/i }).click();
-  const helpDialogMobile = page.getByRole("dialog", { name: /RoleLoop Help Assistant/i });
-  await expect(helpDialogMobile).toBeVisible();
-  const mobileHelpBox = await helpDialogMobile.boundingBox();
-  expect(mobileHelpBox).not.toBeNull();
-  expect(mobileHelpBox!.x).toBeGreaterThanOrEqual(4);
-  expect(mobileHelpBox!.x + mobileHelpBox!.width).toBeLessThanOrEqual(356);
-  expect(mobileHelpBox!.y).toBeGreaterThanOrEqual(4);
-  expect(mobileHelpBox!.y + mobileHelpBox!.height).toBeLessThanOrEqual(796);
-  await helpDialogMobile.getByRole("button", { name: /Close Help Guide/i }).click();
+  await page.getByRole("menuitem", { name: /Voice Teacher/i }).click();
+  const teacherMobileDialog = page.getByRole("dialog", { name: /Voice Teacher setup/i });
+  await expect(teacherMobileDialog).toBeVisible();
+  const mobileTeacherBox = await teacherMobileDialog.boundingBox();
+  expect(mobileTeacherBox).not.toBeNull();
+  expect(mobileTeacherBox!.x).toBeGreaterThanOrEqual(4);
+  expect(mobileTeacherBox!.x + mobileTeacherBox!.width).toBeLessThanOrEqual(356);
+  expect(mobileTeacherBox!.y).toBeGreaterThanOrEqual(4);
+  expect(mobileTeacherBox!.y + mobileTeacherBox!.height).toBeLessThanOrEqual(796);
+  await teacherMobileDialog.getByRole("button", { name: /Dismiss teacher notice/i }).click();
 
   await page.getByRole("button", { name: /Open navigation/i }).click();
   const mobileNav1 = page.getByRole("navigation", { name: "Main navigation" }).last();
@@ -889,15 +889,13 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("header")).toContainText("Step 1 · Select Project");
   await expect(page.locator("header")).not.toContainText("Backend Developer");
 
-  // Moving RoleLoop Help Agent opens on tap, answers simple-English questions, and closes cleanly
-  await page.getByRole("button", { name: /Ask RoleLoop Help Guide/i }).click();
-  const helpDialog = page.getByRole("dialog", { name: /RoleLoop Help Assistant/i });
-  await expect(helpDialog).toBeVisible();
-  await helpDialog.getByRole("textbox", { name: /Ask RoleLoop Help Guide/i }).fill("How do I submit Day 1?");
-  await helpDialog.getByRole("button", { name: /Send question/i }).click();
-  await expect(helpDialog).toContainText("How to Solve & Submit Today's Workspace Task");
-  await helpDialog.getByRole("button", { name: /Close Help Guide/i }).click();
-  await expect(helpDialog).toHaveCount(0);
+  // Floating Voice Teacher orb opens BYOK setup popover cleanly and closes without transcript UI
+  await page.getByRole("button", { name: /Ask Voice Teacher/i }).click();
+  const teacherSetupDialog = page.getByRole("dialog", { name: /Voice Teacher setup/i });
+  await expect(teacherSetupDialog).toBeVisible();
+  await expect(teacherSetupDialog).toContainText(/free AI key/i);
+  await teacherSetupDialog.getByRole("button", { name: /Dismiss teacher notice/i }).click();
+  await expect(teacherSetupDialog).toHaveCount(0);
 
   // Select live Project #1 first, then starting role inside simplified Workspace
   await page.getByRole("button", { name: /Select Project #1 & Start Day 1/i }).click();

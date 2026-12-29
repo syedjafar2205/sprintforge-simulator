@@ -642,7 +642,7 @@ export function LaunchExperience({
                   const stage = HERO_STAGES[heroStageIdx] ?? HERO_STAGES[0];
                   return (
                     <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-[0_18px_48px_-24px_rgba(22,24,46,0.20)] dark:shadow-[0_22px_52px_-20px_rgba(0,0,0,0.55)] overflow-hidden">
-                      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 border-b border-[var(--line-soft)] bg-[var(--surface)]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 sm:px-4 py-2 border-b border-[var(--line-soft)] bg-[var(--surface)]">
                         <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
                           <span className="h-2 w-2 rounded-full bg-[#4F46E5]" aria-hidden="true" />
                           <span>Inside RoleLoop</span>
@@ -686,8 +686,8 @@ export function LaunchExperience({
                         />
                       </div>
 
-                      <div className="min-h-[250px] sm:min-h-[310px] bg-gradient-to-br from-[var(--paper)] via-[var(--surface)] to-[#EEF2FF]/60 dark:to-[#1B1B4B]/45 p-4 sm:p-6 flex flex-col justify-between gap-4">
-                        <div key={stage.id} className="rl-stage-enter space-y-4">
+                      <div className="min-h-[210px] lg:min-h-[300px] bg-gradient-to-br from-[var(--paper)] via-[var(--surface)] to-[#EEF2FF]/60 dark:to-[#1B1B4B]/45 p-3.5 lg:p-6 flex flex-col justify-between gap-2.5 lg:gap-4">
+                        <div key={stage.id} className="rl-stage-enter space-y-2.5 lg:space-y-4">
                           <div className="flex items-center justify-between gap-2">
                             <Mark color="surface" className="!text-[10px] font-mono">
                               Step {heroStageIdx + 1} / 4 · {stage.badge}
@@ -701,15 +701,15 @@ export function LaunchExperience({
                           </div>
 
                           {stage.id === "learn" && (
-                            <div className="space-y-3">
-                              <p className="text-base sm:text-lg font-bold text-[var(--ink)]">
+                            <div className="space-y-2 lg:space-y-3">
+                              <p className="text-sm sm:text-base lg:text-lg font-bold text-[var(--ink)]">
                                 See how every SQL query filters real rows
                               </p>
                               <div className="grid grid-cols-3 gap-2 text-center">
                                 {["1. Table", "2. Filter", "3. Result"].map((label, i) => (
                                   <div
                                     key={label}
-                                    className={`rounded-xl border px-2.5 py-2 text-[11px] font-bold ${
+                                    className={`rounded-xl border px-2 py-1.5 lg:px-2.5 lg:py-2 text-[11px] font-bold ${
                                       i === 2
                                         ? "border-[#4F46E5]/40 bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC]"
                                         : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)]"
@@ -719,7 +719,7 @@ export function LaunchExperience({
                                   </div>
                                 ))}
                               </div>
-                              <div className="rounded-xl border border-[var(--line-mid)] bg-[#141629] px-3.5 py-3 font-mono text-[11.5px] sm:text-xs text-[#E5E8F4] leading-relaxed">
+                              <div className="rounded-xl border border-[var(--line-mid)] bg-[#141629] px-3 py-2 lg:px-3.5 lg:py-3 font-mono text-[11px] sm:text-xs text-[#E5E8F4] leading-snug lg:leading-relaxed">
                                 <span className="text-[#93C5FD]">SELECT</span> name, stock{" "}
                                 <span className="text-[#93C5FD]">FROM</span> products{" "}
                                 <span className="text-[#FDE68A]">WHERE</span> stock &lt;= 5;
@@ -822,7 +822,7 @@ export function LaunchExperience({
                           )}
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--line-soft)]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 lg:pt-3 border-t border-[var(--line-soft)]">
                           <div className="flex items-center gap-1.5" aria-hidden="true">
                             {HERO_STAGES.map((item, idx) => (
                               <span

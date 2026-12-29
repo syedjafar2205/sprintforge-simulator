@@ -136,13 +136,13 @@ describe("Strict Plan Gates, Zero Seeded Students, Edge Middleware, Email Provid
     expect(freeToolsRes.status).toBe(307);
     expect(freeToolsRes.headers.get("location")).toContain("/pricing?upgrade=pro");
 
+    // Free Starter students MUST access /flow (My Team) to select their Project #1 role before entering My Work
     const freeFlowRes = await middleware(
       new NextRequest("http://localhost/flow", {
         headers: { cookie: `roleloop_session=${freeToken}` },
       })
     );
-    expect(freeFlowRes.status).toBe(307);
-    expect(freeFlowRes.headers.get("location")).toContain("/pricing?upgrade=pro");
+    expect(freeFlowRes.status).toBe(200);
 
     const freePgRes = await middleware(
       new NextRequest("http://localhost/playground", {

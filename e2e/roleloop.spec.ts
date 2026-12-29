@@ -895,7 +895,7 @@ test("Student email OTP verification registration and password-only login work e
   await page.getByRole("button", { name: /Ask Loop Guru/i }).click();
   const teacherSetupDialog = page.getByRole("dialog", { name: /Voice Teacher setup/i });
   await expect(teacherSetupDialog).toBeVisible();
-  await expect(teacherSetupDialog).toContainText(/free AI key/i);
+  await expect(teacherSetupDialog).toContainText(/free Gemini key/i);
   await teacherSetupDialog.getByRole("button", { name: /Dismiss teacher notice/i }).click();
   await expect(teacherSetupDialog).toHaveCount(0);
 

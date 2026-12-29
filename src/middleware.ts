@@ -306,7 +306,6 @@ export async function middleware(request: NextRequest) {
       if (
         session.planState === "free" &&
         (pathname.startsWith("/tools") ||
-          pathname.startsWith("/flow") ||
           pathname.startsWith("/interviews") ||
           pathname.startsWith("/workflows") ||
           pathname.startsWith("/qualifier"))

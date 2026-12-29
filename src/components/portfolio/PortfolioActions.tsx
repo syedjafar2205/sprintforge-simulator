@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { Award, Check, ChevronDown, Download, FileText, Link2, Loader2, Share2 } from "lucide-react";
 import {
   buildAuthenticProjectBundle,
@@ -22,8 +23,15 @@ import {
   useFirstTimeScreenTour,
 } from "../roleloop/LobbyWalkthrough";
 import { Button } from "../roleloop/ui";
-import { AtsResumeStudioModal } from "./AtsResumeStudioModal";
-import { VerifiedCertificateModal } from "./VerifiedCertificateModal";
+
+const AtsResumeStudioModal = dynamic(
+  () => import("./AtsResumeStudioModal").then((m) => m.AtsResumeStudioModal),
+  { ssr: false }
+);
+const VerifiedCertificateModal = dynamic(
+  () => import("./VerifiedCertificateModal").then((m) => m.VerifiedCertificateModal),
+  { ssr: false }
+);
 
 export function PortfolioActions({
   username = "priya_strict",
@@ -366,40 +374,44 @@ export function PortfolioActions({
         onClose={() => closeTour()}
       />
 
-      <AtsResumeStudioModal
-        open={resumeOpen}
-        onClose={() => setResumeOpen(false)}
-        seed={{
-          username,
-          studentName,
-          college,
-          graduationYear,
-          projectTitle,
-          techStack,
-          rolesCoveredCount,
-          oaPassedCount,
-          independentSolves,
-          atsScore,
-          verificationHash,
-          resumeBullets,
-        }}
-      />
+      {resumeOpen && (
+        <AtsResumeStudioModal
+          open={resumeOpen}
+          onClose={() => setResumeOpen(false)}
+          seed={{
+            username,
+            studentName,
+            college,
+            graduationYear,
+            projectTitle,
+            techStack,
+            rolesCoveredCount,
+            oaPassedCount,
+            independentSolves,
+            atsScore,
+            verificationHash,
+            resumeBullets,
+          }}
+        />
+      )}
 
-      <VerifiedCertificateModal
-        open={certOpen}
-        onClose={() => setCertOpen(false)}
-        username={username}
-        studentName={studentName}
-        college={college}
-        graduationYear={graduationYear}
-        projectTitle={projectTitle}
-        atsScore={atsScore}
-        independentSolves={independentSolves}
-        oaPassedCount={oaPassedCount}
-        rolesCoveredCount={rolesCoveredCount}
-        completedDeliverablesCount={deliverables?.length ?? 0}
-        verificationHash={verificationHash}
-      />
+      {certOpen && (
+        <VerifiedCertificateModal
+          open={certOpen}
+          onClose={() => setCertOpen(false)}
+          username={username}
+          studentName={studentName}
+          college={college}
+          graduationYear={graduationYear}
+          projectTitle={projectTitle}
+          atsScore={atsScore}
+          independentSolves={independentSolves}
+          oaPassedCount={oaPassedCount}
+          rolesCoveredCount={rolesCoveredCount}
+          completedDeliverablesCount={deliverables?.length ?? 0}
+          verificationHash={verificationHash}
+        />
+      )}
     </div>
   );
 }

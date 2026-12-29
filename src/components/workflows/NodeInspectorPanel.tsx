@@ -750,7 +750,7 @@ export function NodeInspectorPanel({
           <div>
             <div className="flex items-center justify-between gap-2 mb-1">
               <label className="text-[11px] font-bold text-[var(--ink-2)]">
-                API Key Credential (BYOK Vault)
+                AI Key (Saved Keys)
               </label>
               <button
                 type="button"

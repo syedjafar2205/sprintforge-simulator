@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 export const metadata: Metadata = {
   title: "Company Tools — Simulated Engineering Workbench | RoleLoop",
   description:
-    "Practice daily engineering workflows with simulated company tools including DB Studio, API testing, content management, and team collaboration boards.",
+    "Practice daily coding workflows with realistic tools: Task Board, Database Lab, API Tester, Design Spec, Copy Studio, and Code Review.",
   alternates: { canonical: "https://www.roleloop.in/tools" },
 };
 

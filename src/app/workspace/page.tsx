@@ -2211,10 +2211,10 @@ function StrictRoleDailyWorkspaceContent() {
                                 Done for today! Continue practicing in Visual Hub or Playground.
                               </p>
                               <div className="flex flex-wrap gap-2">
-                                <Link href="/learn" prefetch={false} className="btn btn-primary press min-h-[44px] sm:min-h-0 sm:!h-8 text-xs active:scale-[0.98] transition-transform">
+                                <Link href="/learn" className="btn btn-primary press min-h-[44px] sm:min-h-0 sm:!h-8 text-xs active:scale-[0.98] transition-transform">
                                   Try Next Visual Lesson →
                                 </Link>
-                                <Link href="/playground" prefetch={false} className="btn press min-h-[44px] sm:min-h-0 sm:!h-8 text-xs active:scale-[0.98] transition-transform">
+                                <Link href="/playground" className="btn press min-h-[44px] sm:min-h-0 sm:!h-8 text-xs active:scale-[0.98] transition-transform">
                                   Try Playground Challenge →
                                 </Link>
                               </div>
@@ -2841,10 +2841,10 @@ function StrictRoleDailyWorkspaceContent() {
                   : "Sprint complete! Keep building your streak cleanly."}
               </p>
               <div className="flex flex-wrap justify-center gap-2.5 pt-1">
-                <Link href="/learn" prefetch={false} className="btn btn-primary press text-xs">
+                <Link href="/learn" className="btn btn-primary press text-xs">
                   Try Next Visual Lesson →
                 </Link>
-                <Link href="/playground" prefetch={false} className="btn press text-xs">
+                <Link href="/playground" className="btn press text-xs">
                   Try Playground Challenge →
                 </Link>
               </div>

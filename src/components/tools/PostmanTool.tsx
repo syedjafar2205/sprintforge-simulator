@@ -464,7 +464,7 @@ export function PostmanTool({
       {/* Top API Sandbox Toolbar */}
       <div className="bg-[#252526] border-b border-[#383838] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold text-sm text-[#FF6C37]">API Sandbox</span>
+          <span className="font-bold text-sm text-[#FF6C37]">API Tester</span>
           <label className="inline-flex items-center gap-1 rounded bg-[#161616] border border-[#383838] px-2 py-0.5 text-[10px] font-mono">
             <Globe className="h-3 w-3 text-[#6BDD9A]" />
             <select

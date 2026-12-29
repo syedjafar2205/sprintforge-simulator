@@ -397,7 +397,7 @@ export function LaunchExperience({
                     {
                       icon: Wrench,
                       title: "Work Tools & Browser IDE",
-                      desc: "Sprint Board, PR Lab, SQL Studio & Error Monitor",
+                      desc: "Task Board, Code Review, Database Lab & Bug Tracker",
                       action: () => jumpToSection("showcase"),
                     },
                     {

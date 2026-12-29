@@ -76,7 +76,7 @@ const PILLARS: Array<{
     items: [
       {
         title: "AI Workflows & Agents",
-        subtitle: "Multi-tenant visual node automation builder with AI Agents & BYOK vault",
+        subtitle: "Drag-and-drop builder for AI helpers, forms & automations",
         href: "/workflows",
         tag: "New",
       },

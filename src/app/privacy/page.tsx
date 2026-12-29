@@ -56,9 +56,9 @@ const PRIVACY_SECTIONS: PrivacySection[] = [
   {
     id: "byok",
     num: "02",
-    title: "Personal BYOK AI Keys",
+    title: "Your Free AI Keys (BYOK)",
     body: [
-      "RoleLoop lets students optionally connect their own Bring-Your-Own-Key (BYOK) API keys for Google Gemini, NVIDIA NIM, Groq, OpenRouter, or OpenAI to power in-workspace AI guidance and RoleLoop AI Studio.",
+      "RoleLoop lets students optionally connect their own free API keys for Google Gemini, NVIDIA NIM, Groq, OpenRouter, or OpenAI to power in-workspace AI guidance and RoleLoop AI Studio.",
     ],
     bullets: [
       "Every BYOK key is encrypted at rest using AES-256-GCM before storage and is strictly isolated per student account.",

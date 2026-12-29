@@ -55,7 +55,6 @@ import {
   type StudyProfile,
 } from "../../domain/year-roadmaps";
 import { TrackPickerBar, type TrackPickerGroup, type TrackPickerItem } from "./TrackPickerBar";
-import { RoadmapPickerModal } from "./RoadmapPickerModal";
 import { MobileBottomSheet } from "../mobile/MobileBottomSheet";
 import { MobileActionDock } from "../mobile/MobileActionDock";
 import { useHorizontalSwipe } from "../../hooks/useHorizontalSwipe";
@@ -83,13 +82,31 @@ import { Button, Mark } from "../roleloop/ui";
 import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
 import { HairlineFigure } from "../ui/HairlineFigure";
 import { LangSvgIcon, type LangIconId } from "../roleloop/LanguageIconBar";
-import { CourseDrawer } from "./CourseDrawer";
 import { CoreCsRapidFireQuiz } from "./CoreCsRapidFireQuiz";
-import { DailyWarmupModal } from "./DailyWarmupModal";
-import { LiveSandboxDrawer, type SandboxLang } from "./LiveSandboxDrawer";
+import type { SandboxLang } from "./LiveSandboxDrawer";
 import { TopicMasteryQuiz } from "./TopicMasteryQuiz";
-import { TrackCertificateModal } from "./TrackCertificateModal";
 import dynamic from "next/dynamic";
+
+const RoadmapPickerModal = dynamic(
+  () => import("./RoadmapPickerModal").then((m) => m.RoadmapPickerModal),
+  { ssr: false }
+);
+const CourseDrawer = dynamic(
+  () => import("./CourseDrawer").then((m) => m.CourseDrawer),
+  { ssr: false }
+);
+const DailyWarmupModal = dynamic(
+  () => import("./DailyWarmupModal").then((m) => m.DailyWarmupModal),
+  { ssr: false }
+);
+const LiveSandboxDrawer = dynamic(
+  () => import("./LiveSandboxDrawer").then((m) => m.LiveSandboxDrawer),
+  { ssr: false }
+);
+const TrackCertificateModal = dynamic(
+  () => import("./TrackCertificateModal").then((m) => m.TrackCertificateModal),
+  { ssr: false }
+);
 
 const AlgoCanvasEngine = dynamic(
   () => import("./engines/AlgoCanvasEngine").then((m) => m.AlgoCanvasEngine),
@@ -1825,36 +1842,42 @@ export function VisualStudioShell({
       </div>
 
       {/* Daily 5-Minute Warmup Modal */}
-      <DailyWarmupModal
-        open={warmupOpen}
-        onClose={() => setWarmupOpen(false)}
-        contextLabel="Visual Learning Hub"
-      />
+      {warmupOpen && (
+        <DailyWarmupModal
+          open={warmupOpen}
+          onClose={() => setWarmupOpen(false)}
+          contextLabel="Visual Learning Hub"
+        />
+      )}
 
       {/* Verified Track Micro-Certificate Modal */}
-      <TrackCertificateModal
-        open={certOpen}
-        onClose={() => setCertOpen(false)}
-        studentName={studentName}
-        trackName={activeMeta.name}
-        trackSubtitle={activeMeta.tagline}
-        completedLessons={trackCompletedLessons}
-        totalLessons={trackTotalLessons}
-      />
+      {certOpen && (
+        <TrackCertificateModal
+          open={certOpen}
+          onClose={() => setCertOpen(false)}
+          studentName={studentName}
+          trackName={activeMeta.name}
+          trackSubtitle={activeMeta.tagline}
+          completedLessons={trackCompletedLessons}
+          totalLessons={trackTotalLessons}
+        />
+      )}
 
       {/* Course Modules Accordion Drawer */}
-      <CourseDrawer
-        open={courseDrawerOpen}
-        onClose={() => setCourseDrawerOpen(false)}
-        track={activeTrack}
-        activeModuleIdx={moduleIdx}
-        activeLessonIdx={lessonIdx}
-        completedIds={completedIds}
-        totalCompletedCount={completedIds.length}
-        totalCatalogLessons={TOTAL_VISUAL_LESSONS}
-        lockedPro={!fullHubAllowed && trackId !== "sql"}
-        onSelectLesson={handleSelectLesson}
-      />
+      {courseDrawerOpen && (
+        <CourseDrawer
+          open={courseDrawerOpen}
+          onClose={() => setCourseDrawerOpen(false)}
+          track={activeTrack}
+          activeModuleIdx={moduleIdx}
+          activeLessonIdx={lessonIdx}
+          completedIds={completedIds}
+          totalCompletedCount={completedIds.length}
+          totalCatalogLessons={TOTAL_VISUAL_LESSONS}
+          lockedPro={!fullHubAllowed && trackId !== "sql"}
+          onSelectLesson={handleSelectLesson}
+        />
+      )}
 
       {/* Interactive Visual Hub Walkthrough */}
       <LobbyWalkthrough
@@ -1865,18 +1888,20 @@ export function VisualStudioShell({
       />
 
       {/* Live Browser Execution Drawer */}
-      <LiveSandboxDrawer
-        open={sandboxOpen}
-        onClose={() => setSandboxOpen(false)}
-        lang={sandboxLang}
-        onLangChange={setSandboxLang}
-        code={sandboxCode}
-        onCodeChange={setSandboxCode}
-        defaultCode={sandboxDefaultCode}
-        lessonTitle={activeLesson?.title}
-        isJavaAlgoContext={isJavaAlgoContext}
-        pythonEquivalentCode={pythonEquivalentCode}
-      />
+      {sandboxOpen && (
+        <LiveSandboxDrawer
+          open={sandboxOpen}
+          onClose={() => setSandboxOpen(false)}
+          lang={sandboxLang}
+          onLangChange={setSandboxLang}
+          code={sandboxCode}
+          onCodeChange={setSandboxCode}
+          defaultCode={sandboxDefaultCode}
+          lessonTitle={activeLesson?.title}
+          isJavaAlgoContext={isJavaAlgoContext}
+          pythonEquivalentCode={pythonEquivalentCode}
+        />
+      )}
 
       {/* Search All Visual Lessons Modal (Ctrl+K) */}
       {searchOpen && (

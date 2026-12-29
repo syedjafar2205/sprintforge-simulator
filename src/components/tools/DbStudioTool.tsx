@@ -226,7 +226,7 @@ export function DbStudioTool({
       <div className="bg-[#0D1117] border-b border-[#30363D] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
         <div className="flex flex-wrap items-center gap-2">
           <Database className="h-4 w-4 text-[#3FB950]" />
-          <span className="font-bold text-sm">SQL Lab · RoleLoop DB Studio</span>
+          <span className="font-bold text-sm">SQL Lab · Database Lab</span>
           <span className="rounded bg-[#238636]/20 text-[#3FB950] px-2 py-0.5 text-[10px] font-mono font-bold">
             PostgreSQL Engine (Read/Write Sandbox)
           </span>

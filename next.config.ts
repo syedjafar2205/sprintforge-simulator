@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
     "/**/*": ["./.data/**", ".data/**"],
   },
   productionBrowserSourceMaps: false,
+  poweredByHeader: false,
+  compress: true,
+  experimental: {
+    optimizePackageImports: ["lucide-react", "@xyflow/react", "zod"],
+  },
   async headers() {
     return [
       {

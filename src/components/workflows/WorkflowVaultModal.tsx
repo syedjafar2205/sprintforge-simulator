@@ -106,7 +106,7 @@ export function WorkflowVaultModal({
             </span>
             <div>
               <h2 className="text-sm font-extrabold text-[var(--ink)]">
-                Credentials Vault (BYOK)
+                Saved AI Keys (Free Key Vault)
               </h2>
               <p className="text-[11px] text-[var(--ink-3)]">
                 Encrypted at rest with AES-256-GCM · Strictly isolated to your workspace
@@ -202,7 +202,7 @@ export function WorkflowVaultModal({
             </h3>
             {credentials.length === 0 ? (
               <p className="text-xs text-[var(--ink-3)] py-3 text-center border border-dashed border-[var(--line-mid)] rounded-xl">
-                No BYOK keys saved yet. Without a key, AI Agent nodes run in free sandbox preview mode.
+                No free AI keys saved yet. Without a key, AI helpers run in free practice mode.
               </p>
             ) : (
               credentials.map((cred) => (

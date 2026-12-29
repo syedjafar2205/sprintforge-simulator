@@ -723,7 +723,7 @@ export function JiraTool({
       <div className="bg-[#0052CC] text-white px-3 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2 text-xs font-semibold shrink-0 min-w-0">
         <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 sm:gap-3 min-w-0 w-full sm:w-auto">
           <div className="flex items-start sm:items-center gap-1.5 min-w-0">
-            <span className="font-bold tracking-tight text-sm shrink-0">Sprint Board</span>
+            <span className="font-bold tracking-tight text-sm shrink-0">Task Board</span>
             <span className="opacity-70 shrink-0">/</span>
             <span className="min-w-0 flex-1 break-words line-clamp-2 sm:line-clamp-none leading-snug">
               {projectName}

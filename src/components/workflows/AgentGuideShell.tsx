@@ -121,7 +121,7 @@ const SLIDES: GuideSlide[] = [
       {
         heading: "1. Triggers — What wakes your workflow up",
         points: [
-          "Manual Trigger: Click 'Execute Workflow' yourself with sample JSON while building.",
+          "Manual Trigger: Click 'Run Flow' yourself with sample data while building.",
           "Hosted Web Form: RoleLoop gives you a live public webpage form anyone can submit.",
           "Webhook Trigger: Gives you a private HTTPS link that external apps (WhatsApp providers, websites, payment hooks) call whenever an event happens.",
           "Schedule (Cron): Wakes up automatically on a schedule (daily or custom times).",
@@ -220,7 +220,7 @@ const SLIDES: GuideSlide[] = [
           "Step 2: Click 'Add first step...' on the blank canvas -> pick 'Webhook Trigger'.",
           "Step 3: Click '+' (right tool rail) -> add 'AI Agent' -> drag a wire from the Trigger's right dot to the AI Agent's left dot.",
           "Step 4: Click the AI Agent node and configure it in the right 'Node Config' panel: Provider = 'Chat Completions (/v1)', Model ID = 'roleloop-chat', User Prompt = {{trigger.message}}, and tick 'Window Memory' (leave 'Output Parser (JSON)' unchecked for natural chat).",
-          "Step 5: Click 'Execute Workflow' (bottom-center of canvas) -> verify green checkmarks in the right 'Logs' tab -> click 'Save' -> click 'Publish'.",
+          "Step 5: Click 'Run Flow' (bottom-center of canvas) -> verify green checkmarks in the right 'Logs' tab -> click 'Save' -> click 'Publish'.",
           "Step 6: Click 'Open Live Chat' in the green 'Live' bar at the top — you now have a full conversational AI thread ('AI Chat' tab) with memory and 'New Chat'!",
         ],
       },
@@ -265,7 +265,7 @@ const SLIDES: GuideSlide[] = [
           "1. Start from '...' -> 'New Blank Workflow' -> add 'Webhook Trigger' and rename it 'Website Chat Hook'.",
           "2. Add 'AI Agent' and connect Website Chat Hook -> AI Agent. Set System Instructions to your product/campus FAQs, and set User Prompt to: Visitor ({{trigger.body.userId}}): {{trigger.message}}",
           "3. Turn ON 'Window Memory', then click '+' under 'Memory' on the bottom of the AI Agent card -> set Session Key to {{trigger.body.userId}} so Visitor A never mixes with Visitor B.",
-          "4. Keep 'Output Parser (JSON)' OFF for natural conversation replies, click 'Execute Workflow', then 'Save' and 'Publish'.",
+          "4. Keep 'Output Parser (JSON)' OFF for natural conversation replies, click 'Run Flow', then 'Save' and 'Publish'.",
           "5. Test immediately via 'Open Live Chat', or click 'API' in the green Live bar and POST { userId, message } JSON from your own website frontend.",
         ],
         tip: "RoleLoop saves conversation turns per Session Key cleanly in PostgreSQL — zero extra database or Redis setup needed.",
@@ -302,7 +302,7 @@ const SLIDES: GuideSlide[] = [
           "1. Click '...' -> 'New Blank Workflow' -> 'Add first step...' -> add 'Webhook Trigger' -> click the 1-Click 'WhatsApp' Channel Preset button inside Node Config (or rename it 'WhatsApp Webhook') to turn it green and auto-fill the WhatsApp test JSON.",
           "2. Add 'AI Agent' -> connect WhatsApp Webhook -> AI Agent. Your WhatsApp System Instructions, User Prompt, Window Memory, and Session Key ({{trigger.body.From}}) are filled automatically! Set Provider = 'Chat Completions (/v1)' and Model ID = 'openai/gpt-oss-20b' (or Flash + gemini-3.8-flash).",
           "3. Click '+' -> under Actions add 'Respond / Output' -> connect AI Agent -> Send WhatsApp Reply (auto-wired to your exact AI Agent ID automatically!).",
-          "4. Click 'Execute Workflow' -> 'Save' -> 'Publish' -> click 'Open Live Chat' and switch to the 'WhatsApp Mode' tab to test multiple phone numbers with separate memory!",
+          "4. Click 'Run Flow' -> 'Save' -> 'Publish' -> click 'Open Live Chat' and switch to the 'WhatsApp Mode' tab to test multiple phone numbers with separate memory!",
         ],
       },
       {
@@ -413,7 +413,7 @@ const SLIDES: GuideSlide[] = [
     icon: ShieldAlert,
     category: "Pro Tips",
     checklist: [
-      "Clicked 'Execute Workflow' and confirmed every box shows a green check in Logs",
+      "Clicked 'Run Flow' and confirmed every box shows a green check in Logs",
       "Added my own active API key in Vault (or verified Free Sandbox output)",
       "Switched workflow status from 'Draft' to 'Publish' before calling live Webhook or Hosted Form",
       "Added at least 2 test cases in the 'Evaluations' tab and verified PASS",

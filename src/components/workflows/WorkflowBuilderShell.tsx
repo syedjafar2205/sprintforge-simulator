@@ -1468,7 +1468,7 @@ export function WorkflowBuilderShell() {
             Visual Workflow &amp; AI Agent Builder
           </h1>
           <p className="text-sm text-[var(--ink-2)] leading-relaxed">
-            Build, test, and run visual AI Agents, tenant-isolated webhooks, conditional routers, and encrypted BYOK LLM keys inside RoleLoop. Upgrade to <strong>RoleLoop Pro (₹199/mo)</strong> to unlock your private automation workspace.
+            Build, test, and run visual AI helpers, shareable links, smart routers, and your own free AI key inside RoleLoop. Upgrade to <strong>RoleLoop Pro (₹199/mo)</strong> to unlock your private automation workspace.
           </p>
           <div className="flex flex-wrap gap-3 pt-1">
             <Link href="/pricing?upgrade=pro" className="btn btn-primary press">
@@ -3324,6 +3324,7 @@ export function WorkflowBuilderShell() {
             <button
               type="button"
               disabled={running}
+              aria-label="Execute Workflow"
               onClick={() => void handleTestRun()}
               className="w-full inline-flex items-center justify-center gap-1.5 rounded-full bg-[#18181B] hover:bg-[#27272A] dark:bg-[#4F46E5] dark:hover:bg-[#4338CA] text-white px-4 py-2 text-xs font-extrabold shadow-xs transition-[background-color,transform,opacity] active:scale-[0.97] disabled:opacity-60 cursor-pointer"
             >
@@ -3332,7 +3333,7 @@ export function WorkflowBuilderShell() {
               ) : (
                 <Play className="h-3.5 w-3.5 fill-current" />
               )}
-              {running ? "Executing..." : "Execute Workflow"}
+              {running ? "Running..." : "Run Flow"}
             </button>
           </div>
         </>

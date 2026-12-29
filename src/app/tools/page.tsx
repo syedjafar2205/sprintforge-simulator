@@ -402,12 +402,12 @@ function CompanyToolsContent() {
   }
 
   const toolMeta: Record<ToolTab, { label: string; icon: React.ElementType; isoIcon: IsoIconName }> = {
-    jira: { label: "Sprint Board", icon: Kanban, isoIcon: "sprint_board" },
-    github: { label: "PR Gate", icon: GitBranch, isoIcon: "pr_gate" },
-    figma: { label: "UI Spec", icon: Figma, isoIcon: "ui_spec" },
+    jira: { label: "Task Board", icon: Kanban, isoIcon: "sprint_board" },
+    github: { label: "Code Review", icon: GitBranch, isoIcon: "pr_gate" },
+    figma: { label: "Design Spec", icon: Figma, isoIcon: "ui_spec" },
     contentful: { label: "Copy Studio", icon: FileText, isoIcon: "copy_studio" },
-    db: { label: "DB Studio", icon: Table2, isoIcon: "db_studio" },
-    postman: { label: "API Sandbox", icon: Database, isoIcon: "api_sandbox" },
+    db: { label: "Database Lab", icon: Table2, isoIcon: "db_studio" },
+    postman: { label: "API Tester", icon: Database, isoIcon: "api_sandbox" },
     sentry: { label: "Bug Monitor", icon: Activity, isoIcon: "bug_monitor" },
   };
   const crossRoleBanner = ws && activeTool

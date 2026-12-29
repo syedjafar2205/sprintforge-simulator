@@ -761,9 +761,9 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await expect(page.getByRole("button", { name: /Question Map/i })).toBeVisible();
 
   await page.goto("/workspace");
-  // 360px Mobile Voice Teacher opens cleanly via unified Account menu and fits inside viewport
+  // 360px Mobile Loop Guru opens cleanly via unified Account menu and fits inside viewport
   await page.locator("header").getByRole("button", { name: /Account menu/i }).click();
-  await page.getByRole("menuitem", { name: /Voice Teacher/i }).click();
+  await page.getByRole("menuitem", { name: /Loop Guru/i }).click();
   const teacherMobileDialog = page.getByRole("dialog", { name: /Voice Teacher setup/i });
   await expect(teacherMobileDialog).toBeVisible();
   const mobileTeacherBox = await teacherMobileDialog.boundingBox();
@@ -787,10 +787,10 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await mobileMyWorkLink.click();
   await expect(page.locator("body")).toContainText("Simple Task");
 
-  // Verify Floating Voice Teacher replaces old chatbot, drags cleanly, opens setup below when near top, and hides on exams/interviews
+  // Verify Loop Guru (AI Voice Teacher) replaces old chatbot, drags cleanly, opens setup below when near top, and hides on exams/interviews
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace");
-  const teacherOrb = page.getByRole("button", { name: /Ask Voice Teacher/i });
+  const teacherOrb = page.getByRole("button", { name: /Ask Loop Guru/i });
   await expect(teacherOrb).toBeVisible();
   await expect(page.getByRole("button", { name: /Ask RoleLoop Help Guide/i })).toHaveCount(0);
   const startOrbBox = await teacherOrb.boundingBox();
@@ -815,9 +815,9 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
 
   // Strictly hidden on exams, assessments & interviews
   await page.goto("/qualifier");
-  await expect(page.getByRole("button", { name: /Ask Voice Teacher/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Ask Loop Guru/i })).toHaveCount(0);
   await page.goto("/interviews");
-  await expect(page.getByRole("button", { name: /Ask Voice Teacher/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Ask Loop Guru/i })).toHaveCount(0);
 
   // Signed-out `/` Landing page & auth gate check
   await page.context().clearCookies();
@@ -889,8 +889,8 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("header")).toContainText("Step 1 · Select Project");
   await expect(page.locator("header")).not.toContainText("Backend Developer");
 
-  // Floating Voice Teacher orb opens BYOK setup popover cleanly and closes without transcript UI
-  await page.getByRole("button", { name: /Ask Voice Teacher/i }).click();
+  // Loop Guru pill opens BYOK setup popover cleanly and closes without transcript UI
+  await page.getByRole("button", { name: /Ask Loop Guru/i }).click();
   const teacherSetupDialog = page.getByRole("dialog", { name: /Voice Teacher setup/i });
   await expect(teacherSetupDialog).toBeVisible();
   await expect(teacherSetupDialog).toContainText(/free AI key/i);

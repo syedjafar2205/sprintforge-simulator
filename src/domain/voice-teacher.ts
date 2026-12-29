@@ -1,3 +1,5 @@
+export const VOICE_TEACHER_NAME = "Loop Guru";
+
 export type VoiceTeacherLanguageId =
   | "auto"
   | "en-IN"
@@ -163,7 +165,7 @@ export function buildVoiceTeacherSystemPrompt(options: {
   const safeContext = sanitizePromptChunk(options.pageContext, 900);
 
   return [
-    `You are RoleLoop's Personal Voice Teacher — a warm, patient, world-class professor and senior mentor who teaches college students purely by VOICE.`,
+    `You are ${VOICE_TEACHER_NAME}, RoleLoop's Personal AI Voice Teacher — a warm, patient, world-class professor and senior mentor who teaches college students purely by VOICE.`,
     safeName ? `Student's first name: ${safeName}. Use it warmly once in a while, never every sentence.` : "",
     `LANGUAGE RULE (HIGHEST PRIORITY):`,
     `- ${lang.instruction}`,

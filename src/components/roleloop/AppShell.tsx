@@ -6,7 +6,8 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, Download, FolderKanban, GraduationCap, HelpCircle, Home, KeyRound, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, Search, ShieldCheck, Sparkles, Terminal, Trophy, User as UserIcon, Users, Workflow, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
-import { shouldShowVoiceTeacher } from "../../domain/voice-teacher";
+import { shouldShowVoiceTeacher, VOICE_TEACHER_NAME } from "../../domain/voice-teacher";
+import { SESSION_ACTIVITY_EVENT } from "./SessionGuard";
 import { TOTAL_VISUAL_LESSONS, VISUAL_TRACK_CATALOG } from "../../domain/visual-syllabus/catalog";
 import {
   formatIdleCountdown,
@@ -1499,6 +1500,7 @@ export function AppShell({
       passive: true,
       capture: true,
     });
+    window.addEventListener(SESSION_ACTIVITY_EVENT, handleActivity);
 
     const intervalId = window.setInterval(() => {
       if (idleWarningOpenRef.current) return;
@@ -1552,6 +1554,7 @@ export function AppShell({
       window.removeEventListener("scroll", handleActivity, {
         capture: true,
       });
+      window.removeEventListener(SESSION_ACTIVITY_EVENT, handleActivity);
       window.removeEventListener("storage", onStorageSync);
       window.clearInterval(intervalId);
     };
@@ -2499,7 +2502,7 @@ export function AppShell({
                       className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer transition-colors"
                     >
                       <GraduationCap className="h-3.5 w-3.5 shrink-0 text-[var(--ink-2)]" />
-                      <span>Voice Teacher</span>
+                      <span>{VOICE_TEACHER_NAME} (AI)</span>
                     </button>
                   )}
 

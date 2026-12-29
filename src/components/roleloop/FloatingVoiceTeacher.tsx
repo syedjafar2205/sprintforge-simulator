@@ -4,7 +4,6 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import {
   Globe,
-  GraduationCap,
   KeyRound,
   Mic,
   Pause,
@@ -16,8 +15,8 @@ import {
 import {
   VOICE_ORB_DEFAULT_POS,
   VOICE_TEACHER_LANGUAGES,
+  VOICE_TEACHER_NAME,
   clampVoiceOrbBottom,
-  getVoiceOrbSize,
   getVoiceTeacherLanguage,
   shouldShowVoiceTeacher,
   snapVoiceOrbToEdge,
@@ -33,6 +32,53 @@ import {
   dispatchOpenAiKeyModal,
   type PersonalAiKeyMetaClient,
 } from "./PersonalAiKeyModal";
+import { notifyVoiceSessionActivity } from "./SessionGuard";
+
+/** Friendly stylized inline SVG avatar for Loop Guru (AI Voice Teacher). */
+function LoopGuruAvatar({ active }: { active: boolean }) {
+  return (
+    <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#EEF2FF] to-[#E0E7FF] dark:from-[#312E81] dark:to-[#1E1B4B] ring-2 ring-[#4F46E5]/30">
+      <svg
+        viewBox="0 0 36 36"
+        className="h-9 w-9 rounded-full"
+        aria-hidden="true"
+      >
+        {/* Shoulders / collar */}
+        <path d="M6 36c1.8-6.4 6.2-9.5 12-9.5S28.2 29.6 30 36" fill="#1B1B4B" />
+        <path d="M14.5 26.8L18 32l3.5-5.2" fill="#4F46E5" />
+        {/* Head */}
+        <circle cx="18" cy="16" r="8.2" fill="#F2C9A5" />
+        {/* Hair */}
+        <path
+          d="M9.8 15.2c0-5.4 3.5-8.4 8.2-8.4 4.8 0 8.2 3 8.2 8.4-.7-2.6-2.4-4-5-4.3-2.5-.3-5.2 0-7.2 1.2-1.8 1-3.2 2-4.2 3.1z"
+          fill="#1E1B4B"
+        />
+        {/* Glasses */}
+        <rect x="11.6" y="13.8" width="5.2" height="3.8" rx="1.2" fill="none" stroke="#1E1B4B" strokeWidth="1.25" />
+        <rect x="19.2" y="13.8" width="5.2" height="3.8" rx="1.2" fill="none" stroke="#1E1B4B" strokeWidth="1.25" />
+        <line x1="16.8" y1="15.7" x2="19.2" y2="15.7" stroke="#1E1B4B" strokeWidth="1.25" />
+        {/* Eyes */}
+        <circle cx="14.2" cy="15.7" r="0.9" fill="#1E1B4B" />
+        <circle cx="21.8" cy="15.7" r="0.9" fill="#1E1B4B" />
+        {/* Warm smile */}
+        <path
+          d="M15 20.1c.9 1.1 2.1 1.6 3 1.6s2.1-.5 3-1.6"
+          fill="none"
+          stroke="#7C3F28"
+          strokeWidth="1.35"
+          strokeLinecap="round"
+        />
+      </svg>
+      {/* Always-on emerald active indicator */}
+      <span
+        aria-hidden="true"
+        className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[var(--surface)] ${
+          active ? "bg-emerald-500 animate-pulse motion-reduce:animate-none" : "bg-emerald-500"
+        }`}
+      />
+    </span>
+  );
+}
 
 export const VOICE_TEACHER_TOGGLE_EVENT = "roleloop:toggle-voice-teacher";
 
@@ -271,6 +317,16 @@ export function FloatingVoiceTeacher({
       remoteAudioRef.current.playbackRate = rate;
     }
   }, [rate]);
+
+  // Keep user session alive continuously while speaking/listening hands-free with Loop Guru
+  useEffect(() => {
+    if (phase === "idle" || paused) return;
+    notifyVoiceSessionActivity();
+    const keepAliveId = window.setInterval(() => {
+      notifyVoiceSessionActivity();
+    }, 25_000);
+    return () => window.clearInterval(keepAliveId);
+  }, [phase, paused]);
 
   const showTransientError = useCallback((msg: string, isKey = false) => {
     setNotice(isKey ? "key_required" : "error");
@@ -528,16 +584,20 @@ export function FloatingVoiceTeacher({
           initialPrompt: kickoffPrompt,
           onEvent: (ev) => {
             if (ev.event_type === "speech.start" && ev.source === "model") {
+              notifyVoiceSessionActivity();
               setPhase("speaking");
             } else if (ev.event_type === "speech.stop" && ev.source === "model") {
+              notifyVoiceSessionActivity();
               setPhase("listening");
             } else if (ev.event_type === "speech.start" && ev.source === "user") {
+              notifyVoiceSessionActivity();
               setPhase("listening");
             } else if (ev.event_type === "speech.stop" && ev.source === "user") {
+              notifyVoiceSessionActivity();
               setPhase("thinking");
             } else if (ev.event_type === "error") {
               stopAll();
-              showTransientError("Live voice ended. Tap the teacher to reconnect.");
+              showTransientError("Live voice ended. Tap Loop Guru to reconnect.");
             }
           },
           onStateChange: (state) => {
@@ -698,7 +758,7 @@ export function FloatingVoiceTeacher({
     }
   };
 
-  // Draggable orb with edge snap
+  // Draggable pill with edge snap (uses actual rendered pill width/height)
   const onPointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0 && e.pointerType === "mouse") return;
     const rect = orbRef.current?.getBoundingClientRect();
@@ -722,9 +782,11 @@ export function FloatingVoiceTeacher({
     if (!meta.moved && Math.hypot(dx, dy) < 8) return;
     meta.moved = true;
     setDragging(true);
-    const size = getVoiceOrbSize(viewport.width);
-    const left = Math.min(Math.max(8, meta.originLeft + dx), viewport.width - size - 8);
-    const top = Math.min(Math.max(8, meta.originTop + dy), viewport.height - size - 8);
+    const rect = orbRef.current?.getBoundingClientRect();
+    const w = rect?.width ?? 160;
+    const h = rect?.height ?? 52;
+    const left = Math.min(Math.max(8, meta.originLeft + dx), viewport.width - w - 8);
+    const top = Math.min(Math.max(8, meta.originTop + dy), viewport.height - h - 8);
     setDragStyle({ left, top });
   };
 
@@ -739,12 +801,14 @@ export function FloatingVoiceTeacher({
     }
     if (meta.moved) {
       suppressNextClickRef.current = true;
-      const size = getVoiceOrbSize(viewport.width);
+      const rect = orbRef.current?.getBoundingClientRect();
+      const w = rect?.width ?? 160;
+      const h = rect?.height ?? 52;
       const finalLeft = dragStyle?.left ?? meta.originLeft;
       const finalTop = dragStyle?.top ?? meta.originTop;
       const next = snapVoiceOrbToEdge(
-        finalLeft + size / 2,
-        viewport.height - (finalTop + size),
+        finalLeft + w / 2,
+        viewport.height - (finalTop + h),
         viewport.width,
         viewport.height
       );
@@ -763,9 +827,20 @@ export function FloatingVoiceTeacher({
     return null;
   }
 
-  const size = getVoiceOrbSize(viewport.width);
   const activeLang = getVoiceTeacherLanguage(languageId);
   const isActive = phase !== "idle";
+  const statusText =
+    phase === "listening"
+      ? "Listening to you…"
+      : phase === "speaking"
+        ? "Teaching · Tap to ask"
+        : phase === "thinking"
+          ? "Preparing lesson…"
+          : phase === "connecting"
+            ? "Connecting…"
+            : languageId === "auto"
+              ? "AI Voice Teacher"
+              : `AI Teacher · ${activeLang.shortLabel}`;
   const sideInset = viewport.width < 640 ? 12 : 18;
   const edgeStyle: React.CSSProperties = dragStyle
     ? { left: dragStyle.left, top: dragStyle.top }
@@ -926,7 +1001,7 @@ export function FloatingVoiceTeacher({
           </div>
         )}
 
-        {/* Small Floating Animated Voice Teacher Orb */}
+        {/* Always-On Loop Guru AI Voice Teacher Pill (Desktop, iPad & Mobile) */}
         <button
           ref={orbRef}
           type="button"
@@ -934,71 +1009,86 @@ export function FloatingVoiceTeacher({
           data-teacher-phase={phase}
           aria-label={
             phase === "idle"
-              ? "Ask Voice Teacher"
+              ? `Ask ${VOICE_TEACHER_NAME} — AI Voice Teacher`
               : phase === "listening"
-                ? "Listening — tap to finish question"
+                ? `${VOICE_TEACHER_NAME} listening — tap to finish question`
                 : phase === "speaking"
-                  ? "Teacher speaking — tap to interrupt or stop"
+                  ? `${VOICE_TEACHER_NAME} speaking — tap to interrupt or stop`
                   : phase === "thinking"
-                    ? "Teacher thinking — tap to cancel"
-                    : "Connecting to Voice Teacher"
+                    ? `${VOICE_TEACHER_NAME} thinking — tap to cancel`
+                    : `Connecting to ${VOICE_TEACHER_NAME}`
           }
-          title={
-            phase === "idle"
-              ? "Ask Voice Teacher (Any language)"
-              : phase === "listening"
-                ? "Listening..."
-                : phase === "speaking"
-                  ? "Speaking..."
-                  : "Thinking..."
-          }
+          title={`${VOICE_TEACHER_NAME} · AI Voice Teacher (Any language)`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onClick={handleOrbTap}
-          style={{ width: size, height: size, touchAction: "none" }}
-          className={`relative inline-flex items-center justify-center rounded-full text-white shadow-[0_8px_24px_-6px_rgba(79,70,229,0.55)] cursor-pointer active:scale-[0.95] transition-[transform,background-color] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] ${
+          style={{ touchAction: "none" }}
+          className={`relative inline-flex items-center gap-2 sm:gap-2.5 rounded-full border bg-[var(--surface)]/95 backdrop-blur-md pl-1.5 pr-1.5 py-1.5 sm:pl-2 sm:pr-2 sm:py-1.5 shadow-[0_10px_28px_-10px_rgba(27,27,75,0.42)] cursor-pointer active:scale-[0.97] transition-[transform,border-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4F46E5] ${
             phase === "listening"
-              ? "bg-emerald-600 shadow-[0_8px_24px_-6px_rgba(5,150,105,0.55)]"
+              ? "border-emerald-500/70 shadow-[0_10px_28px_-10px_rgba(5,150,105,0.45)]"
               : phase === "speaking"
-                ? "bg-[#4F46E5]"
+                ? "border-[#4F46E5]/70 shadow-[0_10px_28px_-10px_rgba(79,70,229,0.5)]"
                 : phase === "thinking" || phase === "connecting"
-                  ? "bg-[#312E81]"
-                  : "bg-[#1B1B4B] hover:bg-[#4F46E5]"
+                  ? "border-[#4F46E5]/50"
+                  : "border-[var(--line-mid)] hover:border-[#4F46E5]/55"
           }`}
         >
-          {/* Ambient state rings */}
-          {phase === "listening" && (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-1.5 rounded-full border-2 border-emerald-400/70 animate-ping motion-reduce:animate-none"
-            />
-          )}
-          {(phase === "thinking" || phase === "connecting") && (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-1 rounded-full border-2 border-transparent border-t-indigo-300 border-r-indigo-300/60 animate-spin motion-reduce:animate-none"
-            />
-          )}
-          {phase === "speaking" && (
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute -inset-1.5 rounded-full bg-[#6366F1]/25 animate-pulse motion-reduce:animate-none"
-            />
-          )}
+          {/* Friendly illustrated avatar with live active emerald dot */}
+          <LoopGuruAvatar active={isActive} />
 
-          {/* Core animated icon */}
-          {phase === "speaking" ? (
-            <span className="relative flex items-center justify-center gap-[3px] h-5" aria-hidden="true">
-              <span className="rl-vt-bar rl-vt-bar-1 w-[3px] h-4 rounded-full bg-white" />
-              <span className="rl-vt-bar rl-vt-bar-2 w-[3px] h-5 rounded-full bg-white" />
-              <span className="rl-vt-bar rl-vt-bar-3 w-[3px] h-3.5 rounded-full bg-white" />
+          {/* Clear identity text (always visible on mobile & desktop) */}
+          <span className="flex flex-col items-start text-left leading-tight min-w-0 pr-0.5 sm:pr-1">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <span className="text-[12.5px] sm:text-[13px] font-extrabold tracking-[-0.01em] text-[var(--ink)]">
+                {VOICE_TEACHER_NAME}
+              </span>
+              <span className="rounded bg-[#4F46E5]/12 px-1 py-0.25 text-[9px] font-extrabold uppercase tracking-wide text-[#4F46E5] dark:text-[#A5B4FC]">
+                AI
+              </span>
             </span>
-          ) : phase === "listening" ? (
-            <Mic className="relative h-5 w-5" aria-hidden="true" />
-          ) : (
-            <GraduationCap className="relative h-[22px] w-[22px]" aria-hidden="true" />
-          )}
+            <span
+              className={`hidden sm:block text-[10.5px] font-semibold whitespace-nowrap ${
+                phase === "listening"
+                  ? "text-emerald-600 dark:text-emerald-300"
+                  : phase === "speaking"
+                    ? "text-[#4F46E5] dark:text-[#A5B4FC]"
+                    : "text-[var(--ink-3)]"
+              }`}
+            >
+              {statusText}
+            </span>
+          </span>
+
+          {/* Right-side live Mic / Soundwave / Thinking badge */}
+          <span
+            aria-hidden="true"
+            className={`relative inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full text-white transition-colors duration-150 ${
+              phase === "listening"
+                ? "bg-emerald-600"
+                : phase === "speaking"
+                  ? "bg-[#4F46E5]"
+                  : phase === "thinking" || phase === "connecting"
+                    ? "bg-[#312E81]"
+                    : "bg-[#1B1B4B]"
+            }`}
+          >
+            {phase === "listening" && (
+              <span className="pointer-events-none absolute -inset-1 rounded-full border-2 border-emerald-400/70 animate-ping motion-reduce:animate-none" />
+            )}
+            {(phase === "thinking" || phase === "connecting") && (
+              <span className="pointer-events-none absolute -inset-0.5 rounded-full border-2 border-transparent border-t-indigo-200 border-r-indigo-200/60 animate-spin motion-reduce:animate-none" />
+            )}
+            {phase === "speaking" ? (
+              <span className="flex items-center justify-center gap-[2.5px] h-4">
+                <span className="rl-vt-bar rl-vt-bar-1 w-[2.5px] h-3 rounded-full bg-white" />
+                <span className="rl-vt-bar rl-vt-bar-2 w-[2.5px] h-4 rounded-full bg-white" />
+                <span className="rl-vt-bar rl-vt-bar-3 w-[2.5px] h-2.5 rounded-full bg-white" />
+              </span>
+            ) : (
+              <Mic className="h-4 w-4" />
+            )}
+          </span>
         </button>
       </div>
     </div>

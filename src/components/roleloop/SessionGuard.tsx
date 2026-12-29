@@ -13,6 +13,16 @@ import { clearAllClientSessionData } from "@/lib/client-logout-cleanup";
 export { IDLE_TIMEOUT_MS, shouldTriggerIdleLogout };
 export const SESSION_AUTH_EVENT = "roleloop:auth-changed";
 export const SESSION_INVALIDATED_EVENT = "roleloop:session-invalidated";
+export const SESSION_ACTIVITY_EVENT = "roleloop:session-activity";
+
+/**
+ * Signals active hands-free session engagement (e.g., speaking/listening with Loop Guru
+ * or a live AI interview) so the 5-minute idle timer and server cookie stay alive.
+ */
+export function notifyVoiceSessionActivity(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new Event(SESSION_ACTIVITY_EVENT));
+}
 
 const HEARTBEAT_INTERVAL_MS = IDLE_HEARTBEAT_INTERVAL_MS;
 const LAST_ACTIVE_KEY = "roleloop_last_active";
@@ -218,6 +228,7 @@ export function SessionGuard() {
       capture: true,
     });
     window.addEventListener("focus", onWindowFocus);
+    window.addEventListener(SESSION_ACTIVITY_EVENT, handleUserActivity);
     document.addEventListener("visibilitychange", onVisibility);
 
     // Confirm real server auth first so signed-out visitors on "/" never hit stale localStorage logouts
@@ -286,6 +297,7 @@ export function SessionGuard() {
         capture: true,
       });
       window.removeEventListener("focus", onWindowFocus);
+      window.removeEventListener(SESSION_ACTIVITY_EVENT, handleUserActivity);
       document.removeEventListener("visibilitychange", onVisibility);
       clearInterval(idleCheckTimer);
       clearInterval(refreshTimer);

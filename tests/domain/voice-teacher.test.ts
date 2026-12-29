@@ -60,6 +60,7 @@ describe("Floating Voice Teacher domain rules", () => {
       pageContext: "INNER JOIN combines matching rows from two tables.",
       studentName: "Jafar",
     });
+    expect(prompt).toContain("Loop Guru");
     expect(prompt).toContain("Telugu");
     expect(prompt).toContain("Part 1 (The Big Idea & Real-Life Story)");
     expect(prompt).toContain("Part 2 (Deep Step-by-Step Breakdown)");

@@ -22,6 +22,7 @@ import {
   type LiveTranscriptSegment,
 } from "../../lib/gemini-live-client";
 import { Button, Card } from "../roleloop/ui";
+import { notifyVoiceSessionActivity } from "../roleloop/SessionGuard";
 import { MobileBottomSheet } from "../mobile/MobileBottomSheet";
 import {
   InterviewerTile,
@@ -197,6 +198,9 @@ export function GeminiLiveVoiceStage({
       const elapsed = Math.max(0, Math.round((Date.now() - startMsRef.current) / 1000));
       setElapsedSec(elapsed);
       setTurnSec((s) => (interviewerStateRef.current === "listening" ? s + 1 : 0));
+      if (elapsed > 0 && elapsed % 30 === 0) {
+        notifyVoiceSessionActivity();
+      }
 
       if (elapsed >= WRAP_UP_AT_SEC && !wrapUpSentRef.current) {
         wrapUpSentRef.current = true;

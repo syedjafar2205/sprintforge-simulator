@@ -23,6 +23,7 @@ import {
   signSessionToken,
 } from "../domain/security";
 import { SESSION_COOKIE_TTL_MS } from "../domain/session-idle";
+import { invalidateCachePrefix } from "./response-cache";
 import type { User } from "../domain/types";
 import {
   activateStudentProSubscription,
@@ -396,6 +397,7 @@ export async function handleVerifyPaymentRequest(
     }
     await flushPendingPgWrites();
   }
+  invalidateCachePrefix(`daily:${upgraded.id}`);
   const planClaim = getStudentSessionPlanClaim(upgraded);
   const res = NextResponse.json(
     {

@@ -1414,7 +1414,10 @@ function StrictRoleDailyWorkspaceContent() {
                         type="button"
                         role="tab"
                         aria-selected={active}
-                        onClick={() => setTierFilter(cat.id)}
+                        onClick={() => {
+                          didAutoSelectRoadmapRef.current = true;
+                          setTierFilter(cat.id);
+                        }}
                         className={`flex items-center justify-between gap-2 px-2.5 py-2 rounded-[8px] text-xs font-semibold whitespace-nowrap transition-colors shrink-0 lg:w-full cursor-pointer ${
                           active
                             ? "bg-[var(--accent)]/12 text-[var(--accent)] font-extrabold"

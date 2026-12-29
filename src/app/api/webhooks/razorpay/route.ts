@@ -3,6 +3,7 @@ import { verifyRazorpayWebhookSignature } from "../../../../domain/payment-gatew
 import { resolveProDurationDaysFromAmountPaise } from "../../../../domain/plans";
 import { claimPaymentAndActivateUserAtomically } from "../../../../repositories/pg-adapter";
 import { getOrCreateRequestId, logStructuredEvent } from "../../../../lib/logger";
+import { invalidateCachePrefix } from "../../../../lib/response-cache";
 import {
   activateStudentProSubscription,
   flushPendingPgWrites,
@@ -196,6 +197,7 @@ export async function POST(request: Request) {
       });
       await flushPendingPgWrites();
     }
+    invalidateCachePrefix(userId ? `daily:${userId}` : "daily:");
     logStructuredEvent({
       level: "info",
       event: "webhook.razorpay_activated",

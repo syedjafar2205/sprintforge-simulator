@@ -12,6 +12,7 @@ import {
   sanitizeText,
 } from "../../../domain/security";
 import { appendAuditEvent } from "../../../lib/audit-log";
+import { invalidateCachePrefix } from "../../../lib/response-cache";
 import { checkDistributedRateLimit } from "../../../repositories/auth-state";
 import { checkPostgresHealth, runInWorkerBackground } from "../../../repositories/pg-adapter";
 import {
@@ -118,6 +119,7 @@ export async function POST(request: Request) {
         email: body.email ?? "",
         durationDays: body.durationDays,
       });
+      invalidateCachePrefix(`daily:${granted.userId}`);
       await flushPendingPgWrites();
       await appendAuditEvent({
         actorId: session.id,
@@ -135,6 +137,7 @@ export async function POST(request: Request) {
 
     if (body.action === "reset_all_customers_day1") {
       const result = await resetAllCustomersToFreshDay1();
+      invalidateCachePrefix("daily:");
       await flushPendingPgWrites();
       return NextResponse.json({
         ok: true,
@@ -147,6 +150,7 @@ export async function POST(request: Request) {
       const result = await resetUsersProgressToDay1(
         typeof body.email === "string" && body.email.trim() ? body.email.trim() : undefined
       );
+      invalidateCachePrefix("daily:");
       await flushPendingPgWrites();
       return NextResponse.json({
         ok: true,

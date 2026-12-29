@@ -41,7 +41,6 @@ import {
   ensurePostgresSeededOnce,
   flagPasswordResetRequest,
   flushPendingPgWrites,
-  hydrateInstituteApplicationsFromPostgres,
   hydrateInstitutionOnlyFromPostgres,
   hydrateInstitutionsListFromPostgres,
   hydrateStoreFromPostgres,
@@ -56,7 +55,6 @@ import {
   prepareRegistrationContextFromPostgres,
   registerStudent,
   resetPasswordByVerifiedEmail,
-  submitInstituteApplication,
   validateStudentRegistrationEligibility,
 } from "../../../repositories/store";
 import { countStudentsByInstitutionFromPostgres, runInWorkerBackground } from "../../../repositories/pg-adapter";
@@ -950,52 +948,13 @@ export async function POST(request: Request) {
     }
 
     if (body.action === "apply_institute") {
-      if (!(await checkDistributedRateLimit(`inst-apply:${ip}`, 5, 3_600_000))) {
-        return NextResponse.json(
-          { error: "Too many institute applications from this network. Please try again in an hour." },
-          { status: 429 }
-        );
-      }
-      await hydrateInstituteApplicationsFromPostgres();
-      if (!body.institutionName || !body.adminEmail) {
-        return NextResponse.json(
-          { error: "College name and official admin email are required" },
-          { status: 400 }
-        );
-      }
-      if (!body.password || !isStrongPassword(body.password)) {
-        return NextResponse.json(
-          {
-            error: PASSWORD_POLICY_ERROR,
-          },
-          { status: 400 }
-        );
-      }
-      const application = submitInstituteApplication({
-        institutionName: body.institutionName,
-        adminEmail: body.adminEmail,
-        contactName: body.contactName ?? "Placement Officer",
-        contactPhone: body.contactPhone ?? "",
-        designation: body.designation,
-        affiliation: body.affiliation,
-        programType: body.programType,
-        offeredCourses: Array.isArray(body.offeredCourses) ? body.offeredCourses : undefined,
-        city: body.city ?? "",
-        requestedSeats: body.requestedSeats,
-        password: body.password,
-      });
-      await flushPendingPgWrites();
-      if (isEmailDeliveryConfigured()) {
-        const supportInbox = (process.env.SUPPORT_INBOX_EMAIL ?? "support@roleloop.in").trim();
-        await sendRoleLoopEmail({
-          to: supportInbox,
-          replyTo: body.adminEmail,
-          subject: `[Campus Pilot Request] ${body.institutionName} (${body.requestedSeats ?? 50} seats)`,
-          heading: "New University & Placement Pilot Application",
-          text: `Institution: ${body.institutionName}\nAdmin Email: ${body.adminEmail}\nContact: ${body.contactName ?? "Placement Officer"}\nPhone: ${body.contactPhone ?? "N/A"}\nCity: ${body.city ?? "N/A"}\nRequested Seats: ${body.requestedSeats ?? 50}`,
-        }).catch(() => {});
-      }
-      return NextResponse.json({ ok: true, application }, { status: 201 });
+      return NextResponse.json(
+        {
+          error:
+            "Public institution signup is disabled. Institution access is created exclusively by the RoleLoop admin team.",
+        },
+        { status: 403 }
+      );
     }
 
     if (body.action === "login_institute") {

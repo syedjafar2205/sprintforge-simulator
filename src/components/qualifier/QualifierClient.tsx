@@ -617,7 +617,6 @@ export function QualifierClient({
                         Qualifier Test
                       </h1>
                       <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
-                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                         {qualifiedCount}/{weeklyMocks.length} Passed
                       </span>
                       <span className="hidden sm:inline-flex items-center rounded-full bg-[var(--paper-2)] border border-[var(--line-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--ink-2)] tabular-nums">
@@ -633,7 +632,6 @@ export function QualifierClient({
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0" data-tour="qf-week">
                   <div className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] px-2.5 min-h-[40px] sm:h-8 text-xs">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 shrink-0" />
                     <label
                       htmlFor="qualifier-week-select"
                       className="sr-only"
@@ -669,7 +667,7 @@ export function QualifierClient({
                           // keep existing mocks on network issue
                         }
                       }}
-                      className="bg-transparent text-base sm:text-xs font-semibold text-[var(--ink)] focus:outline-none cursor-pointer pr-1"
+                      className="bg-transparent text-base sm:text-xs font-semibold text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-2 rounded cursor-pointer pr-1"
                     >
                       {Array.from(
                         { length: Math.max(1, weekInfo.currentWeek) },
@@ -712,7 +710,7 @@ export function QualifierClient({
 
             {/* Sticky Filter Pills + Strict OA Mode Switch (Desktop + Mobile) */}
             <div className="rl-sticky-stable sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 py-2 bg-[var(--paper)]">
-              <div className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] px-3 sm:px-4 py-2 sm:py-2.5 shadow-[var(--sh-sm)] flex flex-col xl:flex-row xl:items-center justify-between gap-2 xl:gap-3">
+              <div className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] px-3 sm:px-4 py-2 sm:py-2.5 shadow-[var(--sh-sm)] flex flex-col lg:flex-row lg:items-center justify-between gap-2 lg:gap-3">
                 <div className="relative min-w-0">
                 <div
                   className="flex flex-nowrap overflow-x-auto no-scrollbar xl:flex-wrap items-center gap-1.5 -mx-1 px-1 pr-6 xl:pr-1 pb-0.5"
@@ -872,7 +870,7 @@ export function QualifierClient({
               {mockFilter === "weak" && qualWeakItems.length > 0 && (
                 <section className="space-y-2.5" aria-label="Queued weak MCQs">
                   <div className="flex items-center justify-between px-1">
-                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink-2)]">
+                    <h3 className="text-xs font-bold text-[var(--ink-2)]">
                       Queued Weak MCQs ({qualWeakItems.length})
                     </h3>
                   </div>
@@ -1217,7 +1215,7 @@ export function QualifierClient({
                   aria-label="Exam countdown timer"
                   className={`inline-flex lg:hidden items-center gap-1.5 rounded-xl border px-2.5 py-1 font-mono text-xs font-bold tabular-nums shrink-0 ${
                     secondsLeft <= 180
-                      ? "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-300 animate-pulse"
+                      ? "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-300 animate-pulse motion-reduce:animate-none"
                       : secondsLeft <= 600
                         ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
                         : "border-[#4F46E5]/25 bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC]"
@@ -1297,7 +1295,7 @@ export function QualifierClient({
                   aria-label="Exam countdown timer desktop"
                   className={`hidden lg:inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 font-mono text-xs font-bold tabular-nums ${
                     secondsLeft <= 180
-                      ? "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-300 animate-pulse"
+                      ? "border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-300 animate-pulse motion-reduce:animate-none"
                       : secondsLeft <= 600
                         ? "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300"
                         : "border-[#4F46E5]/25 bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC]"
@@ -1529,7 +1527,7 @@ export function QualifierClient({
                   </div>
 
                   <div className="space-y-2">
-                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
+                    <p className="text-[11px] font-semibold text-[var(--ink-2)]">
                       Section A · Aptitude (1–15)
                     </p>
                     <div className="grid grid-cols-5 gap-1.5">
@@ -1563,7 +1561,7 @@ export function QualifierClient({
                   </div>
 
                   <div className="space-y-2 pt-2 border-t border-[var(--line-soft)]">
-                    <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--ink-3)]">
+                    <p className="text-[11px] font-semibold text-[var(--ink-2)]">
                       Section B · Technical &amp; CS (16–30)
                     </p>
                     <div className="grid grid-cols-5 gap-1.5">

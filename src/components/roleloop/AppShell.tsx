@@ -2050,7 +2050,7 @@ export function AppShell({
             aria-hidden="true"
             className="fixed top-0 left-0 right-0 z-[95] h-[2.5px] bg-[#4F46E5]/15 overflow-hidden pointer-events-none"
           >
-            <div className="h-full w-1/2 bg-gradient-to-r from-[#4F46E5] via-[#7C3AED] to-[#06B6D4] animate-pulse rounded-r-full" />
+            <div className="h-full w-1/2 bg-gradient-to-r from-[#4F46E5] via-[#7C3AED] to-[#06B6D4] animate-pulse motion-reduce:animate-none rounded-r-full" />
           </div>
         )}
         {networkState !== "online" && (
@@ -2133,10 +2133,10 @@ export function AppShell({
             )}
           </div>
 
-          <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0 lg:flex-1 relative">
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2 min-w-0 shrink-0 lg:shrink lg:flex-1 relative">
             {headerRight}
             {/* Desktop Command Search Bar (moved cleanly out of dark sidebar into top header) */}
-            <div ref={headerSearchBoxRef} className="hidden lg:block relative w-full max-w-[260px] mr-1">
+            <div ref={headerSearchBoxRef} className="hidden lg:block relative min-w-[140px] max-w-[240px] flex-1 mr-1">
               <div className="flex h-9 w-full items-center gap-2 rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 transition-[border-color,background-color,box-shadow] duration-150 focus-within:border-[#4F46E5] focus-within:bg-[var(--surface)] focus-within:ring-2 focus-within:ring-[#4F46E5]/15">
                 <Search className="h-3.5 w-3.5 shrink-0 text-[var(--ink-3)]" aria-hidden="true" />
                 <input
@@ -2552,7 +2552,7 @@ export function AppShell({
         <main
           id="main-content"
           key={pathname}
-          className={`flex-1 w-full mx-auto min-w-0 ${
+          className={`flex-1 w-full mx-auto min-w-0 overflow-x-clip ${
             pathname.startsWith("/ai-studio")
               ? "flex flex-col max-w-none p-0 max-lg:pt-[calc(56px+env(safe-area-inset-top,0px))] max-lg:pb-[calc(62px+env(safe-area-inset-bottom,0px))]"
               : pathname.startsWith("/workflows")
@@ -2739,9 +2739,8 @@ export function AppShell({
           <div className="rl-sheet-enter relative w-full max-w-2xl rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--paper)] shadow-2xl overflow-hidden my-auto overscroll-contain">
             <div className="flex items-start justify-between gap-4 border-b border-[var(--line-soft)] bg-[var(--paper-2)] px-4 sm:px-6 py-4">
               <div className="space-y-1 min-w-0">
-                <span className="inline-flex items-center gap-2 font-mono text-[11px] font-black uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                  <span className="h-2 w-2 rounded-full bg-emerald-600" />
-                  Support Desk
+                <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                  Support desk
                 </span>
                 <h2 className="text-lg sm:text-xl font-extrabold text-[var(--ink)] tracking-tight">
                   Contact RoleLoop Support

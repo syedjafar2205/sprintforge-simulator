@@ -367,7 +367,7 @@ function HomePageContent() {
             }}
           >
             <div className="w-full max-w-lg max-h-[calc(100dvh-1.25rem)] overflow-y-auto rounded-[var(--r-lg)]">
-            {/* Auth Card: Aligned Student | Institute Portals */}
+            {/* Student Auth Card */}
             <Card className="p-4 sm:p-5 space-y-3 shadow-[var(--sh-xl)]">
               <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
                 <RoleLoopBrand size={32} />
@@ -473,10 +473,10 @@ function HomePageContent() {
                 if (e.target === e.currentTarget) setPricingModalOpen(false);
               }}
             >
-              <div className="w-full max-w-5xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-[var(--r-lg)] border-2 border-[var(--ink)] bg-[var(--paper)] p-4 sm:p-6 shadow-[var(--sh-xl)] space-y-4">
+              <div className="w-full max-w-5xl max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-[var(--r-lg)] border border-[var(--line-mid)] bg-[var(--paper)] p-4 sm:p-6 shadow-[var(--sh-xl)] space-y-4">
                 <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
-                  <span className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink-2)]">
-                    Choose Your RoleLoop Plan
+                  <span className="text-sm font-bold text-[var(--ink)]">
+                    Choose your RoleLoop plan
                   </span>
                   <button
                     ref={pricingCloseBtnRef}

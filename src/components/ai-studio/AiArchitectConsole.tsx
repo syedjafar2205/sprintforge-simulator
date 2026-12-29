@@ -1485,7 +1485,7 @@ export function AiArchitectConsole() {
                     onChange={(e) => setRenameDraft(e.target.value)}
                     onBlur={() => handleRenameSubmit(t.id)}
                     aria-label="Rename project thread"
-                    className="min-w-0 flex-1 rounded border border-[var(--accent)] bg-[var(--surface)] px-1.5 py-0.5 text-xs text-[var(--ink)] focus:outline-none"
+                    className="min-w-0 flex-1 rounded border border-[var(--accent)] bg-[var(--surface)] px-1.5 py-0.5 text-xs text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-1"
                   />
                 </form>
               ) : (
@@ -1532,7 +1532,7 @@ export function AiArchitectConsole() {
 
       {/* Compact Key Ring · % Left Footer Card (keeps sub-header decluttered!) */}
       <div className="shrink-0 border-t border-[var(--line-soft)] bg-[var(--paper)]/70 p-2.5">
-        <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-2.5 space-y-2">
+        <div className="rounded-xl bg-[var(--surface)] p-2.5 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex min-w-0 items-center gap-1.5">
               <KeyRound
@@ -1729,7 +1729,7 @@ export function AiArchitectConsole() {
               aria-label="Reasoning tier"
               value={tier}
               onChange={(e) => setTier(e.target.value as ArchitectTier)}
-              className="min-h-[38px] lg:h-7 max-w-[215px] appearance-none rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] pl-2.5 pr-6 text-[11px] font-semibold text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none cursor-pointer sm:max-w-none"
+              className="min-h-[38px] lg:h-7 max-w-[215px] appearance-none rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] pl-2.5 pr-6 text-[11px] font-semibold text-[var(--ink)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-1 cursor-pointer sm:max-w-none"
             >
               {ARCHITECT_TIER_ORDER.map((tid) => (
                 <option key={tid} value={tid}>
@@ -1835,7 +1835,7 @@ export function AiArchitectConsole() {
               onChange={(e) => setOllamaModel(e.target.value)}
               aria-label="Local Ollama model"
               placeholder="qwen2.5-coder:7b"
-              className="hidden md:inline-flex h-7 w-36 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2 font-mono text-[10px] text-[var(--ink)] focus:border-[var(--accent)] focus:outline-none"
+              className="hidden md:inline-flex h-7 w-36 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-2 font-mono text-[10px] text-[var(--ink)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-1"
             />
           )}
         </div>
@@ -2109,14 +2109,14 @@ export function AiArchitectConsole() {
                             />
                           ) : (
                             <div className="flex items-center gap-2 py-1 text-xs text-[var(--ink-3)]">
-                              <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-[var(--accent)]" />
+                              <span className="inline-block h-2 w-2 animate-pulse motion-reduce:animate-none rounded-full bg-[var(--accent)]" />
                               Thinking...
                             </div>
                           )}
                           {isLastAssistant && streaming && msg.content && (
                             <span
                               aria-hidden="true"
-                              className="ml-1 inline-block h-4 w-1.5 animate-pulse bg-[var(--accent)] align-middle"
+                              className="ml-1 inline-block h-4 w-1.5 animate-pulse motion-reduce:animate-none bg-[var(--accent)] align-middle"
                             />
                           )}
                         </div>

@@ -894,7 +894,7 @@ export default function ZeroInstallPlaygroundPage() {
           </div>
           <Link
             href="/challenges"
-            className="h-8 px-3 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--accent)] inline-flex items-center text-xs font-extrabold text-[var(--accent)] no-underline whitespace-nowrap"
+            className="hidden sm:inline-flex h-8 px-3 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] hover:border-[var(--accent)] items-center text-xs font-extrabold text-[var(--accent)] no-underline whitespace-nowrap"
           >
             Coding Arena &amp; 1v1 Duels →
           </Link>
@@ -1176,7 +1176,7 @@ export default function ZeroInstallPlaygroundPage() {
             <button
               type="button"
               onClick={() => setHandoffLessonTitle(null)}
-              className="text-[11px] font-extrabold underline text-[var(--ink)]"
+              className="inline-flex items-center min-h-[44px] sm:min-h-0 px-2 text-[11px] font-extrabold underline text-[var(--ink)] cursor-pointer"
             >
               Dismiss
             </button>
@@ -1674,15 +1674,15 @@ export default function ZeroInstallPlaygroundPage() {
                     </Button>
                   </div>
                 </div>
-                <div className="overflow-x-auto flex justify-center rounded-[var(--r-sm)] border-2 border-[var(--ink)] bg-[var(--paper-2)] p-3">
+                <div className="overflow-x-auto flex justify-start sm:justify-center rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-3">
                   <iframe
                     title="Playground HTML/CSS Preview"
                     sandbox="allow-scripts"
                     srcDoc={liveHtmlDoc}
-                    className="bg-white rounded border border-[var(--line-mid)] h-72"
+                    className="bg-white rounded border border-[var(--line-mid)] h-72 shrink-0"
                     style={{
                       width: previewMode === "mobile" ? "360px" : "100%",
-                      maxWidth: "100%",
+                      ...(previewMode === "desktop" ? { maxWidth: "100%" } : {}),
                     }}
                   />
                 </div>
@@ -1778,7 +1778,7 @@ export default function ZeroInstallPlaygroundPage() {
                     <button
                       type="button"
                       onClick={() => setAiReview(null)}
-                      className="text-[11px] font-bold text-[var(--ink-3)] hover:text-[var(--ink)] underline cursor-pointer"
+                      className="inline-flex items-center min-h-[44px] sm:min-h-0 px-2 text-[11px] font-bold text-[var(--ink-3)] hover:text-[var(--ink)] underline cursor-pointer"
                     >
                       Close
                     </button>
@@ -1807,11 +1807,11 @@ export default function ZeroInstallPlaygroundPage() {
                   notes locally.
                 </p>
               ) : (
-                <div className="space-y-1.5 max-h-56 overflow-y-auto">
+                <div className="divide-y divide-[var(--line-soft)] rounded-[var(--r-sm)] bg-[var(--surface)] max-h-56 overflow-y-auto">
                   {savedSnippets.map((s) => (
                     <div
                       key={s.id}
-                      className="flex items-center justify-between gap-2 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--surface)] px-2.5 py-2 text-xs"
+                      className="flex items-center justify-between gap-2 px-3 py-2 text-xs"
                     >
                       <button
                         type="button"
@@ -1837,7 +1837,7 @@ export default function ZeroInstallPlaygroundPage() {
                         type="button"
                         aria-label={`Delete ${s.title}`}
                         onClick={() => handleDeleteSnippet(s.id)}
-                        className="inline-flex items-center justify-center h-9 w-9 sm:h-auto sm:w-auto sm:p-1 text-[var(--danger)] hover:opacity-80 shrink-0"
+                        className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] sm:min-h-0 sm:min-w-0 sm:h-auto sm:w-auto sm:p-1 text-[var(--danger)] hover:opacity-80 shrink-0 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>

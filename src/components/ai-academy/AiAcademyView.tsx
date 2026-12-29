@@ -389,7 +389,7 @@ export function AiAcademyView({
         <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-between sm:justify-end">
           <div
             data-tour="ai-tabs"
-            className="grid grid-cols-3 sm:inline-flex gap-1 rounded-lg bg-[var(--paper-2)] border border-[var(--line-mid)] p-0.5 w-full sm:w-auto"
+            className="grid grid-cols-3 sm:inline-flex gap-1 rounded-lg bg-[var(--paper-2)] p-0.5 w-full sm:w-auto"
           >
             <button
               type="button"
@@ -469,7 +469,7 @@ export function AiAcademyView({
                     {showAttnLab ? "Hide Attention Lab" : "Attention & Temp"}
                   </span>
                   {showAttnLab && (
-                    <span className="h-2 w-2 rounded-full bg-[var(--accent)] shrink-0" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
                   )}
                 </button>
                 <button
@@ -731,8 +731,8 @@ export function AiAcademyView({
                   )}
                   <div className="rounded-[var(--r-lg)] border border-teal-500/25 bg-gradient-to-r from-teal-500/[0.07] via-[var(--surface)] to-[var(--surface)] px-3.5 py-2.5 sm:px-4 sm:py-3 space-y-1 shadow-[var(--sh-sm)] min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                      <span className="inline-flex items-center rounded-md bg-teal-600/15 px-1.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider text-teal-700 dark:text-teal-300 shrink-0">
-                        What Is This Topic?
+                      <span className="inline-flex items-center rounded-md bg-teal-600/15 px-1.5 py-0.5 text-[11px] font-bold text-teal-700 dark:text-teal-300 shrink-0">
+                        What is this topic?
                       </span>
                       <span className="text-xs font-extrabold text-[var(--ink)] break-words min-w-0">
                         {activeLesson.title}
@@ -879,9 +879,9 @@ export function AiAcademyView({
               <div>
                 <label
                   htmlFor="ai-lab-select"
-                  className="block font-mono text-[10px] font-extrabold uppercase tracking-wider text-[var(--ink-3)] mb-1"
+                  className="block text-[11px] font-bold text-[var(--ink-2)] mb-1"
                 >
-                  Choose Real-Time AI Lab (AI-101 to AI-125)
+                  Choose real-time AI Lab (AI-101 to AI-125)
                 </label>
                 <div className="relative">
                   <select
@@ -889,7 +889,7 @@ export function AiAcademyView({
                     aria-label="Choose Interactive AI Lab"
                     value={selectedLabNum}
                     onChange={(e) => setSelectedLabNum(Number(e.target.value))}
-                    className="min-h-[44px] w-full appearance-none rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--paper-2)] pl-3 pr-9 text-base sm:text-sm font-extrabold text-[var(--ink)] shadow-[var(--sh-sm)] focus:outline-none focus:ring-2 focus:ring-[var(--ink)] cursor-pointer"
+                    className="min-h-[44px] w-full appearance-none rounded-[var(--r)] border border-[var(--line-mid)] bg-[var(--paper-2)] pl-3 pr-9 text-base sm:text-sm font-extrabold text-[var(--ink)] shadow-[var(--sh-sm)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-1 cursor-pointer"
                   >
                     {labList.map((spec) => {
                       const isFreeLab = spec.projectNumber === 101;

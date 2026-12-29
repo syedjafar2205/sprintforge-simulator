@@ -60,7 +60,7 @@ const HELP_ITEMS: HelpItem[] = [
     category: "Campuses & Recruiters",
     question: "How do colleges activate a campus batch or recruiter shortlist?",
     answer:
-      "Placement coordinators can sign in or submit a campus pilot inquiry from the Institute Portal or Contact page. Approved campuses receive cohort access codes and live JD-match recruiter boards like /recruiter/VIT-2026.",
+      "Institution access is provisioned exclusively by the RoleLoop admin team. Contact us to onboard your campus cohort, receive your Campus Code, and access live JD-match recruiter boards like /recruiter/VIT-2026.",
   },
 ];
 

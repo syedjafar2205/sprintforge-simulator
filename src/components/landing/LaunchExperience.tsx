@@ -498,17 +498,10 @@ export function LaunchExperience({
                   setMobileMenuOpen(false);
                   onOpenPricing();
                 }}
-                className="btn press min-h-[44px] text-xs font-bold justify-center"
+                className="btn press col-span-2 min-h-[44px] text-xs font-bold justify-center"
               >
                 Pricing
               </button>
-              <Link
-                href="/institution"
-                onClick={() => setMobileMenuOpen(false)}
-                className="btn press min-h-[44px] text-xs font-bold justify-center no-underline"
-              >
-                Institute Portal
-              </Link>
             </div>
             <Button
               type="button"
@@ -589,13 +582,13 @@ export function LaunchExperience({
                     <span className="hidden sm:inline">Get Started</span>
                     <ArrowRight className="h-4 w-4" />
                   </Button>
-                  <Link
-                    href="/institution"
-                    className="btn press hidden sm:inline-flex w-full sm:w-auto items-center justify-center gap-2 min-h-[48px] px-5 text-sm font-semibold !rounded-xl no-underline"
+                  <button
+                    type="button"
+                    onClick={() => jumpToSection("workflow")}
+                    className="btn press hidden sm:inline-flex w-full sm:w-auto items-center justify-center gap-2 min-h-[48px] px-5 text-sm font-semibold !rounded-xl cursor-pointer"
                   >
-                    <Building2 className="h-4 w-4 text-[var(--accent)]" />
-                    Institute Portal
-                  </Link>
+                    See How It Works
+                  </button>
                 </div>
 
                 <p
@@ -1188,11 +1181,6 @@ export function LaunchExperience({
                     >
                       Student Sign In
                     </button>
-                  </li>
-                  <li>
-                    <Link href="/institution" className="hover:text-[var(--ink)]">
-                      Institute Portal
-                    </Link>
                   </li>
                   <li>
                     <Link href="/portfolio/priya_strict" className="hover:text-[var(--ink)]">

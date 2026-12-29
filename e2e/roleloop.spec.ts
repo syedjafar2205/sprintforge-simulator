@@ -26,11 +26,11 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await page.getByRole("button", { name: /Close sign in dialog/i }).click();
   await expect(authDialog).toHaveCount(0);
 
-  // Dedicated /institution portal hosts Institute Hub login & Campus Pilot registration
+  // Dedicated /institution portal is admin-provisioned login-only (no public signup / Apply Pilot)
   await page.goto("/institution");
   await expect(page.locator("body")).toContainText(/Institute Hub login/i);
-  await expect(page.getByRole("button", { name: /^Log in$/i })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Apply Pilot$/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Apply Pilot$/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Sign In to Institute Hub/i })).toBeVisible();
   await page.goto("/");
 
   // Interactive Launch Nav Dropdowns (Platform & Resources) + Showcase Tabs work cleanly

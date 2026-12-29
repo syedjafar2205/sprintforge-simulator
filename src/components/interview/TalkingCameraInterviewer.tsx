@@ -1532,7 +1532,7 @@ export function TalkingCameraInterviewer() {
                         setTargetRole(val);
                       }
                     }}
-                    className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                    className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-1 focus:border-[var(--accent)]"
                   >
                     {TARGET_ROLE_PRESETS.map((preset) => (
                       <option key={preset} value={preset}>
@@ -1549,7 +1549,7 @@ export function TalkingCameraInterviewer() {
                   <select
                     value={focusTopics[0] ?? (personaId === "meera" ? "hr_intro" : "java")}
                     onChange={(e) => handlePrimaryTopicChange(e.target.value)}
-                    className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                    className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-1 focus:border-[var(--accent)]"
                   >
                     {(personaId === "meera" ? HR_FOCUS_TOPICS : TECH_FOCUS_TOPICS).map((topic) => (
                       <option key={topic.id} value={topic.id}>
@@ -1565,7 +1565,7 @@ export function TalkingCameraInterviewer() {
                   <select
                     value={difficulty}
                     onChange={(e) => setDifficulty(e.target.value as InterviewDifficulty)}
-                    className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                    className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-1 focus:border-[var(--accent)]"
                   >
                     {INTERVIEW_DIFFICULTY_OPTIONS.map((opt) => (
                       <option key={opt.id} value={opt.id}>
@@ -1584,7 +1584,7 @@ export function TalkingCameraInterviewer() {
                   maxLength={80}
                   placeholder="Type your target role (e.g. Spring Boot Intern)..."
                   aria-label="Custom target role"
-                  className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                  className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--paper-2)] px-3 text-base sm:text-xs text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-1 focus:border-[var(--accent)]"
                 />
               )}
 
@@ -1604,7 +1604,7 @@ export function TalkingCameraInterviewer() {
               </div>
 
               {showCustomize && (
-                <div className="rounded-xl border border-[var(--line-soft)] bg-[var(--paper-2)]/60 p-3 space-y-3">
+                <div className="rounded-xl bg-[var(--paper-2)]/60 p-3 space-y-3">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     {/* Secondary Focus dropdown */}
                     <label className="space-y-1 block">
@@ -1612,7 +1612,7 @@ export function TalkingCameraInterviewer() {
                       <select
                         value={focusTopics[1] ?? ""}
                         onChange={(e) => handleSecondaryTopicChange(e.target.value)}
-                        className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                        className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-1 focus:border-[var(--accent)]"
                       >
                         <option value="">None (focus on main skill)</option>
                         {(personaId === "meera" ? HR_FOCUS_TOPICS : TECH_FOCUS_TOPICS)
@@ -1631,7 +1631,7 @@ export function TalkingCameraInterviewer() {
                       <select
                         value={companyBar}
                         onChange={(e) => setCompanyBar(e.target.value as CompanyBarId)}
-                        className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus:outline-none focus:border-[var(--accent)]"
+                        className="w-full h-11 sm:h-10 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] px-3 text-base sm:text-xs font-medium text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-1 focus:border-[var(--accent)]"
                       >
                         {COMPANY_BAR_OPTIONS.map((bar) => (
                           <option key={bar.id} value={bar.id}>
@@ -1771,7 +1771,7 @@ export function TalkingCameraInterviewer() {
             />
             <div className="hidden lg:flex items-center justify-between gap-3 rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] px-4 py-3 shadow-[var(--sh-sm)]">
               <div className="space-y-0.5 min-w-0">
-                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--accent)]">
+                <p className="text-xs font-bold text-[var(--accent)]">
                   Live Voice Pipeline
                 </p>
                 <p className="text-xs font-bold text-[var(--ink)]">
@@ -1934,7 +1934,7 @@ export function TalkingCameraInterviewer() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
-                        <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                        <Mic className="h-3.5 w-3.5 shrink-0" />
                         Mic Live · {answerSec}s
                       </span>
                       <div

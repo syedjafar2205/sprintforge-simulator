@@ -1043,8 +1043,8 @@ export function CodingArena({
                   >
                     <div className="space-y-5 pb-2">
                       <div className="space-y-2">
-                        <p className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
-                          Difficulty &amp; Lists
+                        <p className="text-xs font-semibold text-[var(--ink-2)]">
+                          Difficulty &amp; lists
                         </p>
                         <div
                           role="tablist"
@@ -1093,8 +1093,8 @@ export function CodingArena({
 
                       <div className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
-                          <p className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
-                            Popular Patterns
+                          <p className="text-xs font-semibold text-[var(--ink-2)]">
+                            Popular patterns
                           </p>
                           {activePattern && (
                             <button
@@ -1229,8 +1229,8 @@ export function CodingArena({
           {/* Desktop Left Rail: Sticky Curated Lists + Progress + Quick Topic Chips */}
           <aside className="hidden lg:flex lg:flex-col lg:col-span-3 lg:sticky lg:top-[156px] gap-3">
             <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-sm)] space-y-2">
-              <p className="px-2 font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
-                Curated Lists
+              <p className="px-2 text-xs font-semibold text-[var(--ink-2)]">
+                Curated lists
               </p>
               <div role="tablist" aria-label="Problem lists" className="space-y-0.5">
                 {(
@@ -1274,8 +1274,8 @@ export function CodingArena({
             {/* Track Progress Card */}
             <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-sm)] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
-                <p className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
-                  {lang.toUpperCase()} Progress
+                <p className="text-xs font-semibold text-[var(--ink-2)]">
+                  {lang.toUpperCase()} progress
                 </p>
                 <span className="font-mono text-xs font-extrabold text-[#4F46E5] dark:text-[#A5B4FC] tabular-nums">
                   {difficultyCounts.Solved}/120
@@ -1306,8 +1306,8 @@ export function CodingArena({
             {/* Quick Topic Filter Chips */}
             <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-sm)] space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <p className="font-mono text-[10.5px] font-extrabold uppercase tracking-wider text-[var(--ink-3)]">
-                  Popular Patterns
+                <p className="text-xs font-semibold text-[var(--ink-2)]">
+                  Popular patterns
                 </p>
                 {searchQuery.trim() && (
                   <button
@@ -1451,7 +1451,7 @@ export function CodingArena({
 
               <nav
                 aria-label="Coding problems pagination"
-                className="flex flex-col xl:flex-row xl:items-center justify-between gap-2 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5 lg:pr-36 text-xs"
+                className="flex flex-col xl:flex-row xl:items-center justify-between gap-2 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5 text-xs"
               >
                 <span className="font-mono text-[11px] font-bold text-[var(--ink-2)]">
                   Showing {pagination.startIndex}–{pagination.endIndex} of {filteredQuestions.length} · Page {pagination.currentPage} of {pagination.totalPages}
@@ -1931,7 +1931,7 @@ export function CodingArena({
                   {showTraceFlow && (
                     <div
                       aria-label="Dry-run execution flow"
-                      className="learn-row-enter grid grid-cols-2 xl:grid-cols-4 gap-1.5 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2"
+                      className="learn-row-enter grid grid-cols-2 xl:grid-cols-4 gap-1.5 rounded-[var(--r-sm)] bg-[var(--paper-2)]/70 p-2"
                     >
                       {(activeQuestion.dryRunSteps && activeQuestion.dryRunSteps.length > 0
                         ? activeQuestion.dryRunSteps.slice(0, 4).map((text, idx) => ({
@@ -2181,7 +2181,7 @@ export function CodingArena({
           {/* RIGHT: Code Editor, Run/Reset, and Clean Results */}
           <div className={`lg:col-span-7 space-y-3 ${mobileSolvePane === "problem" ? "hidden lg:block" : "block"}`}>
             <Card className="p-3.5 sm:p-4 space-y-3">
-              <div className="rounded-[12px] border-2 border-[var(--ink)] overflow-hidden">
+              <div className="rounded-[12px] overflow-hidden">
                 <CodeEditorBox
                   id="arena-code-editor"
                   value={currentCode}

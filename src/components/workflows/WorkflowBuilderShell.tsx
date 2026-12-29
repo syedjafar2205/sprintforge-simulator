@@ -1635,7 +1635,7 @@ export function WorkflowBuilderShell() {
                         onChange={(e) => setNewTagInput(e.target.value)}
                         onBlur={() => setAddingTag(false)}
                         placeholder="Tag..."
-                        className="h-6 w-20 rounded-full border border-[#4F46E5] bg-[var(--field)] px-2 text-[10px] font-bold outline-none"
+                        className="h-6 w-20 rounded-full border border-[#4F46E5] bg-[var(--field)] px-2 text-[10px] font-bold focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-1"
                       />
                     </form>
                   ) : (
@@ -1655,7 +1655,7 @@ export function WorkflowBuilderShell() {
         </div>
 
         {/* Center: Segmented Editor | Executions | Evaluations | Published Agents Switch */}
-        <div className="grid grid-cols-4 sm:inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 gap-0.5 w-full sm:w-auto max-w-full">
+        <div className="flex overflow-x-auto no-scrollbar sm:inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 gap-0.5 w-full sm:w-auto max-w-full">
           <button
             type="button"
             onClick={() => setViewTab("editor")}
@@ -2348,7 +2348,7 @@ export function WorkflowBuilderShell() {
           </div>
 
           {evalCompareMode && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 rounded-xl border border-[#4F46E5]/25 bg-[#4F46E5]/[0.04] p-3 text-xs">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 rounded-xl bg-[#4F46E5]/[0.04] p-3 text-xs">
               {(
                 [
                   {

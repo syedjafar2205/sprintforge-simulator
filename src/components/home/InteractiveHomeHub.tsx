@@ -547,7 +547,7 @@ export function InteractiveHomeHub() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[1160px] space-y-6 pb-8 min-w-0">
+    <div className="mx-auto w-full max-w-[1160px] space-y-4 sm:space-y-6 pb-8 min-w-0">
       <h1 className="sr-only">RoleLoop Home Shortcuts</h1>
 
       {/* 1. Unified Hero + Roadmap Progress Card (zero duplicate Start/Continue cards) */}
@@ -557,12 +557,12 @@ export function InteractiveHomeHub() {
           className="relative overflow-hidden rounded-2xl border border-[#4F46E5]/20 dark:border-[#6366F1]/30 bg-gradient-to-br from-[#EEF2FF] via-[var(--surface)] to-[#F5F3FF] dark:from-[#1B1D3B] dark:via-[#15172F] dark:to-[#201A3B] p-3.5 sm:p-6 shadow-[0_8px_28px_-14px_rgba(79,70,229,0.28)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 sm:gap-5 min-w-0"
         >
           <div className="flex items-center gap-4 min-w-0 flex-1">
-            <div className="hidden min-[440px]:flex shrink-0 items-center justify-center rounded-2xl bg-[var(--surface)]/80 border border-[var(--line-soft)] p-1.5 shadow-sm">
+            <div className="hidden min-[440px]:block shrink-0">
               <AppIconTile name={resolveRecentIcon(upNext.kind)} size={52} />
             </div>
             <div className="space-y-1.5 min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center rounded-full bg-[#4F46E5]/12 dark:bg-[#818CF8]/20 border border-[#4F46E5]/20 px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[#4338CA] dark:text-[#C7D2FE]">
+                <span className="inline-flex items-center rounded-full bg-[#4F46E5]/12 dark:bg-[#818CF8]/20 border border-[#4F46E5]/20 px-2.5 py-0.5 text-xs font-semibold text-[#4338CA] dark:text-[#C7D2FE]">
                   Continue learning
                 </span>
                 <span className="font-mono text-[11px] font-semibold text-[var(--ink-3)] tabular-nums">
@@ -624,7 +624,7 @@ export function InteractiveHomeHub() {
             <div className="flex items-center gap-3.5 min-w-0 flex-1">
               <AppIconTile name="roadmap" size={48} />
               <div className="min-w-0 space-y-1">
-                <span className="inline-flex items-center rounded-full bg-[#4F46E5]/12 dark:bg-[#818CF8]/20 border border-[#4F46E5]/20 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#4338CA] dark:text-[#C7D2FE]">
+                <span className="inline-flex items-center rounded-full bg-[#4F46E5]/12 dark:bg-[#818CF8]/20 border border-[#4F46E5]/20 px-2.5 py-0.5 text-xs font-semibold text-[#4338CA] dark:text-[#C7D2FE]">
                   {firstName ? `Welcome, ${firstName}` : "Start here"}
                 </span>
                 <h2 className="text-lg sm:text-xl font-extrabold tracking-[-0.02em] text-[var(--ink)] truncate">
@@ -662,7 +662,7 @@ export function InteractiveHomeHub() {
               className="flex min-w-0 flex-1 items-center gap-3 sm:gap-3.5 text-left cursor-pointer rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             >
               {!upNext ? (
-                <div className="hidden min-[440px]:flex shrink-0 items-center justify-center rounded-2xl bg-[var(--surface)]/80 border border-[var(--line-soft)] p-1.5 shadow-sm">
+                <div className="hidden min-[440px]:block shrink-0">
                   <AppIconTile name="roadmap" size={48} />
                 </div>
               ) : (
@@ -670,7 +670,7 @@ export function InteractiveHomeHub() {
               )}
               <div className="min-w-0 flex-1 space-y-0.5">
                 {!upNext && (
-                  <span className="inline-flex items-center rounded-full bg-[#4F46E5]/12 dark:bg-[#818CF8]/20 border border-[#4F46E5]/20 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-[#4338CA] dark:text-[#C7D2FE] mb-0.5">
+                  <span className="inline-flex items-center rounded-full bg-[#4F46E5]/12 dark:bg-[#818CF8]/20 border border-[#4F46E5]/20 px-2.5 py-0.5 text-xs font-semibold text-[#4338CA] dark:text-[#C7D2FE] mb-0.5">
                     {firstName ? `Welcome, ${firstName}` : "Your roadmap"}
                   </span>
                 )}
@@ -682,7 +682,7 @@ export function InteractiveHomeHub() {
                   >
                     {roadmapSpec.label}
                   </span>
-                  <span className="hidden min-[520px]:inline-flex shrink-0 items-center rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--ink-2)] whitespace-nowrap">
+                  <span className="hidden sm:inline-flex shrink-0 items-center rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--ink-2)] whitespace-nowrap">
                     {formatStudyYearLabel(activeProfile.studyProgram, activeProfile.studyYear)}
                   </span>
                   <ChevronDown
@@ -722,7 +722,7 @@ export function InteractiveHomeHub() {
           </div>
 
           <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-2.5 shrink-0">
-            <span className="min-[520px]:hidden inline-flex shrink-0 items-center rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-2)] whitespace-nowrap">
+            <span className="sm:hidden inline-flex shrink-0 items-center rounded-full border border-[var(--line-soft)] bg-[var(--paper-2)] px-2.5 py-1 text-[11px] font-semibold text-[var(--ink-2)] whitespace-nowrap">
               {formatStudyYearLabel(activeProfile.studyProgram, activeProfile.studyYear)}
             </span>
 
@@ -855,7 +855,7 @@ export function InteractiveHomeHub() {
       {secondaryRecent.length > 0 && (
         <section aria-label="Recent activity" className="space-y-2.5 min-w-0">
           <div className="flex items-center justify-between gap-2 px-0.5">
-            <h2 className="text-xs font-extrabold uppercase tracking-wider text-[var(--ink-2)] flex items-center gap-1.5">
+            <h2 className="text-sm font-bold tracking-tight text-[var(--ink-2)] flex items-center gap-1.5">
               <Clock className="h-3.5 w-3.5 text-[#4F46E5] dark:text-[#A5B4FC]" />
               Recent learning
             </h2>

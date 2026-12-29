@@ -1131,7 +1131,7 @@ export function VisualStudioShell({
       phaseNumber={activeModule?.moduleNumber ?? 1}
       sprintNumber={1}
     >
-      <div className="space-y-3 min-w-0 pb-6 sm:pb-2">
+      <div className="space-y-3 min-w-0 sm:pb-2">
         {/* Single-row Track Picker Bar (select on mobile, scrollable pills with fade on desktop) */}
         <div
           data-tour="learn-selectors"
@@ -1163,12 +1163,12 @@ export function VisualStudioShell({
                 className="inline-flex items-center justify-center gap-1.5 min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 px-2.5 sm:px-3 rounded-lg border border-[var(--accent)]/45 bg-[var(--accent)]/12 text-[11px] font-extrabold text-[var(--accent)] hover:bg-[var(--accent)]/18 hover:border-[var(--accent)] shadow-[0_1px_6px_-2px_rgba(79,70,229,0.35)] whitespace-nowrap cursor-pointer transition-colors"
               >
                 <Sparkles className="h-3.5 w-3.5 shrink-0" />
-                <span className="hidden sm:inline max-w-[120px] truncate lg:max-w-none">
+                <span className="hidden lg:inline">
                   {savedRoadmapProfile
                     ? getRoadmapTrack(savedRoadmapProfile.roadmapTrackId).label
                     : "Choose Roadmap"}
                 </span>
-                <ChevronDown className="hidden sm:block h-3.5 w-3.5 shrink-0 opacity-80" />
+                <ChevronDown className="hidden lg:block h-3.5 w-3.5 shrink-0 opacity-80" />
               </button>
               <Button
                 type="button"
@@ -1333,7 +1333,7 @@ export function VisualStudioShell({
         ) : activeTrack && activeModule && activeLesson ? (
           <div
             data-tour="learn-canvas"
-            className="space-y-3 pt-1 pb-20 lg:pb-0"
+            className="space-y-3 pt-1 pb-12 lg:pb-0"
             {...swipeHandlers}
           >
             {/* Slim GPU-composited lesson progress bar */}
@@ -1367,7 +1367,7 @@ export function VisualStudioShell({
                 )}
               </div>
 
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                 <div className="relative">
                   <button
                     type="button"
@@ -1448,7 +1448,7 @@ export function VisualStudioShell({
                         rows={2}
                         maxLength={500}
                         placeholder="Quick note for revision..."
-                        className="w-full rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] px-2.5 py-1.5 text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:border-[var(--accent)] focus:outline-none resize-none"
+                        className="w-full rounded-lg border border-[var(--line-soft)] bg-[var(--paper)] px-2.5 py-1.5 text-xs text-[var(--ink)] placeholder:text-[var(--ink-3)] focus:border-[var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--focus)] resize-none"
                       />
                       <button
                         type="button"
@@ -1477,7 +1477,7 @@ export function VisualStudioShell({
                     </div>
                   )}
                 </div>
-                <div className="inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-bold">
+                <div className="hidden lg:inline-flex items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-bold">
                   <button
                     type="button"
                     onClick={() => setLearnPageMode("lesson")}
@@ -1532,7 +1532,7 @@ export function VisualStudioShell({
                     prevLessonItem &&
                     handleSelectLesson(prevLessonItem.mIdx, prevLessonItem.lIdx)
                   }
-                  className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
+                  className="hidden lg:inline-flex min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
                   title={prevLessonItem?.title}
                   aria-label="Prev Lesson"
                 >
@@ -1546,7 +1546,7 @@ export function VisualStudioShell({
                     nextLessonItem &&
                     handleSelectLesson(nextLessonItem.mIdx, nextLessonItem.lIdx)
                   }
-                  className="min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
+                  className="hidden lg:inline-flex min-h-[40px] min-w-[40px] sm:min-h-0 sm:min-w-0 sm:!h-8 !px-2 text-xs"
                   title={nextLessonItem?.title}
                   aria-label="Next Lesson"
                 >
@@ -1919,7 +1919,7 @@ export function VisualStudioShell({
             aria-hidden="true"
           />
           <div className="relative z-10 flex max-h-[78dvh] w-full max-w-2xl flex-col rounded-[var(--r)] border-2 border-[var(--ink)] bg-[var(--surface)] shadow-[var(--sh-xl)] overflow-hidden">
-            <div className="flex items-center gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2.5">
+            <div className="flex items-center gap-2 border-b-2 border-[var(--ink)] bg-[var(--paper-2)] px-3.5 py-2.5 focus-within:ring-2 focus-within:ring-inset focus-within:ring-[var(--focus)]">
               <Search className="h-4 w-4 shrink-0 text-[var(--ink-2)]" />
               <input
                 ref={searchInputRef}

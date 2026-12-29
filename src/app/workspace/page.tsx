@@ -1310,14 +1310,13 @@ function StrictRoleDailyWorkspaceContent() {
           <div className="space-y-4">
             {/* Sticky Top Search + Build Language Picker + Active Project Spotlight Bar (desktop/tablet; unpinned on compact phones so 277px spotlight never covers cards) */}
             <div className="md:sticky md:top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 pt-1 pb-2 bg-[var(--paper)]">
-              <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 sm:p-4 shadow-[var(--sh-sm)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 sm:p-4 shadow-[var(--sh-sm)] flex flex-col xl:flex-row xl:items-center justify-between gap-3">
                 <div className="min-w-0 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="headline text-lg sm:text-xl text-[var(--ink)]">
                       My Projects
                     </h1>
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/25 px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-[var(--accent)]">
-                      <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" />
                       Active: #{progress.projectNumber} · {projectTrack.name.split(":")[0]}
                     </span>
                   </div>
@@ -1376,7 +1375,7 @@ function StrictRoleDailyWorkspaceContent() {
             {/* Modern Developer Platform Layout: Left Faceted Filter Rail + Clean Project Cards */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               {/* Faceted Filter Rail (Sidebar on Desktop, Compact Pills on Mobile) */}
-              <aside className="lg:col-span-3 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3 space-y-2 lg:sticky lg:top-[168px]">
+              <aside className="lg:col-span-3 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] p-3 space-y-2 xl:sticky xl:top-[140px]">
                 <div className="flex items-center justify-between px-2">
                   <p className="text-xs font-extrabold text-[var(--ink)]">Tracks</p>
                   <span className="font-mono text-[10px] font-bold text-[var(--ink-3)] tabular-nums">
@@ -2327,7 +2326,7 @@ function StrictRoleDailyWorkspaceContent() {
                             }
                           }}
                           placeholder={editorPlaceholder}
-                          className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--field)] p-3.5 text-base sm:text-sm focus:border-[#4F46E5] focus:outline-none"
+                          className="w-full rounded-xl border border-[var(--line-mid)] bg-[var(--field)] p-3.5 text-base sm:text-sm focus:border-[#4F46E5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus)]"
                         />
                         <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2">
                           <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2">
@@ -2489,14 +2488,14 @@ function StrictRoleDailyWorkspaceContent() {
                     return (
                       <>
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[10px] font-black uppercase tracking-wider text-[var(--ink-3)]">
-                            Project #{progress.projectNumber} · 5-Day Sprint Progress
+                          <span className="text-[11px] font-bold text-[var(--ink-2)]">
+                            Project #{progress.projectNumber} · 5-Day Sprint
                           </span>
                           <span className="font-mono text-[10.5px] font-extrabold text-[var(--accent)] tabular-nums shrink-0 whitespace-nowrap">
                             Day {activeDayNum} of 5
                           </span>
                         </div>
-                        <div className="grid grid-cols-5 gap-1 sm:gap-1.5">
+                        <div className="flex overflow-x-auto no-scrollbar gap-1.5 sm:grid sm:grid-cols-5">
                           {[
                             { day: 1, tag: "Setup" },
                             { day: 2, tag: "Core" },
@@ -2528,7 +2527,7 @@ function StrictRoleDailyWorkspaceContent() {
                                     ? `Switch to Day ${d.day} (${d.tag})`
                                     : `Day ${d.day} unlocks after completing earlier days`
                                 }
-                                className={`min-w-0 min-h-[44px] sm:min-h-0 rounded-lg border px-1 sm:px-1.5 py-1.5 text-center active:scale-[0.97] transition-[background-color,border-color,color,transform,box-shadow] ${
+                                className={`min-w-[60px] shrink-0 sm:min-w-0 min-h-[44px] sm:min-h-0 rounded-lg border px-1.5 py-1.5 text-center active:scale-[0.97] transition-[background-color,border-color,color,transform,box-shadow] ${
                                   isCurrent
                                     ? "border-[#4F46E5] bg-[#4F46E5] text-white ring-2 ring-[#4F46E5]/30 ring-offset-1 ring-offset-[var(--surface)] shadow-xs cursor-pointer"
                                     : isCompleted
@@ -2577,7 +2576,7 @@ function StrictRoleDailyWorkspaceContent() {
                         {taskBullets.map((bullet, idx) => (
                           <li
                             key={bullet}
-                            className="flex items-start gap-2 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] px-2.5 py-2"
+                            className="flex items-start gap-2 rounded-lg bg-[var(--paper-2)] px-2.5 py-2"
                           >
                             <span className="mt-0.5 h-5 w-5 rounded-full bg-[#4F46E5]/15 text-[#4F46E5] dark:text-[#A5B4FC] font-mono text-[10px] font-black flex items-center justify-center shrink-0">
                               {idx + 1}
@@ -2785,9 +2784,9 @@ function StrictRoleDailyWorkspaceContent() {
                                 })}
                               </div>
                               {activeLine && (
-                                <div className="rounded-xl border border-[#4F46E5]/25 bg-[#4F46E5]/[0.07] p-2.5 space-y-1 text-xs min-w-0">
+                                <div className="rounded-xl bg-[#4F46E5]/[0.07] p-2.5 space-y-1 text-xs min-w-0">
                                   <div className="flex flex-wrap items-center justify-between gap-1.5">
-                                    <span className="font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#4F46E5] dark:text-[#A5B4FC]">
+                                    <span className="text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
                                       Line {activeLine.lineNumber} · {activeLine.roleTag}
                                     </span>
                                   </div>

@@ -186,18 +186,13 @@ export default async function PortfolioPage({
             <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-[#6366F1]/25 blur-3xl" />
           </div>
 
-          <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-5">
             {/* Student Identity & Verified Badges */}
             <div className="space-y-2.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-white/12 border border-white/15 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-indigo-100">
                   <ShieldCheck className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
                   {isInstituteView ? "Verified Portfolio" : "My Portfolio"} · {portfolio.verificationHash}
-                </span>
-                <span className="inline-flex items-center rounded-full bg-white/10 border border-white/10 px-2.5 py-0.5 font-mono text-[10.5px] font-medium text-indigo-200">
-                  {portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
-                    ? `Reliability ${portfolio.reliabilityScore}%`
-                    : `Project #${portfolio.currentProjectNumber}`}
                 </span>
                 {portfolio.user.githubVerified && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 border border-emerald-400/30 px-2.5 py-0.5 font-mono text-[10.5px] font-semibold text-emerald-200">
@@ -222,15 +217,18 @@ export default async function PortfolioPage({
                 <span className="font-semibold text-indigo-100">
                   {portfolio.atsScore.tierLabel}
                 </span>
-                <span className="hidden lg:inline">·</span>
                 <span>{portfolio.rolesCoveredCount}/14 Engineering Roles</span>
-                <span className="hidden lg:inline">·</span>
                 <span>{portfolio.atsScore.masteredLessonsCount} Visual Lessons Mastered</span>
+                <span>
+                  {portfolio.dailyDeliverables.length > 0 || portfolio.completedSubtasks.length > 0
+                    ? `Reliability ${portfolio.reliabilityScore}%`
+                    : `Project #${portfolio.currentProjectNumber}`}
+                </span>
               </div>
             </div>
 
             {/* Circular SVG ATS Readiness Score Ring */}
-            <div className="flex items-center gap-4 w-full sm:w-auto shrink-0 self-start sm:self-center">
+            <div className="flex items-center gap-4 w-full md:w-auto shrink-0 self-start md:self-center">
               <HairlineFigure
                 name="terrain"
                 theme="dark"
@@ -239,7 +237,7 @@ export default async function PortfolioPage({
                 label="Verified engineering proof-of-work terrain"
                 className="hidden lg:block !mx-0 !w-[136px] shrink-0 opacity-95"
               />
-              <div className="flex items-center justify-between sm:justify-center sm:flex-col sm:items-center gap-3 sm:gap-1.5 w-full sm:w-auto shrink-0 rounded-2xl bg-white/[0.06] border border-white/10 px-4 py-3">
+              <div className="flex items-center justify-between md:justify-center md:flex-col md:items-center gap-3 md:gap-1.5 w-full md:w-auto shrink-0 rounded-xl bg-white/[0.06] px-4 py-3">
               <div className="relative h-[96px] w-[96px] flex items-center justify-center shrink-0">
                 <svg
                   width="96"
@@ -278,11 +276,11 @@ export default async function PortfolioPage({
                   </span>
                 </div>
               </div>
-              <div className="sm:text-center">
-                <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-200">
+              <div className="md:text-center">
+                <p className="text-[11px] font-semibold text-indigo-200">
                   ATS Readiness
                 </p>
-                <p className="text-[11px] font-semibold text-white/90 sm:hidden">
+                <p className="text-[11px] font-semibold text-white/90 md:hidden">
                   {portfolio.atsScore.tierLabel}
                 </p>
               </div>

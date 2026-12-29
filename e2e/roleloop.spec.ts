@@ -787,30 +787,37 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await mobileMyWorkLink.click();
   await expect(page.locator("body")).toContainText("Simple Task");
 
-  // Drag Ask Help to TOP of desktop viewport -> strictly opens BELOW without overlapping trigger or leaving viewport
+  // Verify Floating Voice Teacher replaces old chatbot, drags cleanly, opens setup below when near top, and hides on exams/interviews
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/workspace");
-  const askTrigger = page.getByRole("button", { name: /Ask RoleLoop Help Guide/i });
-  const startTriggerBox = await askTrigger.boundingBox();
-  expect(startTriggerBox).not.toBeNull();
+  const teacherOrb = page.getByRole("button", { name: /Ask Voice Teacher/i });
+  await expect(teacherOrb).toBeVisible();
+  await expect(page.getByRole("button", { name: /Ask RoleLoop Help Guide/i })).toHaveCount(0);
+  const startOrbBox = await teacherOrb.boundingBox();
+  expect(startOrbBox).not.toBeNull();
   await page.mouse.move(
-    startTriggerBox!.x + startTriggerBox!.width / 2,
-    startTriggerBox!.y + startTriggerBox!.height / 2
+    startOrbBox!.x + startOrbBox!.width / 2,
+    startOrbBox!.y + startOrbBox!.height / 2
   );
   await page.mouse.down();
-  await page.mouse.move(startTriggerBox!.x + startTriggerBox!.width / 2, 40, { steps: 10 });
+  await page.mouse.move(startOrbBox!.x + startOrbBox!.width / 2, 48, { steps: 10 });
   await page.mouse.up();
-  await askTrigger.click();
-  const helpDialogTop = page.getByRole("dialog", { name: /RoleLoop Help Assistant/i });
-  await expect(helpDialogTop).toBeVisible();
-  await expect(helpDialogTop).toHaveAttribute("data-open-direction", "below");
-  const movedTriggerBox = await askTrigger.boundingBox();
-  const topDialogBox = await helpDialogTop.boundingBox();
-  expect(movedTriggerBox).not.toBeNull();
-  expect(topDialogBox).not.toBeNull();
-  expect(topDialogBox!.y).toBeGreaterThanOrEqual(movedTriggerBox!.y + movedTriggerBox!.height);
-  expect(topDialogBox!.y + topDialogBox!.height).toBeLessThanOrEqual(796);
-  await helpDialogTop.getByRole("button", { name: /Close Help Guide/i }).click();
+  await teacherOrb.click();
+  const teacherSetup = page.getByRole("dialog", { name: /Voice Teacher setup/i });
+  await expect(teacherSetup).toBeVisible();
+  await expect(teacherSetup).toHaveAttribute("data-open-direction", "below");
+  const movedOrbBox = await teacherOrb.boundingBox();
+  const setupBox = await teacherSetup.boundingBox();
+  expect(movedOrbBox).not.toBeNull();
+  expect(setupBox).not.toBeNull();
+  expect(setupBox!.y).toBeGreaterThanOrEqual(movedOrbBox!.y + movedOrbBox!.height);
+  await teacherSetup.getByRole("button", { name: /Dismiss teacher notice/i }).click();
+
+  // Strictly hidden on exams, assessments & interviews
+  await page.goto("/qualifier");
+  await expect(page.getByRole("button", { name: /Ask Voice Teacher/i })).toHaveCount(0);
+  await page.goto("/interviews");
+  await expect(page.getByRole("button", { name: /Ask Voice Teacher/i })).toHaveCount(0);
 
   // Signed-out `/` Landing page & auth gate check
   await page.context().clearCookies();

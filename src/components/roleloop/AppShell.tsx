@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowUpRight, Award, Bell, BookOpen, Bot, Briefcase, ChevronDown, ChevronRight, ClipboardCheck, Clock, Code2, Download, FolderKanban, GraduationCap, HelpCircle, Home, KeyRound, Layers, Loader2, Lock, LogOut, Mail, Menu, Mic, PanelLeftClose, PanelLeftOpen, Puzzle, Search, ShieldCheck, Sparkles, Terminal, Trophy, User as UserIcon, Users, Workflow, Wrench, X } from "lucide-react";
 import { getUserPlanStatus, type UserPlanStatus } from "../../domain/plans";
+import { shouldShowVoiceTeacher } from "../../domain/voice-teacher";
 import { TOTAL_VISUAL_LESSONS, VISUAL_TRACK_CATALOG } from "../../domain/visual-syllabus/catalog";
 import {
   formatIdleCountdown,
@@ -58,7 +59,7 @@ import {
   type PersonalAiKeyMetaClient,
 } from "./PersonalAiKeyModal";
 
-const HELP_COPILOT_TOGGLE_EVENT = "roleloop:toggle-help-copilot";
+const VOICE_TEACHER_TOGGLE_EVENT = "roleloop:toggle-voice-teacher";
 const SIDEBAR_SCROLL_STORAGE_KEY = "roleloop_sidebar_scroll_top";
 export const SET_SIDEBAR_HIDDEN_EVENT = "roleloop:set-sidebar-hidden";
 export const SIDEBAR_STATE_EVENT = "roleloop:sidebar-state";
@@ -71,8 +72,8 @@ const PricingPlansSection = dynamic(
   () => import("./PricingPlansSection").then((m) => m.PricingPlansSection),
   { ssr: false }
 );
-const RoleLoopGuideAgent = dynamic(
-  () => import("./RoleLoopGuideAgent").then((m) => m.RoleLoopGuideAgent),
+const FloatingVoiceTeacher = dynamic(
+  () => import("./FloatingVoiceTeacher").then((m) => m.FloatingVoiceTeacher),
   { ssr: false }
 );
 const PersonalAiKeyModal = dynamic(
@@ -2487,18 +2488,20 @@ export function AppShell({
                     </button>
                   )}
 
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setAccountMenuOpen(false);
-                      window.dispatchEvent(new Event(HELP_COPILOT_TOGGLE_EVENT));
-                    }}
-                    className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer transition-colors"
-                  >
-                    <Bot className="h-3.5 w-3.5 shrink-0 text-[var(--ink-2)]" />
-                    <span>Ask AI Copilot</span>
-                  </button>
+                  {shouldShowVoiceTeacher(pathname) && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setAccountMenuOpen(false);
+                        window.dispatchEvent(new Event(VOICE_TEACHER_TOGGLE_EVENT));
+                      }}
+                      className="w-full flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[var(--ink)] hover:bg-[var(--hover)] cursor-pointer transition-colors"
+                    >
+                      <GraduationCap className="h-3.5 w-3.5 shrink-0 text-[var(--ink-2)]" />
+                      <span>Voice Teacher</span>
+                    </button>
+                  )}
 
                   <button
                     type="button"
@@ -2871,17 +2874,10 @@ export function AppShell({
           </div>
         );
       })()}
-      <RoleLoopGuideAgent
-        userContext={{
-          studentName: effectiveUser?.name,
-          activeRoleName: activeRoleLabel,
-          projectNumber: phaseNumber,
-          isPro: !isProLocked,
-        }}
-        hideFloatingTrigger={mobileOpen || pathname.startsWith("/ai-studio")}
-        hideFloatingOnMobile
-        onOpenSupport={() => setHelpModalOpen(true)}
-        onOpenPricing={() => void openUpgradeModal()}
+      <FloatingVoiceTeacher
+        studentName={effectiveUser?.name}
+        aiKeyMeta={aiKeyMeta}
+        hideFloatingTrigger={mobileOpen}
       />
       <PersonalAiKeyModal
         open={aiKeyModalOpen}

@@ -2272,3 +2272,39 @@ html[data-theme="dark"] .lobby-themed-stage[data-lobby-theme="sunset"] .lobby-he
     transform: none;
   }
 }
+
+/* Floating Voice Teacher speaking soundwave (GPU-composited scaleY only) */
+@keyframes rl-vt-wave {
+  0%, 100% {
+    transform: scaleY(0.35);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.rl-vt-bar {
+  transform-origin: center center;
+  animation: rl-vt-wave 0.72s var(--ease-in-out) infinite;
+}
+
+.rl-vt-bar-1 {
+  animation-delay: 0ms;
+}
+
+.rl-vt-bar-2 {
+  animation-delay: 140ms;
+}
+
+.rl-vt-bar-3 {
+  animation-delay: 280ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rl-vt-bar {
+    animation: none;
+    transform: scaleY(0.8);
+  }
+}

@@ -2489,7 +2489,7 @@ function StrictRoleDailyWorkspaceContent() {
                       <>
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-[11px] font-bold text-[var(--ink-2)]">
-                            Project #{progress.projectNumber} · 5-Day Sprint
+                            Project #{progress.projectNumber} · 5-Day Sprint Progress
                           </span>
                           <span className="font-mono text-[10.5px] font-extrabold text-[var(--accent)] tabular-nums shrink-0 whitespace-nowrap">
                             Day {activeDayNum} of 5

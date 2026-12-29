@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { extractClientIpAddress } from "../../../../../domain/security";
 import { issueWorkflowUiToken } from "../../../../../domain/workflows/public-ui-token";
+import { checkDistributedRateLimit } from "../../../../../repositories/auth-state";
 import {
   getWorkflowWithActiveVersion,
   lookupWebhookByPathToken,
@@ -9,6 +11,15 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ pathToken: string }> }
 ) {
+  const clientIp = extractClientIpAddress(request);
+  const allowed = await checkDistributedRateLimit(`wf-widget:${clientIp}`, 60, 60_000);
+  if (!allowed) {
+    return new NextResponse("// Too many widget requests. Please retry shortly.", {
+      status: 429,
+      headers: { "Content-Type": "application/javascript; charset=utf-8" },
+    });
+  }
+
   const { pathToken } = await context.params;
   const lookup = await lookupWebhookByPathToken(pathToken);
   if (!lookup) {

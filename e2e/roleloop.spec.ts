@@ -316,6 +316,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.locator("aside").getByRole("link", { name: /My Projects/i }).click();
   await page.waitForURL(/\/workspace\?tab=roadmap/);
   await expect(page.locator("body")).toContainText("My Projects");
+  await page.getByRole("tablist", { name: "Filter projects by category" }).getByRole("tab", { name: /All Projects/i }).click();
   await page.getByRole("button", { name: /^Open Project #2$/i }).click();
   await page.waitForURL(/\/flow/);
   await expect(page.locator("body")).toContainText("About This Role & How You Work");
@@ -974,6 +975,9 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page).toHaveURL(/\/pricing\?upgrade=pro/);
 
   await page.goto("/flow");
+  await expect(page).toHaveURL(/\/flow/);
+
+  await page.goto("/workflows");
   await expect(page).toHaveURL(/\/pricing\?upgrade=pro/);
 
   await page.goto("/playground");

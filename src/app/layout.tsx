@@ -5,7 +5,6 @@ import { ScreenLoaderProvider } from "../components/roleloop/ScreenLoader";
 import { PwaInstallPrompt } from "../components/roleloop/PwaInstallPrompt";
 import { CookieConsentBanner } from "../components/roleloop/CookieConsentBanner";
 import { PersistentVoiceTeacher } from "../components/roleloop/PersistentVoiceTeacher";
-import GlobalLoading from "./loading";
 import { buildRoleLoopOrganizationGraph } from "../lib/brand";
 import "./globals.css";
 
@@ -97,7 +96,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  interactiveWidget: "resizes-content",
+  interactiveWidget: "resizes-visual",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#ffffff" },
     { media: "(prefers-color-scheme: dark)", color: "#1a1c33" },
@@ -148,7 +147,7 @@ export default function RootLayout({
         >
           Skip to main content
         </a>
-        <Suspense fallback={<GlobalLoading />}>
+        <Suspense fallback={null}>
           <ScreenLoaderProvider>{children}</ScreenLoaderProvider>
         </Suspense>
         <CookieConsentBanner />

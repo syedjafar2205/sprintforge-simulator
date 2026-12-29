@@ -62,6 +62,10 @@ describe("Floating Voice Teacher domain rules", () => {
     });
     expect(prompt).toContain("Loop Guru");
     expect(prompt).toContain("Telugu");
+    expect(prompt).toContain("STRICT STUDY-ONLY SCOPE");
+    expect(prompt).toContain("Communication skills");
+    expect(prompt).toContain("Analytical skills");
+    expect(prompt).toContain("EXAM & INTERVIEW MASTERY");
     expect(prompt).toContain("Part 1 (The Big Idea & Real-Life Story)");
     expect(prompt).toContain("Part 2 (Deep Step-by-Step Breakdown)");
     expect(prompt).toContain("NEVER output markdown");

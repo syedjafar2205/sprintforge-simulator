@@ -136,12 +136,10 @@ describe("Batch A Zero-Cost Student Cockpit (Daily Plan, Audio, Notes, Flashcard
       "utf8"
     );
 
-    expect(explainSrc).toContain("Everyday Mode");
-    expect(explainSrc).toContain("speechSynthesis");
-    expect(explainSrc).toContain("voiceschanged");
-    expect(explainSrc).toContain("activeUtterancesRef");
-    expect(explainSrc).toContain("pickBestClearVoice");
-    expect(explainSrc).toContain("spokenMistake");
+    // Listen & Everyday Mode removed in favor of Loop Guru AI voice teacher
+    expect(explainSrc).not.toContain("Everyday Mode");
+    expect(explainSrc).not.toContain("speechSynthesis");
+    expect(explainSrc).not.toContain("pickBestClearVoice");
     expect(explainSrc).toContain("Personal Cheat Note");
     expect(learnShellSrc).toContain("RoadmapPickerModal");
     expect(learnShellSrc).toContain("STUDY_PROFILE_UPDATED_EVENT");

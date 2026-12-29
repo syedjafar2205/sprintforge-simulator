@@ -1316,7 +1316,7 @@ export function AiArchitectConsole() {
   if (checkingKey) {
     return (
       <div
-        className="gi-studio flex min-h-[calc(100dvh-var(--header-height))] w-full items-center justify-center p-6 pb-[calc(62px+env(safe-area-inset-bottom,0px)+1rem)] lg:pb-6"
+        className="gi-studio flex flex-1 min-h-0 h-full w-full items-center justify-center p-6"
         aria-busy="true"
       >
         <div className="gi-top-glow" />
@@ -1845,7 +1845,7 @@ export function AiArchitectConsole() {
   );
 
   return (
-    <div className="gi-studio flex h-[calc(100dvh-var(--header-height)-env(safe-area-inset-top,0px))] lg:h-[calc(100dvh-var(--header-height))] w-full min-w-0 max-w-full flex-col overflow-hidden pb-[calc(62px+env(safe-area-inset-bottom,0px))] lg:pb-0">
+    <div className="gi-studio flex flex-1 min-h-0 h-full w-full min-w-0 max-w-full flex-col overflow-hidden">
       <div className="gi-top-glow" />
 
       {/* Minimal Integrated Sub-Header (NO duplicate Key pill, NO Hide Menus, NO breadcrumb clutter) */}

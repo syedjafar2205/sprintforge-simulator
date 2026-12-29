@@ -765,8 +765,53 @@ export function AppShell({
     readCachedUserAfterHydration()
   );
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [isStandaloneApp, setIsStandaloneApp] = useState(false);
   const [sidebarHidden, setSidebarHidden] = useState(false);
+
+  // Hide mobile bottom tab bar & floating voice pill while a virtual keyboard is open
+  // so fixed bars never float mid-screen above the iOS/Android keyboard.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const isEditable = (el: Element | null): boolean => {
+      if (!el || !(el instanceof HTMLElement)) return false;
+      if (el.isContentEditable) return true;
+      const tag = el.tagName;
+      if (tag === "TEXTAREA") return true;
+      if (tag === "INPUT") {
+        const type = (el as HTMLInputElement).type.toLowerCase();
+        return !["checkbox", "radio", "button", "submit", "reset", "file", "range", "color"].includes(type);
+      }
+      return false;
+    };
+    const update = (open: boolean) => {
+      const next = open && window.innerWidth < 1024;
+      setKeyboardOpen(next);
+      window.dispatchEvent(
+        new CustomEvent("roleloop:mobile-keyboard-state", { detail: { open: next } })
+      );
+    };
+    const onFocusIn = (e: FocusEvent) => {
+      if (isEditable(e.target as Element | null)) update(true);
+    };
+    const onFocusOut = () => {
+      window.setTimeout(() => update(isEditable(document.activeElement)), 80);
+    };
+    const onResize = () => {
+      if (window.innerWidth >= 1024) update(false);
+    };
+    document.addEventListener("focusin", onFocusIn, true);
+    document.addEventListener("focusout", onFocusOut, true);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("focusin", onFocusIn, true);
+      document.removeEventListener("focusout", onFocusOut, true);
+      window.removeEventListener("resize", onResize);
+      window.dispatchEvent(
+        new CustomEvent("roleloop:mobile-keyboard-state", { detail: { open: false } })
+      );
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -2563,10 +2608,22 @@ export function AppShell({
           key={pathname}
           className={`flex-1 w-full mx-auto min-w-0 overflow-x-clip ${
             pathname.startsWith("/ai-studio")
-              ? "flex flex-col max-w-none p-0 max-lg:pt-[calc(56px+env(safe-area-inset-top,0px))] max-lg:pb-[calc(62px+env(safe-area-inset-bottom,0px))]"
+              ? `flex flex-col max-w-none p-0 h-dvh max-h-dvh overflow-hidden max-lg:pt-[calc(56px+env(safe-area-inset-top,0px))] ${
+                  keyboardOpen
+                    ? "max-lg:pb-0"
+                    : "max-lg:pb-[calc(62px+env(safe-area-inset-bottom,0px))]"
+                } lg:h-[calc(100dvh-var(--header-height))] lg:max-h-[calc(100dvh-var(--header-height))]`
               : pathname.startsWith("/workflows")
-                ? "flex flex-col max-w-[1480px] p-2 sm:p-2.5 lg:py-2 lg:px-3 max-lg:pt-[calc(56px+env(safe-area-inset-top,0px)+0.5rem)] pb-[calc(62px+env(safe-area-inset-bottom,0px)+1rem)] lg:pb-2"
-                : "max-w-[1480px] p-3 max-lg:pt-[calc(56px+env(safe-area-inset-top,0px)+0.75rem)] pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:p-5 sm:max-lg:pt-[calc(56px+env(safe-area-inset-top,0px)+1.25rem)] sm:pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:p-6 lg:pb-20"
+                ? `flex flex-col max-w-[1480px] p-2 sm:p-2.5 lg:py-2 lg:px-3 max-lg:pt-[calc(56px+env(safe-area-inset-top,0px)+0.5rem)] ${
+                    keyboardOpen
+                      ? "pb-3"
+                      : "pb-[calc(62px+env(safe-area-inset-bottom,0px)+1rem)]"
+                  } lg:pb-2`
+                : `max-w-[1480px] p-3 max-lg:pt-[calc(56px+env(safe-area-inset-top,0px)+0.75rem)] ${
+                    keyboardOpen
+                      ? "pb-4 sm:pb-6"
+                      : "pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))]"
+                  } sm:p-5 sm:max-lg:pt-[calc(56px+env(safe-area-inset-top,0px)+1.25rem)] lg:p-6 lg:pb-20`
           }`}
         >
           {children}
@@ -2575,7 +2632,9 @@ export function AppShell({
         {/* Native Android / iOS Portrait Bottom Tab Bar (5 crisp primary destinations) */}
         <nav
           aria-label="Mobile app navigation"
-          className="rl-mobile-tabbar fixed bottom-0 left-0 right-0 z-[50] lg:hidden print:hidden border-t border-[var(--line-soft)]"
+          className={`rl-mobile-tabbar fixed bottom-0 left-0 right-0 z-[50] lg:hidden print:hidden border-t border-[var(--line-soft)] ${
+            keyboardOpen ? "hidden" : ""
+          }`}
         >
           <div className="grid grid-cols-5 h-[62px] max-w-lg mx-auto px-1">
             {[

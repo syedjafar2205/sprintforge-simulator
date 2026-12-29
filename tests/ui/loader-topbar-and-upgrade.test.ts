@@ -161,7 +161,8 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(launchSrc).not.toContain("0. Learn Basics Visually");
     expect(launchSrc).not.toContain("50s");
     expect(launchSrc).toContain("Inside RoleLoop");
-    expect(launchSrc).toContain("/demo-walkthrough.mp4");
+    expect(launchSrc).not.toContain("/demo-walkthrough.mp4");
+    expect(launchSrc).toContain("Preview RoleLoop workflow steps");
     expect(launchSrc).toContain("Zero coding experience needed for Day 1");
 
     const onboardingSrc = fs.readFileSync(
@@ -236,8 +237,9 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(workspaceSrc).not.toContain("Explore Other Roles");
     expect(workspaceSrc).not.toContain("SquadPulseBar");
     expect(workspaceSrc).not.toContain("AiLiveLabWorkbench");
-    expect(launchSrc).toContain("aspect-video");
-    expect(launchSrc).toContain("max-h-[56svh]");
+    expect(launchSrc).toContain("rl-hero-enter");
+    expect(launchSrc).toContain("rl-stage-enter");
+    expect(launchSrc).not.toContain("<video");
     expect(launchSrc).not.toContain("Try Interactive Demo");
     expect(launchSrc).not.toContain("Demo Password");
     expect(launchSrc).not.toContain("Authentication Required");

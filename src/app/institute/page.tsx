@@ -344,7 +344,7 @@ export default function InstituteDashboardPage() {
         });
         if (res.status === 401 || res.status === 403) {
           clearAllClientSessionData();
-          router.replace("/?login=required");
+          router.replace("/institution");
           return;
         }
         if (!res.ok) {
@@ -421,7 +421,7 @@ export default function InstituteDashboardPage() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "logout" }),
     });
-    router.push("/");
+    router.push("/institution");
   }
 
   async function handleBulkImport(e: React.FormEvent) {

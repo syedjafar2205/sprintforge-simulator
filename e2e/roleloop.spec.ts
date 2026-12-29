@@ -13,7 +13,7 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(page.locator("body")).not.toContainText("Simple Student-Friendly Pricing");
   await expect(page.locator("body")).not.toContainText("Pricing (₹199/mo)");
 
-  // Sign In popup blurs the background cleanly, prevents dual outer scrollbars & keeps Institute aligned cleanly
+  // Sign In popup blurs the background cleanly, prevents dual outer scrollbars & stays student-only (institutions use /institution)
   await page.locator("header").getByRole("button", { name: /^Sign Up \/ Sign In$/i }).click();
   const authDialog = page.getByRole("dialog", { name: /RoleLoop Account Access/i });
   await expect(authDialog).toBeVisible();
@@ -22,13 +22,16 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
     () => document.documentElement.style.overflow
   );
   expect(bodyOverflowWhenOpen).toBe("hidden");
-  await authDialog.getByRole("button", { name: /^Institute$/i }).click();
-  await expect(authDialog.getByRole("button", { name: /Apply for Campus Pilot/i })).toHaveCount(0);
-  await expect(authDialog.getByRole("button", { name: /^Apply Pilot$/i })).toBeVisible();
-  await expect(authDialog.getByRole("button", { name: /^Log in$/i })).toBeVisible();
-  await authDialog.getByRole("button", { name: /^Student$/i }).click();
+  await expect(authDialog.getByRole("button", { name: /^Institute$/i })).toHaveCount(0);
   await page.getByRole("button", { name: /Close sign in dialog/i }).click();
   await expect(authDialog).toHaveCount(0);
+
+  // Dedicated /institution portal hosts Institute Hub login & Campus Pilot registration
+  await page.goto("/institution");
+  await expect(page.locator("body")).toContainText(/Institute Hub login/i);
+  await expect(page.getByRole("button", { name: /^Log in$/i })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Apply Pilot$/i })).toBeVisible();
+  await page.goto("/");
 
   // Interactive Launch Nav Dropdowns (Platform & Resources) + Showcase Tabs work cleanly
   await page.getByRole("button", { name: /^Platform$/i }).click();

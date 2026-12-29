@@ -103,6 +103,7 @@ function isPublicPage(pathname: string): boolean {
     pathname === "/security" ||
     pathname === "/press" ||
     pathname === "/help" ||
+    pathname === "/institution" ||
     pathname === "/reset-password" ||
     pathname === "/terms" ||
     pathname === "/terms-of-service" ||

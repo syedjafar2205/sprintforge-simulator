@@ -596,16 +596,13 @@ export function LaunchExperience({
               >
                 Pricing
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  onOpenAuth({ portal: "institute", instituteTab: "login" });
-                }}
-                className="btn press min-h-[44px] text-xs font-bold justify-center"
+              <Link
+                href="/institution"
+                onClick={() => setMobileMenuOpen(false)}
+                className="btn press min-h-[44px] text-xs font-bold justify-center no-underline"
               >
                 Institute Portal
-              </button>
+              </Link>
             </div>
             <Button
               type="button"
@@ -682,15 +679,13 @@ export function LaunchExperience({
                     <span className="hidden sm:inline">Get Started</span>
                     <ArrowRight className="h-4 w-4" />
                   </Button>
-                  <Button
-                    type="button"
-                    size="lg"
-                    onClick={() => onOpenAuth({ portal: "institute", instituteTab: "login" })}
-                    className="hidden sm:inline-flex w-full sm:w-auto justify-center min-h-[46px] px-5 text-sm font-semibold !rounded-xl"
+                  <Link
+                    href="/institution"
+                    className="btn press hidden sm:inline-flex w-full sm:w-auto items-center justify-center gap-2 min-h-[46px] px-5 text-sm font-semibold !rounded-xl no-underline"
                   >
                     <Building2 className="h-4 w-4 text-[var(--accent)]" />
                     Institute Portal
-                  </Button>
+                  </Link>
                 </div>
 
                 <p className="sm:hidden text-center text-[13px] font-medium text-[var(--ink-2)] pt-0.5">
@@ -1157,13 +1152,9 @@ export function LaunchExperience({
                     </button>
                   </li>
                   <li>
-                    <button
-                      type="button"
-                      onClick={() => onOpenAuth({ portal: "institute", instituteTab: "login" })}
-                      className="hover:text-[var(--ink)] cursor-pointer"
-                    >
+                    <Link href="/institution" className="hover:text-[var(--ink)]">
                       Institute Portal
-                    </button>
+                    </Link>
                   </li>
                   <li>
                     <Link href="/portfolio/priya_strict" className="hover:text-[var(--ink)]">

@@ -12,7 +12,7 @@ import {
   resolveCredentialAuthHeader,
   saveWorkflowRunAndLogs,
 } from "../../repositories/workflow-store";
-import { runWorkflowAgent, type AttachedMcpEndpoint } from "./agent-runtime";
+import type { AttachedMcpEndpoint } from "./agent-runtime";
 import { pinnedPublicHttpRequest } from "./pinned-http";
 import { executeSandboxedTransformCode } from "./code-sandbox";
 import {
@@ -395,6 +395,7 @@ async function executeSingleNode(params: {
           : chatSid
             ? `${resolvedMemExpr || node.id}:${chatSid}`
             : resolvedMemExpr || merged.config.memoryKey;
+      const { runWorkflowAgent } = await import("./agent-runtime");
       const agentRes = await runWorkflowAgent({
         tenantId,
         workflowId,

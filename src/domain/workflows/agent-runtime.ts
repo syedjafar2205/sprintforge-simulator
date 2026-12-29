@@ -1,8 +1,5 @@
-import { createAnthropic } from "@ai-sdk/anthropic";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
-import { createOpenAI } from "@ai-sdk/openai";
-import { Agent } from "@mastra/core/agent";
-import { createTool } from "@mastra/core/tools";
+import type { Agent as MastraAgent } from "@mastra/core/agent";
+import type { createTool as MastraCreateTool } from "@mastra/core/tools";
 import { z } from "zod";
 import {
   PERSONAL_AI_PROVIDERS,
@@ -25,8 +22,9 @@ import {
 import { callMcpServerTool, listMcpServerTools } from "./mcp-client";
 import type { WorkflowNodeConfig, WorkflowTokenUsage } from "./types";
 
-type AgentModelConfig = ConstructorParameters<typeof Agent>[0]["model"];
-type AgentGenerateResult = Awaited<ReturnType<Agent["generate"]>>;
+type AgentModelConfig = ConstructorParameters<typeof MastraAgent>[0]["model"];
+type AgentGenerateResult = Awaited<ReturnType<MastraAgent["generate"]>>;
+type AgentTool = ReturnType<typeof MastraCreateTool>;
 
 const TENANT_MEMORY_MAX_TURNS = 10;
 
@@ -93,7 +91,8 @@ async function buildAgentTools(
   mcpEndpoints: AttachedMcpEndpoint[],
   internalActionSink: Array<{ action: string; detail: string; ts: string }>
 ) {
-  const tools: Record<string, ReturnType<typeof createTool>> = {};
+  const { createTool } = await import("@mastra/core/tools");
+  const tools: Record<string, AgentTool> = {};
 
   if (enabledTools.includes("http_request")) {
     tools.http_request = createTool({
@@ -372,6 +371,7 @@ export async function runWorkflowAgent(params: {
     if (customBaseUrl) {
       await assertSafePublicTargetUrlWithDns(customBaseUrl);
     }
+    const { createOpenAI } = await import("@ai-sdk/openai");
     const chatClient = createOpenAI({
       apiKey,
       ...(customBaseUrl ? { baseURL: customBaseUrl, fetch: noRedirectFetch } : {}),
@@ -382,6 +382,7 @@ export async function runWorkflowAgent(params: {
     if (customBaseUrl) {
       await assertSafePublicTargetUrlWithDns(customBaseUrl);
     }
+    const { createAnthropic } = await import("@ai-sdk/anthropic");
     const msgClient = createAnthropic({
       apiKey,
       ...(customBaseUrl ? { baseURL: customBaseUrl, fetch: noRedirectFetch } : {}),
@@ -390,6 +391,7 @@ export async function runWorkflowAgent(params: {
   } else if (provider === "local_v1") {
     const localUrl = customBaseUrl || "https://localhost.invalid/v1";
     await assertSafePublicTargetUrlWithDns(localUrl);
+    const { createOpenAI } = await import("@ai-sdk/openai");
     const compat = createOpenAI({
       apiKey: apiKey || "local-token",
       baseURL: localUrl,
@@ -400,6 +402,7 @@ export async function runWorkflowAgent(params: {
     if (customBaseUrl) {
       await assertSafePublicTargetUrlWithDns(customBaseUrl);
     }
+    const { createGoogleGenerativeAI } = await import("@ai-sdk/google");
     const flashClient = createGoogleGenerativeAI({
       apiKey,
       ...(customBaseUrl ? { baseURL: customBaseUrl, fetch: noRedirectFetch } : {}),
@@ -437,7 +440,8 @@ export async function runWorkflowAgent(params: {
       ? Math.max(0, Math.min(1, config.temperature))
       : 0.3;
 
-  const runGenerate = async (toolSet: Record<string, ReturnType<typeof createTool>>) => {
+  const runGenerate = async (toolSet: Record<string, AgentTool>) => {
+    const { Agent } = await import("@mastra/core/agent");
     const agent = new Agent({
       id: `wf-agent-${tenantId}-${nodeId}`.slice(0, 64),
       name: `Workflow Agent ${nodeId}`,

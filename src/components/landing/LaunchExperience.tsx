@@ -11,27 +11,26 @@ import {
   ChevronDown,
   Code2,
   Cpu,
-  Download,
   FileText,
   Layers,
-  Maximize2,
   Menu,
   Mic,
-  Pause,
-  Play,
-  RotateCcw,
   ShieldCheck,
   Trophy,
-  Volume2,
-  VolumeX,
   Wrench,
   X,
 } from "lucide-react";
 import { RoleLoopBrand } from "../roleloop/RoleLoopLogo";
-import { useDialogFocusTrap } from "../roleloop/useDialogFocusTrap";
 import { RoleLoopSocialLinks } from "./RoleLoopSocialLinks";
 import { Button, Mark, ThemeToggle } from "../roleloop/ui";
 import { HairlineFigure } from "../ui/HairlineFigure";
+
+const HERO_STAGES = [
+  { id: "learn", label: "Learn", badge: "Track 1 · SQL" },
+  { id: "build", label: "Build", badge: "Project #1" },
+  { id: "code", label: "Code", badge: "Browser IDE" },
+  { id: "proof", label: "Proof", badge: "Verified Portfolio" },
+] as const;
 
 export interface OpenAuthModalOptions {
   portal?: "student" | "institute";
@@ -185,65 +184,29 @@ export function LaunchExperience({
 }: LaunchExperienceProps) {
   const [openMenu, setOpenMenu] = useState<"platform" | "resources" | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [demoVideoOpen, setDemoVideoOpen] = useState(false);
-  const [heroControlsVisible, setHeroControlsVisible] = useState(false);
-  const [heroVideoPlaying, setHeroVideoPlaying] = useState(true);
-  const [heroVideoMuted, setHeroVideoMuted] = useState(true);
-  const heroVideoRef = useRef<HTMLVideoElement>(null);
-  const heroUserPausedRef = useRef(false);
-  const heroPausedByModalRef = useRef(false);
-  const demoVideoOpenRef = useRef(demoVideoOpen);
-  demoVideoOpenRef.current = demoVideoOpen;
-  const demoDialogRef = useRef<HTMLDivElement>(null);
-  const demoCloseBtnRef = useRef<HTMLButtonElement>(null);
-  useDialogFocusTrap(demoVideoOpen, demoDialogRef, demoCloseBtnRef, () =>
-    setDemoVideoOpen(false)
-  );
+  const [heroStageIdx, setHeroStageIdx] = useState(0);
+  const [previewPaused, setPreviewPaused] = useState(false);
+  const [prefersReduced, setPrefersReduced] = useState(false);
   const [activeTrackId, setActiveTrackId] =
     useState<(typeof TRACK_PREVIEWS)[number]["id"]>("backend");
   const navRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const vid = heroVideoRef.current;
-    if (!vid) return;
-    vid.muted = true;
-    const playRes = vid.play();
-    if (playRes && typeof playRes.catch === "function") {
-      playRes.catch(() => setHeroVideoPlaying(false));
-    }
-
-    if (typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (!entry || !heroVideoRef.current) return;
-        if (!entry.isIntersecting) {
-          if (!heroVideoRef.current.paused) heroVideoRef.current.pause();
-        } else if (!heroUserPausedRef.current && !demoVideoOpenRef.current) {
-          const p = heroVideoRef.current.play();
-          if (p && typeof p.catch === "function") p.catch(() => {});
-        }
-      },
-      { threshold: 0.1 }
-    );
-    io.observe(vid);
-    return () => io.disconnect();
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setPrefersReduced(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setPrefersReduced(e.matches);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
   }, []);
 
   useEffect(() => {
-    const vid = heroVideoRef.current;
-    if (!vid) return;
-    if (demoVideoOpen) {
-      if (!vid.paused) {
-        heroPausedByModalRef.current = true;
-        vid.pause();
-      }
-    } else if (heroPausedByModalRef.current && !heroUserPausedRef.current) {
-      heroPausedByModalRef.current = false;
-      const p = vid.play();
-      if (p && typeof p.catch === "function") p.catch(() => {});
-    }
-  }, [demoVideoOpen]);
+    if (previewPaused || prefersReduced) return;
+    const timer = window.setInterval(() => {
+      setHeroStageIdx((idx) => (idx + 1) % HERO_STAGES.length);
+    }, 4500);
+    return () => window.clearInterval(timer);
+  }, [previewPaused, prefersReduced]);
 
   useEffect(() => {
     function handleOutside(e: MouseEvent) {
@@ -255,7 +218,6 @@ export function LaunchExperience({
       if (e.key === "Escape") {
         setOpenMenu(null);
         setMobileMenuOpen(false);
-        setDemoVideoOpen(false);
       }
     }
     document.addEventListener("mousedown", handleOutside);
@@ -265,62 +227,6 @@ export function LaunchExperience({
       window.removeEventListener("keydown", handleEsc, true);
     };
   }, []);
-
-  function handleHeroVideoClick() {
-    setHeroControlsVisible(true);
-    const vid = heroVideoRef.current;
-    if (vid && vid.paused) {
-      heroUserPausedRef.current = false;
-      const p = vid.play();
-      if (p && typeof p.catch === "function") p.catch(() => {});
-      setHeroVideoPlaying(true);
-    }
-  }
-
-  function handleToggleHeroPlay(e: React.MouseEvent) {
-    e.stopPropagation();
-    setHeroControlsVisible(true);
-    const vid = heroVideoRef.current;
-    if (!vid) return;
-    if (vid.paused) {
-      heroUserPausedRef.current = false;
-      const p = vid.play();
-      if (p && typeof p.catch === "function") p.catch(() => {});
-      setHeroVideoPlaying(true);
-    } else {
-      heroUserPausedRef.current = true;
-      vid.pause();
-      setHeroVideoPlaying(false);
-    }
-  }
-
-  function handleToggleHeroMute(e: React.MouseEvent) {
-    e.stopPropagation();
-    setHeroControlsVisible(true);
-    const vid = heroVideoRef.current;
-    if (!vid) return;
-    const nextMuted = !vid.muted;
-    vid.muted = nextMuted;
-    setHeroVideoMuted(nextMuted);
-    if (!nextMuted && vid.paused) {
-      heroUserPausedRef.current = false;
-      const p = vid.play();
-      if (p && typeof p.catch === "function") p.catch(() => {});
-      setHeroVideoPlaying(true);
-    }
-  }
-
-  function handleRestartHeroVideo(e: React.MouseEvent) {
-    e.stopPropagation();
-    setHeroControlsVisible(true);
-    const vid = heroVideoRef.current;
-    if (!vid) return;
-    heroUserPausedRef.current = false;
-    vid.currentTime = 0;
-    const p = vid.play();
-    if (p && typeof p.catch === "function") p.catch(() => {});
-    setHeroVideoPlaying(true);
-  }
 
   function jumpToSection(id: string) {
     setOpenMenu(null);
@@ -651,23 +557,35 @@ export function LaunchExperience({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-12 items-center">
               {/* Left Pitch */}
               <div className="lg:col-span-5 space-y-3 sm:space-y-5 text-left">
-                <p className="hidden sm:block font-mono text-xs font-medium text-[var(--accent)]">
+                <p
+                  className="rl-hero-enter hidden sm:block font-mono text-xs font-medium text-[var(--accent)]"
+                  style={{ animationDelay: "0ms" }}
+                >
                   Simulated engineering workplace · 14 roles
                 </p>
 
-                <h1 className="text-[28px] sm:text-5xl lg:text-[52px] font-bold leading-[1.08] tracking-[-0.025em] text-[var(--ink)]">
+                <h1
+                  className="rl-hero-enter text-[28px] sm:text-5xl lg:text-[52px] font-bold leading-[1.08] tracking-[-0.025em] text-[var(--ink)]"
+                  style={{ animationDelay: "45ms" }}
+                >
                   Real Company Workflow
                   <span className="block text-[var(--accent)] mt-0.5 sm:mt-1">
                     Zero Toy Clones
                   </span>
                 </h1>
 
-                <p className="text-[14px] sm:text-base text-[var(--ink-2)] leading-snug sm:leading-relaxed max-w-lg">
+                <p
+                  className="rl-hero-enter text-[14px] sm:text-base text-[var(--ink-2)] leading-snug sm:leading-relaxed max-w-lg"
+                  style={{ animationDelay: "100ms" }}
+                >
                   Learn visually from day one, pick a roadmap for your year, and build real software projects
                   <span className="hidden sm:inline"> across 14 team roles—with browser IDEs, code audits, and verified portfolio proof</span>.
                 </p>
 
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-2.5 pt-0.5 sm:pt-1">
+                <div
+                  className="rl-hero-enter flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-2.5 pt-0.5 sm:pt-1"
+                  style={{ animationDelay: "155ms" }}
+                >
                   <Button
                     type="button"
                     variant="primary"
@@ -688,7 +606,10 @@ export function LaunchExperience({
                   </Link>
                 </div>
 
-                <p className="sm:hidden text-center text-[13px] font-medium text-[var(--ink-2)] pt-0.5">
+                <p
+                  className="rl-hero-enter sm:hidden text-center text-[13px] font-medium text-[var(--ink-2)] pt-0.5"
+                  style={{ animationDelay: "195ms" }}
+                >
                   Already have an account?{" "}
                   <button
                     type="button"
@@ -699,97 +620,231 @@ export function LaunchExperience({
                   </button>
                 </p>
 
-                <p className="hidden sm:block text-xs font-medium text-[var(--ink-3)] leading-relaxed">
+                <p
+                  className="rl-hero-enter hidden sm:block text-xs font-medium text-[var(--ink-3)] leading-relaxed"
+                  style={{ animationDelay: "210ms" }}
+                >
                   Zero coding experience needed for Day 1 — Track 1 (57 SQL lessons) &amp; Project 1 Days 1–5 are free. Runs in your browser on 4GB lab PCs.
                 </p>
               </div>
 
-              {/* Right Video Showcase (clean frame, zero fake waveform/traffic lights) */}
-              <div id="showcase" className="lg:col-span-7 min-w-0 scroll-mt-24">
-                <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-[0_18px_48px_-24px_rgba(22,24,46,0.22)] dark:shadow-[0_22px_52px_-20px_rgba(0,0,0,0.6)] overflow-hidden">
-                  <div className="flex items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 border-b border-[var(--line-soft)] bg-[var(--surface)]">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
-                      <Play className="h-3.5 w-3.5 text-[var(--accent)] shrink-0" />
-                      <span>Inside RoleLoop</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setDemoVideoOpen(true)}
-                      aria-label="Open full-screen walkthrough video"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line-mid)] bg-[var(--paper)] px-2.5 min-h-[32px] text-[11px] font-bold text-[var(--ink)] hover:border-[var(--accent)]/45 hover:text-[var(--accent)] cursor-pointer transition-colors"
-                    >
-                      <Maximize2 className="h-3 w-3" />
-                      Full View
-                    </button>
-                  </div>
-
-                  <div
-                    onClick={handleHeroVideoClick}
-                    className="relative bg-[#070913] w-full flex items-center justify-center cursor-pointer overflow-hidden select-none"
-                  >
-                    <video
-                      ref={heroVideoRef}
-                      src="/demo-walkthrough.mp4"
-                      poster="/demo-poster.jpg"
-                      autoPlay
-                      muted={heroVideoMuted}
-                      loop
-                      playsInline
-                      preload="metadata"
-                      disablePictureInPicture
-                      disableRemotePlayback
-                      aria-label="Inside RoleLoop 4K Launch Walkthrough"
-                      onPlay={() => setHeroVideoPlaying(true)}
-                      onPause={() => setHeroVideoPlaying(false)}
-                      onVolumeChange={(e) => setHeroVideoMuted(e.currentTarget.muted)}
-                      className="w-full aspect-video max-h-[56svh] sm:max-h-[64svh] object-contain block bg-[#070913]"
-                    />
-                    {heroControlsVisible && (
-                      <div
-                        role="group"
-                        aria-label="Hero walkthrough video controls"
-                        onClick={(e) => e.stopPropagation()}
-                        className="absolute bottom-2.5 left-2.5 z-20 inline-flex items-center gap-1.5 rounded-full border border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-sm px-2 py-1 shadow-[var(--sh)]"
-                      >
-                        <button
-                          type="button"
-                          onClick={handleToggleHeroPlay}
-                          aria-label={heroVideoPlaying ? "Pause walkthrough video" : "Play walkthrough video"}
-                          className="inline-flex items-center gap-1 min-h-[36px] sm:min-h-0 rounded-full bg-[var(--accent)] px-2.5 py-1 text-[11px] font-bold text-white cursor-pointer"
+              {/* Right Interactive Animated Product Preview (replaces heavy launch video) */}
+              <div
+                id="showcase"
+                className="rl-hero-enter lg:col-span-7 min-w-0 scroll-mt-24"
+                style={{ animationDelay: "120ms" }}
+                onMouseEnter={() => setPreviewPaused(true)}
+                onMouseLeave={() => setPreviewPaused(false)}
+                onFocusCapture={() => setPreviewPaused(true)}
+                onBlurCapture={() => setPreviewPaused(false)}
+              >
+                {(() => {
+                  const stage = HERO_STAGES[heroStageIdx] ?? HERO_STAGES[0];
+                  return (
+                    <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-[0_18px_48px_-24px_rgba(22,24,46,0.20)] dark:shadow-[0_22px_52px_-20px_rgba(0,0,0,0.55)] overflow-hidden">
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 sm:px-4 py-2.5 border-b border-[var(--line-soft)] bg-[var(--surface)]">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
+                          <span className="h-2 w-2 rounded-full bg-[#4F46E5]" aria-hidden="true" />
+                          <span>Inside RoleLoop</span>
+                        </span>
+                        <div
+                          role="tablist"
+                          aria-label="Preview RoleLoop workflow steps"
+                          className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] p-0.5"
                         >
-                          {heroVideoPlaying ? (
-                            <Pause className="h-3 w-3 shrink-0" />
-                          ) : (
-                            <Play className="h-3 w-3 shrink-0" />
-                          )}
-                          <span>{heroVideoPlaying ? "Pause" : "Play"}</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleRestartHeroVideo}
-                          aria-label="Restart walkthrough video"
-                          title="Restart video"
-                          className="inline-flex h-9 w-9 sm:h-6 sm:w-6 items-center justify-center rounded-full border border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink)] hover:text-[var(--accent)] cursor-pointer"
-                        >
-                          <RotateCcw className="h-3 w-3 shrink-0" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handleToggleHeroMute}
-                          aria-label={heroVideoMuted ? "Unmute calm soundtrack" : "Mute walkthrough audio"}
-                          title={heroVideoMuted ? "Turn calm sound on" : "Mute sound"}
-                          className="inline-flex h-9 w-9 sm:h-6 sm:w-6 items-center justify-center rounded-full border border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink)] hover:text-[var(--accent)] cursor-pointer"
-                        >
-                          {heroVideoMuted ? (
-                            <VolumeX className="h-3 w-3 shrink-0" />
-                          ) : (
-                            <Volume2 className="h-3 w-3 shrink-0" />
-                          )}
-                        </button>
+                          {HERO_STAGES.map((item, idx) => {
+                            const active = idx === heroStageIdx;
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                role="tab"
+                                aria-selected={active}
+                                onClick={() => setHeroStageIdx(idx)}
+                                className={`min-h-[34px] sm:min-h-0 sm:h-7 px-2.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                                  active
+                                    ? "bg-[#4F46E5] text-white shadow-xs"
+                                    : "text-[var(--ink-2)] hover:text-[var(--ink)]"
+                                }`}
+                              >
+                                {item.label}
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
-                    )}
-                  </div>
-                </div>
+
+                      {/* Animated hairline progress sweep */}
+                      <div className="h-[2px] w-full bg-[var(--line-soft)] overflow-hidden">
+                        <div
+                          key={`${stage.id}-${previewPaused ? "p" : "r"}`}
+                          className={
+                            previewPaused || prefersReduced
+                              ? "h-full w-full origin-left bg-[#4F46E5]/60 scale-x-100"
+                              : "h-full w-full bg-[#4F46E5] rl-progress-sweep"
+                          }
+                        />
+                      </div>
+
+                      <div className="min-h-[250px] sm:min-h-[310px] bg-gradient-to-br from-[var(--paper)] via-[var(--surface)] to-[#EEF2FF]/60 dark:to-[#1B1B4B]/45 p-4 sm:p-6 flex flex-col justify-between gap-4">
+                        <div key={stage.id} className="rl-stage-enter space-y-4">
+                          <div className="flex items-center justify-between gap-2">
+                            <Mark color="surface" className="!text-[10px] font-mono">
+                              Step {heroStageIdx + 1} / 4 · {stage.badge}
+                            </Mark>
+                            <span className="font-mono text-[10.5px] font-semibold text-[var(--ink-3)] tabular-nums">
+                              {stage.id === "learn" && "57 Free Lessons"}
+                              {stage.id === "build" && "125 Live Projects"}
+                              {stage.id === "code" && "Zero Local Setup"}
+                              {stage.id === "proof" && "ATS Ready PDF"}
+                            </span>
+                          </div>
+
+                          {stage.id === "learn" && (
+                            <div className="space-y-3">
+                              <p className="text-base sm:text-lg font-bold text-[var(--ink)]">
+                                See how every SQL query filters real rows
+                              </p>
+                              <div className="grid grid-cols-3 gap-2 text-center">
+                                {["1. Table", "2. Filter", "3. Result"].map((label, i) => (
+                                  <div
+                                    key={label}
+                                    className={`rounded-xl border px-2.5 py-2 text-[11px] font-bold ${
+                                      i === 2
+                                        ? "border-[#4F46E5]/40 bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC]"
+                                        : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)]"
+                                    }`}
+                                  >
+                                    {label}
+                                  </div>
+                                ))}
+                              </div>
+                              <div className="rounded-xl border border-[var(--line-mid)] bg-[#141629] px-3.5 py-3 font-mono text-[11.5px] sm:text-xs text-[#E5E8F4] leading-relaxed">
+                                <span className="text-[#93C5FD]">SELECT</span> name, stock{" "}
+                                <span className="text-[#93C5FD]">FROM</span> products{" "}
+                                <span className="text-[#FDE68A]">WHERE</span> stock &lt;= 5;
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                                <span>2 low-stock items highlighted visually</span>
+                              </div>
+                            </div>
+                          )}
+
+                          {stage.id === "build" && (
+                            <div className="space-y-3">
+                              <p className="text-base sm:text-lg font-bold text-[var(--ink)]">
+                                Pick a project, choose your role, ship Day 1
+                              </p>
+                              <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 space-y-2.5">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-xs sm:text-sm font-bold text-[var(--ink)]">
+                                    ShopFast Commerce · Day 1
+                                  </span>
+                                  <span className="rounded-full bg-[#4F46E5]/12 px-2 py-0.5 text-[10px] font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
+                                    Backend Dev
+                                  </span>
+                                </div>
+                                <div className="space-y-1.5 text-xs text-[var(--ink-2)]">
+                                  {[
+                                    "Guard flash-sale coupon quantities",
+                                    "Pass API validation & unit checks",
+                                    "Submit work for team review",
+                                  ].map((step) => (
+                                    <div key={step} className="flex items-center gap-2">
+                                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                      <span>{step}</span>
+                                    </div>
+                                  ))}
+                                </div>
+                              </div>
+                              <p className="text-[11px] font-medium text-[var(--ink-3)]">
+                                Works across Backend, Frontend, QA, Data, Cloud, Security &amp; PM roles.
+                              </p>
+                            </div>
+                          )}
+
+                          {stage.id === "code" && (
+                            <div className="space-y-3">
+                              <p className="text-base sm:text-lg font-bold text-[var(--ink)]">
+                                Write, run, and verify right in your browser
+                              </p>
+                              <div className="rounded-xl border border-[var(--line-mid)] bg-[#141629] px-3.5 py-3 font-mono text-[11.5px] sm:text-xs text-[#E5E8F4] leading-relaxed space-y-1">
+                                <div>
+                                  <span className="text-[#93C5FD]">def</span>{" "}
+                                  <span className="text-[#A5B4FC]">can_apply_coupon</span>(stock, qty):
+                                </div>
+                                <div className="pl-4">
+                                  <span className="text-[#93C5FD]">return</span> 0 &lt; qty &lt;= stock
+                                </div>
+                              </div>
+                              <div className="grid grid-cols-3 gap-2 text-[11px] font-bold">
+                                {["Check 1 ✓", "Check 2 ✓", "Check 3 ✓"].map((c) => (
+                                  <div
+                                    key={c}
+                                    className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 py-1.5 text-center text-emerald-700 dark:text-emerald-300"
+                                  >
+                                    {c}
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {stage.id === "proof" && (
+                            <div className="space-y-3">
+                              <p className="text-base sm:text-lg font-bold text-[var(--ink)]">
+                                Turn completed work into recruiter-ready proof
+                              </p>
+                              <div className="rounded-xl border border-[#1B1B4B]/20 bg-gradient-to-br from-[#1B1B4B] to-[#312E81] p-4 text-white flex items-center justify-between gap-4">
+                                <div className="space-y-1 min-w-0">
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-300">
+                                    <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                                    Verified Portfolio
+                                  </span>
+                                  <p className="text-sm sm:text-base font-extrabold truncate">
+                                    Aarav Mehta · Class of 2027
+                                  </p>
+                                  <p className="text-[11px] text-indigo-200">
+                                    4/14 Roles · A4 ATS Resume Ready
+                                  </p>
+                                </div>
+                                <div className="shrink-0 rounded-xl bg-white/12 border border-white/15 px-3 py-2 text-center">
+                                  <span className="block font-mono text-xl font-black leading-none tabular-nums">
+                                    88
+                                  </span>
+                                  <span className="block text-[9.5px] font-semibold text-indigo-200 mt-0.5">
+                                    ATS Score
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--line-soft)]">
+                          <div className="flex items-center gap-1.5" aria-hidden="true">
+                            {HERO_STAGES.map((item, idx) => (
+                              <span
+                                key={item.id}
+                                className={`h-1.5 rounded-full transition-colors duration-200 ${
+                                  idx === heroStageIdx
+                                    ? "w-6 bg-[#4F46E5]"
+                                    : "w-1.5 bg-[var(--line-mid)]"
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          <span className="text-[11px] font-semibold text-[var(--ink-3)]">
+                            {previewPaused || prefersReduced
+                              ? "Tap any step to explore"
+                              : "Auto-preview · Hover to pause"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
             </div>
           </div>
@@ -814,7 +869,7 @@ export function LaunchExperience({
               {WORKFLOW_STEPS.map((card) => (
                 <div
                   key={card.step}
-                  className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-5 space-y-2.5"
+                  className="rl-launch-card rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-5 space-y-2.5"
                 >
                   <span className="font-mono text-xs font-semibold tabular-nums text-[var(--accent)]">
                     {card.step}
@@ -1208,86 +1263,6 @@ export function LaunchExperience({
         </div>
       </footer>
 
-      {/* Full-Screen Demo Video Dialog */}
-      {demoVideoOpen && (
-        <div
-          ref={demoDialogRef}
-          tabIndex={-1}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Inside RoleLoop Full-Screen Product Tour"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setDemoVideoOpen(false);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              e.preventDefault();
-              e.stopPropagation();
-              setDemoVideoOpen(false);
-            }
-          }}
-          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-6"
-        >
-          <div className="w-full max-w-4xl max-h-[94dvh] flex flex-col rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between gap-3 border-b border-[var(--line-soft)] bg-[var(--surface)] px-4 py-2.5 shrink-0">
-              <span className="text-xs sm:text-sm font-bold text-[var(--ink)] truncate">
-                Inside RoleLoop — Full Product Walkthrough
-              </span>
-              <button
-                ref={demoCloseBtnRef}
-                type="button"
-                aria-label="Close demo video"
-                onClick={() => setDemoVideoOpen(false)}
-                className="inline-flex h-9 w-9 sm:h-8 sm:w-8 items-center justify-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink)] hover:text-[var(--accent)] shrink-0 focus:outline-none focus:ring-2 focus:ring-[var(--accent)] cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="bg-[#070913] flex-1 min-h-0 flex items-center justify-center overflow-hidden">
-              <video
-                src="/demo-walkthrough.mp4"
-                poster="/demo-poster.jpg"
-                controls
-                autoPlay
-                muted
-                loop
-                playsInline
-                preload="metadata"
-                disableRemotePlayback
-                aria-label="RoleLoop Demo Walkthrough Video"
-                className="w-full h-full max-h-[68dvh] aspect-video object-contain block bg-[#070913]"
-              />
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line-soft)] bg-[var(--paper)] px-4 py-2.5 shrink-0">
-              <p className="text-[11px] sm:text-xs text-[var(--ink-2)]">
-                Track 1 (57 SQL lessons) &amp; Project 1 Days 1–5 are free.
-              </p>
-              <div className="flex items-center gap-2 shrink-0">
-                <a
-                  href="/demo-walkthrough.mp4"
-                  download="RoleLoop-Launch-4K.mp4"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--line-mid)] bg-[var(--surface)] px-3 h-9 text-xs font-bold text-[var(--ink)] hover:text-[var(--accent)] no-underline"
-                >
-                  <Download className="h-3.5 w-3.5 shrink-0" />
-                  Download
-                </a>
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  onClick={() => {
-                    setDemoVideoOpen(false);
-                    onOpenAuth({ portal: "student", studentTab: "register" });
-                  }}
-                >
-                  Start Free
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

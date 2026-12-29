@@ -48,49 +48,15 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await expect(page.locator("body")).not.toContainText("+91 98765 43210");
   await expect(page.locator("body")).toContainText("Inside RoleLoop");
   await expect(page.locator("body")).not.toContainText(/Anti-Paste Guard|Anti-paste verified/i);
-  const heroVideo = page.locator('#showcase video[src="/demo-walkthrough.mp4"]');
-  await expect(heroVideo).toBeVisible();
-  await expect(heroVideo).not.toHaveAttribute("controls", "");
-  const heroVideoControls = page.getByRole("group", { name: /Hero walkthrough video controls/i });
-  await expect(heroVideoControls).toHaveCount(0);
-  await heroVideo.click();
-  await expect(heroVideoControls).toBeVisible();
-  const hvBox = await heroVideo.boundingBox();
-  const hcBox = await heroVideoControls.boundingBox();
-  expect(hvBox).not.toBeNull();
-  expect(hcBox).not.toBeNull();
-  // Custom controls stay strictly in bottom-left corner (never centered over video)
-  expect(hcBox!.x).toBeLessThan(hvBox!.x + hvBox!.width * 0.35);
-  expect(hcBox!.y + hcBox!.height).toBeGreaterThan(hvBox!.y + hvBox!.height * 0.65);
-  await heroVideoControls.getByRole("button", { name: /Pause walkthrough video/i }).click();
-  await expect(heroVideoControls.getByRole("button", { name: /Play walkthrough video/i })).toBeVisible();
-  await heroVideoControls.getByRole("button", { name: /Play walkthrough video/i }).click();
-  await expect(heroVideoControls.getByRole("button", { name: /Pause walkthrough video/i })).toBeVisible();
-  const fullViewBtn = page.getByRole("button", { name: /Open full-screen walkthrough video/i });
-  await fullViewBtn.focus();
-  await page.keyboard.press("Enter");
-  const demoDialog = page.getByRole("dialog", { name: /Inside RoleLoop Full-Screen Product Tour/i });
-  await expect(demoDialog).toBeVisible();
-  await expect(demoDialog.locator("video")).toHaveAttribute("controls", "");
-  // Accessibility check: focus moves into walkthrough dialog on open and stays inside across Tab presses
-  const focusInsideInitial = await demoDialog.evaluate((dlg) =>
-    dlg.contains(document.activeElement)
-  );
-  expect(focusInsideInitial).toBe(true);
-  for (let i = 0; i < 8; i++) {
-    await page.keyboard.press("Tab");
-    const stillInside = await demoDialog.evaluate((dlg) =>
-      dlg.contains(document.activeElement)
-    );
-    expect(stillInside).toBe(true);
-  }
-  await page.keyboard.press("Escape");
-  await expect(demoDialog).toHaveCount(0);
-  await expect(fullViewBtn).toBeFocused();
-  const demoVidRes = await page.request.get("/demo-walkthrough.mp4");
-  expect(demoVidRes.status()).toBe(200);
-  const demoPosterRes = await page.request.get("/demo-poster.jpg");
-  expect(demoPosterRes.status()).toBe(200);
+  const showcase = page.locator("#showcase");
+  await expect(showcase).toBeVisible();
+  await expect(showcase.locator("video")).toHaveCount(0);
+  const previewTabs = showcase.getByRole("tablist", { name: /Preview RoleLoop workflow steps/i });
+  await previewTabs.getByRole("tab", { name: /^Code$/i }).click();
+  await expect(showcase).toContainText("can_apply_coupon");
+  await previewTabs.getByRole("tab", { name: /^Proof$/i }).click();
+  await expect(showcase).toContainText("Verified Portfolio");
+  await previewTabs.getByRole("tab", { name: /^Learn$/i }).click();
   const swRes = await page.request.get("/sw.js", { maxRedirects: 0 });
   expect(swRes.status()).toBe(200);
 
@@ -105,7 +71,7 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   await page.getByRole("button", { name: /Close pricing popup/i }).click();
   await expect(pricingDialog).toHaveCount(0);
 
-  // Mobile Portrait (360x800, 375x812), Mobile Landscape (844x390), & Tablet (768x1024): clean hero video on top with zero overflow
+  // Mobile Portrait (360x800, 375x812), Mobile Landscape (844x390), & Tablet (768x1024): clean animated preview below hero with zero overflow
   const heroHeading = page.locator("h1");
   for (const vp of [
     { width: 360, height: 800 },
@@ -119,20 +85,14 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
     );
     expect(landingOverflow).toBe(false);
     const hBox = await heroHeading.boundingBox();
-    const vBox = await heroVideo.boundingBox();
+    const sBox = await showcase.boundingBox();
     expect(hBox).not.toBeNull();
-    expect(vBox).not.toBeNull();
-    expect(hBox!.y).toBeLessThan(vBox!.y);
+    expect(sBox).not.toBeNull();
+    expect(hBox!.y).toBeLessThan(sBox!.y);
     expect(hBox!.y).toBeLessThan(vp.height * 0.55);
-    expect(vBox!.width).toBeGreaterThan(260);
-    expect(vBox!.width).toBeLessThanOrEqual(vp.width);
-    expect(vBox!.height).toBeLessThanOrEqual(vp.height * 0.72);
-    if (vp.width === 360) {
-      const mHcBox = await heroVideoControls.boundingBox();
-      expect(mHcBox).not.toBeNull();
-      expect(mHcBox!.x).toBeLessThan(vBox!.x + vBox!.width * 0.4);
-      expect(mHcBox!.y + mHcBox!.height).toBeGreaterThan(vBox!.y + vBox!.height * 0.65);
-    }
+    expect(sBox!.width).toBeGreaterThan(260);
+    expect(sBox!.width).toBeLessThanOrEqual(vp.width);
+    expect(sBox!.height).toBeLessThanOrEqual(vp.height * 0.78);
   }
   await page.setViewportSize({ width: 1280, height: 800 });
 

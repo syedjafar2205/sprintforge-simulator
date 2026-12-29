@@ -2185,3 +2185,90 @@ html[data-theme="dark"] .lobby-themed-stage[data-lobby-theme="sunset"] .lobby-he
 .rl-stk-wave {
   animation: none;
 }
+
+/* Launch screen GPU-composited motion (reuses --ease-out, zero scale(0)) */
+@keyframes rl-hero-rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes rl-stage-swap {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes rl-progress-sweep {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes rl-fade-only {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.rl-hero-enter {
+  animation: rl-hero-rise 460ms var(--ease-out) both;
+}
+
+.rl-stage-enter {
+  animation: rl-stage-swap 280ms var(--ease-out) both;
+}
+
+.rl-progress-sweep {
+  transform-origin: left center;
+  animation: rl-progress-sweep 4.5s linear both;
+}
+
+.rl-launch-card {
+  transition: transform 180ms var(--ease-out), border-color 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .rl-launch-card:hover {
+    transform: translate3d(0, -2px, 0);
+    border-color: color-mix(in srgb, var(--accent) 40%, var(--line-mid));
+  }
+}
+
+.rl-launch-card:active {
+  transform: scale(0.985);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rl-hero-enter,
+  .rl-stage-enter {
+    animation-name: rl-fade-only;
+    animation-duration: 180ms;
+    transform: none;
+  }
+  .rl-progress-sweep {
+    animation: none;
+    transform: scaleX(1);
+  }
+  .rl-launch-card,
+  .rl-launch-card:hover,
+  .rl-launch-card:active {
+    transform: none;
+  }
+}

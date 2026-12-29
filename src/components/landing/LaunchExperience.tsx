@@ -245,7 +245,7 @@ export function LaunchExperience({
         ref={navRef}
         className="sticky top-0 z-40 w-full border-b border-[var(--line-soft)] bg-[var(--surface)]/95 backdrop-blur-md pt-[env(safe-area-inset-top)]"
       >
-        <div className="max-w-[1440px] mx-auto w-full h-[60px] sm:h-[64px] px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 relative">
+        <div className="max-w-[1280px] mx-auto w-full h-[60px] sm:h-[64px] px-3.5 sm:px-6 lg:px-8 flex items-center justify-between gap-2 relative">
           <Link
             href="/"
             className="flex items-center no-underline shrink-0"
@@ -528,7 +528,7 @@ export function LaunchExperience({
 
       <main id="main-content" className="flex-1 w-full">
         {sessionNotice && (
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-4">
             <div className="rounded-xl border border-[var(--line-mid)] border-l-4 border-l-[var(--accent)] bg-[var(--surface)] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-semibold text-[var(--ink)]">
               <span>
                 {sessionNotice === "session_expired"
@@ -551,47 +551,39 @@ export function LaunchExperience({
           </div>
         )}
 
-        {/* Section 1: Calm, Spacious Split Hero */}
+        {/* Section 1: Calm, Spacious Split Hero (Hallmark cap: max-w-[1280px], zero box-in-box, flat stage) */}
         <section className="border-b border-[var(--line-soft)] bg-[var(--surface)]">
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-14 lg:py-16">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 lg:gap-12 items-center">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-14 lg:py-20">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-14 items-center">
               {/* Left Pitch */}
-              <div className="lg:col-span-5 space-y-3 sm:space-y-5 text-left">
-                <p
-                  className="rl-hero-enter hidden sm:block font-mono text-xs font-medium text-[var(--accent)]"
+              <div className="lg:col-span-5 space-y-4 sm:space-y-6 text-left min-w-0">
+                <h1
+                  className="rl-hero-enter text-[32px] sm:text-5xl lg:text-[56px] font-bold leading-[1.04] tracking-[-0.03em] text-[var(--ink)] [overflow-wrap:break-word] min-w-0"
                   style={{ animationDelay: "0ms" }}
                 >
-                  Simulated engineering workplace · 14 roles
-                </p>
-
-                <h1
-                  className="rl-hero-enter text-[28px] sm:text-5xl lg:text-[52px] font-bold leading-[1.08] tracking-[-0.025em] text-[var(--ink)]"
-                  style={{ animationDelay: "45ms" }}
-                >
                   Real Company Workflow
-                  <span className="block text-[var(--accent)] mt-0.5 sm:mt-1">
+                  <span className="block text-[var(--accent)] mt-1">
                     Zero Toy Clones
                   </span>
                 </h1>
 
                 <p
-                  className="rl-hero-enter text-[14px] sm:text-base text-[var(--ink-2)] leading-snug sm:leading-relaxed max-w-lg"
-                  style={{ animationDelay: "100ms" }}
+                  className="rl-hero-enter text-[15px] sm:text-[17px] text-[var(--ink-2)] leading-relaxed max-w-[44ch]"
+                  style={{ animationDelay: "60ms" }}
                 >
-                  Learn visually from day one, pick a roadmap for your year, and build real software projects
-                  <span className="hidden sm:inline"> across 14 team roles—with browser IDEs, code audits, and verified portfolio proof</span>.
+                  Learn visually from day one and ship real projects across 14 engineering roles right in your browser.
                 </p>
 
                 <div
-                  className="rl-hero-enter flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-2.5 pt-0.5 sm:pt-1"
-                  style={{ animationDelay: "155ms" }}
+                  className="rl-hero-enter flex flex-col sm:flex-row sm:items-center gap-2.5 pt-1"
+                  style={{ animationDelay: "120ms" }}
                 >
                   <Button
                     type="button"
                     variant="primary"
                     size="lg"
                     onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
-                    className="w-full sm:w-auto justify-center min-h-[46px] px-6 text-sm font-bold !rounded-xl"
+                    className="w-full sm:w-auto justify-center min-h-[48px] px-6 text-sm font-bold !rounded-xl"
                   >
                     <span className="sm:hidden">Get Started Free</span>
                     <span className="hidden sm:inline">Get Started</span>
@@ -599,7 +591,7 @@ export function LaunchExperience({
                   </Button>
                   <Link
                     href="/institution"
-                    className="btn press hidden sm:inline-flex w-full sm:w-auto items-center justify-center gap-2 min-h-[46px] px-5 text-sm font-semibold !rounded-xl no-underline"
+                    className="btn press hidden sm:inline-flex w-full sm:w-auto items-center justify-center gap-2 min-h-[48px] px-5 text-sm font-semibold !rounded-xl no-underline"
                   >
                     <Building2 className="h-4 w-4 text-[var(--accent)]" />
                     Institute Portal
@@ -608,7 +600,7 @@ export function LaunchExperience({
 
                 <p
                   className="rl-hero-enter sm:hidden text-center text-[13px] font-medium text-[var(--ink-2)] pt-0.5"
-                  style={{ animationDelay: "195ms" }}
+                  style={{ animationDelay: "170ms" }}
                 >
                   Already have an account?{" "}
                   <button
@@ -621,18 +613,18 @@ export function LaunchExperience({
                 </p>
 
                 <p
-                  className="rl-hero-enter hidden sm:block text-xs font-medium text-[var(--ink-3)] leading-relaxed"
-                  style={{ animationDelay: "210ms" }}
+                  className="rl-hero-enter hidden sm:block text-xs font-medium text-[var(--ink-3)] leading-relaxed border-t border-[var(--line-soft)] pt-4 max-w-[44ch]"
+                  style={{ animationDelay: "180ms" }}
                 >
-                  Zero coding experience needed for Day 1 — Track 1 (57 SQL lessons) &amp; Project 1 Days 1–5 are free. Runs in your browser on 4GB lab PCs.
+                  Zero coding experience needed for Day 1. Track 1 (57 SQL lessons) and Project 1 Days 1–5 are free on 4GB lab PCs.
                 </p>
               </div>
 
-              {/* Right Interactive Animated Product Preview (replaces heavy launch video) */}
+              {/* Right Interactive Animated Product Preview (flat drafting surface, single border level) */}
               <div
                 id="showcase"
                 className="rl-hero-enter lg:col-span-7 min-w-0 scroll-mt-24"
-                style={{ animationDelay: "120ms" }}
+                style={{ animationDelay: "110ms" }}
                 onMouseEnter={() => setPreviewPaused(true)}
                 onMouseLeave={() => setPreviewPaused(false)}
                 onFocusCapture={() => setPreviewPaused(true)}
@@ -641,16 +633,15 @@ export function LaunchExperience({
                 {(() => {
                   const stage = HERO_STAGES[heroStageIdx] ?? HERO_STAGES[0];
                   return (
-                    <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-[0_18px_48px_-24px_rgba(22,24,46,0.20)] dark:shadow-[0_22px_52px_-20px_rgba(0,0,0,0.55)] overflow-hidden">
-                      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 sm:px-4 py-2 border-b border-[var(--line-soft)] bg-[var(--surface)]">
-                        <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
-                          <span className="h-2 w-2 rounded-full bg-[#4F46E5]" aria-hidden="true" />
-                          <span>Inside RoleLoop</span>
+                    <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--paper)] shadow-[0_20px_50px_-28px_rgba(27,27,75,0.22)] dark:shadow-[0_24px_56px_-24px_rgba(0,0,0,0.55)] overflow-hidden">
+                      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-b border-[var(--line-soft)] bg-[var(--surface)]">
+                        <span className="text-xs font-bold text-[var(--ink)] tracking-[-0.01em]">
+                          Inside RoleLoop
                         </span>
                         <div
                           role="tablist"
                           aria-label="Preview RoleLoop workflow steps"
-                          className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--line-soft)] bg-[var(--paper-2)] p-0.5"
+                          className="inline-flex items-center gap-0.5 rounded-lg bg-[var(--paper-2)] p-0.5"
                         >
                           {HERO_STAGES.map((item, idx) => {
                             const active = idx === heroStageIdx;
@@ -661,9 +652,9 @@ export function LaunchExperience({
                                 role="tab"
                                 aria-selected={active}
                                 onClick={() => setHeroStageIdx(idx)}
-                                className={`min-h-[34px] sm:min-h-0 sm:h-7 px-2.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                                className={`min-h-[34px] sm:min-h-0 sm:h-7 px-2.5 rounded-md text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] ${
                                   active
-                                    ? "bg-[#4F46E5] text-white shadow-xs"
+                                    ? "bg-[#4F46E5] text-white"
                                     : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                                 }`}
                               >
@@ -686,40 +677,40 @@ export function LaunchExperience({
                         />
                       </div>
 
-                      <div className="min-h-[210px] lg:min-h-[300px] bg-gradient-to-br from-[var(--paper)] via-[var(--surface)] to-[#EEF2FF]/60 dark:to-[#1B1B4B]/45 p-3.5 lg:p-6 flex flex-col justify-between gap-2.5 lg:gap-4">
+                      <div className="min-h-[210px] lg:min-h-[300px] bg-[var(--paper)] p-3.5 lg:p-7 flex flex-col justify-between gap-2.5 lg:gap-5">
                         <div key={stage.id} className="rl-stage-enter space-y-2.5 lg:space-y-4">
-                          <div className="flex items-center justify-between gap-2">
-                            <Mark color="surface" className="!text-[10px] font-mono">
-                              Step {heroStageIdx + 1} / 4 · {stage.badge}
-                            </Mark>
-                            <span className="font-mono text-[10.5px] font-semibold text-[var(--ink-3)] tabular-nums">
-                              {stage.id === "learn" && "57 Free Lessons"}
-                              {stage.id === "build" && "125 Live Projects"}
-                              {stage.id === "code" && "Zero Local Setup"}
-                              {stage.id === "proof" && "ATS Ready PDF"}
+                          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--ink-3)]">
+                            <span>
+                              Step {heroStageIdx + 1} of 4 — {stage.badge}
+                            </span>
+                            <span className="tabular-nums">
+                              {stage.id === "learn" && "57 free lessons"}
+                              {stage.id === "build" && "125 live projects"}
+                              {stage.id === "code" && "Zero local setup"}
+                              {stage.id === "proof" && "ATS-ready PDF"}
                             </span>
                           </div>
 
                           {stage.id === "learn" && (
-                            <div className="space-y-2 lg:space-y-3">
-                              <p className="text-sm sm:text-base lg:text-lg font-bold text-[var(--ink)]">
+                            <div className="space-y-2.5 lg:space-y-3.5">
+                              <p className="text-sm sm:text-base lg:text-xl font-bold tracking-[-0.015em] text-[var(--ink)]">
                                 See how every SQL query filters real rows
                               </p>
                               <div className="grid grid-cols-3 gap-2 text-center">
                                 {["1. Table", "2. Filter", "3. Result"].map((label, i) => (
                                   <div
                                     key={label}
-                                    className={`rounded-xl border px-2 py-1.5 lg:px-2.5 lg:py-2 text-[11px] font-bold ${
+                                    className={`rounded-lg px-2 py-1.5 lg:px-2.5 lg:py-2 text-[11px] font-bold ${
                                       i === 2
-                                        ? "border-[#4F46E5]/40 bg-[#4F46E5]/10 text-[#4F46E5] dark:text-[#A5B4FC]"
-                                        : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)]"
+                                        ? "bg-[#4F46E5]/12 text-[#4F46E5] dark:text-[#A5B4FC]"
+                                        : "bg-[var(--surface)] text-[var(--ink-2)]"
                                     }`}
                                   >
                                     {label}
                                   </div>
                                 ))}
                               </div>
-                              <div className="rounded-xl border border-[var(--line-mid)] bg-[#141629] px-3 py-2 lg:px-3.5 lg:py-3 font-mono text-[11px] sm:text-xs text-[#E5E8F4] leading-snug lg:leading-relaxed">
+                              <div className="rounded-xl bg-[#141629] px-3.5 py-2.5 lg:py-3 font-mono text-[11px] sm:text-xs text-[#E5E8F4] leading-snug lg:leading-relaxed">
                                 <span className="text-[#93C5FD]">SELECT</span> name, stock{" "}
                                 <span className="text-[#93C5FD]">FROM</span> products{" "}
                                 <span className="text-[#FDE68A]">WHERE</span> stock &lt;= 5;
@@ -732,23 +723,23 @@ export function LaunchExperience({
                           )}
 
                           {stage.id === "build" && (
-                            <div className="space-y-3">
-                              <p className="text-base sm:text-lg font-bold text-[var(--ink)]">
+                            <div className="space-y-2.5 lg:space-y-3.5">
+                              <p className="text-sm sm:text-base lg:text-xl font-bold tracking-[-0.015em] text-[var(--ink)]">
                                 Pick a project, choose your role, ship Day 1
                               </p>
-                              <div className="rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 space-y-2.5">
-                                <div className="flex items-center justify-between gap-2">
+                              <div className="rounded-xl bg-[var(--surface)] p-3.5 lg:p-4 space-y-2.5">
+                                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
                                   <span className="text-xs sm:text-sm font-bold text-[var(--ink)]">
-                                    ShopFast Commerce · Day 1
+                                    ShopFast Commerce, Day 1
                                   </span>
-                                  <span className="rounded-full bg-[#4F46E5]/12 px-2 py-0.5 text-[10px] font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
+                                  <span className="rounded-full bg-[#4F46E5]/12 px-2.5 py-0.5 text-[10.5px] font-bold text-[#4F46E5] dark:text-[#A5B4FC]">
                                     Backend Dev
                                   </span>
                                 </div>
                                 <div className="space-y-1.5 text-xs text-[var(--ink-2)]">
                                   {[
                                     "Guard flash-sale coupon quantities",
-                                    "Pass API validation & unit checks",
+                                    "Pass API validation and unit checks",
                                     "Submit work for team review",
                                   ].map((step) => (
                                     <div key={step} className="flex items-center gap-2">
@@ -758,18 +749,15 @@ export function LaunchExperience({
                                   ))}
                                 </div>
                               </div>
-                              <p className="text-[11px] font-medium text-[var(--ink-3)]">
-                                Works across Backend, Frontend, QA, Data, Cloud, Security &amp; PM roles.
-                              </p>
                             </div>
                           )}
 
                           {stage.id === "code" && (
-                            <div className="space-y-3">
-                              <p className="text-base sm:text-lg font-bold text-[var(--ink)]">
+                            <div className="space-y-2.5 lg:space-y-3.5">
+                              <p className="text-sm sm:text-base lg:text-xl font-bold tracking-[-0.015em] text-[var(--ink)]">
                                 Write, run, and verify right in your browser
                               </p>
-                              <div className="rounded-xl border border-[var(--line-mid)] bg-[#141629] px-3.5 py-3 font-mono text-[11.5px] sm:text-xs text-[#E5E8F4] leading-relaxed space-y-1">
+                              <div className="rounded-xl bg-[#141629] px-3.5 py-3 font-mono text-[11.5px] sm:text-xs text-[#E5E8F4] leading-relaxed space-y-1">
                                 <div>
                                   <span className="text-[#93C5FD]">def</span>{" "}
                                   <span className="text-[#A5B4FC]">can_apply_coupon</span>(stock, qty):
@@ -779,10 +767,10 @@ export function LaunchExperience({
                                 </div>
                               </div>
                               <div className="grid grid-cols-3 gap-2 text-[11px] font-bold">
-                                {["Check 1 ✓", "Check 2 ✓", "Check 3 ✓"].map((c) => (
+                                {["Check 1 passed", "Check 2 passed", "Check 3 passed"].map((c) => (
                                   <div
                                     key={c}
-                                    className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 py-1.5 text-center text-emerald-700 dark:text-emerald-300"
+                                    className="rounded-lg bg-emerald-500/12 py-1.5 text-center text-emerald-700 dark:text-emerald-300"
                                   >
                                     {c}
                                   </div>
@@ -792,29 +780,29 @@ export function LaunchExperience({
                           )}
 
                           {stage.id === "proof" && (
-                            <div className="space-y-3">
-                              <p className="text-base sm:text-lg font-bold text-[var(--ink)]">
+                            <div className="space-y-2.5 lg:space-y-3.5">
+                              <p className="text-sm sm:text-base lg:text-xl font-bold tracking-[-0.015em] text-[var(--ink)]">
                                 Turn completed work into recruiter-ready proof
                               </p>
-                              <div className="rounded-xl border border-[#1B1B4B]/20 bg-gradient-to-br from-[#1B1B4B] to-[#312E81] p-4 text-white flex items-center justify-between gap-4">
+                              <div className="rounded-xl bg-[#1B1B4B] p-4 lg:p-5 text-white flex items-center justify-between gap-4">
                                 <div className="space-y-1 min-w-0">
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-300">
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-300">
                                     <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
                                     Verified Portfolio
                                   </span>
-                                  <p className="text-sm sm:text-base font-extrabold truncate">
-                                    Aarav Mehta · Class of 2027
+                                  <p className="text-sm sm:text-base font-bold truncate">
+                                    Aarav Mehta, Class of 2027
                                   </p>
-                                  <p className="text-[11px] text-indigo-200">
-                                    4/14 Roles · A4 ATS Resume Ready
+                                  <p className="text-xs text-indigo-200">
+                                    4/14 roles verified, A4 ATS resume ready
                                   </p>
                                 </div>
-                                <div className="shrink-0 rounded-xl bg-white/12 border border-white/15 px-3 py-2 text-center">
-                                  <span className="block font-mono text-xl font-black leading-none tabular-nums">
+                                <div className="shrink-0 pl-4 border-l border-white/15 text-center">
+                                  <span className="block font-mono text-2xl font-bold leading-none tabular-nums">
                                     88
                                   </span>
-                                  <span className="block text-[9.5px] font-semibold text-indigo-200 mt-0.5">
-                                    ATS Score
+                                  <span className="block text-[10px] font-medium text-indigo-200 mt-1">
+                                    ATS score
                                   </span>
                                 </div>
                               </div>
@@ -822,7 +810,7 @@ export function LaunchExperience({
                           )}
                         </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 lg:pt-3 border-t border-[var(--line-soft)]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2.5 lg:pt-3 border-t border-[var(--line-soft)]">
                           <div className="flex items-center gap-1.5" aria-hidden="true">
                             {HERO_STAGES.map((item, idx) => (
                               <span
@@ -835,10 +823,10 @@ export function LaunchExperience({
                               />
                             ))}
                           </div>
-                          <span className="text-[11px] font-semibold text-[var(--ink-3)]">
+                          <span className="text-[11px] font-medium text-[var(--ink-3)]">
                             {previewPaused || prefersReduced
-                              ? "Tap any step to explore"
-                              : "Auto-preview · Hover to pause"}
+                              ? "Select any step to explore"
+                              : "Auto-preview, hover to pause"}
                           </span>
                         </div>
                       </div>
@@ -850,53 +838,52 @@ export function LaunchExperience({
           </div>
         </section>
 
-        {/* Section 2: Clean 4-Step Workflow */}
+        {/* Section 2: Editorial 4-Step Workflow (hairline columns, zero repetitive card grid) */}
         <section
           id="workflow"
-          className="border-b border-[var(--line-soft)] bg-[var(--paper)] py-12 sm:py-16 scroll-mt-20"
+          className="border-b border-[var(--line-soft)] bg-[var(--paper)] py-14 sm:py-20 scroll-mt-20"
         >
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-            <div className="max-w-2xl space-y-2">
-              <p className="font-mono text-xs font-medium text-[var(--accent)]">
-                How it works
-              </p>
-              <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.02em] text-[var(--ink)]">
-                From problem spec to verified proof, like a real engineering team
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 space-y-10">
+            <div className="max-w-2xl space-y-2.5">
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.025em] text-[var(--ink)]">
+                From problem spec to verified proof
               </h2>
+              <p className="text-sm sm:text-base text-[var(--ink-2)] max-w-[54ch]">
+                Four calm steps that mirror how real engineering teams plan, build, review, and ship software.
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-8">
               {WORKFLOW_STEPS.map((card) => (
                 <div
                   key={card.step}
-                  className="rl-launch-card rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-5 space-y-2.5"
+                  className="border-t-2 border-[var(--ink)] pt-4 space-y-2"
                 >
-                  <span className="font-mono text-xs font-semibold tabular-nums text-[var(--accent)]">
+                  <span className="text-xs font-bold tabular-nums text-[var(--accent)]">
                     {card.step}
                   </span>
-                  <h3 className="text-base font-semibold text-[var(--ink)]">{card.title}</h3>
-                  <p className="text-[13px] text-[var(--ink-2)] leading-relaxed">{card.desc}</p>
+                  <h3 className="text-lg font-bold tracking-[-0.015em] text-[var(--ink)]">
+                    {card.title}
+                  </h3>
+                  <p className="text-sm text-[var(--ink-2)] leading-relaxed">{card.desc}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* Section 3: Interactive Curriculum Tracks */}
+        {/* Section 3: Interactive Curriculum Tracks (single flat surface, zero box-in-box) */}
         <section
           id="tracks"
-          className="border-b border-[var(--line-soft)] bg-[var(--surface)] py-12 sm:py-16 scroll-mt-20"
+          className="border-b border-[var(--line-soft)] bg-[var(--surface)] py-14 sm:py-20 scroll-mt-20"
         >
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div className="space-y-2 min-w-0">
-                <p className="font-mono text-xs font-medium text-[var(--accent)]">
-                  Curriculum preview
-                </p>
-                <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.02em] text-[var(--ink)]">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
+              <div className="space-y-2.5 min-w-0">
+                <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.025em] text-[var(--ink)]">
                   18 visual tracks built for real software jobs
                 </h2>
-                <p className="text-xs sm:text-sm font-medium text-[var(--ink-2)] max-w-xl">
+                <p className="text-sm sm:text-base text-[var(--ink-2)] max-w-[56ch]">
                   582 visual lessons, 176 AI lessons, 125 real-time projects, 360 coding problems, and 10 placement mocks.
                 </p>
               </div>
@@ -904,12 +891,12 @@ export function LaunchExperience({
                 name="branches"
                 size="md"
                 label="Interactive curriculum tracks branching across 14 engineering roles"
-                className="mx-auto md:!mx-0 !w-[190px] sm:!w-[240px] md:!w-[260px] shrink-0"
+                className="mx-auto md:!mx-0 !w-[190px] sm:!w-[230px] md:!w-[250px] shrink-0"
               />
             </div>
 
-            <div className="relative">
-              <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-2 pb-1 pr-6 sm:pr-0 sm:pb-0">
+            <div className="relative border-b border-[var(--line-soft)]">
+              <div className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap gap-1 sm:gap-2 pr-6 sm:pr-0">
                 {TRACK_PREVIEWS.map((track) => {
                   const active = track.id === currentTrack.id;
                   return (
@@ -917,10 +904,10 @@ export function LaunchExperience({
                       key={track.id}
                       type="button"
                       onClick={() => setActiveTrackId(track.id)}
-                      className={`shrink-0 whitespace-nowrap min-h-[42px] sm:min-h-[38px] rounded-xl border px-3.5 text-xs sm:text-[13px] font-semibold cursor-pointer transition-colors ${
+                      className={`shrink-0 whitespace-nowrap min-h-[44px] sm:min-h-[40px] border-b-2 px-3.5 text-xs sm:text-sm font-semibold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)] ${
                         active
-                          ? "border-[var(--accent)] bg-[var(--accent)] text-white"
-                          : "border-[var(--line-mid)] bg-[var(--paper)] text-[var(--ink-2)] hover:border-[var(--accent)]/45 hover:text-[var(--ink)]"
+                          ? "border-[var(--accent)] text-[var(--accent)]"
+                          : "border-transparent text-[var(--ink-2)] hover:text-[var(--ink)]"
                       }`}
                     >
                       {track.label}
@@ -934,24 +921,26 @@ export function LaunchExperience({
               />
             </div>
 
-            <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--paper)] p-5 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-              <div className="lg:col-span-7 space-y-3 min-w-0">
-                <Mark color="indigo">{currentTrack.label}</Mark>
-                <h3 className="text-xl sm:text-2xl font-bold tracking-[-0.015em] text-[var(--ink)]">
+            <div
+              key={currentTrack.id}
+              className="rl-stage-enter grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start pt-2"
+            >
+              <div className="lg:col-span-7 space-y-3.5 min-w-0">
+                <h3 className="text-xl sm:text-3xl font-bold tracking-[-0.02em] text-[var(--ink)]">
                   {currentTrack.title}
                 </h3>
-                <p className="text-sm text-[var(--ink-2)] leading-relaxed">
+                <p className="text-sm sm:text-base text-[var(--ink-2)] leading-relaxed max-w-[58ch]">
                   {currentTrack.summary}
                 </p>
-                <p className="text-xs sm:text-sm font-semibold text-[var(--ink)]">
-                  Featured Project:{" "}
+                <p className="text-xs sm:text-sm font-semibold text-[var(--ink)] pt-1">
+                  Featured project:{" "}
                   <span className="text-[var(--accent)]">{currentTrack.projectExample}</span>
                 </p>
               </div>
-              <div className="lg:col-span-5 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-5 space-y-3.5">
-                <ul className="space-y-2 text-[13px] font-semibold text-[var(--ink)]">
+              <div className="lg:col-span-5 lg:border-l lg:border-[var(--line-soft)] lg:pl-8 space-y-5">
+                <ul className="space-y-2.5 text-sm font-medium text-[var(--ink)]">
                   {currentTrack.skills.map((skill) => (
-                    <li key={skill} className="flex items-center gap-2">
+                    <li key={skill} className="flex items-center gap-2.5">
                       <CheckCircle2 className="h-4 w-4 text-[var(--success)] shrink-0" />
                       <span>{skill}</span>
                     </li>
@@ -962,11 +951,11 @@ export function LaunchExperience({
                   variant="primary"
                   size="md"
                   onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
-                  className="w-full min-h-[44px] !rounded-xl"
+                  className="w-full sm:w-auto min-h-[46px] px-6 !rounded-xl"
                 >
                   {currentTrack.id === "sql"
                     ? "Start Track 1 (SQL & Data) Free"
-                    : "Start Free · Track 1 & Day 1"}
+                    : "Start Free: Track 1 & Day 1"}
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </div>
@@ -974,43 +963,44 @@ export function LaunchExperience({
           </div>
         </section>
 
-        {/* Section 4: Verified Outcomes (Resume + Certificate + 4 Highlights) */}
-        <section className="border-b border-[var(--line-soft)] bg-[var(--paper)] py-12 sm:py-16">
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-            <div className="max-w-2xl space-y-2">
-              <p className="font-mono text-xs font-medium text-[var(--accent)]">
-                Verified outcomes
-              </p>
-              <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.02em] text-[var(--ink)]">
+        {/* Section 4: Verified Outcomes (flat specimen sheets + borderless 4-column feature strip) */}
+        <section className="border-b border-[var(--line-soft)] bg-[var(--paper)] py-14 sm:py-20">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+            <div className="max-w-2xl space-y-2.5">
+              <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.025em] text-[var(--ink)]">
                 Graduate with a 92/100 ATS Resume and verified certificate
               </h2>
+              <p className="text-sm sm:text-base text-[var(--ink-2)] max-w-[54ch]">
+                Every credential is computed from completed tasks, passed code checks, and timed assessments.
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-stretch">
-              {/* Calm ATS Resume Card */}
-              <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-5 flex flex-col justify-between gap-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="h-8 w-8 rounded-lg bg-[var(--accent)]/10 text-[var(--accent)] flex items-center justify-center shrink-0">
-                      <FileText className="h-4 w-4" />
-                    </span>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
+              {/* Sample ATS Resume Specimen (single border level) */}
+              <div className="space-y-3 flex flex-col">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText className="h-4 w-4 text-[var(--accent)] shrink-0" />
                     <div className="min-w-0">
-                      <p className="text-sm font-extrabold text-[var(--ink)] truncate">
+                      <p className="text-sm font-bold text-[var(--ink)] truncate">
                         1-Page ATS Resume Studio
                       </p>
-                      <p className="text-[11.5px] text-[var(--ink-3)]">Sample · 92 / 100 ATS READY</p>
+                      <p className="text-[11px] font-medium text-[var(--ink-3)] tabular-nums">
+                        Sample score: 92 / 100 ATS READY
+                      </p>
                     </div>
                   </div>
                   <Link
                     href="/portfolio/priya_strict"
-                    className="text-xs font-bold text-[var(--accent)] hover:underline shrink-0"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent)] hover:underline shrink-0"
                   >
-                    Preview →
+                    <span>Preview</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
 
                 <div
-                  className="rounded-xl border border-[var(--line-mid)] bg-white text-[#111] p-4 space-y-2 flex-1"
+                  className="rounded-xl border border-[var(--line-mid)] bg-white text-[#111] p-5 space-y-2.5 flex-1 shadow-[0_12px_32px_-24px_rgba(27,27,75,0.2)]"
                   style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
                 >
                   <div className="text-center border-b border-[#1B1B4B]/20 pb-2 space-y-0.5">
@@ -1019,74 +1009,67 @@ export function LaunchExperience({
                       +91 98XXX XXXXX | priya@example.edu.in | portfolio/priya_strict
                     </p>
                   </div>
-                  <p className="text-[11px] text-[#222] leading-snug">
-                    B.Tech CSE · Engineered atomic flash-sale locks &amp; cut SQL P95 latency by 64% (94% test coverage).
+                  <p className="text-[11.5px] text-[#222] leading-snug">
+                    B.Tech CSE — Engineered atomic flash-sale locks and cut SQL P95 latency by 64% (94% test coverage).
                   </p>
-                  <div className="grid grid-cols-2 gap-x-4 text-[10.5px] text-[#333] pt-1">
-                    <span>• Java, Python, TypeScript</span>
-                    <span>• PostgreSQL &amp; Indexing</span>
-                    <span>• React, Next.js &amp; APIs</span>
-                    <span>• OS, DBMS, CN &amp; OOPs</span>
+                  <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-[11px] text-[#333] pt-1">
+                    <span>Java, Python, TypeScript</span>
+                    <span>PostgreSQL &amp; Indexing</span>
+                    <span>React, Next.js &amp; APIs</span>
+                    <span>OS, DBMS, CN &amp; OOPs</span>
                   </div>
                 </div>
               </div>
 
-              {/* Calm Certificate Card */}
-              <div className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-5 flex flex-col justify-between gap-4">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <span className="h-8 w-8 rounded-lg bg-[var(--accent)]/10 text-[var(--accent)] flex items-center justify-center shrink-0">
-                      <Award className="h-4 w-4" />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-sm font-extrabold text-[var(--ink)] truncate">
-                        Verified Digital Certificate
-                      </p>
-                      <p className="text-[11.5px] text-[var(--ink-3)]">Issued upon real completion</p>
-                    </div>
+              {/* Sample Certificate Specimen (single border level) */}
+              <div className="space-y-3 flex flex-col">
+                <div className="flex items-center justify-between gap-2 pb-2 border-b border-[var(--line-soft)]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Award className="h-4 w-4 text-[var(--accent)] shrink-0" />
+                    <p className="text-sm font-bold text-[var(--ink)] truncate">
+                      Verified Digital Certificate
+                    </p>
                   </div>
                   <Link
                     href="/tracks/core_cs"
-                    className="text-xs font-bold text-[var(--accent)] hover:underline shrink-0"
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[var(--accent)] hover:underline shrink-0"
                   >
-                    Syllabus →
+                    <span>Syllabus</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </div>
 
-                <div className="rounded-xl border border-[#4F46E5]/20 bg-white text-[#16182E] p-4 flex flex-col justify-between gap-3 flex-1">
+                <div className="rounded-xl border border-[#4F46E5]/25 bg-white text-[#16182E] p-5 flex flex-col justify-between gap-3 flex-1 shadow-[0_12px_32px_-24px_rgba(27,27,75,0.2)]">
                   <div className="flex items-center justify-between gap-2 text-xs">
-                    <span className="font-semibold text-[#1B1B4B]">RoleLoop Verified</span>
-                    <span className="font-mono text-[11px] font-semibold tabular-nums text-[#047857]">ID: RL-2026</span>
+                    <span className="font-bold text-[#1B1B4B]">RoleLoop Verified</span>
+                    <span className="font-mono text-[11px] font-semibold tabular-nums text-[#047857]">
+                      ID: RL-2026
+                    </span>
                   </div>
                   <div className="text-center space-y-1 py-1">
-                    <p className="font-mono text-[11px] font-medium text-[#4F46E5]">
+                    <p className="text-xs font-semibold text-[#4F46E5]">
                       Engineering readiness
                     </p>
-                    <p className="text-lg font-bold text-[#1B1B4B]">Priya Sharma</p>
+                    <p className="text-xl font-bold text-[#1B1B4B]">Priya Sharma</p>
                     <p className="text-xs text-[#4A4E69]">
-                      Full-Stack Engineering &amp; Core CS · Verified Sprint Proof
+                      Full-Stack Engineering &amp; Core CS sprint proof
                     </p>
                   </div>
-                  <p className="text-center font-mono text-[11px] text-[#4A4E69] border-t border-[#1B1B4B]/10 pt-2">
-                    Sample preview · Unlocks after real milestone
+                  <p className="text-center text-[11px] text-[#4A4E69] border-t border-[#1B1B4B]/10 pt-2">
+                    Sample preview, unlocks after real milestone completion
                   </p>
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-6 pt-6 border-t border-[var(--line-soft)]">
               {HIGHLIGHT_CARDS.map((feat) => {
                 const Icon = feat.icon;
                 return (
-                  <div
-                    key={feat.title}
-                    className="rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-4 space-y-2"
-                  >
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[var(--accent)]/10 text-[var(--accent)]">
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <h3 className="text-sm font-extrabold text-[var(--ink)]">{feat.title}</h3>
-                    <p className="text-xs text-[var(--ink-2)] leading-relaxed">{feat.desc}</p>
+                  <div key={feat.title} className="space-y-2">
+                    <Icon className="h-4.5 w-4.5 text-[var(--accent)]" />
+                    <h3 className="text-sm font-bold text-[var(--ink)]">{feat.title}</h3>
+                    <p className="text-[13px] text-[var(--ink-2)] leading-relaxed">{feat.desc}</p>
                   </div>
                 );
               })}
@@ -1095,15 +1078,15 @@ export function LaunchExperience({
         </section>
 
         {/* Bottom CTA */}
-        <section className="bg-[var(--surface)] py-12 sm:py-16">
-          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="rounded-2xl bg-[#1B1B4B] p-6 sm:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6 text-white">
+        <section className="bg-[var(--surface)] py-14 sm:py-20">
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="rounded-2xl bg-[#1B1B4B] p-7 sm:p-12 flex flex-col md:flex-row md:items-center justify-between gap-6 text-white">
               <div className="space-y-2 max-w-xl">
-                <h2 className="text-2xl sm:text-3xl font-bold tracking-[-0.02em] text-white">
+                <h2 className="text-2xl sm:text-4xl font-bold tracking-[-0.025em] text-white">
                   Ready to build verified engineering proof?
                 </h2>
-                <p className="text-sm text-indigo-100/85">
-                  Start Track 1 free — no credit card required
+                <p className="text-sm sm:text-base text-indigo-100/85">
+                  Start Track 1 free — no credit card required.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3 shrink-0">
@@ -1111,7 +1094,7 @@ export function LaunchExperience({
                   type="button"
                   size="lg"
                   onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
-                  className="min-h-[46px] px-6 text-sm !bg-white !text-[#1B1B4B] hover:!bg-[#EEF2FF] !border-transparent font-semibold !rounded-xl"
+                  className="min-h-[48px] px-6 text-sm !bg-white !text-[#1B1B4B] hover:!bg-[#EEF2FF] !border-transparent font-semibold !rounded-xl"
                 >
                   Start for free
                   <ArrowRight className="h-4 w-4" />
@@ -1119,7 +1102,7 @@ export function LaunchExperience({
                 <button
                   type="button"
                   onClick={onOpenPricing}
-                  className="btn press min-h-[46px] !bg-white/15 !text-white !border-white/40 hover:!bg-white/25 px-5 text-sm font-semibold !rounded-xl"
+                  className="btn press min-h-[48px] !bg-white/15 !text-white !border-white/40 hover:!bg-white/25 px-5 text-sm font-semibold !rounded-xl"
                 >
                   View Plans
                 </button>
@@ -1131,7 +1114,7 @@ export function LaunchExperience({
 
       {/* Clean, De-duplicated Footer */}
       <footer className="border-t border-[var(--line-soft)] bg-[var(--surface)] text-[var(--ink)]">
-        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 pb-[max(2.5rem,env(safe-area-inset-bottom,0px))] space-y-8">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-[max(2.5rem,env(safe-area-inset-bottom,0px))] space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-8">
             <div className="md:col-span-4 space-y-3">
               <Link href="/" aria-label="RoleLoop Home" className="inline-flex items-center no-underline">

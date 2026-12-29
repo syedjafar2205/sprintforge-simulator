@@ -204,7 +204,7 @@ describe("RoleLoop design system tokens", () => {
       path.join(rootDir, "src/components/landing/LaunchExperience.tsx"),
       "utf8"
     );
-    expect(launchRaw).toContain("max-w-[1440px]");
+    expect(launchRaw).toContain("max-w-[1280px]");
     for (const forbidden of [
       "Jira",
       "Figma",

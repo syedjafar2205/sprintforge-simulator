@@ -940,30 +940,34 @@ export default function ZeroInstallPlaygroundPage() {
         </div>
 
         {/* Quick Starters Row (scrolls naturally so phones keep full room for the editor) */}
-        <div className="relative">
-          <div
-            data-tour="pg-starters"
-            className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 pb-0.5 pr-6 sm:pr-0 md:pb-0"
-          >
-          {getFiveLineStarters(lang).map((item) => (
-            <button
-              key={item.title}
-              type="button"
-              onClick={() => {
-                updateCode(item.code);
-                setOutput(null);
-              }}
-              className="shrink-0 h-8 px-2.5 rounded-[8px] border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[var(--accent)] text-[11px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] transition-colors cursor-pointer whitespace-nowrap"
+        <div className="flex items-center gap-1.5 min-w-0">
+          <div className="relative flex-1 min-w-0">
+            <div
+              data-tour="pg-starters"
+              className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 pb-0.5 pr-6 sm:pr-0 md:pb-0"
             >
-              {item.title}
-            </button>
-          ))}
-          <LobbyTourButton
-            onClick={() => setPgTourOpen(true)}
-            ariaLabel="Start Coding Playground Tour"
-          />
+              {getFiveLineStarters(lang).map((item) => (
+                <button
+                  key={item.title}
+                  type="button"
+                  onClick={() => {
+                    updateCode(item.code);
+                    setOutput(null);
+                  }}
+                  className="shrink-0 min-h-[40px] sm:min-h-0 sm:h-8 px-2.5 rounded-[8px] border border-[var(--line-soft)] bg-[var(--paper-2)] hover:border-[var(--accent)] text-[11px] font-bold text-[var(--ink-2)] hover:text-[var(--ink)] transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {item.title}
+                </button>
+              ))}
+            </div>
+            <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[var(--paper)] to-transparent sm:hidden" />
           </div>
-          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[var(--paper)] to-transparent sm:hidden" />
+          <div className="shrink-0">
+            <LobbyTourButton
+              onClick={() => setPgTourOpen(true)}
+              ariaLabel="Start Coding Playground Tour"
+            />
+          </div>
         </div>
 
         {!proExamsAllowed && oaMode ? (
@@ -1351,7 +1355,7 @@ export default function ZeroInstallPlaygroundPage() {
           </Card>
 
           {/* Right Console / Explain Lines / Step Debugger & Bookmarks (fits both 360px mobile and desktop cleanly) */}
-          <div className={`md:col-span-5 min-w-0 md:sticky md:top-[120px] space-y-4 ${mobilePane === "code" ? "hidden md:block" : "block"}`}>
+          <div className={`md:col-span-5 min-w-0 lg:sticky lg:top-[120px] space-y-4 ${mobilePane === "code" ? "hidden md:block" : "block"}`}>
             {!oaMode && (
               <div
                 role="tablist"
@@ -1366,15 +1370,14 @@ export default function ZeroInstallPlaygroundPage() {
                     setAutoPlaying(false);
                     setRightPanelTab("console");
                   }}
-                  className={`min-h-[40px] sm:min-h-0 sm:h-9 px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                  className={`min-h-[44px] lg:min-h-0 lg:h-9 px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                     rightPanelTab === "console"
                       ? "bg-[var(--ink)] text-[var(--paper)]"
                       : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                   }`}
                 >
                   <Terminal className="h-3.5 w-3.5 shrink-0" />
-                  <span className="sm:hidden truncate">Console</span>
-                  <span className="hidden sm:inline truncate">Console</span>
+                  <span className="truncate">Console</span>
                 </button>
                 <button
                   type="button"
@@ -1384,30 +1387,30 @@ export default function ZeroInstallPlaygroundPage() {
                     setAutoPlaying(false);
                     setRightPanelTab("explain");
                   }}
-                  className={`min-h-[40px] sm:min-h-0 sm:h-9 px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                  className={`min-h-[44px] lg:min-h-0 lg:h-9 px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                     rightPanelTab === "explain"
                       ? "bg-[var(--ink)] text-[var(--paper)]"
                       : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                   }`}
                 >
                   <ListTree className="h-3.5 w-3.5 shrink-0" />
-                  <span className="sm:hidden truncate">Explain</span>
-                  <span className="hidden sm:inline truncate">Explain Lines</span>
+                  <span className="xl:hidden truncate">Explain</span>
+                  <span className="hidden xl:inline truncate">Explain Lines</span>
                 </button>
                 <button
                   type="button"
                   role="tab"
                   aria-selected={rightPanelTab === "debug"}
                   onClick={() => setRightPanelTab("debug")}
-                  className={`min-h-[40px] sm:min-h-0 sm:h-9 px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                  className={`min-h-[44px] lg:min-h-0 lg:h-9 px-2 py-1 rounded-[var(--r-sm)] text-[11px] sm:text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                     rightPanelTab === "debug"
                       ? "bg-[var(--ink)] text-[var(--paper)]"
                       : "text-[var(--ink-2)] hover:text-[var(--ink)]"
                   }`}
                 >
                   <Bug className="h-3.5 w-3.5 shrink-0" />
-                  <span className="sm:hidden truncate">Debug</span>
-                  <span className="hidden sm:inline truncate">Step Debugger</span>
+                  <span className="xl:hidden truncate">Debug</span>
+                  <span className="hidden xl:inline truncate">Step Debugger</span>
                 </button>
               </div>
             )}

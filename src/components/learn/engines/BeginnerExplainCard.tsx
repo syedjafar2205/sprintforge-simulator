@@ -645,20 +645,20 @@ export function BeginnerExplainCard({
           </span>
           Visual Breakdown · Step-by-Step Guide
         </p>
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5 w-full sm:w-auto">
           {speechSupported && (
             <button
               type="button"
               onClick={() => void handleToggleSpeech()}
               aria-pressed={isSpeaking}
               title="Listen to Indian English Audio Teacher explanation"
-              className={`inline-flex items-center gap-1 min-h-[38px] sm:min-h-[28px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold cursor-pointer transition-colors ${
+              className={`inline-flex items-center justify-center gap-1 min-h-[42px] sm:min-h-[28px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
                 isSpeaking
                   ? "border-rose-500 bg-rose-500/12 text-rose-700 dark:text-rose-300"
                   : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-[#4F46E5]/40"
               }`}
             >
-              {isSpeaking ? <Square className="h-3 w-3 fill-current" /> : <Volume2 className="h-3 w-3 text-[#4F46E5] dark:text-[#A5B4FC]" />}
+              {isSpeaking ? <Square className="h-3 w-3 fill-current shrink-0" /> : <Volume2 className="h-3 w-3 text-[#4F46E5] dark:text-[#A5B4FC] shrink-0" />}
               <span>{isSpeaking ? "Stop Audio" : "Listen"}</span>
             </button>
           )}
@@ -667,13 +667,13 @@ export function BeginnerExplainCard({
             onClick={() => setEverydayMode((v) => !v)}
             aria-pressed={everydayMode}
             title="Show everyday campus/store analogy in super-simple English"
-            className={`inline-flex items-center gap-1 min-h-[38px] sm:min-h-[28px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold cursor-pointer transition-colors ${
+            className={`inline-flex items-center justify-center gap-1 min-h-[42px] sm:min-h-[28px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
               everydayMode
                 ? "border-teal-600 bg-teal-600 text-white"
                 : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-teal-500/50"
             }`}
           >
-            <Compass className="h-3 w-3" />
+            <Compass className="h-3 w-3 shrink-0" />
             <span>Everyday Mode</span>
           </button>
           <button
@@ -686,13 +686,13 @@ export function BeginnerExplainCard({
             }}
             aria-pressed={isBookmarked}
             title="Bookmark topic & save quick personal note"
-            className={`inline-flex items-center gap-1 min-h-[38px] sm:min-h-[28px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold cursor-pointer transition-colors ${
+            className={`inline-flex items-center justify-center gap-1 min-h-[42px] sm:min-h-[28px] rounded-lg border px-2.5 py-1.5 text-[11px] font-bold cursor-pointer transition-colors whitespace-nowrap ${
               isBookmarked
                 ? "border-amber-500 bg-amber-500/15 text-amber-800 dark:text-amber-300"
                 : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] hover:border-amber-500/50"
             }`}
           >
-            <Bookmark className={`h-3 w-3 ${isBookmarked ? "fill-current" : ""}`} />
+            <Bookmark className={`h-3 w-3 shrink-0 ${isBookmarked ? "fill-current" : ""}`} />
             <span>{isBookmarked ? "Saved" : "Note"}</span>
           </button>
           <button
@@ -700,7 +700,7 @@ export function BeginnerExplainCard({
             disabled={aiLoading}
             aria-label={aiLoading ? "Explaining..." : "Explain Simpler + More Examples"}
             onClick={() => void askAiForSimpleExample()}
-            className="inline-flex items-center gap-1.5 min-h-[38px] sm:min-h-[28px] rounded-lg border border-[#4F46E5]/30 bg-[#4F46E5]/8 hover:bg-[#4F46E5]/15 px-2.5 py-1.5 text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC] cursor-pointer disabled:opacity-60 transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] sm:min-h-[28px] rounded-lg border border-[#4F46E5]/30 bg-[#4F46E5]/8 hover:bg-[#4F46E5]/15 px-2.5 py-1.5 text-[11px] font-bold text-[#4F46E5] dark:text-[#A5B4FC] cursor-pointer disabled:opacity-60 transition-colors whitespace-nowrap"
           >
             {aiLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <Sparkles className="h-3 w-3" />}
             {aiLoading ? (

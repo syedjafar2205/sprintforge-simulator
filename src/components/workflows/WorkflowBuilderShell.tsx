@@ -1710,7 +1710,7 @@ export function WorkflowBuilderShell() {
         </div>
 
         {/* Right: Primary Studio Actions */}
-        <div className="flex items-center gap-1.5 relative shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-1.5 relative max-w-full">
           {activeWorkflow && (
             <button
               type="button"
@@ -1897,7 +1897,7 @@ export function WorkflowBuilderShell() {
                 <div
                   role="menu"
                   aria-label="Share and embed workflow links"
-                  className="rl-popover-enter absolute right-0 top-[calc(100%+6px)] z-50 w-52 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-1.5 shadow-[var(--sh-xl)]"
+                  className="rl-popover-enter absolute left-0 sm:left-auto sm:right-0 top-[calc(100%+6px)] z-50 w-52 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] p-1.5 shadow-[var(--sh-xl)]"
                 >
                   <button
                     type="button"
@@ -2772,7 +2772,7 @@ export function WorkflowBuilderShell() {
             >
               {/* Floating Single-Line Status Toast (Zero Layout Shift) */}
               {statusBanner && (
-                <div className="pointer-events-none absolute top-2.5 left-3 right-14 lg:left-1/2 lg:right-auto lg:-translate-x-1/2 lg:w-auto z-30 max-w-[540px] flex justify-center">
+                <div className="pointer-events-none absolute top-12 lg:top-2.5 left-3 right-14 lg:left-1/2 lg:right-auto lg:-translate-x-1/2 lg:w-auto z-30 max-w-[540px] flex justify-center">
                   <div
                     className={`pointer-events-auto rounded-full border px-3 py-1 text-[11px] font-extrabold shadow-lg backdrop-blur-md flex items-center gap-2 ${
                       statusBanner.ok
@@ -2799,7 +2799,7 @@ export function WorkflowBuilderShell() {
               )}
               {/* Empty Canvas Add First Step / Templates Prompt */}
               {rfNodes.length === 0 && (
-                <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none p-4">
+                <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none pt-12 pr-14 pb-10 pl-3 lg:p-4">
                   <div className="pointer-events-auto flex flex-col sm:flex-row items-stretch gap-3 rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)]/95 backdrop-blur-xs p-3 shadow-xl">
                     <button
                       type="button"
@@ -2807,7 +2807,7 @@ export function WorkflowBuilderShell() {
                         setInsertContext({ kind: "standalone" });
                         setNodesDrawerOpen(true);
                       }}
-                      className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#4F46E5]/50 bg-[var(--paper-2)] px-7 py-5 hover:border-[#4F46E5] transition-colors cursor-pointer"
+                      className="flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-[#4F46E5]/50 bg-[var(--paper-2)] px-4 py-3 sm:px-7 sm:py-5 hover:border-[#4F46E5] transition-colors cursor-pointer"
                     >
                       <Plus className="h-5 w-5 text-[#4F46E5]" />
                       <span className="text-xs font-extrabold text-[var(--ink)]">
@@ -2817,7 +2817,7 @@ export function WorkflowBuilderShell() {
                     <button
                       type="button"
                       onClick={() => setTemplatesOpen(true)}
-                      className="flex flex-col items-center justify-center gap-2 rounded-xl border border-[#4F46E5]/30 bg-[#0B0D17] text-white px-7 py-5 hover:bg-[#16192C] transition-colors cursor-pointer"
+                      className="flex flex-col items-center justify-center gap-2 rounded-xl border border-[#4F46E5]/30 bg-[#0B0D17] text-white px-4 py-3 sm:px-7 sm:py-5 hover:bg-[#16192C] transition-colors cursor-pointer"
                     >
                       <LayoutTemplate className="h-5 w-5 text-indigo-300" />
                       <span className="text-xs font-extrabold">

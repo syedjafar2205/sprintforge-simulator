@@ -180,12 +180,11 @@ export default async function PortfolioPage({
     <PortfolioShell username={username} isInstituteView={isInstituteView}>
       <div className="space-y-5 min-w-0">
         {/* Midnight Indigo Executive Hero Card */}
-        <section className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-br from-[#1B1B4B] via-[#232163] to-[#312E81] text-white p-5 sm:p-6 shadow-[var(--sh-lg)] space-y-5">
-          {/* Subtle Ambient Glow */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-24 -right-24 h-64 w-64 rounded-full bg-[#6366F1]/25 blur-3xl"
-          />
+        <section className="relative rounded-2xl border border-white/10 bg-gradient-to-br from-[#1B1B4B] via-[#232163] to-[#312E81] text-white p-5 sm:p-6 shadow-[var(--sh-lg)] space-y-5">
+          {/* Subtle Ambient Glow (clipped independently so hero dropdown menus never clip) */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+            <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-[#6366F1]/25 blur-3xl" />
+          </div>
 
           <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-5">
             {/* Student Identity & Verified Badges */}
@@ -223,15 +222,15 @@ export default async function PortfolioPage({
                 <span className="font-semibold text-indigo-100">
                   {portfolio.atsScore.tierLabel}
                 </span>
-                <span>·</span>
+                <span className="hidden lg:inline">·</span>
                 <span>{portfolio.rolesCoveredCount}/14 Engineering Roles</span>
-                <span>·</span>
+                <span className="hidden lg:inline">·</span>
                 <span>{portfolio.atsScore.masteredLessonsCount} Visual Lessons Mastered</span>
               </div>
             </div>
 
             {/* Circular SVG ATS Readiness Score Ring */}
-            <div className="flex items-center gap-4 shrink-0 self-start sm:self-center">
+            <div className="flex items-center gap-4 w-full sm:w-auto shrink-0 self-start sm:self-center">
               <HairlineFigure
                 name="terrain"
                 theme="dark"

@@ -193,71 +193,79 @@ export function PortfolioActions({
 
   const isHero = tone === "hero";
   const heroPrimaryBtn =
-    "inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 rounded-xl bg-white text-[#1B1B4B] hover:bg-indigo-50 text-xs font-bold shadow-sm transition-colors cursor-pointer sm:whitespace-nowrap text-center";
+    "inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-9 px-3.5 rounded-xl bg-white text-[#1B1B4B] hover:bg-indigo-50 text-xs font-bold shadow-sm transition-colors cursor-pointer whitespace-nowrap text-center";
   const heroGlassBtn =
-    "inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-white/10 hover:bg-white/18 border border-white/15 text-white text-[11.5px] sm:text-xs font-semibold transition-colors cursor-pointer sm:whitespace-nowrap text-center no-underline leading-tight";
+    "inline-flex items-center justify-center gap-1.5 min-h-[44px] sm:min-h-0 sm:h-9 px-2.5 sm:px-3 rounded-xl bg-white/10 hover:bg-white/18 border border-white/15 text-white text-[11.5px] sm:text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap text-center no-underline leading-tight";
 
   const menuItemClass =
     "flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 sm:py-2 text-left text-xs font-semibold text-[var(--ink)] hover:bg-[var(--paper-2)] transition-colors cursor-pointer no-underline disabled:opacity-50";
 
   return (
-    <div data-tour="pf-actions" className="flex flex-wrap items-center gap-2 print:hidden">
-      <div className="flex items-center gap-2 flex-1 sm:flex-none min-w-0">
+    <div
+      data-tour="pf-actions"
+      className="grid grid-cols-[auto_minmax(0,1fr)_auto] sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto print:hidden"
+    >
+      <div className="order-2 sm:order-1 shrink-0">
         <LobbyTourButton
           onClick={() => setTourOpen(true)}
           ariaLabel="Start Verified Portfolio Tour"
         />
-        {isHero ? (
-          <button
-            ref={resumeBtnRef}
-            type="button"
-            className={`${heroPrimaryBtn} flex-1 sm:flex-none`}
-            onClick={() => {
-              setResumeMounted(true);
-              setResumeOpen(true);
-            }}
-          >
-            <FileText className="h-3.5 w-3.5 text-[#4F46E5]" />
-            ATS Resume Studio (PDF)
-          </button>
-        ) : (
-          <Button
-            ref={resumeBtnRef}
-            size="sm"
-            variant="primary"
-            className="flex-1 sm:flex-none justify-center"
-            onClick={() => {
-              setResumeMounted(true);
-              setResumeOpen(true);
-            }}
-          >
-            <FileText className="h-3.5 w-3.5" />
-            ATS Resume Studio (PDF)
-          </Button>
-        )}
       </div>
 
       {isHero ? (
         <button
+          ref={resumeBtnRef}
           type="button"
-          className={heroGlassBtn}
-          onClick={handleCopyShareUrl}
+          className={`${heroPrimaryBtn} order-1 sm:order-2 col-span-3 sm:col-auto w-full sm:w-auto`}
+          onClick={() => {
+            setResumeMounted(true);
+            setResumeOpen(true);
+          }}
         >
-          {copiedUrl ? (
-            <Check className="h-3.5 w-3.5 text-emerald-300" />
-          ) : (
-            <Share2 className="h-3.5 w-3.5 text-indigo-200" />
-          )}
-          {copiedUrl ? "Copied!" : "Share Portfolio"}
+          <FileText className="h-3.5 w-3.5 text-[#4F46E5] shrink-0" />
+          ATS Resume Studio (PDF)
         </button>
       ) : (
-        <Button size="sm" className="justify-center" onClick={handleCopyShareUrl}>
-          {copiedUrl ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
-          {copiedUrl ? "Copied!" : "Share Portfolio"}
+        <Button
+          ref={resumeBtnRef}
+          size="sm"
+          variant="primary"
+          className="order-1 sm:order-2 col-span-3 sm:col-auto w-full sm:w-auto justify-center whitespace-nowrap min-h-[44px] sm:min-h-0"
+          onClick={() => {
+            setResumeMounted(true);
+            setResumeOpen(true);
+          }}
+        >
+          <FileText className="h-3.5 w-3.5 shrink-0" />
+          ATS Resume Studio (PDF)
         </Button>
       )}
 
-      <div ref={moreRef} className="relative">
+      {isHero ? (
+        <button
+          type="button"
+          className={`${heroGlassBtn} order-3 w-full sm:w-auto min-w-0`}
+          onClick={handleCopyShareUrl}
+        >
+          {copiedUrl ? (
+            <Check className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
+          ) : (
+            <Share2 className="h-3.5 w-3.5 text-indigo-200 shrink-0" />
+          )}
+          <span className="truncate">{copiedUrl ? "Copied!" : "Share Portfolio"}</span>
+        </button>
+      ) : (
+        <Button
+          size="sm"
+          className="order-3 w-full sm:w-auto justify-center min-w-0 min-h-[44px] sm:min-h-0 whitespace-nowrap"
+          onClick={handleCopyShareUrl}
+        >
+          {copiedUrl ? <Check className="h-3.5 w-3.5 shrink-0" /> : <Share2 className="h-3.5 w-3.5 shrink-0" />}
+          <span className="truncate">{copiedUrl ? "Copied!" : "Share Portfolio"}</span>
+        </Button>
+      )}
+
+      <div ref={moreRef} className="order-4 relative shrink-0">
         {isHero ? (
           <button
             type="button"
@@ -267,18 +275,18 @@ export function PortfolioActions({
             className={heroGlassBtn}
           >
             More
-            <ChevronDown className={`h-3.5 w-3.5 text-indigo-200 transition-transform duration-150 ${moreOpen ? "rotate-180" : ""}`} />
+            <ChevronDown className={`h-3.5 w-3.5 text-indigo-200 shrink-0 transition-transform duration-150 ${moreOpen ? "rotate-180" : ""}`} />
           </button>
         ) : (
           <Button
             size="sm"
             aria-haspopup="menu"
             aria-expanded={moreOpen}
-            className="justify-center"
+            className="justify-center min-h-[44px] sm:min-h-0 whitespace-nowrap"
             onClick={() => setMoreOpen((v) => !v)}
           >
             More
-            <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-150 ${moreOpen ? "rotate-180" : ""}`} />
+            <ChevronDown className={`h-3.5 w-3.5 shrink-0 transition-transform duration-150 ${moreOpen ? "rotate-180" : ""}`} />
           </Button>
         )}
 

@@ -712,9 +712,10 @@ export function QualifierClient({
 
             {/* Sticky Filter Pills + Strict OA Mode Switch (Desktop + Mobile) */}
             <div className="rl-sticky-stable sticky top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 py-2 bg-[var(--paper)]">
-              <div className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] px-3 sm:px-4 py-2 sm:py-2.5 shadow-[var(--sh-sm)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
+              <div className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] px-3 sm:px-4 py-2 sm:py-2.5 shadow-[var(--sh-sm)] flex flex-col xl:flex-row xl:items-center justify-between gap-2 xl:gap-3">
+                <div className="relative min-w-0">
                 <div
-                  className="flex flex-nowrap overflow-x-auto no-scrollbar sm:flex-wrap items-center gap-1.5 -mx-1 px-1 pb-0.5"
+                  className="flex flex-nowrap overflow-x-auto no-scrollbar xl:flex-wrap items-center gap-1.5 -mx-1 px-1 pr-6 xl:pr-1 pb-0.5"
                   role="tablist"
                   aria-label="Filter assessments"
                 >
@@ -761,6 +762,8 @@ export function QualifierClient({
                       </React.Fragment>
                     );
                   })}
+                </div>
+                <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 w-7 bg-gradient-to-l from-[var(--surface)] to-transparent xl:hidden" />
                 </div>
 
                 <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--ink-2)] cursor-pointer select-none shrink-0">
@@ -1125,8 +1128,8 @@ export function QualifierClient({
                             <button
                               type="button"
                               onClick={() => startMockTest(mock)}
-                              className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 sm:h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm active:scale-[0.98] transition-[background-color,transform] cursor-pointer ${
-                                saved ? "flex-1 sm:flex-none" : "w-full sm:w-auto sm:ml-auto"
+                              className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] lg:min-h-0 lg:h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm active:scale-[0.98] transition-[background-color,transform] cursor-pointer whitespace-nowrap ${
+                                saved ? "w-full xl:w-auto" : "w-full sm:w-auto sm:ml-auto"
                               }`}
                             >
                               <Play className="h-3.5 w-3.5 fill-current" />
@@ -1306,24 +1309,26 @@ export function QualifierClient({
                     : formatTimer(secondsLeft)}
                 </span>
 
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={handleSubmitExam}
-                  className="inline-flex items-center justify-center min-h-[40px] sm:h-8 px-3.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
-                >
-                  {submitting ? "Submitting..." : "Submit Test"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    exitFullscreenSafe();
-                    setView("list");
-                  }}
-                  className="inline-flex items-center justify-center min-h-[40px] sm:h-8 px-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink-2)] transition-colors cursor-pointer"
-                >
-                  Exit
-                </button>
+                <div className="flex w-full sm:w-auto items-center gap-1.5 sm:gap-2">
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={handleSubmitExam}
+                    className="flex-1 sm:flex-none inline-flex items-center justify-center min-h-[44px] lg:min-h-0 lg:h-8 px-3.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
+                  >
+                    {submitting ? "Submitting..." : "Submit Test"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      exitFullscreenSafe();
+                      setView("list");
+                    }}
+                    className="inline-flex items-center justify-center min-h-[44px] lg:min-h-0 lg:h-8 px-3 rounded-xl border border-[var(--line-soft)] bg-[var(--surface)] hover:bg-[var(--paper-2)] text-xs font-semibold text-[var(--ink-2)] transition-colors cursor-pointer shrink-0"
+                  >
+                    Exit
+                  </button>
+                </div>
               </div>
             </div>
 

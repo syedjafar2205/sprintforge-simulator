@@ -2056,7 +2056,7 @@ export function AppShell({
         {networkState !== "online" && (
           <div
             aria-live="polite"
-            className={`max-lg:fixed max-lg:bottom-[calc(68px+env(safe-area-inset-bottom,0px))] max-lg:left-3 max-lg:right-3 max-lg:rounded-xl max-lg:shadow-lg max-lg:z-[45] print:hidden px-3 py-1.5 text-center text-[11.5px] font-bold lg:pt-[max(0.375rem,env(safe-area-inset-top,0px))] ${
+            className={`max-lg:fixed max-md:bottom-[calc(132px+env(safe-area-inset-bottom,0px))] md:max-lg:bottom-[calc(70px+env(safe-area-inset-bottom,0px))] max-lg:left-3 max-lg:right-3 max-lg:rounded-xl max-lg:shadow-lg max-lg:z-[45] print:hidden px-3 py-1.5 text-center text-[11.5px] font-bold lg:pt-[max(0.375rem,env(safe-area-inset-top,0px))] ${
               networkState === "offline"
                 ? "bg-amber-500 text-[#111]"
                 : "bg-emerald-600 text-white"
@@ -2243,7 +2243,7 @@ export function AppShell({
               onClick={openAndFocusSidebarSearch}
               aria-label="Search menu"
               title="Search menu (Ctrl K)"
-              className="inline-flex lg:hidden btn press min-h-[40px] min-w-[40px] !h-11 !w-11 !p-0 sm:!h-9 sm:!w-auto sm:!px-2.5 items-center justify-center gap-1.5 !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/45 text-xs font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] active:scale-95 transition-transform"
+              className="inline-flex lg:hidden btn press min-h-[44px] min-w-[44px] !h-11 !w-11 !p-0 md:!w-auto md:!px-2.5 items-center justify-center gap-1.5 !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/45 text-xs font-semibold text-[var(--ink-2)] hover:text-[var(--ink)] active:scale-95 transition-transform"
             >
               <Search className="h-3.5 w-3.5 shrink-0" />
               <span className="hidden md:inline">Search</span>
@@ -2254,7 +2254,7 @@ export function AppShell({
                 onClick={() => setAiKeyModalOpen(true)}
                 aria-label="My AI Key"
                 title="Manage Personal AI API Key"
-                className={`hidden sm:inline-flex btn press !h-9 !px-2.5 text-xs font-bold items-center gap-1.5 tabular-nums ${
+                className={`hidden sm:inline-flex btn press !h-11 lg:!h-9 !px-2.5 text-xs font-bold items-center gap-1.5 tabular-nums ${
                   aiKeyMeta.keys?.[0]?.quota?.status === "cooldown"
                     ? "!border-rose-500/45 !bg-rose-500/12 !text-rose-700 dark:!text-rose-300"
                     : aiKeyMeta.keys?.[0]?.quota?.status === "low"
@@ -2279,7 +2279,7 @@ export function AppShell({
                   setAccountMenuOpen(false);
                   void handleToggleNotif();
                 }}
-                className="btn press min-h-[40px] min-w-[40px] !h-11 !w-11 !p-0 sm:!h-9 sm:!w-auto sm:!px-2.5 relative !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/40 !text-[var(--ink)] active:scale-95 transition-transform"
+                className="btn press min-h-[44px] min-w-[44px] !h-11 !w-11 !p-0 lg:!h-9 lg:!w-auto lg:!px-2.5 relative !border-[var(--line-mid)] !bg-[var(--paper-2)] hover:!border-[#4F46E5]/40 !text-[var(--ink)] active:scale-95 transition-transform"
                 aria-label="Notifications"
               >
                 <Bell className="h-4 w-4" />
@@ -2372,7 +2372,7 @@ export function AppShell({
                 aria-expanded={accountMenuOpen}
                 aria-haspopup="menu"
                 aria-label="Account menu"
-                className="btn press min-h-[40px] min-w-[40px] !h-11 !px-2.5 sm:!h-9 sm:!px-2.5 gap-1.5 text-xs font-bold !border-[#4F46E5]/30 !bg-[#EEF2FF]/80 hover:!border-[#4F46E5]/55 dark:!border-[#818CF8]/35 dark:!bg-[#4F46E5]/18 active:scale-95 transition-transform"
+                className="btn press min-h-[44px] min-w-[44px] !h-11 !px-2.5 lg:!h-9 lg:!px-2.5 gap-1.5 text-xs font-bold !border-[#4F46E5]/30 !bg-[#EEF2FF]/80 hover:!border-[#4F46E5]/55 dark:!border-[#818CF8]/35 dark:!bg-[#4F46E5]/18 active:scale-95 transition-transform"
               >
                 <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-[#4F46E5] text-white shrink-0 shadow-xs">
                   <UserIcon className="h-3 w-3" />
@@ -2554,7 +2554,7 @@ export function AppShell({
           key={pathname}
           className={`flex-1 w-full mx-auto min-w-0 ${
             pathname.startsWith("/ai-studio")
-              ? "flex flex-col max-w-none p-0 max-lg:pt-[calc(56px+env(safe-area-inset-top,0px))]"
+              ? "flex flex-col max-w-none p-0 max-lg:pt-[calc(56px+env(safe-area-inset-top,0px))] max-lg:pb-[calc(62px+env(safe-area-inset-bottom,0px))]"
               : pathname.startsWith("/workflows")
                 ? "flex flex-col max-w-[1480px] p-2 sm:p-2.5 lg:py-2 lg:px-3 max-lg:pt-[calc(56px+env(safe-area-inset-top,0px)+0.5rem)] pb-[calc(62px+env(safe-area-inset-bottom,0px)+1rem)] lg:pb-2"
                 : "max-w-[1480px] p-3 max-lg:pt-[calc(56px+env(safe-area-inset-top,0px)+0.75rem)] pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:p-5 sm:max-lg:pt-[calc(56px+env(safe-area-inset-top,0px)+1.25rem)] sm:pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:p-6 lg:pb-20"

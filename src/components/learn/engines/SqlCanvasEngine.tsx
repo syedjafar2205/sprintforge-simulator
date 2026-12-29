@@ -1355,10 +1355,11 @@ export function SqlCanvasEngine({
             <Mark color={tagColor} className="!text-[10px]">
               Step {clamped + 1} of {total} · {getFriendlyStepTag(cur.tag)}
             </Mark>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto">
               <Button
                 type="button"
                 size="sm"
+                className="shrink-0"
                 onClick={() => onStepChange(Math.max(0, clamped - 1))}
                 disabled={clamped === 0}
               >
@@ -1371,9 +1372,12 @@ export function SqlCanvasEngine({
                   variant="accent"
                   accentColor="mint"
                   onClick={onNextLesson}
-                  className="max-w-[200px] truncate"
+                  className="flex-1 sm:flex-none min-w-0 max-w-full sm:max-w-[230px] justify-center overflow-hidden"
                 >
-                  Next: {nextLessonTitle ?? "Next Lesson"} &rarr;
+                  <span className="truncate min-w-0">
+                    Next: {nextLessonTitle ?? "Next Lesson"}
+                  </span>
+                  <span aria-hidden="true" className="shrink-0">&rarr;</span>
                 </Button>
               ) : (
                 <Button

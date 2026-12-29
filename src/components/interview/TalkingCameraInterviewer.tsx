@@ -1644,9 +1644,9 @@ export function TalkingCameraInterviewer() {
 
                   {/* Compact Optional Resume */}
                   <div className="space-y-2 pt-2 border-t border-[var(--line-soft)]">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <label className="btn press min-h-[44px] sm:!h-9 max-w-full min-w-0 text-xs inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 min-w-0 max-w-full">
+                      <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0 max-w-full">
+                        <label className="btn press min-h-[44px] lg:min-h-0 lg:!h-9 max-w-full min-w-0 text-xs inline-flex items-center gap-1.5 cursor-pointer active:scale-[0.98]">
                           <Upload className="h-3.5 w-3.5 shrink-0" />
                           <span className="truncate">{resumeFile ? resumeFile.name : "Upload Resume (Optional)"}</span>
                           <input
@@ -2186,8 +2186,8 @@ export function TalkingCameraInterviewer() {
                     )}
                   </div>
 
-                  <div className="mt-2.5 pt-2 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2 pl-[52px]">
-                    <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                  <div className="mt-2.5 pt-2 border-t border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-2 pl-0 sm:pl-[52px]">
+                    <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
                       <span className="inline-flex items-center rounded-full border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 py-0.5 text-[10.5px] font-semibold text-[var(--ink-2)] whitespace-nowrap">
                         {s.confidenceLevel === "camera_verified" ? "Camera Verified" : "Audio Practice"}
                       </span>

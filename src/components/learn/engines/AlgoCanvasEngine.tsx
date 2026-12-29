@@ -124,18 +124,23 @@ export function StepTimelineBar({
         </span>
       </div>
 
-      <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-start gap-1.5 pb-1">
+      <div className="flex items-start overflow-x-auto no-scrollbar pb-1 -mx-1 px-1">
         {steps.map((s, idx) => {
           const active = idx === clamped;
           const done = idx < clamped;
           const shortTitle =
             s.title.length > 26 ? `${s.title.slice(0, 24).trimEnd()}…` : s.title;
           return (
-            <div key={`${idx}-${s.tag}-${s.title}`} className="flex items-start min-w-0 sm:shrink-0">
+            <div
+              key={`${idx}-${s.tag}-${s.title}`}
+              className={`flex items-start min-w-0 ${total <= 3 ? "flex-1" : "shrink-0"}`}
+            >
               <button
                 type="button"
                 onClick={() => onStepChange(idx)}
-                className={`group flex flex-col items-center gap-1 rounded-[var(--r-sm)] px-2 py-1 text-center transition-[background-color,color,transform] w-full sm:w-auto sm:min-w-[96px] sm:max-w-[138px] ${
+                className={`group flex flex-col items-center gap-1 rounded-[var(--r-sm)] px-1.5 sm:px-2 py-1.5 text-center min-h-[44px] transition-[background-color,color,transform] cursor-pointer ${
+                  total <= 3 ? "w-full min-w-0" : "min-w-[88px] sm:min-w-[96px] max-w-[138px]"
+                } ${
                   active
                     ? "bg-[var(--yellow)]/35 ring-2 ring-[var(--ink)]"
                     : "hover:bg-[var(--paper-2)]"
@@ -143,7 +148,7 @@ export function StepTimelineBar({
                 title={`${idx + 1}. ${s.title}`}
               >
                 <span
-                  className={`inline-flex h-6 w-6 items-center justify-center rounded-full border-2 border-[var(--ink)] font-mono text-[10.5px] font-black tabular-nums transition-[background-color,border-color,color,transform] ${
+                  className={`inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-[var(--ink)] font-mono text-[10.5px] font-black tabular-nums transition-[background-color,border-color,color,transform] ${
                     active
                       ? "bg-[#e2705a] text-white shadow-[0_0_0_3px_rgba(226,112,90,0.28)]"
                       : done
@@ -154,7 +159,7 @@ export function StepTimelineBar({
                   {idx + 1}
                 </span>
                 <span
-                  className={`font-mono text-[9.5px] font-extrabold leading-tight line-clamp-2 ${
+                  className={`font-mono text-[9.5px] font-extrabold leading-tight line-clamp-2 break-words w-full ${
                     active ? "text-[var(--ink)]" : "text-[var(--ink-3)]"
                   }`}
                 >
@@ -164,7 +169,7 @@ export function StepTimelineBar({
               {idx < total - 1 && (
                 <div
                   aria-hidden="true"
-                  className={`mt-4 h-[2.5px] w-4 sm:w-6 shrink-0 rounded-full transition-colors ${
+                  className={`mt-4 h-[2.5px] w-2.5 sm:w-5 shrink-0 rounded-full transition-colors ${
                     done ? "bg-[#e2705a]" : "bg-[var(--line-mid)]"
                   }`}
                 />
@@ -1416,10 +1421,11 @@ export function AlgoCanvasEngine({
             <Mark color={tagColor} className="!text-[10px]">
               Step {clamped + 1} / {total} · {getFriendlyStepTag(cur.tag)}
             </Mark>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 min-w-0 w-full sm:w-auto">
               <Button
                 type="button"
                 size="sm"
+                className="shrink-0"
                 onClick={() => onStepChange(Math.max(0, clamped - 1))}
                 disabled={clamped === 0}
               >
@@ -1432,9 +1438,12 @@ export function AlgoCanvasEngine({
                   variant="accent"
                   accentColor="mint"
                   onClick={onNextLesson}
-                  className="max-w-[200px] truncate"
+                  className="flex-1 sm:flex-none min-w-0 max-w-full sm:max-w-[230px] justify-center overflow-hidden"
                 >
-                  Next: {nextLessonTitle ?? "Next Lesson"} &rarr;
+                  <span className="truncate min-w-0">
+                    Next: {nextLessonTitle ?? "Next Lesson"}
+                  </span>
+                  <span aria-hidden="true" className="shrink-0">&rarr;</span>
                 </Button>
               ) : (
                 <Button

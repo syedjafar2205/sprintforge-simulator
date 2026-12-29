@@ -953,7 +953,7 @@ export function CodingArena({
       {/* Sticky Interactive Controls: Language Icons + Search + Pattern Dropdown + Difficulty Progression */}
       <Card
         data-tour="ch-sticky-controls"
-        className="md:sticky md:top-[56px] z-30 p-3 sm:p-4 space-y-2.5 bg-[var(--surface)]/95 backdrop-blur-sm !border-[var(--line-soft)] !shadow-none"
+        className="md:sticky md:top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 p-3 sm:p-4 space-y-2.5 bg-[var(--surface)]/95 backdrop-blur-sm !border-[var(--line-soft)] !shadow-none"
       >
         <div
           data-tour="ch-filters"
@@ -1451,7 +1451,7 @@ export function CodingArena({
 
               <nav
                 aria-label="Coding problems pagination"
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5 lg:pr-36 text-xs"
+                className="flex flex-col xl:flex-row xl:items-center justify-between gap-2 rounded-[12px] border border-[var(--line-mid)] bg-[var(--surface)] px-3.5 py-2.5 lg:pr-36 text-xs"
               >
                 <span className="font-mono text-[11px] font-bold text-[var(--ink-2)]">
                   Showing {pagination.startIndex}–{pagination.endIndex} of {filteredQuestions.length} · Page {pagination.currentPage} of {pagination.totalPages}
@@ -1705,7 +1705,7 @@ export function CodingArena({
       ) : (
       <Card
         data-tour="ch-editor"
-        className="md:sticky md:top-[56px] z-30 bg-[var(--surface)]/95 backdrop-blur-sm p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 shadow-[var(--sh-sm)]"
+        className="md:sticky md:top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 bg-[var(--surface)]/95 backdrop-blur-sm p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2.5 shadow-[var(--sh-sm)]"
       >
         <div className="flex flex-wrap items-center gap-2 min-w-0">
           <Button
@@ -1736,7 +1736,7 @@ export function CodingArena({
           )}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center justify-between sm:justify-end w-full sm:w-auto gap-1.5">
           <Button
             type="button"
             size="sm"
@@ -1931,7 +1931,7 @@ export function CodingArena({
                   {showTraceFlow && (
                     <div
                       aria-label="Dry-run execution flow"
-                      className="learn-row-enter grid grid-cols-2 sm:grid-cols-4 gap-1.5 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2"
+                      className="learn-row-enter grid grid-cols-2 xl:grid-cols-4 gap-1.5 rounded-[var(--r-sm)] border border-[var(--line-mid)] bg-[var(--paper-2)] p-2"
                     >
                       {(activeQuestion.dryRunSteps && activeQuestion.dryRunSteps.length > 0
                         ? activeQuestion.dryRunSteps.slice(0, 4).map((text, idx) => ({

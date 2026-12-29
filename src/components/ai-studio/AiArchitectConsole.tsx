@@ -1917,7 +1917,7 @@ export function AiArchitectConsole() {
           <button
             type="button"
             onClick={() => setMobilePane("chat")}
-            className={`gi-press flex-1 rounded-lg py-1.5 text-[11px] font-bold cursor-pointer ${
+            className={`gi-press flex-1 min-h-[44px] rounded-lg py-1.5 text-[11px] font-bold cursor-pointer ${
               mobilePane === "chat"
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-sm)]"
                 : "text-[var(--ink-3)]"
@@ -1928,7 +1928,7 @@ export function AiArchitectConsole() {
           <button
             type="button"
             onClick={() => setMobilePane("artifact")}
-            className={`gi-press flex-1 rounded-lg py-1.5 text-[11px] font-bold cursor-pointer ${
+            className={`gi-press flex-1 min-h-[44px] rounded-lg py-1.5 text-[11px] font-bold cursor-pointer ${
               mobilePane === "artifact"
                 ? "bg-[var(--surface)] text-[var(--ink)] shadow-[var(--sh-sm)]"
                 : "text-[var(--ink-3)]"

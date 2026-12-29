@@ -532,7 +532,7 @@ export function AtsResumeStudioModal({
               className="space-y-0.5 text-[11px] leading-[1.4]"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2 text-[#111111]">
-                <span className="inline-flex items-center gap-1.5 font-bold text-[11.5px]">
+                <span className="inline-flex items-center gap-1.5 font-bold text-[11.5px] min-w-0 break-words">
                   <span>{proj.title}</span>
                   {data.showProjectLinks && data.iconStyle !== "plain_ats" && (
                     <ExternalLink
@@ -1482,7 +1482,7 @@ export function AtsResumeStudioModal({
 
                 <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 pt-0.5 text-[10px] text-[#222222]">
                   {data.email.trim() && (
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex items-center gap-1 max-w-full min-w-0">
                       {data.iconStyle === "clean_icons" && (
                         <Mail
                           className="h-3 w-3 shrink-0"
@@ -1490,17 +1490,17 @@ export function AtsResumeStudioModal({
                           aria-hidden="true"
                         />
                       )}
-                      <span>{data.email.trim()}</span>
+                      <span className="break-all">{data.email.trim()}</span>
                     </span>
                   )}
 
                   {data.phone.trim() && (
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex items-center gap-1 max-w-full min-w-0">
                       {data.iconStyle === "minimal_dots" && (
-                        <span className="text-[#9ca3af]">•</span>
+                        <span className="hidden sm:inline text-[#9ca3af]">•</span>
                       )}
                       {data.iconStyle === "plain_ats" && (
-                        <span className="text-[#9ca3af]">|</span>
+                        <span className="hidden sm:inline text-[#9ca3af]">|</span>
                       )}
                       {data.iconStyle === "clean_icons" && (
                         <Phone
@@ -1514,12 +1514,12 @@ export function AtsResumeStudioModal({
                   )}
 
                   {data.locationText.trim() && (
-                    <span className="inline-flex items-center gap-1">
+                    <span className="inline-flex items-center gap-1 max-w-full min-w-0">
                       {data.iconStyle === "minimal_dots" && (
-                        <span className="text-[#9ca3af]">•</span>
+                        <span className="hidden sm:inline text-[#9ca3af]">•</span>
                       )}
                       {data.iconStyle === "plain_ats" && (
-                        <span className="text-[#9ca3af]">|</span>
+                        <span className="hidden sm:inline text-[#9ca3af]">|</span>
                       )}
                       {data.iconStyle === "clean_icons" && (
                         <MapPin
@@ -1533,12 +1533,12 @@ export function AtsResumeStudioModal({
                   )}
 
                   {parsedLinkItems.map((linkStr, idx) => (
-                    <span key={idx} className="inline-flex items-center gap-1">
+                    <span key={idx} className="inline-flex items-center gap-1 max-w-full min-w-0">
                       {data.iconStyle === "minimal_dots" && (
-                        <span className="text-[#9ca3af]">•</span>
+                        <span className="hidden sm:inline text-[#9ca3af]">•</span>
                       )}
                       {data.iconStyle === "plain_ats" && (
-                        <span className="text-[#9ca3af]">|</span>
+                        <span className="hidden sm:inline text-[#9ca3af]">|</span>
                       )}
                       {data.iconStyle === "clean_icons" &&
                         (/linkedin/i.test(linkStr) ? (
@@ -1554,7 +1554,7 @@ export function AtsResumeStudioModal({
                             aria-hidden="true"
                           />
                         ))}
-                      <span>{linkStr}</span>
+                      <span className="break-all">{linkStr}</span>
                     </span>
                   ))}
                 </div>

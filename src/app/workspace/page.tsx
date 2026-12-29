@@ -1173,19 +1173,23 @@ function StrictRoleDailyWorkspaceContent() {
             )}
 
             {/* Edge-to-edge Context Strip (sticky from md+ so compact phones keep vertical space) */}
-            <div className="md:sticky md:top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 py-2 bg-[var(--surface)] border-b border-[var(--line-soft)] flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 text-xs">
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <ProjectProductLogo
-                  projectNumber={progress.projectNumber}
-                  name={projectTrack.name}
-                  domain={projectTrack.domain}
-                  size="xs"
-                  showMonogram={false}
-                />
-                <Mark color="surface" className="!block max-w-full min-w-0 !shrink truncate">
-                  Project {progress.projectNumber} · {projectTrack.name}
-                </Mark>
-                <Mark color={needsProjectSelection || needsRoleSelection ? "surface" : roleDef.color}>
+            <div className="md:sticky md:top-[calc(var(--header-height)+env(safe-area-inset-top,0px))] z-30 -mx-3 sm:-mx-5 lg:-mx-6 px-3 sm:px-5 lg:px-6 py-2 bg-[var(--surface)] border-b border-[var(--line-soft)] flex flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0 max-w-full">
+                <div className="flex items-center gap-1.5 min-w-0 max-w-full">
+                  <div className="shrink-0">
+                    <ProjectProductLogo
+                      projectNumber={progress.projectNumber}
+                      name={projectTrack.name}
+                      domain={projectTrack.domain}
+                      size="xs"
+                      showMonogram={false}
+                    />
+                  </div>
+                  <Mark color="surface" className="!block max-w-full min-w-0 !shrink truncate">
+                    Project {progress.projectNumber} · {projectTrack.name}
+                  </Mark>
+                </div>
+                <Mark color={needsProjectSelection || needsRoleSelection ? "surface" : roleDef.color} className="shrink-0">
                   {needsProjectSelection
                     ? "Step 1 · Choose Project"
                     : needsRoleSelection
@@ -1202,7 +1206,7 @@ function StrictRoleDailyWorkspaceContent() {
                       ? "Automation test stack"
                       : "Workspace build language"
                   }
-                  className="inline-flex flex-wrap items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-extrabold min-w-0 max-w-full"
+                  className="inline-flex flex-nowrap overflow-x-auto no-scrollbar items-center rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] p-0.5 text-[11px] font-extrabold min-w-0 max-w-full"
                 >
                   {availableStacks.map((l) => {
                     const isLangActive = effectiveStackLanguage === l.id;
@@ -1213,7 +1217,7 @@ function StrictRoleDailyWorkspaceContent() {
                         type="button"
                         disabled={Boolean(languageSwitching)}
                         onClick={() => void handleSetPreferredLanguage(l.id)}
-                        className={`min-h-[38px] sm:min-h-0 sm:h-6 px-2.5 sm:px-2 rounded-md inline-flex items-center gap-1 cursor-pointer disabled:opacity-70 transition-colors ${
+                        className={`min-h-[38px] sm:min-h-0 sm:h-6 px-2.5 sm:px-2 rounded-md inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-70 transition-colors ${
                           isLangActive
                             ? "bg-[var(--accent)] text-white shadow-xs"
                             : "text-[var(--ink-2)] hover:text-[var(--ink)]"
@@ -1618,12 +1622,12 @@ function StrictRoleDailyWorkspaceContent() {
           return (
           <div className="space-y-4">
             <Card className="p-4 sm:p-6 space-y-3 border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--accent)]">
-              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono font-black">
-                <span className="rounded bg-[var(--accent)] text-white px-2 py-0.5">1. Enroll Project</span>
-                <span className="text-[var(--ink-3)]">&rarr;</span>
-                <span className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-3)] px-2 py-0.5">2. Enroll Role</span>
-                <span className="text-[var(--ink-3)]">&rarr;</span>
-                <span className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-3)] px-2 py-0.5">3. Workspace</span>
+              <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap text-[10px] font-mono font-black">
+                <span className="shrink-0 rounded bg-[var(--accent)] text-white px-2 py-0.5">1. Enroll Project</span>
+                <span aria-hidden="true" className="shrink-0 text-[var(--ink-3)]">&rarr;</span>
+                <span className="shrink-0 rounded border border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-3)] px-2 py-0.5">2. Enroll Role</span>
+                <span aria-hidden="true" className="shrink-0 text-[var(--ink-3)]">&rarr;</span>
+                <span className="shrink-0 rounded border border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-3)] px-2 py-0.5">3. Workspace</span>
               </div>
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="space-y-1">
@@ -1708,16 +1712,17 @@ function StrictRoleDailyWorkspaceContent() {
                 <p className="text-xs sm:text-sm text-[var(--ink-2)]">
                   {starterProj.coreLearning || starterProj.keyDeliverable || "Real-world commerce workflow with interactive code checks."}
                 </p>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-extrabold text-[var(--ink-2)] mr-1">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-1.5">
+                  <span className="text-[11px] font-extrabold text-[var(--ink-2)] sm:mr-1 shrink-0">
                     Build Language:
                   </span>
+                  <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5">
                   {PREFERRED_LANGUAGE_OPTIONS.filter((l) => l.id !== "cloud_devops").map((l) => (
                     <button
                       key={l.id}
                       type="button"
                       onClick={() => void handleSetPreferredLanguage(l.id)}
-                      className={`rounded-[var(--r-sm)] border px-2.5 sm:px-2 py-1.5 sm:py-1 min-h-[38px] sm:min-h-0 text-[11px] font-extrabold cursor-pointer transition-colors ${
+                      className={`rounded-[var(--r-sm)] border px-2.5 sm:px-2 py-1.5 sm:py-1 min-h-[40px] sm:min-h-0 text-[11px] font-extrabold text-center whitespace-nowrap cursor-pointer transition-colors ${
                         activeLanguage === l.id
                           ? "border-[var(--ink)] bg-[var(--accent)] text-white"
                           : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)]"
@@ -1726,18 +1731,19 @@ function StrictRoleDailyWorkspaceContent() {
                       {l.shortLabel}
                     </button>
                   ))}
+                  </div>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 pt-1">
+                <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 pt-1">
                   <Button
                     type="button"
                     variant="primary"
                     disabled={busy}
                     onClick={() => void handleSelectProject(starterProj.projectNumber)}
-                    className="text-xs !h-10 px-4"
+                    className="text-xs min-h-[44px] sm:min-h-0 sm:!h-10 px-4 justify-center"
                   >
                     {busy ? "Launching Day 1..." : "Select Project #1 & Start Day 1 →"}
                   </Button>
-                  <Link href="/learn" className="btn press !h-10 px-3.5 text-xs">
+                  <Link href="/learn" className="btn press min-h-[44px] sm:min-h-0 sm:!h-10 px-3.5 text-xs justify-center">
                     Watch Visual Lesson 1 First →
                   </Link>
                 </div>
@@ -1951,12 +1957,12 @@ function StrictRoleDailyWorkspaceContent() {
           return (
           <div className="space-y-4">
             <Card className="p-4 sm:p-5 space-y-3 border-2 border-[var(--ink)] border-l-[6px] border-l-[var(--accent)]">
-              <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono font-black">
-                <span className="rounded border border-[#12804a]/40 bg-[#12804a]/15 text-[#12804a] dark:text-[#6ee7b7] px-2 py-0.5">1. Project ✓</span>
-                <span className="text-[var(--ink-3)]">&rarr;</span>
-                <span className="rounded bg-[var(--accent)] text-white px-2 py-0.5">2. Enroll Role</span>
-                <span className="text-[var(--ink-3)]">&rarr;</span>
-                <span className="rounded border border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-3)] px-2 py-0.5">3. Workspace</span>
+              <div className="flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap text-[10px] font-mono font-black">
+                <span className="shrink-0 rounded border border-[#12804a]/40 bg-[#12804a]/15 text-[#12804a] dark:text-[#6ee7b7] px-2 py-0.5">1. Project ✓</span>
+                <span aria-hidden="true" className="shrink-0 text-[var(--ink-3)]">&rarr;</span>
+                <span className="shrink-0 rounded bg-[var(--accent)] text-white px-2 py-0.5">2. Enroll Role</span>
+                <span aria-hidden="true" className="shrink-0 text-[var(--ink-3)]">&rarr;</span>
+                <span className="shrink-0 rounded border border-[var(--line-mid)] bg-[var(--paper-2)] text-[var(--ink-3)] px-2 py-0.5">3. Workspace</span>
               </div>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="space-y-1 min-w-0">
@@ -1995,7 +2001,7 @@ function StrictRoleDailyWorkspaceContent() {
                   variant="primary"
                   disabled={selectingInlineRoleId !== null}
                   onClick={() => void handleInlineSelectRole(pendingRoleId)}
-                  className="inline-flex w-full sm:w-auto justify-center shrink-0 !h-10 px-4 text-xs whitespace-nowrap"
+                  className="inline-flex w-full sm:w-auto justify-center shrink-0 min-h-[44px] sm:min-h-0 sm:!h-10 px-4 text-xs text-center whitespace-normal sm:whitespace-nowrap"
                 >
                   {selectingInlineRoleId
                     ? "Starting Day 1..."
@@ -2003,13 +2009,13 @@ function StrictRoleDailyWorkspaceContent() {
                 </Button>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
+              <div className="flex items-center gap-1.5 pt-1 overflow-x-auto no-scrollbar whitespace-nowrap">
                 {roleTrackOptions.map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
                     onClick={() => setRoleTrackFilter(opt.id)}
-                    className={`rounded-[var(--r-sm)] border px-2.5 py-1 text-[11px] font-extrabold transition-colors cursor-pointer ${
+                    className={`shrink-0 rounded-[var(--r-sm)] border px-2.5 py-1.5 sm:py-1 min-h-[38px] sm:min-h-0 text-[11px] font-extrabold transition-colors cursor-pointer ${
                       roleTrackFilter === opt.id
                         ? "border-[var(--ink)] bg-[var(--ink)] text-[var(--canvas)]"
                         : "border-[var(--ink)]/30 bg-[var(--surface)] text-[var(--ink)] hover:border-[var(--ink)]"
@@ -2043,27 +2049,29 @@ function StrictRoleDailyWorkspaceContent() {
                   );
                 }
                 return (
-                  <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-[var(--line-soft)]">
-                    <span className="text-[11px] font-extrabold text-[var(--ink-2)] mr-1">
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 pt-2 border-t border-[var(--line-soft)]">
+                    <span className="text-[11px] font-extrabold text-[var(--ink-2)] sm:mr-1 shrink-0">
                       {pendingRoleId === "auto_qa" ? "Automation Test Stack:" : "Programming Language:"}
                     </span>
-                    {step2Stacks.map((l) => {
-                      const isLangActive = step2Lang === l.id;
-                      return (
-                        <button
-                          key={l.id}
-                          type="button"
-                          onClick={() => void handleSetPreferredLanguage(l.id)}
-                          className={`rounded-[var(--r-sm)] border px-2 py-1 text-[11px] font-extrabold transition-colors cursor-pointer ${
-                            isLangActive
-                              ? "border-[var(--ink)] bg-[var(--accent)] text-white"
-                              : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)]"
-                          }`}
-                        >
-                          {l.shortLabel}
-                        </button>
-                      );
-                    })}
+                    <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5">
+                      {step2Stacks.map((l) => {
+                        const isLangActive = step2Lang === l.id;
+                        return (
+                          <button
+                            key={l.id}
+                            type="button"
+                            onClick={() => void handleSetPreferredLanguage(l.id)}
+                            className={`rounded-[var(--r-sm)] border px-2 py-1.5 sm:py-1 min-h-[40px] sm:min-h-0 text-[11px] font-extrabold text-center whitespace-nowrap transition-colors cursor-pointer ${
+                              isLangActive
+                                ? "border-[var(--ink)] bg-[var(--accent)] text-white"
+                                : "border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink-2)] hover:border-[var(--ink)]"
+                            }`}
+                          >
+                            {l.shortLabel}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 );
               })()}

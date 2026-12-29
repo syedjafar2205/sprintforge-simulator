@@ -296,7 +296,7 @@ export const WORKSPACE_TEMPLATES: WorkspaceTemplate[] = [
       {
         id: "cell-py-4",
         kind: "code",
-        source: `latencies_ms = sorted([42, 38, 55, 110, 47, 63, 49, 280, 51, 45])\np95_idx = min(len(latencies_ms) - 1, int(len(latencies_ms) * 0.95))\nprint(f"Median: {latencies_ms[len(latencies_ms)//2]}ms | P95: {latencies_ms[p95_idx]}ms")`,
+        source: `latencies_ms = sorted([42, 38, 55, 110, 47, 63, 49, 280, 51, 45])\nmid = len(latencies_ms) // 2\nmedian_ms = (latencies_ms[mid - 1] + latencies_ms[mid]) / 2 if len(latencies_ms) % 2 == 0 else latencies_ms[mid]\np95_idx = min(len(latencies_ms) - 1, int(len(latencies_ms) * 0.95))\nprint(f"Median: {median_ms:g}ms | P95: {latencies_ms[p95_idx]}ms")`,
       },
     ],
   },

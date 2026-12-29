@@ -4,6 +4,7 @@ import React, { Suspense } from "react";
 import { ScreenLoaderProvider } from "../components/roleloop/ScreenLoader";
 import { PwaInstallPrompt } from "../components/roleloop/PwaInstallPrompt";
 import { CookieConsentBanner } from "../components/roleloop/CookieConsentBanner";
+import { PersistentVoiceTeacher } from "../components/roleloop/PersistentVoiceTeacher";
 import GlobalLoading from "./loading";
 import { buildRoleLoopOrganizationGraph } from "../lib/brand";
 import "./globals.css";
@@ -152,6 +153,7 @@ export default function RootLayout({
         </Suspense>
         <CookieConsentBanner />
         <PwaInstallPrompt />
+        <PersistentVoiceTeacher />
       </body>
     </html>
   );

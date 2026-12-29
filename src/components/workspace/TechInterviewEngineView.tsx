@@ -121,7 +121,7 @@ export function TechInterviewEngineView({
             </Link>
             <Link href="/challenges" className="btn press !h-7 text-[11px]">
               <Code2 className="h-3 w-3" />
-              Practice 60 Coding Qs
+              Practice 360 Coding Qs
             </Link>
           </div>
         </div>

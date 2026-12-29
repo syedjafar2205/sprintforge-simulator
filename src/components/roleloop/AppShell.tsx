@@ -73,10 +73,6 @@ const PricingPlansSection = dynamic(
   () => import("./PricingPlansSection").then((m) => m.PricingPlansSection),
   { ssr: false }
 );
-const FloatingVoiceTeacher = dynamic(
-  () => import("./FloatingVoiceTeacher").then((m) => m.FloatingVoiceTeacher),
-  { ssr: false }
-);
 const PersonalAiKeyModal = dynamic(
   () => import("./PersonalAiKeyModal").then((m) => m.PersonalAiKeyModal),
   { ssr: false }
@@ -1122,6 +1118,13 @@ export function AppShell({
     window.addEventListener(SET_SIDEBAR_HIDDEN_EVENT, onSetHidden);
     return () => window.removeEventListener(SET_SIDEBAR_HIDDEN_EVENT, onSetHidden);
   }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(
+      new CustomEvent("roleloop:mobile-nav-state", { detail: { open: mobileOpen } })
+    );
+  }, [mobileOpen]);
 
   function toggleDesktopSidebar() {
     setSidebarHidden((prev) => {
@@ -2877,11 +2880,6 @@ export function AppShell({
           </div>
         );
       })()}
-      <FloatingVoiceTeacher
-        studentName={effectiveUser?.name}
-        aiKeyMeta={aiKeyMeta}
-        hideFloatingTrigger={mobileOpen}
-      />
       <PersonalAiKeyModal
         open={aiKeyModalOpen}
         onClose={() => setAiKeyModalOpen(false)}

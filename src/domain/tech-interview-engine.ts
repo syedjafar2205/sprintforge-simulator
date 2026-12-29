@@ -254,7 +254,7 @@ export const TECH_STACK_BLUEPRINTS: Record<TechStackId, TechStackBlueprint> = {
     id: "fullstack_js",
     label: "Full-Stack JS, React & Next.js",
     academyTrack: "js_react",
-    codingBankHint: "30 OA Judges + 360 Coding Arena Qs (120 Py / 120 Java / 120 SQL)",
+    codingBankHint: "40 OA Judges + 360 Coding Arena Qs (120 Py / 120 Java / 120 SQL)",
     roundsByTier: {
       service_mnc: [
         {

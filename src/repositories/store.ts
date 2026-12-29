@@ -1624,6 +1624,7 @@ export function switchSandboxRole(
     tasks: targetTasks,
     tasksByRole: nextTasksByRole,
   };
+  user.projectSelected = true;
   user.roleSelected = true;
   if (effectiveLang) {
     user.preferredLanguage = effectiveLang;
@@ -1665,7 +1666,7 @@ export function selectStudentProject(
     ...progress,
     projectNumber: safeProject,
     sprintNumber: 1,
-    sprintStartDate: new Date().toISOString().slice(0, 10),
+    sprintStartDate: getRoleloopCalendarDateIso(),
     demoDayOffset: 0,
     preferredLanguage: effectiveLang,
     paceMode:
@@ -3041,6 +3042,7 @@ export function quickMatchStudentToRollingRoom(
     `Joined ${chosenGroup.name}`,
     `Quick Matched into ${ROLE_CATALOG[chosenRole].name} seat (${chosenGroup.maxSeats}-slot Daily Room).`
   );
+  user.projectSelected = true;
   user.roleSelected = true;
   persistSingleUser(user);
   persistStateIfLocal(state);
@@ -3343,6 +3345,7 @@ export function selectStudentRoleAndJoinRoom(
     persistSingleStudentProgress(userId);
   }
 
+  user.projectSelected = true;
   user.roleSelected = true;
   persistSingleUser(user);
   pushNotification(

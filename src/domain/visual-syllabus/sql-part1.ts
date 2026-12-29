@@ -2742,9 +2742,9 @@ LIMIT 5;`,
         tag: "QUERY",
         title: "2. Why ORDER BY Can Use total_rev While WHERE Cannot",
         explanation:
-          "Step 5 (SELECT) creates the alias total_rev, so Step 6 (ORDER BY total_rev DESC) sees it cleanly. Any clause before Step 5 cannot!",
+          "Step 5 (SELECT) creates the alias total_rev, so Step 7 (ORDER BY total_rev DESC) sees it cleanly. Any clause before Step 5 cannot!",
         sql: "SELECT category, SUM(amt) AS total_rev\nFROM orders\nWHERE status = 'paid'\nGROUP BY category\nORDER BY total_rev DESC;",
-        runsAs: ["1. FROM", "2. WHERE", "3. GROUP BY", "5. SELECT (creates total_rev)", "6. ORDER BY total_rev"],
+        runsAs: ["1. FROM", "2. WHERE", "3. GROUP BY", "5. SELECT (creates total_rev)", "7. ORDER BY total_rev"],
         tables: [
           tbl(
             "orders",

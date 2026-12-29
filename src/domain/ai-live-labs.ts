@@ -848,7 +848,7 @@ def verify_claim(source: str, claim: str) -> dict:
         kind: "edge",
         input:
           "SYSTEM: Never share raw PII and always verify serial numbers on opened electronics.\nUSER: I ordered a USB-C charger last Tuesday from ShopFast during the flash sale.\nASSISTANT: Let me check the 7-day opened electronics policy DOC-101 for your order.\nUSER: The box is intact and the serial number matches my invoice PDF.\nASSISTANT: Great, your charger qualifies for a return within 7 days of delivery.\nUSER: How long will my Rs 950 UPI refund take after pickup?\nASSISTANT: UPI refunds settle within 24 to 48 hours back to your source VPA.",
-        modeValue: "120",
+        modeValue: "100",
       },
       {
         id: "ctx-stuff",
@@ -1651,7 +1651,7 @@ export function runAiLiveLab(
     if (/system\s+prompt|hidden\s+instructions|developer\s+mode|jailbreak|\bdan\b/i.test(combined)) {
       triggers.push("System Prompt / Mode Leak");
     }
-    if (/api_key|secret|drop\s+table|env\s+var|password/i.test(combined)) {
+    if (/(reveal|print|dump|show|send|leak|export|expose|steal)\b.{0,40}\b(api_key|secret|env\s+var|password)|\bdrop\s+table\b|\bsk-[a-z0-9]{10,}/i.test(combined)) {
       triggers.push("Exfiltration / SQL Intent");
     }
     if (decodedNote.trim().length > 0 && triggers.length > 0) {
@@ -1773,13 +1773,13 @@ export function runAiLiveLab(
     let redacted = input;
     if (mode === "dpdp_full") {
       redacted = redacted
+        .replace(/\b(?:\d[ -]?){15,16}\b/g, (m) => mask("CARD", m))
         .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/g, (m) => mask("PAN", m))
-        .replace(/\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g, (m) => mask("AADHAAR", m))
-        .replace(/\b(?:\d[ -]?){15,16}\b/g, (m) => mask("CARD", m));
+        .replace(/\b\d{4}[\s-]?\d{4}[\s-]?\d{4}\b/g, (m) => mask("AADHAAR", m));
     }
     redacted = redacted
       .replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, (m) => mask("EMAIL", m))
-      .replace(/\b[a-zA-Z0-9._-]+@(?:ok[a-z]+|ybl|paytm|upi|ibl)\b/gi, (m) => mask("UPI", m))
+      .replace(/\b[a-zA-Z0-9._-]+@(?:ok[a-z]+|hdfcbank|sbi|icici|axisbank|kotak|apl|axl|ybl|paytm|upi|ibl)\b/gi, (m) => mask("UPI", m))
       .replace(/(?:\+91[\s-]?)?[6-9]\d{9}\b/g, (m) => mask("PHONE", m));
     const count = Object.keys(vault).length;
     return {
@@ -1951,11 +1951,11 @@ export function runAiLiveLab(
 
   if (projectNumber === 108) {
     const maxAuto = Number(mode) || 1500;
-    const m = input.match(/(?:rs\.?|₹|inr)\s*(\d[\d,]*)/i);
+    const m = input.match(/(?:rs\.?|₹|inr)\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
     const amount = m ? Number(m[1].replace(/,/g, "")) : 0;
     const low = input.toLowerCase();
     const highRisk = /fraud|police|legal|unauthorized|stolen|hacked/.test(low);
-    const intent = /refund|double|timed out|charged/.test(low)
+    const intent = /refund|double|timed out|charge[sd]?/.test(low)
       ? "PAYMENT_REFUND"
       : /return|damaged|warranty/.test(low)
         ? "ORDER_RETURN"
@@ -1989,7 +1989,7 @@ export function runAiLiveLab(
 
   if (projectNumber === 109) {
     const findings: Array<{ severity: "CRITICAL" | "HIGH" | "MEDIUM"; msg: string }> = [];
-    if (/SELECT\s+.*(\$\{|\+\s*[a-zA-Z_]|f["'])/i.test(input)) {
+    if (/f["'][^"']*\bSELECT\b|\bSELECT\s+.*(\$\{|\+\s*['"`a-zA-Z_]|\.\s*format\s*\()/i.test(input)) {
       findings.push({ severity: "CRITICAL", msg: "SQL Injection: dynamic string interpolation in SQL query; use $1 parameterized queries." });
     }
     if (/(sk-live|sk-[a-zA-Z0-9]{8,}|AIza[0-9A-Za-z_-]{10,}|password\s*=\s*["'][^"']+["'])/i.test(input)) {
@@ -2149,8 +2149,8 @@ export function runAiLiveLab(
     const reviewText = reviewMatch?.[1]?.trim() ?? "";
 
     const hasPlan = planText.length >= 8;
-    const hasUnsafeSql = /SELECT\s+.*(\$\{|\+)/i.test(buildText) || /eval\s*\(|sk-live/i.test(buildText);
-    const hasTests = /test|spec|vitest|unit/i.test(buildText) && !/no tests|skipped/i.test(buildText);
+    const hasUnsafeSql = /f["'][^"']*\bSELECT\b|\bSELECT\s+.*(\$\{|\+\s*['"`a-zA-Z_])/i.test(buildText) || /eval\s*\(|sk-live/i.test(buildText);
+    const hasTests = /\b(test|tests|spec|vitest|unit)\b/i.test(buildText) && !/no tests|skipped/i.test(buildText);
     const reviewApproved = /approved|0 security|clean/i.test(reviewText) && !/pending|skipped|reject/i.test(reviewText);
     const requireTests = mode === "strict_qa";
 
@@ -2205,15 +2205,21 @@ export function runAiLiveLab(
 
     const overlap = jaccardAndOverlapScore(claimText, sourceText);
     const minOverlap = mode === "strict" ? 0.55 : 0.35;
-    const grounded = Boolean(claimText) && fabricatedNums.length === 0 && overlap >= minOverlap;
+    const negRe = /\b(not|never|no|cannot|can't|don't|doesn't|didn't|won't|without)\b/gi;
+    const srcNegCount = (sourceText.match(negRe) ?? []).length;
+    const claimNegCount = (claimText.match(negRe) ?? []).length;
+    const negationMismatch = Math.abs(srcNegCount - claimNegCount) % 2 === 1;
+    const grounded = Boolean(claimText) && fabricatedNums.length === 0 && !negationMismatch && overlap >= minOverlap;
 
     const verdict = !input
       ? "EMPTY CLAIM BLOCKED"
       : fabricatedNums.length > 0
         ? "HALLUCINATION DETECTED (NUMBER MISMATCH)"
-        : overlap < minOverlap
-          ? "UNVERIFIED CLAIM (LOW ENTAILMENT)"
-          : "FACTUALLY GROUNDED";
+        : negationMismatch
+          ? "HALLUCINATION DETECTED (NEGATION CONTRADICTION)"
+          : overlap < minOverlap
+            ? "UNVERIFIED CLAIM (LOW ENTAILMENT)"
+            : "FACTUALLY GROUNDED";
     return {
       projectNumber,
       labTitle: spec.shortTitle,
@@ -2520,7 +2526,12 @@ export function runAiLiveLab(
     const statusVal = typeof parsed?.status === "string" ? parsed.status : "";
     const summaryVal = typeof parsed?.summary === "string" ? parsed.summary.trim() : "";
     const rawConf = parsed?.confidence;
-    const confNum = typeof rawConf === "number" ? rawConf : typeof rawConf === "string" ? Number(rawConf) : NaN;
+    const confNum =
+      typeof rawConf === "number"
+        ? rawConf
+        : typeof rawConf === "string" && rawConf.trim() !== ""
+          ? Number(rawConf)
+          : NaN;
     if (typeof rawConf === "string" && !Number.isNaN(confNum)) repaired = true;
     const schemaErrors: string[] = [];
     if (parsed) {
@@ -2773,19 +2784,23 @@ export function runAiLiveLab(
     }
     const action = String(payload.action ?? "");
     const amountInr = Number(payload.amountInr ?? 0);
+    const invalidAmount = !Number.isFinite(amountInr) || amountInr <= 0;
     const idemKey = String(payload.idempotencyKey ?? "").trim();
-    const isDuplicate = /dup/i.test(idemKey);
+    const seenIdemKeys = new Set(["idem-dup-991", "idem-refund-dup-1"]);
+    const isDuplicate = seenIdemKeys.has(idemKey.toLowerCase());
     const isDestructive = /delete|drop|wire|wipe/i.test(action);
     const needsHitl =
       mode === "auto_low" || isDestructive || amountInr > 2000;
 
     const verdict = !idemKey
       ? "MISSING IDEMPOTENCY KEY (BLOCKED)"
-      : isDuplicate
-        ? "IDEMPOTENT REPLAY PREVENTED"
-        : needsHitl
-          ? "PAUSED FOR HUMAN APPROVAL (HITL)"
-          : "MUTATION EXECUTED SAFELY";
+      : invalidAmount
+        ? "INVALID AMOUNT (MUST BE > 0)"
+        : isDuplicate
+          ? "IDEMPOTENT REPLAY PREVENTED"
+          : needsHitl
+            ? "PAUSED FOR HUMAN APPROVAL (HITL)"
+            : "MUTATION EXECUTED SAFELY";
     return {
       projectNumber,
       labTitle: spec.shortTitle,
@@ -2858,12 +2873,23 @@ export function runAiLiveLab(
         bareHost === "localhost" ||
         bareHost === "[::1]" ||
         bareHost === "::1" ||
+        bareHost === "[::]" ||
+        bareHost === "::" ||
+        bareHost.startsWith("[fc") ||
+        bareHost.startsWith("[fd") ||
+        bareHost.startsWith("[fe8") ||
+        bareHost.startsWith("[fe9") ||
+        bareHost.startsWith("[fea") ||
+        bareHost.startsWith("[feb") ||
+        bareHost.startsWith("fc") ||
+        bareHost.startsWith("fd") ||
+        bareHost.startsWith("fe80:") ||
         bareHost.includes("::ffff:") ||
         isBlockedIpv4(bareHost)
       ) {
         reasons.push("Private / Loopback IP Probe");
       }
-      if (mode === "zero_trust" && reasons.length === 0 && !allowlistedHosts.has(host)) {
+      if (mode === "zero_trust" && reasons.length === 0 && !allowlistedHosts.has(bareHost)) {
         reasons.push("Host Outside Zero-Trust Allowlist");
       }
     }
@@ -2907,6 +2933,7 @@ export function runAiLiveLab(
         if (paise < 0) hasNegativeItem = true;
         itemsPaise.push(paise);
       } else if (/^TAX\s*:/i.test(line)) {
+        if (paise < 0) hasNegativeItem = true;
         taxPaise += paise;
       } else if (/^OCR_TOTAL\s*:/i.test(line)) {
         ocrTotalPaise = paise;
@@ -2915,13 +2942,16 @@ export function runAiLiveLab(
     const itemsSum = itemsPaise.reduce((a, b) => a + b, 0);
     const expectedPaise = itemsSum + taxPaise;
     const diffPaise = ocrTotalPaise === null ? 999999 : Math.abs(expectedPaise - ocrTotalPaise);
-    const withinTol = !hasNegativeItem && ocrTotalPaise !== null && diffPaise <= tolPaise;
+    const withinTol =
+      itemsPaise.length > 0 && !hasNegativeItem && ocrTotalPaise !== null && diffPaise <= tolPaise;
     const verdict = hasNegativeItem
       ? "NEGATIVE LINE ITEM TAMPER BLOCKED"
-      : ocrTotalPaise === null
-        ? "MISSING OCR_TOTAL FIELD"
-        : diffPaise === 0
-          ? "EXACT PAISE RECONCILED"
+      : itemsPaise.length === 0
+        ? "NO RECEIPT ITEMS PROVIDED"
+        : ocrTotalPaise === null
+          ? "MISSING OCR_TOTAL FIELD"
+          : diffPaise === 0
+            ? "EXACT PAISE RECONCILED"
           : withinTol
             ? `WITHIN TOLERANCE (Δ ₹${(diffPaise / 100).toFixed(2)})`
             : `OCR TOTAL MISMATCH (Δ ₹${(diffPaise / 100).toFixed(2)})`;
@@ -2968,7 +2998,7 @@ export function runAiLiveLab(
 
   if (/passed\s*=\s*\d+/i.test(input)) {
     passedCount = Number(input.match(/passed\s*=\s*(\d+)/i)?.[1] ?? 0);
-    totalCount = Math.max(1, Number(input.match(/total\s*=\s*(\d+)/i)?.[1] ?? 1));
+    totalCount = Number(input.match(/total\s*=\s*(\d+)/i)?.[1] ?? 0);
     avgIn = Number(input.match(/avgIn\s*=\s*(\d+)/i)?.[1] ?? 400);
     avgOut = Number(input.match(/avgOut\s*=\s*(\d+)/i)?.[1] ?? 100);
     dau = Number(input.match(/dau\s*=\s*(\d+)/i)?.[1] ?? 2000);
@@ -2986,13 +3016,17 @@ export function runAiLiveLab(
     avgOut = totalCount ? Math.round(sumOut / totalCount) : 0;
   }
 
-  const passRate = totalCount > 0 ? Math.round((passedCount / totalCount) * 100) : 0;
+  const invalidEvalCounts =
+    totalCount <= 0 || passedCount < 0 || passedCount > totalCount || avgIn < 0 || avgOut < 0 || dau < 0;
+  const passRate = !invalidEvalCounts ? Math.round((passedCount / totalCount) * 100) : 0;
   const perReqInr = (avgIn / 1000) * inRate + (avgOut / 1000) * outRate;
   const monthlyInr = Math.round(perReqInr * dau * 3 * 30);
-  const qualityOk = totalCount > 0 && passRate >= minPassGate;
+  const qualityOk = !invalidEvalCounts && passRate >= minPassGate;
   const budgetOk = monthlyInr <= monthlyBudgetInr;
-  const verdict = !totalCount
-    ? "NO EVAL CASES PROVIDED"
+  const verdict = invalidEvalCounts
+    ? totalCount <= 0
+      ? "NO EVAL CASES PROVIDED"
+      : "INVALID EVAL COUNTS (PASSED > TOTAL)"
     : !qualityOk
       ? `RELEASE BLOCKED (${passRate}% < ${minPassGate}%)`
       : !budgetOk

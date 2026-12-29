@@ -361,7 +361,6 @@ export function buildPlainEnglishTaskGuide(params: {
     .split(/(?<=[.!?])\s+/)[0]
     ?.replace(/[.!?]+$/g, "")
     .replace(/\b(Node|Next|React)\.js\b/gi, "$1JS")
-    .replace(/\./g, "")
     .trim();
   const sprintPhaseNote = (
     sprintNumber === 1

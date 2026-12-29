@@ -1823,20 +1823,20 @@ spi = EV / PV   # 30000 / 40000 = 0.75 (Behind pace!)`,
               keyIdea:
                 "CPI tends to stabilize early—if CPI is 0.83 at 25% complete, the budget rarely heals by itself without action.",
               whatChanged: [
-                "Projected Estimate at Completion (EAC) = $120,482 on $100k budget",
+                "Projected Estimate at Completion (EAC) = $120,000 on $100k budget",
                 "Presented corrective scope/cost options to Sponsor early",
               ],
               notice:
                 "Early forecasting turns a sudden budget crisis into a calm business decision.",
               code: `BAC = 100000  # Original total budget
-EAC = round(BAC / cpi)  # 100000 / 0.83 = $120,482
-overrun = EAC - BAC     # +$20,482 projected`,
+EAC = round(BAC / cpi)  # 100000 / (30000/36000) = $120,000
+overrun = EAC - BAC     # +$20,000 projected`,
               activeLines: [1, 2, 3],
-              packet: "EAC Forecast = $120.5k",
+              packet: "EAC Forecast = $120k",
               telemetry: [
                 tm("BAC", "$100,000", "ok"),
-                tm("EAC", "$120,482", "warn"),
-                tm("Variance", "-$20,482", "bad"),
+                tm("EAC", "$120,000", "warn"),
+                tm("Variance", "-$20,000", "bad"),
               ],
               stages: [
                 st("bac", "Original BAC", "$100k baseline", "done"),

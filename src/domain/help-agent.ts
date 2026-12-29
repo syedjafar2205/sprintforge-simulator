@@ -661,7 +661,7 @@ const HELP_KNOWLEDGE_BASE: HelpKnowledgeEntry[] = [
     title: "AI & Agentic AI Academy (Basics to Multi-Agent)",
     steps: [
       "1. Open AI & Agentic AI from Essential Steps in the left sidebar.",
-      "2. Study 40 visual lessons covering Tokens, Prompts, RAG, Tool Calling & Multi-Agent workflows.",
+      "2. Study 176 visual lessons covering Tokens, Prompts, RAG, Tool Calling & Multi-Agent workflows.",
       "3. Switch to Interactive AI Labs to test Hybrid RAG, Prompt Injection Firewall & Evaluators by clicking 'Run Live AI Test'.",
     ],
     actions: [

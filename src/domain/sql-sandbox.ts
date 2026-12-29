@@ -554,7 +554,8 @@ function evalPredicate(
       if (items.some((it) => it === null)) return null;
       return true;
     }
-    return found;
+    if (found) return true;
+    return items.some((it) => it === null) ? null : false;
   }
 
   const likeMatch = normalized.match(

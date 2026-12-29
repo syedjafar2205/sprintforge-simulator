@@ -388,7 +388,13 @@ export function doesProjectMatchRoadmap(
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
-  return spec.projectKeywords.some((kw) => haystack.includes(kw));
+  return spec.projectKeywords.some((kw) => {
+    const k = kw.trim().toLowerCase();
+    if (!k) return false;
+    const esc = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // Require word boundaries so short tokens like "ai", "ui", "api", "rest" never match inside unrelated words
+    return new RegExp(`(?:^|[^a-z0-9])${esc}(?:$|[^a-z0-9])`, "i").test(haystack);
+  });
 }
 
 export function getRecommendedRolesForProject(

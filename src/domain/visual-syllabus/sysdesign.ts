@@ -4186,7 +4186,7 @@ export const SYSDESIGN_VISUAL_TRACK: VisualTrack<SysDesignVisualLesson> = {
               tag: "SETUP",
               title: "1. Capacity Math & Base62 7-Char Namespace (3.5 Trillion Codes)",
               explanation:
-                "With 100M new URLs/month and 100:1 read-to-write ratio (~4,000 redirects/sec peak), 7 Base62 chars (`[a-zA-Z0-9]^7`) yield 3.5 trillion unique codes—lasting >1,000 years!",
+                "With 100M new URLs/month and 100:1 read-to-write ratio (~4,000 redirects/sec avg), 7 Base62 chars (`[a-zA-Z0-9]^7`) yield 3.5 trillion unique codes—lasting >1,000 years!",
               calloutTitle: "Good to know",
               callout:
                 "Use HTTP `302 Found` if you need accurate click analytics (browser always hits your redirector), or `301 Moved Permanently` when minimizing server load matters most.",

@@ -1695,7 +1695,7 @@ export const INTERVIEW_BANK_PYTHON_PRO: InterviewBankQuestion[] = [
     lang: "python",
     title: "117. Consistent Hash Ring Key Lookup",
     difficulty: "Hard",
-    companyPattern: "Sorted Ring + Binary Search · O(log V)",
+    companyPattern: "Sorted Ring + Binary Search · O(V log V + K log V)",
     realTimeContext: "Route distributed cache keys deterministically to shard nodes with clockwise ring wrap-around.",
     prompt: "Implement solve(ring_nodes, key_hashes) where ring_nodes are [pos, node_id] with distinct integer positions. Sort ring by pos; for each hash h, pick the first node with pos >= h (wrapping to lowest pos if h > max pos). Return list of node_ids ([] if ring empty).",
     starterCode: `def solve(ring_nodes, key_hashes):\n    # Route each key hash clockwise onto sorted ring_nodes\n    return []`,

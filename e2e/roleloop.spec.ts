@@ -226,12 +226,14 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   await page.goto("/workspace");
   await page.waitForURL(/\/workspace/);
 
-  // Pick Project #1 -> Role (Frontend Developer) -> Workspace strictly in sequence, verify Upgrade modal opens, then unlock Pro via /admin Grant Pro Access by Email!
-  await expect(page.locator("body")).toContainText(/Start Project #1 Free for Day 1|Choose a Live Project/i);
-  await page.getByRole("button", { name: /Select Project #1 & Start Day 1/i }).click();
-  await expect(page.locator("body")).toContainText("Choose Your Team Role");
+  // Strict role gate on My Work: shows mandatory popup directing student to My Team (/flow?view=roles)
+  await expect(page.getByRole("dialog", { name: /Select your role from My Team/i })).toBeVisible();
+  await expect(page.locator("body")).not.toContainText("Simple Task");
+  await page.getByRole("link", { name: /Go to My Team/i }).click();
+  await page.waitForURL(/\/flow/);
   await page.getByRole("button", { name: /Frontend Developer/i }).first().click();
-  await page.getByRole("button", { name: /Start Day 1 as Frontend Developer/i }).click();
+  await page.getByRole("button", { name: /Work as Frontend Developer/i }).click();
+  await page.waitForURL(/\/workspace/);
   await expect(page.locator("body")).toContainText("Simple Task");
   await expect(page.locator("body")).toContainText("Task Explanation");
 
@@ -897,10 +899,13 @@ test("Student email OTP verification registration and password-only login work e
   await teacherSetupDialog.getByRole("button", { name: /Dismiss teacher notice/i }).click();
   await expect(teacherSetupDialog).toHaveCount(0);
 
-  // Select live Project #1 first, then starting role inside simplified Workspace
-  await page.getByRole("button", { name: /Select Project #1 & Start Day 1/i }).click();
-  await expect(page.locator("body")).toContainText(/Choose Your Team Role/i);
+  // Strict role gate on My Work redirects to My Team (/flow?view=roles) where student picks role
+  await expect(page.getByRole("dialog", { name: /Select your role from My Team/i })).toBeVisible();
+  await page.getByRole("link", { name: /Go to My Team/i }).click();
+  await page.waitForURL(/\/flow/);
   await page.getByRole("button", { name: /Backend Developer/i }).first().click();
+  await page.getByRole("button", { name: /Work as Backend Developer/i }).click();
+  await page.waitForURL(/\/workspace/);
   await expect(page.locator("header")).toContainText("Backend Developer");
 
   // Track 1 Visual Learning Hub is FREE for Free Starter while Track 2 (Java) is visible with Pro lock

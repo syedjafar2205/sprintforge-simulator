@@ -25,7 +25,7 @@ const PILLARS: Array<{
       },
       {
         title: "Generative & Agentic AI Academy",
-        subtitle: "40 visual AI lessons, 25 interactive labs & 25 real AI projects",
+        subtitle: "176 visual AI lessons, 25 interactive labs & 25 real AI projects",
         href: "/ai-academy",
       },
       {

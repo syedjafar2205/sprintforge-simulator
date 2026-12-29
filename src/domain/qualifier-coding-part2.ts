@@ -81,7 +81,7 @@ export const QUALIFIER_CODING_PART2: QualifierQuestion[] = [
   cq(
     "q-code-m6-05",
     6,
-    "Tree Height vs Nodes",
+    "QuickSort Complexity",
     "Core Campus OA",
     "Hard",
     "If you run QuickSort on an array of n elements that is ALREADY sorted in descending order and always pick the FIRST element as pivot, what is the worst-case time complexity?",
@@ -456,10 +456,10 @@ export const QUALIFIER_CODING_PART2: QualifierQuestion[] = [
     "C String Pointer",
     "Product Craft",
     "Hard",
-    "What is printed by `printf(\"%s\", str + 4)` when `char str[] = \"ZohoCorp\";`?",
-    ["ZohoCorp", "Corp", "ohoCorp", "o"],
+    "What is printed by `printf(\"%s\", str + 4)` when `char str[] = \"LoopCorp\";`?",
+    ["LoopCorp", "Corp", "oopCorp", "p"],
     1,
-    "`str + 4` advances the char pointer past indices 0..3 (`Z`, `o`, `h`, `o`) to index 4 (`C`), printing `Corp`."
+    "`str + 4` advances the char pointer past indices 0..3 (`L`, `o`, `o`, `p`) to index 4 (`C`), printing `Corp`."
   ),
   cq(
     "q-code-m8-04",

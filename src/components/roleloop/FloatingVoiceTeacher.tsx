@@ -34,7 +34,7 @@ import {
 } from "./PersonalAiKeyModal";
 import { notifyVoiceSessionActivity } from "./SessionGuard";
 
-/** Friendly stylized inline SVG avatar for Loop Guru (AI Voice Teacher). */
+/** Friendly stylized inline SVG female avatar for Loop Guru (AI Voice Teacher). */
 function LoopGuruAvatar({ active }: { active: boolean }) {
   return (
     <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#EEF2FF] to-[#E0E7FF] dark:from-[#312E81] dark:to-[#1E1B4B] ring-2 ring-[#4F46E5]/30">
@@ -43,29 +43,41 @@ function LoopGuruAvatar({ active }: { active: boolean }) {
         className="h-9 w-9 rounded-full"
         aria-hidden="true"
       >
-        {/* Shoulders / collar */}
-        <path d="M6 36c1.8-6.4 6.2-9.5 12-9.5S28.2 29.6 30 36" fill="#1B1B4B" />
-        <path d="M14.5 26.8L18 32l3.5-5.2" fill="#4F46E5" />
-        {/* Head */}
-        <circle cx="18" cy="16" r="8.2" fill="#F2C9A5" />
-        {/* Hair */}
+        {/* Long dark hair behind neck/shoulders */}
         <path
-          d="M9.8 15.2c0-5.4 3.5-8.4 8.2-8.4 4.8 0 8.2 3 8.2 8.4-.7-2.6-2.4-4-5-4.3-2.5-.3-5.2 0-7.2 1.2-1.8 1-3.2 2-4.2 3.1z"
+          d="M8.5 16.5c0-6.2 4.1-10.2 9.5-10.2s9.5 4 9.5 10.2l1.2 12.2c.2 1.8-1.1 3.3-2.9 3.3H10.2c-1.8 0-3.1-1.5-2.9-3.3l1.2-12.2z"
           fill="#1E1B4B"
         />
-        {/* Glasses */}
-        <rect x="11.6" y="13.8" width="5.2" height="3.8" rx="1.2" fill="none" stroke="#1E1B4B" strokeWidth="1.25" />
-        <rect x="19.2" y="13.8" width="5.2" height="3.8" rx="1.2" fill="none" stroke="#1E1B4B" strokeWidth="1.25" />
-        <line x1="16.8" y1="15.7" x2="19.2" y2="15.7" stroke="#1E1B4B" strokeWidth="1.25" />
+        {/* Shoulders / kurta collar */}
+        <path d="M6.5 36c1.6-6.2 6-9.3 11.5-9.3s9.9 3.1 11.5 9.3" fill="#4F46E5" />
+        <path d="M14 27.1c1.2 1.7 2.5 2.5 4 2.5s2.8-.8 4-2.5" fill="none" stroke="#EEF2FF" strokeWidth="1.2" strokeLinecap="round" />
+        {/* Neck */}
+        <rect x="15.5" y="22.8" width="5" height="4.8" rx="1.6" fill="#F2C9A5" />
+        {/* Face */}
+        <circle cx="18" cy="16.4" r="7.4" fill="#F2C9A5" />
+        {/* Parted dark hair framing forehead */}
+        <path
+          d="M10.4 16.2c.5-4.7 3.7-7.7 7.6-7.7 4 0 7.1 3 7.6 7.7-1.7-2.6-4.1-4.1-6.5-4.5-1-.2-2-.2-2.9 0-2.1.4-4.2 1.9-5.8 4.5z"
+          fill="#1E1B4B"
+        />
+        {/* Small earrings */}
+        <circle cx="10.8" cy="18.6" r="1" fill="#FACC15" />
+        <circle cx="25.2" cy="18.6" r="1" fill="#FACC15" />
+        {/* Stylish round glasses */}
+        <circle cx="14.7" cy="16.2" r="2.35" fill="none" stroke="#312E81" strokeWidth="1.15" />
+        <circle cx="21.3" cy="16.2" r="2.35" fill="none" stroke="#312E81" strokeWidth="1.15" />
+        <line x1="17.05" y1="16.2" x2="18.95" y2="16.2" stroke="#312E81" strokeWidth="1.1" />
         {/* Eyes */}
-        <circle cx="14.2" cy="15.7" r="0.9" fill="#1E1B4B" />
-        <circle cx="21.8" cy="15.7" r="0.9" fill="#1E1B4B" />
+        <circle cx="14.7" cy="16.3" r="0.85" fill="#1E1B4B" />
+        <circle cx="21.3" cy="16.3" r="0.85" fill="#1E1B4B" />
+        {/* Tiny warm bindi */}
+        <circle cx="18" cy="13.4" r="0.65" fill="#C2410C" />
         {/* Warm smile */}
         <path
-          d="M15 20.1c.9 1.1 2.1 1.6 3 1.6s2.1-.5 3-1.6"
+          d="M15.3 20.1c.85 1 1.75 1.45 2.7 1.45s1.85-.45 2.7-1.45"
           fill="none"
-          stroke="#7C3F28"
-          strokeWidth="1.35"
+          stroke="#9A3412"
+          strokeWidth="1.25"
           strokeLinecap="round"
         />
       </svg>
@@ -521,10 +533,15 @@ export function FloatingVoiceTeacher({
     setLangMenuOpen(false);
     setNotice("none");
 
-    // Fast client hint before network round-trip if we already know no key exists
-    if (localKeyMeta && !localKeyMeta.configured) {
+    const hasGeminiKey = Boolean(
+      localKeyMeta?.keys?.some((k) => k.provider === "gemini") ||
+        localKeyMeta?.provider === "gemini"
+    );
+
+    // Fast client hint: show step-by-step free Gemini key popup whenever no Gemini key is saved
+    if (localKeyMeta && !hasGeminiKey) {
       setNotice("key_required");
-      setNoticeText("Add your free AI key to start your personal Voice Teacher.");
+      setNoticeText("Add your free Gemini key to start Loop Guru.");
       return;
     }
 
@@ -547,14 +564,24 @@ export function FloatingVoiceTeacher({
       const sess = (await sessRes.json()) as {
         ok?: boolean;
         mode?: string;
+        hasPersonalKey?: boolean;
+        provider?: string | null;
         authToken?: string;
         webrtcUrl?: string;
         error?: string;
       };
 
-      if (sess.mode === "key_required") {
+      if (sess.mode === "key_required" || (sess.mode === "fallback" && sess.provider !== "gemini")) {
+        if (sess.hasPersonalKey && !localKeyMeta?.configured) {
+          setLocalKeyMeta({
+            configured: true,
+            provider: (sess.provider ?? null) as PersonalAiKeyMetaClient["provider"],
+            maskedHint: null,
+            updatedAt: null,
+          });
+        }
         showTransientError(
-          sess.error ?? "Add your free AI key to start your personal Voice Teacher.",
+          sess.error ?? "Add your free Gemini key to start Loop Guru.",
           true
         );
         return;
@@ -870,12 +897,17 @@ export function FloatingVoiceTeacher({
             role="dialog"
             aria-label="Voice Teacher setup"
             data-open-direction={openBelow ? "below" : "above"}
-            className={`absolute ${popYClass} ${pos.side === "left" ? "left-0" : "right-0"} w-[240px] rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3 shadow-[var(--sh-lg)] space-y-2`}
+            className={`absolute ${popYClass} ${pos.side === "left" ? "left-0" : "right-0"} w-[280px] sm:w-[300px] rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-xl)] space-y-2.5`}
           >
             <div className="flex items-start justify-between gap-2">
-              <p className="text-xs font-semibold text-[var(--ink)] leading-snug">
-                Add your free AI key to start your Voice Teacher in any language.
-              </p>
+              <div className="space-y-0.5 min-w-0">
+                <p className="text-[13px] font-extrabold text-[var(--ink)] leading-tight">
+                  Add your free Gemini key
+                </p>
+                <p className="text-[11px] font-medium text-[var(--ink-2)] leading-snug">
+                  Free &amp; takes 30 seconds — unlocks {VOICE_TEACHER_NAME} by voice in any language.
+                </p>
+              </div>
               <button
                 type="button"
                 aria-label="Dismiss teacher notice"
@@ -885,6 +917,31 @@ export function FloatingVoiceTeacher({
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
+            <ol className="space-y-1.5 rounded-xl bg-[var(--paper-2)]/80 px-2.5 py-2 text-[11px] font-medium text-[var(--ink-2)] leading-snug">
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#4F46E5] text-[9.5px] font-extrabold text-white">1</span>
+                <span>
+                  Open{" "}
+                  <a
+                    href="https://aistudio.google.com/apikey"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-bold text-[#4F46E5] dark:text-[#A5B4FC] underline"
+                  >
+                    Google AI Studio
+                  </a>{" "}
+                  &amp; sign in with Google.
+                </span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#4F46E5] text-[9.5px] font-extrabold text-white">2</span>
+                <span>Tap <strong>Create API key</strong> and copy the key (<code className="font-mono text-[10px]">AIza…</code>).</span>
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#4F46E5] text-[9.5px] font-extrabold text-white">3</span>
+                <span>Tap the button below and paste it.</span>
+              </li>
+            </ol>
             <button
               type="button"
               onClick={() => {
@@ -894,8 +951,20 @@ export function FloatingVoiceTeacher({
               className="btn btn-primary press w-full !h-9 text-xs font-bold inline-flex items-center justify-center gap-1.5"
             >
               <KeyRound className="h-3.5 w-3.5" />
-              <span>Add Free AI Key</span>
+              <span>Add Free Gemini Key</span>
             </button>
+            {localKeyMeta?.configured && (
+              <button
+                type="button"
+                onClick={() => {
+                  setNotice("none");
+                  void startFallbackMic();
+                }}
+                className="w-full text-center text-[11px] font-semibold text-[var(--ink-3)] hover:text-[var(--ink)] underline cursor-pointer"
+              >
+                Use my saved key instead
+              </button>
+            )}
           </div>
         )}
 

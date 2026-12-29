@@ -300,7 +300,7 @@ WHERE created_at >= '2026-03-02' AND created_at <= '2026-03-03';`,
         sql: "SELECT * FROM products WHERE title LIKE '%book';",
         runsAs: ["LEADING WILDCARD '%'", "NO SORTED PREFIX -> FULL SCAN"],
         tables: [
-          tbl("products", ["id", "title"], [["1", "Lab Notebook"], ["2", "TextBook"]], [0, 1]),
+          tbl("products", ["id", "title"], [["1", "Lab Notebook"], ["2", "Textbook"]], [0, 1]),
         ],
         btree: btree(
           "idx_products_title (Cannot Seek!)",
@@ -311,7 +311,7 @@ WHERE created_at >= '2026-03-02' AND created_at <= '2026-03-03';`,
           ],
           [
             { label: "Lab Notebook ✓", active: true },
-            { label: "TextBook ✓", active: true },
+            { label: "Textbook ✓", active: true },
           ],
           6,
           12000
@@ -319,7 +319,7 @@ WHERE created_at >= '2026-03-02' AND created_at <= '2026-03-03';`,
         resultCols: ["id", "title"],
         resultRows: [
           ["1", "Lab Notebook"],
-          ["2", "TextBook"],
+          ["2", "Textbook"],
         ],
         appImpact: {
           badge: "Full Scan on Search Box",

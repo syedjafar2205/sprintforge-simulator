@@ -160,7 +160,7 @@ export const SKILL_ASSESSMENTS: SkillAssessmentSpec[] = [
       "Evaluation & Guardrails",
     ],
     prepCourses: [
-      { title: "AI & Agentic AI Academy (40 Lessons)", level: "Beginner", href: "/ai-academy" },
+      { title: "AI & Agentic AI Academy (176 Lessons)", level: "Beginner", href: "/ai-academy" },
       { title: "25 Interactive AI Labs", level: "Hands-on", href: "/ai-academy" },
     ],
   },

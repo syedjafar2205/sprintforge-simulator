@@ -82,7 +82,7 @@ const TERMS_SECTIONS: TermsSection[] = [
     title: "Billing Gate, 5-Day Trial & One-Time Passes",
     bullets: [
       "Mandatory Plan Selection: Every newly registered independent student must choose a plan on the billing screen immediately after account creation before unlocking workspace tools.",
-      "Free Starter (5-Day Trial): Eligible once per student account. Grants strictly scoped access to Project 1 and the basic Browser IDE for 5 calendar days from activation. Visual Learning tracks, Coding Exams, Interview Question Bank, Company Tools Lab, and Projects 2–100 remain locked until upgraded.",
+      "Free Starter (5-Day Trial): Eligible once per student account. Grants strictly scoped access to Project 1 and the basic Browser IDE for 5 calendar days from activation. Visual Learning tracks, Coding Exams, Interview Question Bank, Company Tools Lab, and Projects 2–125 (including AI Live Labs #101–#125) remain locked until upgraded.",
       "Expiry Rule: When the 5-day trial window ends, workspace and API access is automatically paused until a paid RoleLoop pass is completed; accounts cannot re-claim the ₹0 starter tier.",
       "RoleLoop Pro Passes: Billed via Razorpay Orders (PCI-DSS compliant checkout) at the active plan rate — currently ₹199/mo, ₹499/3mo, or ₹1,199/yr — with immediate activation upon payment verification.",
       <>

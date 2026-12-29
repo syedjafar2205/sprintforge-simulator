@@ -78,7 +78,10 @@ export function PortfolioActions({
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [exportingZip, setExportingZip] = useState(false);
   const [resumeOpen, setResumeOpen] = useState(false);
+  const [resumeMounted, setResumeMounted] = useState(false);
   const [certOpen, setCertOpen] = useState(false);
+  const [certMounted, setCertMounted] = useState(false);
+  const resumeBtnRef = useRef<HTMLButtonElement | null>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement | null>(null);
   const [tourOpen, setTourOpen, closeTour] = useFirstTimeScreenTour(
@@ -206,19 +209,27 @@ export function PortfolioActions({
         />
         {isHero ? (
           <button
+            ref={resumeBtnRef}
             type="button"
             className={`${heroPrimaryBtn} flex-1 sm:flex-none`}
-            onClick={() => setResumeOpen(true)}
+            onClick={() => {
+              setResumeMounted(true);
+              setResumeOpen(true);
+            }}
           >
             <FileText className="h-3.5 w-3.5 text-[#4F46E5]" />
             ATS Resume Studio (PDF)
           </button>
         ) : (
           <Button
+            ref={resumeBtnRef}
             size="sm"
             variant="primary"
             className="flex-1 sm:flex-none justify-center"
-            onClick={() => setResumeOpen(true)}
+            onClick={() => {
+              setResumeMounted(true);
+              setResumeOpen(true);
+            }}
           >
             <FileText className="h-3.5 w-3.5" />
             ATS Resume Studio (PDF)
@@ -284,6 +295,7 @@ export function PortfolioActions({
                   role="menuitem"
                   onClick={() => {
                     setMoreOpen(false);
+                    setCertMounted(true);
                     setCertOpen(true);
                   }}
                   className={menuItemClass}
@@ -374,10 +386,13 @@ export function PortfolioActions({
         onClose={() => closeTour()}
       />
 
-      {resumeOpen && (
+      {resumeMounted && (
         <AtsResumeStudioModal
           open={resumeOpen}
-          onClose={() => setResumeOpen(false)}
+          onClose={() => {
+            setResumeOpen(false);
+            window.requestAnimationFrame(() => resumeBtnRef.current?.focus());
+          }}
           seed={{
             username,
             studentName,
@@ -395,7 +410,7 @@ export function PortfolioActions({
         />
       )}
 
-      {certOpen && (
+      {certMounted && (
         <VerifiedCertificateModal
           open={certOpen}
           onClose={() => setCertOpen(false)}

@@ -29,7 +29,7 @@ interface StoredQuotaRecord {
 
 const DEFAULT_COOLDOWN_MS = 60_000;
 const LOW_QUOTA_THRESHOLD_PCT = 20;
-const MAX_QUOTA_RECORDS = 10_000;
+const MAX_QUOTA_RECORDS = 25_000;
 
 const quotaMemory = new Map<string, StoredQuotaRecord>();
 

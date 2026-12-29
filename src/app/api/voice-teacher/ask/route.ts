@@ -46,6 +46,7 @@ export async function POST(request: Request) {
     pageTitle?: string;
     pageContext?: string;
     studentName?: string;
+    streamAudio?: boolean;
     history?: Array<{ role: "user" | "assistant"; text: string }>;
   }>(request, 24_576);
   if (!parsed.ok) {
@@ -148,6 +149,18 @@ export async function POST(request: Request) {
         signal: AbortSignal.timeout(12_000),
       });
       if (ttsRes.ok) {
+        // Stream binary MP3 straight through when requested (avoids 4MB base64 JSON spikes on Workers)
+        if (parsed.data.streamAudio && ttsRes.body) {
+          return new Response(ttsRes.body, {
+            status: 200,
+            headers: {
+              ...NO_STORE,
+              "Content-Type": "audio/mpeg",
+              "X-Speech-Locale": lang.speechLocale,
+              "X-Speech-Provider": String(llmResult.provider ?? "openai"),
+            },
+          });
+        }
         const buf = Buffer.from(await ttsRes.arrayBuffer());
         if (buf.byteLength > 0 && buf.byteLength < 3_000_000) {
           audioDataUrl = `data:audio/mpeg;base64,${buf.toString("base64")}`;

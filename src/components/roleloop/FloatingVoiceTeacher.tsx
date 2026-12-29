@@ -193,6 +193,7 @@ export function FloatingVoiceTeacher({
   const orbRef = useRef<HTMLButtonElement | null>(null);
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
   const mp3AudioRef = useRef<HTMLAudioElement | null>(null);
+  const mp3ObjectUrlRef = useRef<string | null>(null);
   const liveHandleRef = useRef<GeminiLiveSessionHandle | null>(null);
   const micStreamRef = useRef<MediaStream | null>(null);
   const recRef = useRef<SpeechRecognitionInstance | null>(null);
@@ -294,6 +295,14 @@ export function FloatingVoiceTeacher({
       mp3AudioRef.current.pause();
       mp3AudioRef.current.src = "";
       mp3AudioRef.current = null;
+    }
+    if (mp3ObjectUrlRef.current) {
+      try {
+        URL.revokeObjectURL(mp3ObjectUrlRef.current);
+      } catch {
+        // ignore
+      }
+      mp3ObjectUrlRef.current = null;
     }
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
       try {
@@ -429,9 +438,35 @@ export function FloatingVoiceTeacher({
             pageTitle,
             pageContext,
             studentName,
+            streamAudio: true,
             history: historyRef.current.slice(-6),
           }),
         });
+        if (controller.signal.aborted) return;
+        const contentType = res.headers.get("content-type") || "";
+        if (res.ok && contentType.includes("audio/mpeg")) {
+          const blob = await res.blob();
+          if (controller.signal.aborted) return;
+          if (mp3ObjectUrlRef.current) {
+            try {
+              URL.revokeObjectURL(mp3ObjectUrlRef.current);
+            } catch {
+              // ignore
+            }
+          }
+          const objectUrl = URL.createObjectURL(blob);
+          mp3ObjectUrlRef.current = objectUrl;
+          historyRef.current = [
+            ...historyRef.current.slice(-4),
+            { role: "user", text: trimmed },
+          ];
+          speakWithFallback(
+            "",
+            objectUrl,
+            res.headers.get("x-speech-locale") || getVoiceTeacherLanguage(languageId).speechLocale
+          );
+          return;
+        }
         const data = (await res.json()) as {
           ok?: boolean;
           speechText?: string;

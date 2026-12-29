@@ -82,9 +82,11 @@ const DISTRIBUTED_LIMIT_PREFIXES = [
   "wf-creds-",
   "wf-cron-tick:",
   "wf-widget:",
-  "ai-key-",
+  "ai-key-save:",
+  "ai-key-del:",
+  "ai-key-test:",
+  "ai-key-patch:",
   "ai-architect:",
-  "voice-teacher-",
   "sql:",
 ];
 

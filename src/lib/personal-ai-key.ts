@@ -17,6 +17,15 @@ import {
   recordOpenRouterCreditsQuota,
   type AiKeyQuotaSnapshot,
 } from "./ai-key-quota";
+import { getCachedValue, invalidateCachePrefix, setCachedValue } from "./response-cache";
+
+const AI_KEY_CACHE_TTL_MS = 60_000;
+const AI_KEY_CACHE_MAX_ENTRIES = 25_000;
+
+function invalidateTenantAiKeyCache(tenantId: string): void {
+  invalidateCachePrefix(`ai-ring:${tenantId}`);
+  invalidateCachePrefix(`ai-meta:${tenantId}`);
+}
 
 export type PersonalAiProvider =
   | "groq"
@@ -216,11 +225,14 @@ export function resolvePersonalAiTenantId(session: {
   return resolveWorkflowTenantId({ id: session.id, userType: session.type });
 }
 
-async function readPreferredSelection(tenantId: string): Promise<{
+async function readPreferredSelection(
+  tenantId: string,
+  existingCredentials?: Awaited<ReturnType<typeof listCredentialsForTenant>>
+): Promise<{
   credentialId: string | null;
   provider: PersonalAiProvider | null;
 }> {
-  const all = await listCredentialsForTenant(tenantId);
+  const all = existingCredentials ?? (await listCredentialsForTenant(tenantId));
   const prefCred = all.find(
     (c) => c.provider === "personal_ai" && c.name === PERSONAL_AI_PREF_CRED_NAME
   );
@@ -339,20 +351,29 @@ function collectDedupedKeyRecords(
 }
 
 export async function getPersonalAiKeyMeta(tenantId: string): Promise<PersonalAiKeyMeta> {
+  const cacheKey = `ai-meta:${tenantId}`;
+  if (!process.env.VITEST) {
+    const cached = getCachedValue<PersonalAiKeyMeta>(cacheKey);
+    if (cached) return cached;
+  }
   const all = await listCredentialsForTenant(tenantId);
   const deduped = collectDedupedKeyRecords(all);
   if (deduped.length === 0) {
-    return {
+    const empty: PersonalAiKeyMeta = {
       configured: false,
       provider: null,
       maskedHint: null,
       updatedAt: null,
       keys: [],
     };
+    if (!process.env.VITEST) {
+      setCachedValue(cacheKey, empty, AI_KEY_CACHE_TTL_MS, { maxEntries: AI_KEY_CACHE_MAX_ENTRIES });
+    }
+    return empty;
   }
 
   await Promise.all(deduped.map((rec) => hydrateAiKeyQuotaIfMissing(tenantId, rec.id)));
-  const pref = await readPreferredSelection(tenantId);
+  const pref = await readPreferredSelection(tenantId, all);
   const labeled = assignFallbackLabels(
     deduped.map((rec) => ({
       id: rec.id,
@@ -370,7 +391,7 @@ export async function getPersonalAiKeyMeta(tenantId: string): Promise<PersonalAi
   );
   const ordered = orderKeyRecordsForDisplay(labeled, pref);
   const primary = ordered[0];
-  return {
+  const meta: PersonalAiKeyMeta = {
     configured: true,
     provider: primary.provider,
     maskedHint: primary.maskedHint,
@@ -385,6 +406,10 @@ export async function getPersonalAiKeyMeta(tenantId: string): Promise<PersonalAi
       quota: item.quota,
     })),
   };
+  if (!process.env.VITEST) {
+    setCachedValue(cacheKey, meta, AI_KEY_CACHE_TTL_MS, { maxEntries: AI_KEY_CACHE_MAX_ENTRIES });
+  }
+  return meta;
 }
 
 export async function resolvePersonalAiKeyRing(
@@ -399,12 +424,31 @@ export async function resolvePersonalAiKeyRing(
     quota: AiKeyQuotaSnapshot;
   }>
 > {
+  const cacheKey = `ai-ring:${tenantId}`;
+  if (!process.env.VITEST) {
+    const cached = getCachedValue<
+      Array<{
+        credentialId: string;
+        label: string;
+        provider: PersonalAiProvider;
+        apiKey: string;
+        maskedHint: string;
+        quota: AiKeyQuotaSnapshot;
+      }>
+    >(cacheKey);
+    if (cached) return cached;
+  }
   const all = await listCredentialsForTenant(tenantId);
   const deduped = collectDedupedKeyRecords(all);
-  if (deduped.length === 0) return [];
+  if (deduped.length === 0) {
+    if (!process.env.VITEST) {
+      setCachedValue(cacheKey, [], AI_KEY_CACHE_TTL_MS, { maxEntries: AI_KEY_CACHE_MAX_ENTRIES });
+    }
+    return [];
+  }
 
   await Promise.all(deduped.map((rec) => hydrateAiKeyQuotaIfMissing(tenantId, rec.id)));
-  const pref = await readPreferredSelection(tenantId);
+  const pref = await readPreferredSelection(tenantId, all);
   const labeled = assignFallbackLabels(
     deduped.map((rec) => ({
       id: rec.id,
@@ -444,6 +488,9 @@ export async function resolvePersonalAiKeyRing(
       maskedHint: entry.maskedHint,
       quota: entry.quota,
     });
+  }
+  if (!process.env.VITEST) {
+    setCachedValue(cacheKey, ring, AI_KEY_CACHE_TTL_MS, { maxEntries: AI_KEY_CACHE_MAX_ENTRIES });
   }
   return ring;
 }
@@ -534,6 +581,7 @@ export async function savePersonalAiKey(params: {
     await setPreferredPersonalAiCredential(params.tenantId, params.createdBy, stored.id, params.provider);
   }
 
+  invalidateTenantAiKeyCache(params.tenantId);
   const meta = await getPersonalAiKeyMeta(params.tenantId);
   return { meta, savedCredentialId: stored.id };
 }
@@ -572,6 +620,7 @@ export async function setPreferredPersonalAiCredential(
       await deleteCredentialForTenant(tenantId, old.id);
     }
   }
+  invalidateTenantAiKeyCache(tenantId);
   return getPersonalAiKeyMeta(tenantId);
 }
 
@@ -600,6 +649,7 @@ export async function setPreferredPersonalAiProvider(
       await deleteCredentialForTenant(tenantId, old.id);
     }
   }
+  invalidateTenantAiKeyCache(tenantId);
   return getPersonalAiKeyMeta(tenantId);
 }
 
@@ -653,6 +703,9 @@ export async function deletePersonalAiKey(
         }
       }
     }
+  }
+  if (removed) {
+    invalidateTenantAiKeyCache(tenantId);
   }
   return removed;
 }

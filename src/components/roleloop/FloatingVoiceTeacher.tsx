@@ -1,10 +1,12 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Globe,
   KeyRound,
+  Lock,
   Mic,
   Pause,
   Play,
@@ -166,10 +168,12 @@ function pickBestDeviceVoice(locale: string): SpeechSynthesisVoice | null {
 export function FloatingVoiceTeacher({
   studentName,
   aiKeyMeta,
+  isProLocked = false,
   hideFloatingTrigger = false,
 }: {
   studentName?: string;
   aiKeyMeta?: PersonalAiKeyMetaClient | null;
+  isProLocked?: boolean;
   hideFloatingTrigger?: boolean;
 }) {
   const pathname = usePathname() || "/home";
@@ -185,7 +189,7 @@ export function FloatingVoiceTeacher({
   const [languageId, setLanguageId] = useState<VoiceTeacherLanguageId>("auto");
   const [rate, setRate] = useState<number>(1);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
-  const [notice, setNotice] = useState<"none" | "key_required" | "error">("none");
+  const [notice, setNotice] = useState<"none" | "key_required" | "pro_required" | "error">("none");
   const [noticeText, setNoticeText] = useState<string>("");
   const [isLiveSession, setIsLiveSession] = useState(false);
   const [localKeyMeta, setLocalKeyMeta] = useState<PersonalAiKeyMetaClient | null>(aiKeyMeta ?? null);
@@ -476,6 +480,12 @@ export function FloatingVoiceTeacher({
           error?: string;
         };
         if (controller.signal.aborted) return;
+        if (res.status === 403 && data.code === "PRO_REQUIRED") {
+          setNotice("pro_required");
+          setNoticeText(data.error ?? "Loop Guru is available on RoleLoop Pro (₹199/mo).");
+          setPhase("idle");
+          return;
+        }
         if (res.status === 402 || data.code === "KEY_REQUIRED") {
           showTransientError(
             data.error ?? "Add your free AI key to start your personal Voice Teacher.",
@@ -568,6 +578,12 @@ export function FloatingVoiceTeacher({
     setLangMenuOpen(false);
     setNotice("none");
 
+    if (isProLocked) {
+      setNotice("pro_required");
+      setNoticeText("Loop Guru is available on RoleLoop Pro (₹199/mo).");
+      return;
+    }
+
     const hasGeminiKey = Boolean(
       localKeyMeta?.keys?.some((k) => k.provider === "gemini") ||
         localKeyMeta?.provider === "gemini"
@@ -599,12 +615,20 @@ export function FloatingVoiceTeacher({
       const sess = (await sessRes.json()) as {
         ok?: boolean;
         mode?: string;
+        code?: string;
         hasPersonalKey?: boolean;
         provider?: string | null;
         authToken?: string;
         webrtcUrl?: string;
         error?: string;
       };
+
+      if (sessRes.status === 403 || sess.code === "PRO_REQUIRED" || sess.mode === "pro_required") {
+        setNotice("pro_required");
+        setNoticeText(sess.error ?? "Loop Guru is available on RoleLoop Pro (₹199/mo).");
+        setPhase("idle");
+        return;
+      }
 
       if (sess.mode === "key_required" || (sess.mode === "fallback" && sess.provider !== "gemini")) {
         if (sess.hasPersonalKey && !localKeyMeta?.configured) {
@@ -687,6 +711,7 @@ export function FloatingVoiceTeacher({
     // Fallback: Groq / OpenAI / DeepSeek / NVIDIA / OpenRouter BYOK (mic STT -> spoken TTS)
     startFallbackMic();
   }, [
+    isProLocked,
     languageId,
     localKeyMeta,
     pathname,
@@ -892,7 +917,9 @@ export function FloatingVoiceTeacher({
   const activeLang = getVoiceTeacherLanguage(languageId);
   const isActive = phase !== "idle";
   const statusText =
-    phase === "listening"
+    isProLocked && phase === "idle"
+      ? "Pro feature · Upgrade"
+      : phase === "listening"
       ? "Listening to you…"
       : phase === "speaking"
         ? "Teaching · Tap to ask"
@@ -927,6 +954,46 @@ export function FloatingVoiceTeacher({
 
       {/* Popover stack (strictly NO transcript, NO chat messages — only compact controls/key setup) */}
       <div className={`relative flex flex-col gap-2 ${anchorClass}`}>
+        {notice === "pro_required" && (
+          <div
+            role="dialog"
+            aria-label="Loop Guru Pro upgrade"
+            data-open-direction={openBelow ? "below" : "above"}
+            className={`absolute ${popYClass} ${pos.side === "left" ? "left-0" : "right-0"} w-[272px] sm:w-[292px] rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-3.5 shadow-[var(--sh-xl)] space-y-2.5`}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-start gap-2 min-w-0">
+                <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#4F46E5]/12 text-[#4F46E5] dark:text-[#A5B4FC]">
+                  <Lock className="h-3.5 w-3.5" />
+                </span>
+                <div className="space-y-0.5 min-w-0">
+                  <p className="text-[13px] font-extrabold text-[var(--ink)] leading-tight">
+                    {VOICE_TEACHER_NAME} is a Pro feature
+                  </p>
+                  <p className="text-[11px] font-medium text-[var(--ink-2)] leading-snug">
+                    Upgrade to RoleLoop Pro to talk with your personal AI voice teacher in any language.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Dismiss Pro upgrade notice"
+                onClick={() => setNotice("none")}
+                className="text-[var(--ink-3)] hover:text-[var(--ink)] p-0.5 cursor-pointer shrink-0"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <Link
+              href="/pricing?upgrade=pro"
+              onClick={() => setNotice("none")}
+              className="btn btn-primary press w-full !h-9 text-xs font-bold inline-flex items-center justify-center gap-1.5 no-underline"
+            >
+              <span>Upgrade to Pro (₹199/mo) &rarr;</span>
+            </Link>
+          </div>
+        )}
+
         {notice === "key_required" && (
           <div
             role="dialog"
@@ -1148,7 +1215,7 @@ export function FloatingVoiceTeacher({
                 {VOICE_TEACHER_NAME}
               </span>
               <span className="rounded bg-[#4F46E5]/12 px-1 py-0.25 text-[9px] font-extrabold uppercase tracking-wide text-[#4F46E5] dark:text-[#A5B4FC]">
-                AI
+                {isProLocked ? "PRO" : "AI"}
               </span>
             </span>
             <span
@@ -1183,7 +1250,7 @@ export function FloatingVoiceTeacher({
             {(phase === "thinking" || phase === "connecting") && (
               <span className="pointer-events-none absolute -inset-0.5 rounded-full border-2 border-transparent border-t-indigo-200 border-r-indigo-200/60 animate-spin motion-reduce:animate-none" />
             )}
-            {phase === "speaking" ? (
+            {isProLocked ? <Lock className="h-3.5 w-3.5" /> : phase === "speaking" ? (
               <span className="flex items-center justify-center gap-[2.5px] h-4">
                 <span className="rl-vt-bar rl-vt-bar-1 w-[2.5px] h-3 rounded-full bg-white" />
                 <span className="rl-vt-bar rl-vt-bar-2 w-[2.5px] h-4 rounded-full bg-white" />

@@ -892,13 +892,13 @@ test("Student email OTP verification registration and password-only login work e
   await expect(page.locator("header")).toContainText("Step 1 · Select Project");
   await expect(page.locator("header")).not.toContainText("Backend Developer");
 
-  // Loop Guru pill opens BYOK setup popover cleanly and closes without transcript UI
+  // Free Starter student sees Pro upgrade prompt for Loop Guru (Pro-only)
   await page.getByRole("button", { name: /Ask Loop Guru/i }).click();
-  const teacherSetupDialog = page.getByRole("dialog", { name: /Voice Teacher setup/i });
-  await expect(teacherSetupDialog).toBeVisible();
-  await expect(teacherSetupDialog).toContainText(/free Gemini key/i);
-  await teacherSetupDialog.getByRole("button", { name: /Dismiss teacher notice/i }).click();
-  await expect(teacherSetupDialog).toHaveCount(0);
+  const teacherProDialog = page.getByRole("dialog", { name: /Loop Guru Pro upgrade/i });
+  await expect(teacherProDialog).toBeVisible();
+  await expect(teacherProDialog).toContainText(/RoleLoop Pro/i);
+  await teacherProDialog.getByRole("button", { name: /Dismiss Pro upgrade notice/i }).click();
+  await expect(teacherProDialog).toHaveCount(0);
 
   // Strict role gate on My Work redirects to My Team (/flow?view=roles) where student picks role
   await expect(page.getByRole("dialog", { name: /Select your role from My Team/i })).toBeVisible();

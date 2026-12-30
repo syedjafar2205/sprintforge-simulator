@@ -114,4 +114,40 @@ describe("Final security hardening regressions", () => {
       g.__roleloopCameraPath = prevPath;
     }
   });
+
+  it("blocks Free students from Loop Guru APIs with 403 PRO_REQUIRED", async () => {
+    const { POST: askVoice } = await import("../../src/app/api/voice-teacher/ask/route");
+    const { POST: sessionVoice } = await import("../../src/app/api/voice-teacher/session/route");
+    const { signSessionToken } = await import("../../src/domain/security");
+    const { resetStoreForTests, upsertOAuthStudent } = await import("../../src/repositories/store");
+    resetStoreForTests();
+    const freeStudent = upsertOAuthStudent({
+      provider: "google",
+      oauthId: "g-voice-free",
+      email: "voice.free@test.in",
+      name: "Free Student",
+      emailVerified: true,
+    });
+    const cookie = `roleloop_session=${signSessionToken({ id: freeStudent.id, type: "student" })}`;
+
+    const askRes = await askVoice(
+      new Request("http://localhost/api/voice-teacher/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie },
+        body: JSON.stringify({ question: "Explain closures", pagePath: "/learn/js" }),
+      })
+    );
+    expect(askRes.status).toBe(403);
+    expect(((await askRes.json()) as { code?: string }).code).toBe("PRO_REQUIRED");
+
+    const sessRes = await sessionVoice(
+      new Request("http://localhost/api/voice-teacher/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie },
+        body: JSON.stringify({ languageId: "en", pagePath: "/learn/js" }),
+      })
+    );
+    expect(sessRes.status).toBe(403);
+    expect(((await sessRes.json()) as { code?: string }).code).toBe("PRO_REQUIRED");
+  });
 });

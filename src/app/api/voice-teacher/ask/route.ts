@@ -63,6 +63,16 @@ export async function POST(request: Request) {
   }
 
   const aiAccess = await resolveUserAiAccess(session);
+  if (!aiAccess.isPro) {
+    return NextResponse.json(
+      {
+        error: "Loop Guru is available on RoleLoop Pro (₹199/mo).",
+        code: "PRO_REQUIRED",
+        redirectTo: "/pricing?upgrade=pro",
+      },
+      { status: 403, headers: NO_STORE }
+    );
+  }
   const hasAnyKey =
     Boolean(aiAccess.personalKey) ||
     Boolean(aiAccess.personalKeyRing && aiAccess.personalKeyRing.length > 0);

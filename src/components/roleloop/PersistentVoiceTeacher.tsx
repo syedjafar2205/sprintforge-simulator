@@ -3,7 +3,9 @@
 import React, { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
+import { getUserPlanStatus } from "../../domain/plans";
 import { isPublicUnauthenticatedPath } from "../../domain/session-idle";
+import type { User } from "../../domain/types";
 import { shouldShowVoiceTeacher } from "../../domain/voice-teacher";
 import {
   AI_KEY_UPDATED_EVENT,
@@ -16,15 +18,20 @@ const FloatingVoiceTeacher = dynamic(
   { ssr: false }
 );
 
-function readStudentHint(): { loggedIn: boolean; name?: string } {
-  if (typeof window === "undefined") return { loggedIn: false };
+function readStudentHint(): { loggedIn: boolean; isPro: boolean; name?: string } {
+  if (typeof window === "undefined") return { loggedIn: false, isPro: false };
   try {
     const raw = localStorage.getItem("roleloop_user");
-    if (!raw) return { loggedIn: false };
-    const parsed = JSON.parse(raw) as { name?: string };
-    return { loggedIn: true, name: typeof parsed?.name === "string" ? parsed.name : undefined };
+    if (!raw) return { loggedIn: false, isPro: false };
+    const parsed = JSON.parse(raw) as User & { name?: string };
+    const isPro = getUserPlanStatus(parsed).hasProAccess;
+    return {
+      loggedIn: true,
+      isPro,
+      name: typeof parsed?.name === "string" ? parsed.name : undefined,
+    };
   } catch {
-    return { loggedIn: false };
+    return { loggedIn: false, isPro: false };
   }
 }
 
@@ -37,8 +44,9 @@ function readStudentHint(): { loggedIn: boolean; name?: string } {
  */
 export function PersistentVoiceTeacher() {
   const pathname = usePathname() || "/";
-  const [student, setStudent] = useState<{ loggedIn: boolean; name?: string }>({
+  const [student, setStudent] = useState<{ loggedIn: boolean; isPro: boolean; name?: string }>({
     loggedIn: false,
+    isPro: false,
   });
   const [aiKeyMeta, setAiKeyMeta] = useState<PersonalAiKeyMetaClient | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -48,7 +56,7 @@ export function PersistentVoiceTeacher() {
     const syncAuth = () => setStudent(readStudentHint());
     syncAuth();
 
-    const onInvalid = () => setStudent({ loggedIn: false });
+    const onInvalid = () => setStudent({ loggedIn: false, isPro: false });
     const onStorage = (ev: StorageEvent) => {
       if (ev.key === "roleloop_user" || ev.key === null) syncAuth();
     };
@@ -81,6 +89,11 @@ export function PersistentVoiceTeacher() {
     };
   }, []);
 
+  // Re-read cached plan status on route transitions (same-tab localStorage updates don't emit 'storage')
+  useEffect(() => {
+    setStudent(readStudentHint());
+  }, [pathname]);
+
   const isPortfolio = pathname.startsWith("/portfolio/");
   const isBlockedPublic = !isPortfolio && isPublicUnauthenticatedPath(pathname);
   const shouldMount =
@@ -92,6 +105,7 @@ export function PersistentVoiceTeacher() {
     <FloatingVoiceTeacher
       studentName={student.name}
       aiKeyMeta={aiKeyMeta ?? undefined}
+      isProLocked={!student.isPro}
       hideFloatingTrigger={drawerOpen || keyboardOpen}
     />
   );

@@ -6,8 +6,8 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
   test.setTimeout(120000);
   await page.goto("/");
   await expect(page.locator("body")).toContainText("RoleLoop");
-  await expect(page.locator("body")).toContainText("Real Company Workflow");
-  await expect(page.locator("body")).toContainText("Zero Toy Clones");
+  await expect(page.locator("body")).toContainText("Learn Tech by Doing");
+  await expect(page.locator("body")).toContainText("Real Team Work");
   // Login screen hides direct prices until Pricing header button is clicked & removes duplicate Start for free button from header
   await expect(page.locator("header").getByRole("button", { name: /Start for free/i })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText("Simple Student-Friendly Pricing");
@@ -825,7 +825,7 @@ test("Authenticated Pro flow passes across Admin Grant, Workspace, Flow, Tools, 
   // Signed-out `/` Landing page & auth gate check
   await page.context().clearCookies();
   await page.goto("/");
-  await expect(page.locator("body")).toContainText("Real Company Workflow");
+  await expect(page.locator("body")).toContainText("Learn Tech by Doing");
   await page.getByRole("button", { name: /^Sign Up \/ Sign In$/i }).first().click();
   await expect(page.getByRole("dialog", { name: /RoleLoop Account Access/i })).toBeVisible();
   await expect(page.locator("body")).toContainText(/Student sign in|Sign in to RoleLoop/i);

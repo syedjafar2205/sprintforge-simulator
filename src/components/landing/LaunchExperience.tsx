@@ -554,9 +554,9 @@ export function LaunchExperience({
                   className="rl-hero-enter text-[32px] sm:text-5xl lg:text-[56px] font-bold leading-[1.04] tracking-[-0.03em] text-[var(--ink)] [overflow-wrap:break-word] min-w-0"
                   style={{ animationDelay: "0ms" }}
                 >
-                  Real Company Workflow
+                  Learn Tech by Doing
                   <span className="block text-[var(--accent)] mt-1">
-                    Zero Toy Clones
+                    Real Team Work
                   </span>
                 </h1>
 
@@ -564,7 +564,7 @@ export function LaunchExperience({
                   className="rl-hero-enter text-[15px] sm:text-[17px] text-[var(--ink-2)] leading-relaxed max-w-[44ch]"
                   style={{ animationDelay: "60ms" }}
                 >
-                  Learn visually from day one and ship real projects across 14 engineering roles right in your browser.
+                  See every concept visually, practice in your browser, and build real project proof across 14 software roles.
                 </p>
 
                 <div
@@ -578,8 +578,7 @@ export function LaunchExperience({
                     onClick={() => onOpenAuth({ portal: "student", studentTab: "register" })}
                     className="w-full sm:w-auto justify-center min-h-[48px] px-6 text-sm font-bold !rounded-xl"
                   >
-                    <span className="sm:hidden">Get Started Free</span>
-                    <span className="hidden sm:inline">Get Started</span>
+                    <span>Get Started Free</span>
                     <ArrowRight className="h-4 w-4" />
                   </Button>
                   <button
@@ -609,7 +608,7 @@ export function LaunchExperience({
                   className="rl-hero-enter hidden sm:block text-xs font-medium text-[var(--ink-3)] leading-relaxed border-t border-[var(--line-soft)] pt-4 max-w-[44ch]"
                   style={{ animationDelay: "180ms" }}
                 >
-                  Zero coding experience needed for Day 1. Track 1 (57 SQL lessons) and Project 1 Days 1–5 are free on 4GB lab PCs.
+                  No prior coding needed on Day 1. Start free with 57 visual SQL lessons and Project 1 (Days 1–5) — no installs required.
                 </p>
               </div>
 
@@ -818,7 +817,7 @@ export function LaunchExperience({
                           </div>
                           <span className="text-[11px] font-medium text-[var(--ink-3)]">
                             {previewPaused || prefersReduced
-                              ? "Select any step to explore"
+                              ? "Click a step to preview"
                               : "Auto-preview, hover to pause"}
                           </span>
                         </div>

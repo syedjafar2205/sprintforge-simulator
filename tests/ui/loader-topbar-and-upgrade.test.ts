@@ -163,7 +163,7 @@ describe("Loader gating & Razorpay upgrade CTA rendering", () => {
     expect(launchSrc).toContain("Inside RoleLoop");
     expect(launchSrc).not.toContain("/demo-walkthrough.mp4");
     expect(launchSrc).toContain("Preview RoleLoop workflow steps");
-    expect(launchSrc).toContain("Zero coding experience needed for Day 1");
+    expect(launchSrc).toContain("No prior coding needed on Day 1");
 
     const onboardingSrc = fs.readFileSync(
       path.join(root, "src/app/onboarding/page.tsx"),

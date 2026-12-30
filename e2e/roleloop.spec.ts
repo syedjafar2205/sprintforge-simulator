@@ -42,7 +42,7 @@ test("RoleLoop landing, dropdowns, Pricing popup, branding icons & recruiter JD 
 
   await expect(page.getByRole("tab", { name: /0\. Learn Basics Visually/i })).toHaveCount(0);
   await expect(page.locator("body")).not.toContainText(/50s Live Tour|Watch 50s Demo/i);
-  await expect(page.locator("body")).toContainText("Zero coding experience needed for Day 1");
+  await expect(page.locator("body")).toContainText("No prior coding needed on Day 1");
   await expect(page.locator("body")).toContainText("+91 98XXX XXXXX");
   await expect(page.locator("body")).not.toContainText("+91 00000 00000");
   await expect(page.locator("body")).not.toContainText("+91 98765 43210");

@@ -428,19 +428,33 @@ export async function deleteWorkflowForTenant(
 ): Promise<boolean> {
   const pool = await getWorkflowPgPool();
   if (pool) {
+    await pool.query(
+      `DELETE FROM sf_wf_step_logs
+       WHERE tenant_id = $2
+         AND run_id IN (SELECT id FROM sf_wf_runs WHERE workflow_id = $1 AND tenant_id = $2)`,
+      [workflowId, tenantId]
+    );
+    await pool.query(`DELETE FROM sf_wf_runs WHERE workflow_id = $1 AND tenant_id = $2`, [workflowId, tenantId]);
+    await pool.query(`DELETE FROM sf_wf_cron_state WHERE workflow_id = $1 AND tenant_id = $2`, [workflowId, tenantId]);
+    await pool.query(`DELETE FROM sf_wf_webhooks WHERE workflow_id = $1 AND tenant_id = $2`, [workflowId, tenantId]);
+    await pool.query(`DELETE FROM sf_wf_versions WHERE workflow_id = $1 AND tenant_id = $2`, [workflowId, tenantId]);
     const res = await pool.query(
       `DELETE FROM sf_wf_workflows WHERE id = $1 AND tenant_id = $2`,
       [workflowId, tenantId]
     );
-    await pool.query(`DELETE FROM sf_wf_versions WHERE workflow_id = $1 AND tenant_id = $2`, [workflowId, tenantId]);
-    await pool.query(`DELETE FROM sf_wf_webhooks WHERE workflow_id = $1 AND tenant_id = $2`, [workflowId, tenantId]);
     return (res.rowCount ?? 0) > 0;
   }
   const s = loadLocalStore();
   const before = s.workflows.length;
+  const removedRunIds = new Set(
+    s.runs.filter((r) => r.workflowId === workflowId && r.tenantId === tenantId).map((r) => r.id)
+  );
   s.workflows = s.workflows.filter((w) => !(w.id === workflowId && w.tenantId === tenantId));
   s.versions = s.versions.filter((v) => !(v.workflowId === workflowId && v.tenantId === tenantId));
   s.webhooks = s.webhooks.filter((wh) => !(wh.workflowId === workflowId && wh.tenantId === tenantId));
+  s.cronStates = s.cronStates.filter((c) => !(c.workflowId === workflowId && c.tenantId === tenantId));
+  s.runs = s.runs.filter((r) => !(r.workflowId === workflowId && r.tenantId === tenantId));
+  s.stepLogs = s.stepLogs.filter((l) => !(l.tenantId === tenantId && removedRunIds.has(l.runId)));
   saveLocalStore(s);
   return s.workflows.length < before;
 }

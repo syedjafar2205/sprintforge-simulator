@@ -55,14 +55,19 @@ export async function POST(
     return NextResponse.json({ error: parsed.error }, { status: parsed.status });
   }
 
-  const result = await ServerlessWorkflowQueueAdapter.enqueueAndExecute({
-    tenantId: auth.tenantId,
-    workflowId: id,
-    version: found.version,
-    triggerType: parsed.data.targetNodeId ? "step_test" : "manual_test",
-    triggerPayload: parsed.data.triggerPayload ?? {},
-    ...(parsed.data.targetNodeId ? { targetNodeId: parsed.data.targetNodeId } : {}),
-  });
+  try {
+    const result = await ServerlessWorkflowQueueAdapter.enqueueAndExecute({
+      tenantId: auth.tenantId,
+      workflowId: id,
+      version: found.version,
+      triggerType: parsed.data.targetNodeId ? "step_test" : "manual_test",
+      triggerPayload: parsed.data.triggerPayload ?? {},
+      ...(parsed.data.targetNodeId ? { targetNodeId: parsed.data.targetNodeId } : {}),
+    });
 
-  return NextResponse.json({ ok: true, ...result });
+    return NextResponse.json({ ok: true, ...result });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Workflow execution failed.";
+    return NextResponse.json({ error: msg }, { status: 400 });
+  }
 }

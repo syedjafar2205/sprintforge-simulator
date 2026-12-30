@@ -1739,4 +1739,70 @@ describe("Multi-Tenant Visual Workflow & AI Agent Builder (Phase 1)", () => {
     expect(emailOut.simulated).toBe(true);
     expect(emailOut.provider).toBe("sandbox_preview");
   });
+
+  it("returns 400 JSON when running a blank workflow and cleans up runs/logs on delete", async () => {
+    const reg = registerStudent({
+      name: "Delete Test Pro",
+      email: "del-wf@roleloop.in",
+      isIndividualLearner: true,
+      password: "Password123!",
+      emailVerified: true,
+    });
+    const pro = activateStudentProSubscription({
+      userId: reg.user.id,
+      razorpayOrderId: "order_del_wf",
+      razorpayPaymentId: "pay_del_wf",
+      durationDays: 30,
+    });
+    const tenantId = `user:${pro.id}`;
+    const cookie = `roleloop_session=${signSessionToken({
+      id: pro.id,
+      type: "student",
+      planState: "pro",
+      proExpiresMs: Date.now() + 30 * 86_400_000,
+    })}`;
+
+    const blank = await createWorkflowForTenant({
+      tenantId,
+      createdBy: pro.id,
+      name: "Empty Blank Flow",
+      nodes: [],
+      edges: [],
+    });
+    const runRes = await postWorkflowRun(
+      authedReq(`http://localhost/api/workflows/${blank.workflow.id}/run`, "POST", cookie, {}),
+      { params: Promise.resolve({ id: blank.workflow.id }) }
+    );
+    expect(runRes.status).toBe(400);
+    expect(((await runRes.json()) as { error?: string }).error).toMatch(/zero nodes/i);
+
+    const populated = await createWorkflowForTenant({
+      tenantId,
+      createdBy: pro.id,
+      name: "Cascade Delete Flow",
+      nodes: [{ id: "t1", kind: "trigger_manual", label: "Trigger", position: { x: 0, y: 0 }, config: {} }],
+      edges: [],
+    });
+    await executeWorkflowGraph({
+      tenantId,
+      workflowId: populated.workflow.id,
+      version: populated.version,
+      triggerType: "manual",
+      triggerPayload: {},
+    });
+    const beforeRunsRes = await getWorkflowRuns(
+      authedReq(`http://localhost/api/workflows/${populated.workflow.id}/run`, "GET", cookie),
+      { params: Promise.resolve({ id: populated.workflow.id }) }
+    );
+    expect(((await beforeRunsRes.json()) as { runs?: unknown[] }).runs?.length).toBe(1);
+
+    const delRes = await deleteWorkflowById(
+      authedReq(`http://localhost/api/workflows/${populated.workflow.id}`, "DELETE", cookie),
+      { params: Promise.resolve({ id: populated.workflow.id }) }
+    );
+    expect(delRes.status).toBe(200);
+    const { listWorkflowRunsForTenant } = await import("../../src/repositories/workflow-store");
+    expect(await listWorkflowRunsForTenant(tenantId, populated.workflow.id)).toEqual([]);
+    expect(await getWorkflowWithActiveVersion(tenantId, populated.workflow.id)).toBeNull();
+  });
 });

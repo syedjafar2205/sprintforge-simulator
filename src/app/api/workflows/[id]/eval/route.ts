@@ -171,35 +171,40 @@ export async function POST(
     },
   });
 
-  const versionA = applyVariantToVersion(found.version, parsed.data.variantA);
-  const runA = await runCasesForVariant({
-    tenantId: auth.tenantId,
-    workflowId: id,
-    version: versionA,
-    cases,
-    tag: "A",
-    label: parsed.data.variantA?.label?.trim() || "Variant A (Baseline)",
-  });
-
-  let runB: { results: EvalCaseResultItem[]; summary: EvalVariantSummary } | null = null;
-  if (parsed.data.variantB) {
-    const versionB = applyVariantToVersion(found.version, parsed.data.variantB);
-    runB = await runCasesForVariant({
+  try {
+    const versionA = applyVariantToVersion(found.version, parsed.data.variantA);
+    const runA = await runCasesForVariant({
       tenantId: auth.tenantId,
       workflowId: id,
-      version: versionB,
+      version: versionA,
       cases,
-      tag: "B",
-      label: parsed.data.variantB.label?.trim() || "Variant B (Challenger)",
+      tag: "A",
+      label: parsed.data.variantA?.label?.trim() || "Variant A (Baseline)",
     });
-  }
 
-  return NextResponse.json({
-    ok: true,
-    total: runA.summary.total,
-    passedCount: runA.summary.passedCount,
-    results: runA.results,
-    summaryA: runA.summary,
-    ...(runB ? { resultsB: runB.results, summaryB: runB.summary } : {}),
-  });
+    let runB: { results: EvalCaseResultItem[]; summary: EvalVariantSummary } | null = null;
+    if (parsed.data.variantB) {
+      const versionB = applyVariantToVersion(found.version, parsed.data.variantB);
+      runB = await runCasesForVariant({
+        tenantId: auth.tenantId,
+        workflowId: id,
+        version: versionB,
+        cases,
+        tag: "B",
+        label: parsed.data.variantB.label?.trim() || "Variant B (Challenger)",
+      });
+    }
+
+    return NextResponse.json({
+      ok: true,
+      total: runA.summary.total,
+      passedCount: runA.summary.passedCount,
+      results: runA.results,
+      summaryA: runA.summary,
+      ...(runB ? { resultsB: runB.results, summaryB: runB.summary } : {}),
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Evaluation failed.";
+    return NextResponse.json({ error: msg }, { status: 400 });
+  }
 }

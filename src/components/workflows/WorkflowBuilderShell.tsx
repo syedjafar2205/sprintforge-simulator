@@ -5,7 +5,6 @@ import Link from "next/link";
 import dagre from "@dagrejs/dagre";
 import { HairlineFigure } from "../ui/HairlineFigure";
 import { AnimatedEmptyState } from "../ui/AnimatedEmptyState";
-import { HoldToConfirmButton } from "../ui/HoldToConfirmButton";
 import { SkeletonBlock } from "../ui/SkeletonTransition";
 import {
   addEdge,
@@ -288,6 +287,8 @@ export function WorkflowBuilderShell() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [optionsMenuOpen, setOptionsMenuOpen] = useState(false);
   const [renamePopoverOpen, setRenamePopoverOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [deletingWorkflow, setDeletingWorkflow] = useState(false);
   const rfInstanceRef = useRef<ReactFlowInstance<Node<CanvasNodeData>, Edge> | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -883,6 +884,11 @@ export function WorkflowBuilderShell() {
           });
         }
         return json.workflow;
+      } catch {
+        if (!silent) {
+          setStatusBanner({ ok: false, message: "Network error while saving workflow. Please retry." });
+        }
+        return null;
       } finally {
         setSaving(false);
         if (isPublishingAction) setPublishing(false);
@@ -1141,6 +1147,8 @@ export function WorkflowBuilderShell() {
                 ? `Run succeeded across ${json.steps.length} node(s) (${json.run.totalTokens} tokens). Click any node to view Input/Output.`
                 : json.run.errorMessage ?? "Workflow failed on a node.",
         });
+      } catch {
+        setStatusBanner({ ok: false, message: "Network error while running workflow. Please retry." });
       } finally {
         setRunning(false);
       }
@@ -1303,20 +1311,59 @@ export function WorkflowBuilderShell() {
     }
   }
 
-  async function handleDeleteCurrentWorkflow() {
-    if (!activeWorkflow) return;
+  async function confirmDeleteWorkflow() {
+    if (!deleteTarget || deletingWorkflow) return;
+    setDeletingWorkflow(true);
     setOptionsMenuOpen(false);
-    const res = await fetch(`/api/workflows/${encodeURIComponent(activeWorkflow.id)}`, {
-      method: "DELETE",
-    });
-    if (res.ok) {
-      const remaining = workflows.filter((w) => w.id !== activeWorkflow.id);
-      setWorkflows(remaining);
-      if (remaining[0]) {
-        await loadWorkflowDetails(remaining[0].id);
-      } else {
-        await handleCreateNewWorkflow(false);
+    try {
+      const res = await fetch(`/api/workflows/${encodeURIComponent(deleteTarget.id)}`, {
+        method: "DELETE",
+      });
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok) {
+        setStatusBanner({
+          ok: false,
+          message: json.error ?? `Could not delete "${deleteTarget.name}". Please retry.`,
+        });
+        return;
       }
+      const deletedId = deleteTarget.id;
+      const deletedName = deleteTarget.name;
+      const remaining = workflows.filter((w) => w.id !== deletedId);
+      setWorkflows(remaining);
+      setAgentDirectory((prev) => prev.filter((item) => item.id !== deletedId));
+      setDeleteTarget(null);
+
+      if (activeWorkflow?.id === deletedId) {
+        if (remaining[0]) {
+          await loadWorkflowDetails(remaining[0].id);
+        } else {
+          setActiveWorkflow(null);
+          setWfName("");
+          setWfTags([]);
+          setWebhook(null);
+          setPlainWebhookSecret(null);
+          setRfNodes([]);
+          setRfEdges([]);
+          setSelectedNodeId(null);
+          setRuns([]);
+          setLatestSteps([]);
+          setEvalResults([]);
+          setDirty(false);
+        }
+      }
+
+      setStatusBanner({
+        ok: true,
+        message: `Deleted workflow "${deletedName}".`,
+      });
+    } catch {
+      setStatusBanner({
+        ok: false,
+        message: `Network error while deleting "${deleteTarget.name}". Please retry.`,
+      });
+    } finally {
+      setDeletingWorkflow(false);
     }
   }
 
@@ -1546,26 +1593,47 @@ export function WorkflowBuilderShell() {
           <select
             aria-label="Select workflow"
             value={activeWorkflow?.id ?? ""}
+            disabled={workflows.length === 0}
             onChange={(e) => void loadWorkflowDetails(e.target.value)}
-            className="min-h-[38px] sm:min-h-0 sm:h-7.5 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 text-base sm:text-xs font-extrabold text-[var(--ink)] max-w-[165px] xl:max-w-[210px] truncate"
+            className="min-h-[38px] sm:min-h-0 sm:h-7.5 rounded-lg border border-[var(--line-mid)] bg-[var(--paper-2)] px-2 text-base sm:text-xs font-extrabold text-[var(--ink)] max-w-[165px] xl:max-w-[210px] truncate disabled:opacity-60"
           >
-            {workflows.map((w) => (
-              <option key={w.id} value={w.id}>
-                {w.name}
-              </option>
-            ))}
+            {workflows.length === 0 ? (
+              <option value="">No workflows</option>
+            ) : (
+              workflows.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))
+            )}
           </select>
           <button
             type="button"
             aria-label="Rename or tag workflow"
             title="Rename or manage tags"
+            disabled={!activeWorkflow}
             onClick={() => setRenamePopoverOpen((v) => !v)}
-            className={`btn press min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 !h-7.5 !w-7.5 !p-0 shrink-0 ${
+            className={`btn press min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 !h-7.5 !w-7.5 !p-0 shrink-0 disabled:opacity-40 ${
               renamePopoverOpen ? "border-[#4F46E5] text-[#4F46E5]" : ""
             }`}
           >
             <Pencil className="h-3.5 w-3.5" />
           </button>
+          {activeWorkflow && (
+            <button
+              type="button"
+              aria-label="Delete workflow"
+              title="Delete workflow"
+              onClick={() => {
+                setOptionsMenuOpen(false);
+                setRenamePopoverOpen(false);
+                setDeleteTarget({ id: activeWorkflow.id, name: activeWorkflow.name });
+              }}
+              className="btn press min-h-[36px] min-w-[36px] sm:min-h-0 sm:min-w-0 !h-7.5 !w-7.5 !p-0 shrink-0 hover:!border-rose-500/50 hover:!bg-rose-500/10 hover:!text-rose-600 dark:hover:!text-rose-300"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </button>
+          )}
 
           {renamePopoverOpen && (
             <div className="absolute left-0 top-9 z-50 w-[min(18rem,calc(100vw-2rem))] rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] shadow-xl p-3 space-y-2.5 origin-top-left transition-transform duration-150">
@@ -1826,15 +1894,18 @@ export function WorkflowBuilderShell() {
               >
                 <Upload className="h-3.5 w-3.5" /> Import JSON
               </button>
-              <HoldToConfirmButton
-                label="Hold to Delete Workflow"
-                holdingLabel="Keep holding…"
-                doneLabel="Deleting…"
-                holdMs={1200}
-                icon={<Trash2 className="h-3.5 w-3.5 shrink-0" />}
-                onConfirm={() => void handleDeleteCurrentWorkflow()}
-                className="!min-h-[34px] !rounded-lg !border-rose-500/40 !bg-rose-500/8 !text-rose-600 dark:!text-rose-300 !text-[11px]"
-              />
+              {activeWorkflow && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOptionsMenuOpen(false);
+                    setDeleteTarget({ id: activeWorkflow.id, name: activeWorkflow.name });
+                  }}
+                  className="w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left font-bold text-rose-600 dark:text-rose-300 hover:bg-rose-500/10 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5 shrink-0" /> Delete Workflow
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -2188,6 +2259,17 @@ export function WorkflowBuilderShell() {
                         {copiedAgentAction === `embed:${item.id}`
                           ? "Copied <script> ✓"
                           : "Copy Embed <script>"}
+                      </button>
+
+                      <button
+                        type="button"
+                        aria-label={`Delete ${item.name}`}
+                        title={`Delete ${item.name}`}
+                        onClick={() => setDeleteTarget({ id: item.id, name: item.name })}
+                        className="inline-flex items-center gap-1 rounded-lg border border-rose-500/30 bg-rose-500/8 hover:bg-rose-500/15 text-rose-600 dark:text-rose-300 px-2 h-7.5 text-[11px] font-bold cursor-pointer transition-colors"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        Delete
                       </button>
 
                       <button
@@ -3748,6 +3830,61 @@ export function WorkflowBuilderShell() {
           </div>
         );
       })()}
+      {deleteTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Delete workflow"
+          className="fixed inset-0 z-[95] flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !deletingWorkflow) setDeleteTarget(null);
+          }}
+        >
+          <div className="w-full max-w-sm rounded-2xl border border-[var(--line-mid)] bg-[var(--surface)] p-5 shadow-2xl space-y-3.5">
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-500/12 text-rose-600 dark:text-rose-300">
+                <Trash2 className="h-4 w-4" />
+              </span>
+              <div className="space-y-1 min-w-0">
+                <h2 className="text-sm font-extrabold text-[var(--ink)]">
+                  Delete &ldquo;{deleteTarget.name}&rdquo;?
+                </h2>
+                <p className="text-xs text-[var(--ink-2)] leading-relaxed">
+                  This permanently removes the workflow, its versions, webhook URL, and execution logs.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={deletingWorkflow}
+                onClick={() => setDeleteTarget(null)}
+                className="btn press !h-8.5 !px-3.5 text-xs font-bold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deletingWorkflow}
+                onClick={() => void confirmDeleteWorkflow()}
+                className="inline-flex items-center justify-center gap-1.5 h-8.5 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60 transition-colors"
+              >
+                {deletingWorkflow ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Deleting…
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete Workflow
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

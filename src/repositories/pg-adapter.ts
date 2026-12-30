@@ -236,6 +236,10 @@ export function runInWorkerBackground(promise: Promise<unknown>): void {
   }
 }
 
+export function hasPgPoolAvailable(): boolean {
+  return Boolean(getPool());
+}
+
 function getPool(): Pool | null {
   const reqStore = globalForPg.__roleloopPgScope?.getStore();
   const url = reqStore?.connectionString || process.env.DATABASE_URL;
@@ -2010,86 +2014,152 @@ export async function hasAnySeededPostgresState(): Promise<boolean> {
 }
 
 export async function loadScopedPortfolioByUsernameFromPostgres(
-  githubUsername: string
+  githubUsername: string,
+  options?: { throwOnDbError?: boolean }
 ): Promise<ScopedPortfolioSnapshot | null> {
   const pool = getPool();
   if (!pool) return null;
   const lookup = normalizeLookupText(githubUsername);
   if (!lookup) return null;
-  try {
-    await ensureTables(pool);
-    const userRes = await pool.query<{ data: unknown }>(
+
+  const queryUserRow = async () => {
+    const exact = await pool.query<{ data: unknown }>(
       `SELECT data FROM sf_users WHERE github_username = $1 LIMIT 1`,
       [lookup]
     );
-    if (userRes.rows.length === 0) return null;
+    if (exact.rows.length > 0) return exact.rows[0];
+    const ci = await pool.query<{ data: unknown }>(
+      `SELECT data FROM sf_users WHERE LOWER(github_username) = $1 LIMIT 1`,
+      [lookup]
+    );
+    return ci.rows[0] ?? null;
+  };
 
+  let userRow: { data: unknown } | null = null;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      userRow = await queryUserRow();
+      break;
+    } catch (err) {
+      if (isMissingRelationPgError(err)) {
+        try {
+          await ensureTables(pool);
+          userRow = await queryUserRow();
+          break;
+        } catch (retryErr) {
+          console.warn(
+            "Portfolio user lookup failed after schema init:",
+            retryErr instanceof Error ? retryErr.message : String(retryErr)
+          );
+          if (options?.throwOnDbError) throw retryErr;
+          return null;
+        }
+      }
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 150));
+        continue;
+      }
+      console.warn(
+        "Portfolio user lookup transient error:",
+        err instanceof Error ? err.message : String(err)
+      );
+      if (options?.throwOnDbError) throw err;
+      return null;
+    }
+  }
+  if (!userRow) return null;
+
+  try {
     const hashes = getHashCache();
-    const user = decryptAtRest<User>(userRes.rows[0].data);
+    const user = decryptAtRest<User>(userRow.data);
     hashes.set(`user:${user.id}`, hashPersistedPayload(user));
 
-    const [progRes, toolRes, scoreRes, memRes, subRes, artRes, fbRes] =
-      await Promise.all([
-        pool.query<{ data: unknown }>(
-          `SELECT data FROM sf_student_progress WHERE user_id = $1 LIMIT 1`,
-          [user.id]
-        ),
-        pool.query<{ data: unknown }>(
-          `SELECT data FROM sf_tool_workspaces WHERE user_id = $1 LIMIT 1`,
-          [user.id]
-        ),
-        pool.query<{ data: unknown }>(
-          `SELECT data FROM sf_interview_scores WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100`,
-          [user.id]
-        ),
-        pool.query<{ data: unknown }>(
-          `SELECT data FROM sf_memberships WHERE user_id = $1 LIMIT 50`,
-          [user.id]
-        ),
-        pool.query<{ data: unknown }>(
-          `SELECT data FROM sf_subtasks WHERE assignee_id = $1`,
-          [user.id]
-        ),
-        pool.query<{ data: unknown }>(
-          `SELECT data FROM sf_artifacts WHERE submitted_by = $1 ORDER BY created_at ASC`,
-          [user.id]
-        ),
-        pool.query<{ data: unknown }>(
-          `SELECT data FROM sf_collections WHERE key = 'feedbacks' LIMIT 1`
-        ),
-      ]);
+    const settled = await Promise.allSettled([
+      pool.query<{ data: unknown }>(
+        `SELECT data FROM sf_student_progress WHERE user_id = $1 LIMIT 1`,
+        [user.id]
+      ),
+      pool.query<{ data: unknown }>(
+        `SELECT data FROM sf_tool_workspaces WHERE user_id = $1 LIMIT 1`,
+        [user.id]
+      ),
+      pool.query<{ data: unknown }>(
+        `SELECT data FROM sf_interview_scores WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100`,
+        [user.id]
+      ),
+      pool.query<{ data: unknown }>(
+        `SELECT data FROM sf_memberships WHERE user_id = $1 LIMIT 50`,
+        [user.id]
+      ),
+      pool.query<{ data: unknown }>(
+        `SELECT data FROM sf_subtasks WHERE assignee_id = $1`,
+        [user.id]
+      ),
+      pool.query<{ data: unknown }>(
+        `SELECT data FROM sf_artifacts WHERE submitted_by = $1 ORDER BY created_at ASC`,
+        [user.id]
+      ),
+      pool.query<{ data: unknown }>(
+        `SELECT data FROM sf_collections WHERE key = 'feedbacks' LIMIT 1`
+      ),
+    ]);
+
+    const rowsOf = (idx: number): Array<{ data: unknown }> => {
+      const r = settled[idx];
+      if (r.status === "fulfilled") return r.value.rows;
+      console.warn(
+        `Portfolio enrichment query #${idx} failed:`,
+        r.reason instanceof Error ? r.reason.message : String(r.reason)
+      );
+      return [];
+    };
+
+    const progRows = rowsOf(0);
+    const toolRows = rowsOf(1);
+    const scoreRows = rowsOf(2);
+    const memRows = rowsOf(3);
+    const subRows = rowsOf(4);
+    const artRows = rowsOf(5);
+    const fbRows = rowsOf(6);
 
     const progress =
-      progRes.rows.length > 0 ? decryptAtRest<StudentProgress>(progRes.rows[0].data) : null;
+      progRows.length > 0 ? decryptAtRest<StudentProgress>(progRows[0].data) : null;
     if (progress) hashes.set(`prog:${user.id}`, hashPersistedPayload(progress));
 
     const toolWorkspace =
-      toolRes.rows.length > 0
-        ? decryptAtRest<StudentToolWorkspace>(toolRes.rows[0].data)
+      toolRows.length > 0
+        ? decryptAtRest<StudentToolWorkspace>(toolRows[0].data)
         : null;
-    const interviewScores = scoreRes.rows.map((r) =>
+    const interviewScores = scoreRows.map((r) =>
       decryptAtRest<InterviewScoreRecord>(r.data)
     );
-    const memberships = memRes.rows.map((r) => decryptAtRest<GroupMembership>(r.data));
-    const subtasks = subRes.rows.map((r) => decryptAtRest<Subtask>(r.data));
-    const artifacts = artRes.rows.map((r) => decryptAtRest<SubtaskArtifact>(r.data));
+    const memberships = memRows.map((r) => decryptAtRest<GroupMembership>(r.data));
+    const subtasks = subRows.map((r) => decryptAtRest<Subtask>(r.data));
+    const artifacts = artRows.map((r) => decryptAtRest<SubtaskArtifact>(r.data));
     for (const m of memberships) hashes.set(`mem:${m.id}`, hashPersistedPayload(m));
     for (const s of subtasks) hashes.set(`sub:${s.id}`, hashPersistedPayload(s));
     for (const a of artifacts) hashes.set(`art:${a.id}`, hashPersistedPayload(a));
 
     const groupIds = Array.from(new Set(memberships.map((m) => m.groupId)));
-    const groupsRes =
-      groupIds.length > 0
-        ? await pool.query<{ data: unknown }>(
-            `SELECT data FROM sf_groups WHERE id = ANY($1::text[])`,
-            [groupIds]
-          )
-        : { rows: [] as Array<{ data: unknown }> };
-    const groups = groupsRes.rows.map((r) => decryptAtRest<Group>(r.data));
-    for (const g of groups) hashes.set(`group:${g.id}`, hashPersistedPayload(g));
+    let groups: Group[] = [];
+    if (groupIds.length > 0) {
+      try {
+        const groupsRes = await pool.query<{ data: unknown }>(
+          `SELECT data FROM sf_groups WHERE id = ANY($1::text[])`,
+          [groupIds]
+        );
+        groups = groupsRes.rows.map((r) => decryptAtRest<Group>(r.data));
+        for (const g of groups) hashes.set(`group:${g.id}`, hashPersistedPayload(g));
+      } catch (groupErr) {
+        console.warn(
+          "Portfolio groups enrichment failed:",
+          groupErr instanceof Error ? groupErr.message : String(groupErr)
+        );
+      }
+    }
 
     const allFeedbacks =
-      fbRes.rows.length > 0 ? decryptAtRest<MentorFeedback[]>(fbRes.rows[0].data) : [];
+      fbRows.length > 0 ? decryptAtRest<MentorFeedback[]>(fbRows[0].data) : [];
     const subIdSet = new Set(subtasks.map((s) => s.id));
     const feedbacks = allFeedbacks.filter((f) => subIdSet.has(f.subtaskId));
 
@@ -2104,7 +2174,12 @@ export async function loadScopedPortfolioByUsernameFromPostgres(
       artifacts,
       feedbacks,
     };
-  } catch {
+  } catch (err) {
+    console.warn(
+      "Portfolio snapshot decode failed:",
+      err instanceof Error ? err.message : String(err)
+    );
+    if (options?.throwOnDbError) throw err;
     return null;
   }
 }

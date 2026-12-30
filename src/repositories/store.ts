@@ -8,6 +8,7 @@ import {
   deleteNormalizedMembership,
   flushPgWrites,
   hasAnySeededPostgresState,
+  hasPgPoolAvailable,
   loadScopedGroupBundleFromPostgres,
   loadScopedGroupMessagesFromPostgres,
   loadScopedGroupsSummaryFromPostgres,
@@ -599,7 +600,7 @@ export async function hydrateUserByIdFromPostgres(
   userId: string,
   options?: { throwOnDbError?: boolean }
 ): Promise<User | null> {
-  if (IS_TEST || !process.env.DATABASE_URL) return null;
+  if (IS_TEST || !hasPgPoolAvailable()) return null;
   const user = await loadScopedUserByIdFromPostgres(userId, options);
   if (!user) return null;
   const state = getState();
@@ -805,10 +806,11 @@ export async function ensurePostgresSeededOnce(): Promise<boolean> {
 }
 
 export async function hydratePortfolioByUsernameFromPostgres(
-  githubUsername: string
+  githubUsername: string,
+  options?: { throwOnDbError?: boolean }
 ): Promise<boolean> {
-  if (IS_TEST || !process.env.DATABASE_URL) return false;
-  const snap = await loadScopedPortfolioByUsernameFromPostgres(githubUsername);
+  if (IS_TEST || !hasPgPoolAvailable()) return false;
+  const snap = await loadScopedPortfolioByUsernameFromPostgres(githubUsername, options);
   if (!snap) {
     return await ensurePostgresSeededOnce();
   }
@@ -3977,9 +3979,12 @@ function buildSamplePriyaStrictPortfolio(state: StoreState) {
 
 export function getPortfolioByUsername(githubUsername: string) {
   const state = getState();
-  const user = state.users.find((u) => u.githubUsername === githubUsername);
+  const needle = (githubUsername ?? "").trim().toLowerCase();
+  const user = needle
+    ? state.users.find((u) => (u.githubUsername ?? "").trim().toLowerCase() === needle)
+    : undefined;
   if (!user) {
-    if (githubUsername.toLowerCase() === "priya_strict") {
+    if (needle === "priya_strict") {
       return buildSamplePriyaStrictPortfolio(state);
     }
     return null;

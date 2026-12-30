@@ -87,4 +87,10 @@ describe("Postgres Adapter Hash-Diff & UNNEST Batching", () => {
     expect(getDefaultPgPoolMax({})).toBe(5);
     expect(getDefaultPgPoolMax({ NODE_ENV: "production", PG_POOL_MAX: "9" })).toBe(9);
   });
+
+  it("matches portfolio handles case-insensitively and trimmed", async () => {
+    const { getPortfolioByUsername } = await import("../../src/repositories/store");
+    expect(getPortfolioByUsername("  PRIYA_STRICT  ")?.user.githubUsername).toBeTruthy();
+    expect(getPortfolioByUsername("nonexistent_user_xyz_999")).toBeNull();
+  });
 });

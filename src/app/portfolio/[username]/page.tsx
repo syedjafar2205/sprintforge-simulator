@@ -18,8 +18,19 @@ import { OA_CHALLENGES } from "../../../domain/oa-judge";
 import {
   getPortfolioByUsername,
   hydratePortfolioByUsernameFromPostgres,
+  hydrateUserByIdFromPostgres,
 } from "../../../repositories/store";
 import { listPublishedWorkflowDemosForTenant } from "../../../repositories/workflow-store";
+
+export const dynamic = "force-dynamic";
+
+function safeDecodeHandle(raw: string): string {
+  try {
+    return decodeURIComponent(raw || "").trim();
+  } catch {
+    return (raw || "").trim();
+  }
+}
 
 export async function generateMetadata({
   params,
@@ -42,14 +53,47 @@ export default async function PortfolioPage({
   searchParams?: Promise<{ view?: string }>;
 }) {
   const { username } = await params;
-  await hydratePortfolioByUsernameFromPostgres(username);
+  const cleanUsername = safeDecodeHandle(username);
   const resolvedSearch = searchParams ? await searchParams : {};
   const cookieStore = await cookies();
   const rawSessionCookie = cookieStore.get("roleloop_session")?.value;
   const verifiedSession = rawSessionCookie
     ? verifySessionToken(rawSessionCookie)
     : null;
-  const portfolio = getPortfolioByUsername(username);
+
+  let hadTransientDbError = false;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      await hydratePortfolioByUsernameFromPostgres(cleanUsername, { throwOnDbError: true });
+      hadTransientDbError = false;
+      break;
+    } catch (err) {
+      hadTransientDbError = true;
+      console.warn(
+        `Portfolio page hydrate attempt ${attempt + 1} failed for @${cleanUsername}:`,
+        err instanceof Error ? err.message : String(err)
+      );
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 150));
+      }
+    }
+  }
+
+  let portfolio = getPortfolioByUsername(cleanUsername);
+  if (!portfolio && verifiedSession?.type === "student") {
+    try {
+      const ownUser = await hydrateUserByIdFromPostgres(verifiedSession.id);
+      if (
+        ownUser?.githubUsername &&
+        ownUser.githubUsername.trim().toLowerCase() === cleanUsername.toLowerCase()
+      ) {
+        portfolio = getPortfolioByUsername(ownUser.githubUsername);
+        hadTransientDbError = false;
+      }
+    } catch {
+      // Keep previous fallback state
+    }
+  }
   const isVerifiedInstituteOrAdmin =
     verifiedSession?.type === "superadmin" ||
     (verifiedSession?.type === "institute" &&
@@ -91,25 +135,41 @@ export default async function PortfolioPage({
 
   if (!portfolio) {
     return (
-      <PortfolioShell username={username} isInstituteView={isInstituteView}>
+      <PortfolioShell username={cleanUsername} isInstituteView={isInstituteView}>
         <div className="rounded-2xl border border-[var(--line-soft)] bg-[var(--surface)] p-8 text-center shadow-[var(--sh-sm)] space-y-3">
           <HairlineFigure
             name="query"
             size="sm"
-            label="Portfolio not found"
+            label={hadTransientDbError ? "Portfolio temporarily unavailable" : "Portfolio not found"}
           />
           <span className="inline-flex items-center rounded-full bg-[var(--paper-2)] px-3 py-1 font-mono text-[11px] font-semibold text-[var(--ink-3)]">
-            404 · Portfolio Not Found
+            {hadTransientDbError ? "Temporary Issue · Please Retry" : "404 · Portfolio Not Found"}
           </span>
           <h1 className="text-2xl font-extrabold tracking-tight text-[var(--ink)]">
-            No verified engineer found for @{username}
+            {hadTransientDbError
+              ? `We couldn't load @${cleanUsername} just now`
+              : `No verified engineer found for @${cleanUsername}`}
           </h1>
-          <Link
-            href={isInstituteView ? "/institute" : "/"}
-            className="inline-flex items-center justify-center h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm no-underline transition-colors"
-          >
-            {isInstituteView ? "Back to Institute Hub" : "Back to Home"}
-          </Link>
+          <div className="flex items-center justify-center gap-2.5 pt-1">
+            {hadTransientDbError && (
+              <a
+                href={`/portfolio/${encodeURIComponent(cleanUsername)}`}
+                className="inline-flex items-center justify-center h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm no-underline transition-colors"
+              >
+                Retry
+              </a>
+            )}
+            <Link
+              href={isInstituteView ? "/institute" : "/home"}
+              className={
+                hadTransientDbError
+                  ? "inline-flex items-center justify-center h-9 px-4 rounded-xl border border-[var(--line-mid)] bg-[var(--surface)] text-[var(--ink)] text-xs font-semibold no-underline transition-colors"
+                  : "inline-flex items-center justify-center h-9 px-4 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold shadow-sm no-underline transition-colors"
+              }
+            >
+              {isInstituteView ? "Back to Institute Hub" : "Back to Home"}
+            </Link>
+          </div>
         </div>
       </PortfolioShell>
     );

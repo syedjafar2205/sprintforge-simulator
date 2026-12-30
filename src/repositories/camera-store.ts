@@ -1112,14 +1112,20 @@ export async function listAllReadySubmissionsForMerit(): Promise<{
   if (pool) {
     const [subsRes, ideaRes, fbRes] = await Promise.all([
       pool.query<{ data: VideoSubmissionRecord }>(
-        `SELECT data FROM sf_video_submissions WHERE status = 'ready' AND is_pinned = TRUE ORDER BY updated_at DESC LIMIT 500`
+        `SELECT data FROM sf_video_submissions
+         WHERE status = 'ready'
+           AND is_pinned = TRUE
+           AND (data->>'confidenceLevel') = 'camera_verified'
+         ORDER BY updated_at DESC LIMIT 500`
       ),
       pool.query<{ submission_id: string }>(`SELECT submission_id FROM sf_idea_cards LIMIT 500`),
       pool.query<{ owner_id: string; voter_id: string; chip_type: string }>(
         `SELECT s.user_id AS owner_id, f.voter_id, f.chip_type
          FROM sf_video_feedback f
          JOIN sf_video_submissions s ON s.id = f.submission_id
-         WHERE s.status = 'ready' AND s.is_pinned = TRUE
+         WHERE s.status = 'ready'
+           AND s.is_pinned = TRUE
+           AND (s.data->>'confidenceLevel') = 'camera_verified'
            AND f.chip_type IN ('clear_explanation', 'learned_something')`
       ),
     ]);
@@ -1138,7 +1144,12 @@ export async function listAllReadySubmissionsForMerit(): Promise<{
     };
   }
   const state = loadLocalState();
-  const submissions = state.submissions.filter((s) => s.status === "ready" && s.isPinned);
+  const submissions = state.submissions.filter(
+    (s) =>
+      s.status === "ready" &&
+      s.isPinned &&
+      s.confidenceLevel === "camera_verified"
+  );
   const subOwner = new Map(submissions.map((s) => [s.id, s.userId]));
   const peerByUser = new Map<string, Set<string>>();
   for (const f of state.feedback) {

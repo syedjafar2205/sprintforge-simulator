@@ -4,6 +4,7 @@ import {
   CameraPatchSchema,
 } from "../../../../domain/camera-types";
 import {
+  extractClientIpAddress,
   parseBoundedJson,
   readVerifiedSessionFromRequest,
 } from "../../../../domain/security";
@@ -33,7 +34,10 @@ export async function GET(
 ) {
   const { id } = await context.params;
   const session = readVerifiedSessionFromRequest(request);
-  if (session && !(await checkDistributedRateLimit(`cam-get:${session.id}`, 120, 60_000))) {
+  const rateKey = session
+    ? `cam-get:${session.id}`
+    : `cam-get-ip:${extractClientIpAddress(request) ?? "local-client"}`;
+  if (!(await checkDistributedRateLimit(rateKey, 120, 60_000))) {
     return NextResponse.json({ error: "Rate limit exceeded." }, { status: 429 });
   }
   const sub = await getVideoSubmissionById(id);
@@ -79,11 +83,27 @@ export async function GET(
     ? buildSessionNumberMap(ownerSubs).get(sub.id) ?? null
     : null;
 
-  // Never expose private tab-switch reviewFlags outside owner/admin/institute
+  // Never expose private reviewFlags, r2Key, userId, or fixItCards outside owner/admin/institute
   const safeSub =
     isOwner || isAdmin || isInstitute
       ? sub
-      : { ...sub, reviewFlags: { tabSwitches: 0, unusualPauses: 0, status: "ok" as const } };
+      : {
+          id: sub.id,
+          mode: sub.mode,
+          confidenceLevel: sub.confidenceLevel,
+          personaId: sub.personaId,
+          domain: sub.domain,
+          targetRole: sub.targetRole,
+          durationSeconds: sub.durationSeconds,
+          visibility: sub.visibility,
+          isPinned: sub.isPinned,
+          rubricJson: sub.rubricJson,
+          transcript: sub.transcript,
+          createdAt: sub.createdAt,
+          updatedAt: sub.updatedAt,
+          status: sub.status,
+          reviewFlags: { tabSwitches: 0, unusualPauses: 0, status: "ok" as const },
+        };
 
   return NextResponse.json({
     ok: true,

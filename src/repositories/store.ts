@@ -5637,6 +5637,23 @@ export function canSessionAccessGroupTarget(
   return Boolean(callerInstId && group.institutionId === callerInstId);
 }
 
+export function isUserScrumMasterForSubtask(
+  userId: string,
+  subtaskId: string
+): boolean {
+  const state = getState();
+  const sub = state.subtasks.find((s) => s.id === subtaskId);
+  const story = sub ? state.stories.find((st) => st.id === sub.storyId) : undefined;
+  const sprint = story ? state.sprints.find((sp) => sp.id === story.sprintId) : undefined;
+  if (!sprint?.groupId) return false;
+  return state.memberships.some(
+    (m) =>
+      m.groupId === sprint.groupId &&
+      m.userId === userId &&
+      m.roleId === "scrum_master"
+  );
+}
+
 /**
  * Super-Admin helper: grants full RoleLoop Pro access to any registered
  * student account by email without requiring a Razorpay transaction.

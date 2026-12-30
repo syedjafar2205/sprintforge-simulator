@@ -16,6 +16,7 @@ import {
   flushPendingPgWrites,
   hydrateStoreFromPostgres,
   hydrateSubtaskContextFromPostgres,
+  isUserScrumMasterForSubtask,
   reportSubtaskBug,
   submitSubtaskArtifact,
   triggerSubtaskFallback,
@@ -142,10 +143,17 @@ export async function POST(
     }
 
     if (body.action === "trigger_fallback") {
-      const safeActorRole =
-        session.type === "institute" || session.type === "superadmin"
-          ? "mentor"
-          : "scrum_master";
+      let safeActorRole: "mentor" | "scrum_master";
+      if (session.type === "institute" || session.type === "superadmin") {
+        safeActorRole = "mentor";
+      } else if (isUserScrumMasterForSubtask(actorId, id)) {
+        safeActorRole = "scrum_master";
+      } else {
+        return NextResponse.json(
+          { error: "Only your squad's Scrum Master or a mentor can trigger fallback unblock." },
+          { status: 403 }
+        );
+      }
       const res = triggerSubtaskFallback(
         id,
         actorId,

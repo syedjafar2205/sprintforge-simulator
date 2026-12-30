@@ -10,6 +10,7 @@ import {
 } from "../../../domain/security";
 import { deleteR2Object } from "../../../lib/r2-storage";
 import { appendAuditEvent } from "../../../lib/audit-log";
+import { invalidateCachePrefix } from "../../../lib/response-cache";
 import {
   deletePersonalAiKey,
   resolvePersonalAiTenantId,
@@ -123,6 +124,9 @@ async function purgeUserFromPostgres(userId: string, tenantId: string): Promise<
     ["DELETE FROM sf_student_progress WHERE user_id = $1", [userId]],
     ["DELETE FROM sf_tool_workspaces WHERE user_id = $1", [userId]],
     ["DELETE FROM sf_notifications WHERE user_id = $1", [userId]],
+    ["DELETE FROM sf_standups WHERE user_id = $1", [userId]],
+    ["DELETE FROM sf_squad_messages WHERE user_id = $1", [userId]],
+    ["DELETE FROM sf_artifacts WHERE submitted_by = $1", [userId]],
     ["DELETE FROM sf_interview_scores WHERE user_id = $1", [userId]],
     ["DELETE FROM sf_memberships WHERE user_id = $1", [userId]],
     ["DELETE FROM sf_idea_cards WHERE user_id = $1", [userId]],
@@ -131,6 +135,7 @@ async function purgeUserFromPostgres(userId: string, tenantId: string): Promise<
     ["DELETE FROM sf_interview_turns WHERE submission_id IN (SELECT id FROM sf_video_submissions WHERE user_id = $1) OR nonce_id IN (SELECT id FROM sf_camera_nonces WHERE user_id = $1)", [userId]],
     ["DELETE FROM sf_video_submissions WHERE user_id = $1", [userId]],
     ["DELETE FROM sf_camera_nonces WHERE user_id = $1", [userId]],
+    ["DELETE FROM sf_auth_state WHERE key LIKE $1", [`ai_quota:${tenantId}:%`]],
     ["DELETE FROM sf_wf_step_logs WHERE run_id IN (SELECT id FROM sf_wf_runs WHERE tenant_id = $1)", [tenantId]],
     ["DELETE FROM sf_wf_runs WHERE tenant_id = $1", [tenantId]],
     ["DELETE FROM sf_wf_cron_state WHERE workflow_id IN (SELECT id FROM sf_wf_workflows WHERE tenant_id = $1)", [tenantId]],
@@ -145,7 +150,13 @@ async function purgeUserFromPostgres(userId: string, tenantId: string): Promise<
     try {
       await pool.query(sql, params);
     } catch (err) {
-      console.warn("Account delete cleanup query skipped:", err);
+      const code = (err as { code?: string })?.code;
+      // Ignore missing-table (42P01) or missing-column (42703) across older schemas; rethrow unexpected DB errors
+      if (code === "42P01" || code === "42703") {
+        console.warn("Account delete cleanup table/col skipped:", code);
+      } else {
+        throw err;
+      }
     }
   }
 
@@ -231,6 +242,15 @@ export async function DELETE(request: Request) {
   }
 
   await purgeUserFromPostgres(session.id, tenantId);
+
+  invalidateCachePrefix(`auth-me:${session.id}`);
+  invalidateCachePrefix(`auth-refresh:${session.id}`);
+  invalidateCachePrefix(`daily:${session.id}`);
+  invalidateCachePrefix(`notifs:${session.id}`);
+  invalidateCachePrefix(`tools-ws:${session.id}`);
+  invalidateCachePrefix(`leaderboard:${session.id}`);
+  invalidateCachePrefix(`ai-ring:${tenantId}:`);
+  invalidateCachePrefix(`ai-meta:${tenantId}:`);
 
   if (userEmail) {
     try {

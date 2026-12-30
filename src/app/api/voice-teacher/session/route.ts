@@ -3,6 +3,7 @@ import { parseBoundedJson, readVerifiedSessionFromRequest } from "../../../../do
 import {
   buildVoiceTeacherSystemPrompt,
   getVoiceTeacherLanguage,
+  shouldShowVoiceTeacher,
   type VoiceTeacherLanguageId,
 } from "../../../../domain/voice-teacher";
 import { resolveUserAiAccess } from "../../../../lib/personal-ai-key";
@@ -74,13 +75,18 @@ export async function POST(request: Request) {
     );
   }
 
+  if (parsed.data.pagePath && !shouldShowVoiceTeacher(parsed.data.pagePath)) {
+    return NextResponse.json(
+      { error: "Loop Guru is unavailable during interviews, exams, and assessments." },
+      { status: 403, headers: NO_STORE }
+    );
+  }
   const lang = getVoiceTeacherLanguage(parsed.data.languageId);
   const systemInstruction = buildVoiceTeacherSystemPrompt({
     languageId: lang.id,
     pagePath: parsed.data.pagePath,
     pageTitle: parsed.data.pageTitle,
     pageContext: parsed.data.pageContext,
-    studentName: parsed.data.studentName,
   });
 
   const buildCreateBody = (minimalFallback: boolean) => ({

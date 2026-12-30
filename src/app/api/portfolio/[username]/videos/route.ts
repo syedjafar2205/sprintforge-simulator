@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
-import { readVerifiedSessionFromRequest } from "../../../../../domain/security";
+import {
+  extractClientIpAddress,
+  readVerifiedSessionFromRequest,
+} from "../../../../../domain/security";
 import { createR2PlaybackUrl } from "../../../../../lib/r2-storage";
+import { checkDistributedRateLimit } from "../../../../../repositories/auth-state";
 import {
   getIdeaCardBySubmissionId,
   getVideoFeedbackSummary,
@@ -16,6 +20,10 @@ export async function GET(
   request: Request,
   context: { params: Promise<{ username: string }> }
 ) {
+  const clientIp = extractClientIpAddress(request) ?? "local-client";
+  if (!(await checkDistributedRateLimit(`portfolio-videos:${clientIp}`, 120, 60_000))) {
+    return NextResponse.json({ error: "Rate limit exceeded." }, { status: 429 });
+  }
   const { username } = await context.params;
   await hydratePortfolioByUsernameFromPostgres(username);
   const portfolio = getPortfolioByUsername(username);

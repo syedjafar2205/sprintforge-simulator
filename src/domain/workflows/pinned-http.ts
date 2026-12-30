@@ -20,11 +20,23 @@ export async function pinnedPublicHttpRequest(params: {
   const transport = (await import(/* webpackIgnore: true */ httpModName)) as typeof import("node:https");
   const dns = (await import(/* webpackIgnore: true */ dnsModName)) as typeof import("node:dns");
 
-  const reqHeaders: Record<string, string> = { ...params.headers };
-  if (
-    params.body !== undefined &&
-    !Object.keys(reqHeaders).some((k) => k.toLowerCase() === "content-length")
-  ) {
+  const BLOCKED_USER_HEADERS = new Set([
+    "host",
+    "content-length",
+    "transfer-encoding",
+    "connection",
+    "upgrade",
+    "te",
+    "keep-alive",
+    "proxy-authorization",
+  ]);
+  const reqHeaders: Record<string, string> = {};
+  for (const [k, v] of Object.entries(params.headers)) {
+    if (!BLOCKED_USER_HEADERS.has(k.trim().toLowerCase())) {
+      reqHeaders[k] = v;
+    }
+  }
+  if (params.body !== undefined) {
     reqHeaders["Content-Length"] = String(Buffer.byteLength(params.body, "utf8"));
   }
 

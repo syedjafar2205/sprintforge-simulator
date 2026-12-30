@@ -264,18 +264,22 @@ async function tryGemini(
         generationConfig.responseMimeType = "application/json";
       }
       const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
-          geminiKey
-        )}`,
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": geminiKey,
+          },
           signal: buildAbortSignal(remainingMs, opts.signal),
           body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: systemPrompt }],
+            },
             contents: [
               {
                 role: "user",
-                parts: [{ text: `${systemPrompt}\n\n${userPrompt}` }],
+                parts: [{ text: userPrompt }],
               },
             ],
             generationConfig,
@@ -522,7 +526,7 @@ async function runSharedPoolProvider(
 export async function callConfiguredLlmDetailed(
   options: LlmCallOptions
 ): Promise<LlmCallResult> {
-  const allowPool = options.allowSharedCloudPool !== false;
+  const allowPool = options.allowSharedCloudPool === true;
   let personalKeyError: PersonalAiKeyError | undefined;
 
   // Priority 1: Student's own saved personal API key(s) (never reads/writes shared cache).
@@ -859,10 +863,13 @@ async function tryStreamSingleProviderWithKey(
           generationConfig.responseMimeType = "application/json";
         }
         res = await fetch(
-          `${cfg.endpoint}/${model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(apiKey)}`,
+          `${cfg.endpoint}/${model}:streamGenerateContent?alt=sse`,
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey,
+            },
             signal: buildAbortSignal(timeoutMs, opts.signal),
             body: JSON.stringify({
               systemInstruction: {
@@ -1067,7 +1074,7 @@ export async function streamConfiguredLlmDetailed(
     }) => void;
   }
 ): Promise<LlmCallResult> {
-  const allowPool = options.allowSharedCloudPool !== false;
+  const allowPool = options.allowSharedCloudPool === true;
   const isArchitectStyle =
     options.tier === "architect" ||
     options.tier === "oneshot" ||
@@ -1379,6 +1386,7 @@ export async function streamConfiguredLlmDetailed(
       const nonStream = await callConfiguredLlmDetailed({
         ...effectiveOpts,
         userOverride: undefined,
+      userKeyRing: undefined,
       });
       if (nonStream.text) {
         safeOnDelta(nonStream.text);

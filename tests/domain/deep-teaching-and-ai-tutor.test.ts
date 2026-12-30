@@ -160,6 +160,7 @@ describe("Security, Groq 429 Circuit Breaker & 3,000-Student Scale", () => {
       userPrompt: "Test 1",
       tier: "fast",
       preferGroq: true,
+      allowSharedCloudPool: true,
     });
     expect(first).toBeNull();
     expect(getLlmCacheStats().groqCoolingDown).toBe(true);
@@ -171,6 +172,7 @@ describe("Security, Groq 429 Circuit Breaker & 3,000-Student Scale", () => {
       userPrompt: "Test 2",
       tier: "fast",
       preferGroq: true,
+      allowSharedCloudPool: true,
     });
     expect(second).toBeNull();
     expect(fetchSpy.mock.calls.length).toBe(callsAfter429);
@@ -260,6 +262,7 @@ describe("Security, Groq 429 Circuit Breaker & 3,000-Student Scale", () => {
             userPrompt: "Explain SELECT",
             tier: "fast",
             preferGroq: true,
+            allowSharedCloudPool: true,
             cacheKey: "sql-select-cached",
           });
         }
@@ -276,6 +279,7 @@ describe("Security, Groq 429 Circuit Breaker & 3,000-Student Scale", () => {
         userPrompt: "Explain SELECT",
         tier: "fast",
         preferGroq: true,
+        allowSharedCloudPool: true,
         cacheKey: "sql-select-cached",
       });
     }

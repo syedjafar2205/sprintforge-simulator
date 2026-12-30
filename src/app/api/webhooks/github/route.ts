@@ -52,7 +52,9 @@ function verifySignature(
 
 export async function POST(request: Request) {
   const configuredSecret = process.env.GITHUB_WEBHOOK_SECRET;
-  if (process.env.NODE_ENV === "production" && !configuredSecret) {
+  const allowDevSecret =
+    process.env.ROLELOOP_E2E_LOCAL_MAILBOX === "1" || Boolean(process.env.VITEST);
+  if (!configuredSecret && (process.env.NODE_ENV === "production" || !allowDevSecret)) {
     return NextResponse.json(
       { error: "Webhook verification secret is not configured" },
       { status: 503 }

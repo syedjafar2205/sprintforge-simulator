@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { getUserPlanStatus } from "../domain/plans";
 import { sanitizeText, type VerifiedSessionPayload } from "../domain/security";
 import { resolveWorkflowTenantId } from "../domain/workflows/types";
-import { hydrateUserByIdFromPostgres } from "../repositories/store";
+import { hydrateUserByIdFromPostgres, listUsers } from "../repositories/store";
 import {
   deleteCredentialForTenant,
   listCredentialsForTenant,
@@ -23,8 +23,8 @@ const AI_KEY_CACHE_TTL_MS = 60_000;
 const AI_KEY_CACHE_MAX_ENTRIES = 25_000;
 
 function invalidateTenantAiKeyCache(tenantId: string): void {
-  invalidateCachePrefix(`ai-ring:${tenantId}`);
-  invalidateCachePrefix(`ai-meta:${tenantId}`);
+  invalidateCachePrefix(`ai-ring:${tenantId}:`);
+  invalidateCachePrefix(`ai-meta:${tenantId}:`);
 }
 
 export type PersonalAiProvider =
@@ -351,7 +351,7 @@ function collectDedupedKeyRecords(
 }
 
 export async function getPersonalAiKeyMeta(tenantId: string): Promise<PersonalAiKeyMeta> {
-  const cacheKey = `ai-meta:${tenantId}`;
+  const cacheKey = `ai-meta:${tenantId}:`;
   if (!process.env.VITEST) {
     const cached = getCachedValue<PersonalAiKeyMeta>(cacheKey);
     if (cached) return cached;
@@ -424,7 +424,7 @@ export async function resolvePersonalAiKeyRing(
     quota: AiKeyQuotaSnapshot;
   }>
 > {
-  const cacheKey = `ai-ring:${tenantId}`;
+  const cacheKey = `ai-ring:${tenantId}:`;
   if (!process.env.VITEST) {
     const cached = getCachedValue<
       Array<{
@@ -717,6 +717,7 @@ export function sanitizePersonalAiKeyErrorMessage(raw: string): string {
     .replace(/\b(nvapi-[A-Za-z0-9_-]{8,})\b/g, "[REDACTED]")
     .replace(/\b(AIza[A-Za-z0-9_-]{8,})\b/g, "[REDACTED]")
     .replace(/\b(sk-or-(?:v1-)?[A-Za-z0-9_-]{8,})\b/g, "[REDACTED]")
+    .replace(/([?&]key=)[^&\s]+/gi, "$1[REDACTED]")
     .replace(/\b(sk-[A-Za-z0-9_-]{12,})\b/g, "[REDACTED]")
     .slice(0, 180);
 }
@@ -737,8 +738,9 @@ export async function discoverActiveProviderModel(
 
   try {
     const res = cfg.isGemini
-      ? await fetch(`${cfg.endpoint}?key=${encodeURIComponent(key)}`, {
+      ? await fetch(cfg.endpoint, {
           method: "GET",
+          headers: { "x-goog-api-key": key },
           signal: AbortSignal.timeout(8_000),
         })
       : await fetch(cfg.endpoint.replace(/\/chat\/completions$/, "/models"), {
@@ -898,10 +900,13 @@ export async function testPersonalAiKey(
       let res: Response;
       if (cfg.isGemini) {
         res = await fetch(
-          `${cfg.endpoint}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          `${cfg.endpoint}/${model}:generateContent`,
           {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey,
+            },
             signal: AbortSignal.timeout(10_000),
             body: JSON.stringify({
               contents: [{ role: "user", parts: [{ text: "Reply OK" }] }],
@@ -1053,12 +1058,19 @@ export async function resolveUserAiAccess(session: VerifiedSessionPayload): Prom
 }> {
   const tenantId = resolvePersonalAiTenantId(session);
   // Run user plan hydration & encrypted key-ring fetch in parallel (halves DB wait on every AI call!)
-  const [dbUser, ringFull] = await Promise.all([
+  const [pgUser, ringFull] = await Promise.all([
     session.type === "student" ? hydrateUserByIdFromPostgres(session.id) : Promise.resolve(undefined),
     resolvePersonalAiKeyRing(tenantId).catch(() => []),
   ]);
+  const dbUser =
+    pgUser ??
+    (session.type === "student" && (process.env.VITEST || !process.env.DATABASE_URL)
+      ? listUsers().find((u) => u.id === session.id) ?? null
+      : null);
   const isPro = Boolean(
-    dbUser ? getUserPlanStatus(dbUser).hasProAccess : session.planState === "pro"
+    session.type === "student"
+      ? dbUser && getUserPlanStatus(dbUser).hasProAccess
+      : session.planState === "pro"
   );
   const personalKeyRing = ringFull.map((entry) => ({
     credentialId: entry.credentialId,

@@ -132,8 +132,25 @@ const HIDDEN_PATH_PREFIXES = [
 ] as const;
 
 export function shouldShowVoiceTeacher(pathname: string | null | undefined): boolean {
-  if (!pathname) return true;
-  const clean = pathname.split("?")[0]?.split("#")[0]?.trim() || "/";
+  if (!pathname || typeof pathname !== "string") return false;
+  let decoded = pathname.split("?")[0]?.split("#")[0]?.trim() || "";
+  if (!decoded) return false;
+  try {
+    decoded = decodeURIComponent(decoded);
+  } catch {
+    return false;
+  }
+  // Collapse repeated slashes and resolve dot segments before checking blocked prefixes
+  const normalizedSegments: string[] = [];
+  for (const seg of decoded.toLowerCase().split("/")) {
+    if (!seg || seg === ".") continue;
+    if (seg === "..") {
+      normalizedSegments.pop();
+    } else {
+      normalizedSegments.push(seg);
+    }
+  }
+  const clean = `/${normalizedSegments.join("/")}`;
   for (const prefix of HIDDEN_PATH_PREFIXES) {
     if (clean === prefix || clean.startsWith(`${prefix}/`)) {
       return false;

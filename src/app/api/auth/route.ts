@@ -264,6 +264,7 @@ export async function POST(request: Request) {
       if (current) {
         invalidateCachePrefix(`auth-me:${current.id}`);
         invalidateCachePrefix(`auth-refresh:${current.id}`);
+        invalidateCachePrefix(`daily:${current.id}`);
       }
       const res = NextResponse.json({ ok: true });
       res.cookies.delete("roleloop_session");

@@ -252,8 +252,14 @@ function isPrivateOrReservedIpv6(rawIp: string): boolean {
   if (h0 === 0 && h1 === 0 && h2 === 0 && h3 === 0 && h4 === 0 && h5 === 0xffff) return true;
   // 64:ff9b::/96 (NAT64 well-known)
   if (h0 === 0x0064 && h1 === 0xff9b && h2 === 0 && h3 === 0 && h4 === 0 && h5 === 0) return true;
+  // 64:ff9b:1::/48 (RFC 8215 local-use IPv4/IPv6 translation)
+  if (h0 === 0x0064 && h1 === 0xff9b && h2 === 0x0001) return true;
+  // ::ffff:0:0:0/96 (RFC 2765 IPv4-translated)
+  if (h0 === 0 && h1 === 0 && h2 === 0 && h3 === 0 && h4 === 0xffff && h5 === 0) return true;
   // 100::/64 (discard-only)
   if (h0 === 0x0100 && h1 === 0 && h2 === 0 && h3 === 0) return true;
+  // 2001::/32 (Teredo tunneling — embeds IPv4)
+  if (h0 === 0x2001 && h1 === 0) return true;
   // 2001:db8::/32 (documentation)
   if (h0 === 0x2001 && h1 === 0x0db8) return true;
   // 2002::/16 (6to4)

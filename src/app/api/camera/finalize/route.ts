@@ -70,16 +70,7 @@ export async function POST(request: Request) {
   const proGate = enforceStudentPlanAccess(session, "pro_interview");
   if (proGate) return proGate;
 
-  // Atomically consume nonce FIRST (blocks replay attacks & unauthorized turn/R2 reads!)
-  const consumed = await consumeCameraNonceAtomically(input.nonceId, session.id);
-  if (!consumed || consumed.promptId !== submission.promptId) {
-    return NextResponse.json(
-      { error: "Interview nonce is expired, invalid, or already used." },
-      { status: 409 }
-    );
-  }
-
-  // Verify uploaded object exists in Cloudflare R2 (bounded 3s race so R2 never blocks saving!)
+  // Verify uploaded object exists in Cloudflare R2 BEFORE burning nonce so transient R2 slowness allows retry
   let verifiedSize = submission.sizeBytes;
   let mediaMissing = false;
   if (isR2Configured() && !submission.r2Key.startsWith("local://")) {
@@ -106,6 +97,15 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Verified camera recording is missing from storage. Please retry upload." },
       { status: 400 }
+    );
+  }
+
+  // Atomically consume nonce (blocks replay attacks & unauthorized turn/R2 reads!)
+  const consumed = await consumeCameraNonceAtomically(input.nonceId, session.id);
+  if (!consumed || consumed.promptId !== submission.promptId) {
+    return NextResponse.json(
+      { error: "Interview nonce is expired, invalid, or already used." },
+      { status: 409 }
     );
   }
 

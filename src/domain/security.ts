@@ -40,9 +40,12 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 function getSessionSecret(): string {
   const configured = process.env.SESSION_SECRET?.trim();
   if (configured) return configured;
+  const isWorkersRuntime =
+    typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
   if (
-    process.env.NODE_ENV === "production" &&
-    process.env.ROLELOOP_E2E_LOCAL_MAILBOX !== "1"
+    isWorkersRuntime ||
+    (process.env.NODE_ENV === "production" &&
+      process.env.ROLELOOP_E2E_LOCAL_MAILBOX !== "1")
   ) {
     throw new Error("SESSION_SECRET must be configured in production.");
   }

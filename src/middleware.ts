@@ -11,9 +11,12 @@ import {
 function getEdgeSessionSecret(): string {
   const configured = process.env.SESSION_SECRET?.trim();
   if (configured) return configured;
+  const isWorkersRuntime =
+    typeof navigator !== "undefined" && navigator.userAgent === "Cloudflare-Workers";
   if (
-    process.env.NODE_ENV === "production" &&
-    process.env.ROLELOOP_E2E_LOCAL_MAILBOX !== "1"
+    isWorkersRuntime ||
+    (process.env.NODE_ENV === "production" &&
+      process.env.ROLELOOP_E2E_LOCAL_MAILBOX !== "1")
   ) {
     return "";
   }
@@ -76,7 +79,7 @@ function applySecurityHeaders(
   );
   response.headers.set(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://unpkg.com https://checkout.razorpay.com https://*.razorpay.com blob:; worker-src 'self' blob:; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com data: blob:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://*.razorpay.com; img-src 'self' data: https:; media-src 'self' blob: https://*.r2.cloudflarestorage.com https://*.r2.dev; connect-src 'self' http://localhost:11434 http://127.0.0.1:11434 https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://unpkg.com https://api.razorpay.com https://lumberjack.razorpay.com https://*.razorpay.com https://*.r2.cloudflarestorage.com https://*.r2.dev https://generativelanguage.googleapis.com; font-src 'self' data: https://cdn.jsdelivr.net https://*.razorpay.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+    "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://unpkg.com https://checkout.razorpay.com https://*.razorpay.com https://static.cloudflareinsights.com blob:; worker-src 'self' blob:; frame-src 'self' https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com data: blob:; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://*.razorpay.com; img-src 'self' data: https:; media-src 'self' blob: https://*.r2.cloudflarestorage.com https://*.r2.dev; connect-src 'self' http://localhost:11434 http://127.0.0.1:11434 https://cdn.jsdelivr.net https://fastly.jsdelivr.net https://unpkg.com https://api.razorpay.com https://lumberjack.razorpay.com https://*.razorpay.com https://*.r2.cloudflarestorage.com https://*.r2.dev https://generativelanguage.googleapis.com https://cloudflareinsights.com; font-src 'self' data: https://cdn.jsdelivr.net https://*.razorpay.com; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
   );
   const routeManagesCache =
     pathname === "/api/pricing" || pathname === "/api/leaderboard";

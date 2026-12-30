@@ -2,7 +2,7 @@ export const MAX_SANDBOX_CODE_CHARS = 32_768;
 
 const WORKER_SANDBOX_LOCKDOWN = `
 const __rlPost = self.postMessage.bind(self);
-for (const __api of ["fetch", "XMLHttpRequest", "WebSocket", "EventSource", "importScripts", "indexedDB", "caches", "BroadcastChannel", "open"]) {
+for (const __api of ["fetch", "XMLHttpRequest", "WebSocket", "EventSource", "importScripts", "indexedDB", "caches", "BroadcastChannel", "Worker", "SharedWorker", "open"]) {
   let __target = self;
   while (__target && __target !== Object.prototype) {
     try {
@@ -13,6 +13,11 @@ for (const __api of ["fetch", "XMLHttpRequest", "WebSocket", "EventSource", "imp
     __target = Object.getPrototypeOf(__target);
   }
 }
+try {
+  if (self.navigator && "sendBeacon" in self.navigator) {
+    Object.defineProperty(self.navigator, "sendBeacon", { value: undefined, writable: false, configurable: false });
+  }
+} catch {}
 `;
 
 export interface BrowserRunResult {
@@ -876,7 +881,7 @@ export function prepareJavaForSandbox(code: string): { ok: true; js: string } | 
   if (!src) {
     return { ok: false, error: "Empty Java program — write System.out.println(...) to run." };
   }
-  if (/\b(?:importScripts|XMLHttpRequest|WebSocket|EventSource|indexedDB|globalThis|postMessage)\b/.test(src)) {
+  if (/\b(?:importScripts|XMLHttpRequest|WebSocket|EventSource|indexedDB|globalThis|postMessage|Worker|SharedWorker|sendBeacon)\b/.test(src)) {
     return { ok: false, error: "Security Error: Blocked Worker global identifier inside Java sandbox." };
   }
 
@@ -1360,6 +1365,7 @@ async function loadScriptFromMirrors(
       await new Promise<void>((resolve, reject) => {
         const script = document.createElement("script");
         script.src = `${base}${scriptFile}`;
+        script.crossOrigin = "anonymous";
         script.async = true;
         const timer = window.setTimeout(() => {
           script.remove();

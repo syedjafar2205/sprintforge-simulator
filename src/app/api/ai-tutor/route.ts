@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import {
   parseBoundedJson,
@@ -209,12 +210,6 @@ export async function POST(request: Request) {
   const lang = sanitizeText(body.lang || "general", 24);
   const fallback = buildFallbackReply({ ...body, mode, topicId, title, lang });
 
-  const cacheable =
-    mode === "explain_simple" || mode === "explain_mcq" || mode === "explain_work_task";
-  const cacheKey = cacheable
-    ? `ai-tutor:${mode}:${topicId}:${lang}:${sanitizeText(body.chosenOption ?? "", 40)}`
-    : undefined;
-
   const userPromptParts = [
     `Topic / Question: ${title}`,
     lang !== "general" ? `Language: ${lang}` : "",
@@ -224,6 +219,17 @@ export async function POST(request: Request) {
     body.chosenOption ? `Chosen Option: ${sanitizeText(body.chosenOption, 200)}` : "",
     body.correctOption ? `Correct Answer: ${sanitizeText(body.correctOption, 200)}` : "",
   ].filter(Boolean);
+
+  const hasCustomUserInput = Boolean(body.prompt?.trim() || body.userCode?.trim() || body.errorOutput?.trim());
+  const cacheable =
+    !hasCustomUserInput &&
+    (mode === "explain_simple" || mode === "explain_mcq" || mode === "explain_work_task");
+  const promptHash = crypto
+    .createHash("sha256")
+    .update(userPromptParts.join("\n\n"))
+    .digest("hex")
+    .slice(0, 16);
+  const cacheKey = cacheable ? `ai-tutor:${mode}:${topicId}:${lang}:${promptHash}` : undefined;
 
   const aiAccess = await resolveUserAiAccess(session);
   const metaFlags = {
